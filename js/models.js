@@ -1,0 +1,32 @@
+// Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем.
+import { THREE } from './core.js';
+import { OBJLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
+import { MTLLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
+
+const cache = new Map();
+
+// Загружает модель по имени без расширения, например 'Wall_1'. Возвращает копию Group.
+export function loadModel(name) {
+  if (!cache.has(name)) {
+    cache.set(name, new Promise((resolve, reject) => {
+      new MTLLoader().setPath('./').load(name + '.mtl', mats => {
+        mats.preload();
+        new OBJLoader().setMaterials(mats).setPath('./').load(name + '.obj', obj => {
+          obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          resolve(obj);
+        }, undefined, reject);
+      }, undefined, reject);
+    }));
+  }
+  return cache.get(name).then(o => o.clone(true));
+}
+
+// Ставит модель в сцену: x, z, поворот в градусах, масштаб.
+export async function place(parent, name, x, y, z, rotDeg = 0, scale = 1) {
+  const m = await loadModel(name);
+  m.position.set(x, y, z);
+  m.rotation.y = THREE.MathUtils.degToRad(rotDeg);
+  m.scale.setScalar(scale);
+  parent.add(m);
+  return m;
+}
