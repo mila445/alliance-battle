@@ -6,11 +6,13 @@ export { THREE };
 export const SIZE = 30; // половина стороны базы
 export const edge = SIZE - 2;
 
-export const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1d22);
-scene.fog = new THREE.Fog(0x1a1d22, 40, 90);
+const SKY = 0xc9a77a; // тёплый песочный цвет неба и тумана
 
-export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+export const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 60, 190);
+
+export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -18,8 +20,8 @@ renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 // ---------- свет ----------
-scene.add(new THREE.AmbientLight(0x6a7080, 0.7));
-const sun = new THREE.DirectionalLight(0xffd9a0, 1.1);
+scene.add(new THREE.HemisphereLight(0xffe2b8, 0x8a6a42, 0.75));
+const sun = new THREE.DirectionalLight(0xffd9a0, 1.2);
 sun.position.set(18, 28, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -27,25 +29,56 @@ sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
 sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
 scene.add(sun);
 
-// ---------- земля ----------
+// ---------- земля: пустыня с дюнами ----------
+// Высота дюн в точке (x, z). Внутри площадки базы земля ровная, дальше плавно растут холмы.
+function duneHeight(x, z) {
+  const r = Math.hypot(x, z);
+  const flat = SIZE + 2;          // до этого радиуса земля плоская
+  const k = Math.min(1, Math.max(0, (r - flat) / 25)); // плавный подъём за краем базы
+  const smooth = k * k * (3 - 2 * k);
+  const waves =
+    Math.sin(x * 0.11 + z * 0.05) * 3.2 +
+    Math.sin(z * 0.09 - x * 0.04 + 1.7) * 2.6 +
+    Math.sin((x + z) * 0.23) * 0.9 +
+    Math.sin(x * 0.37 - z * 0.29) * 0.35;
+  return smooth * (waves + 4);
+}
+
+const groundGeo = new THREE.PlaneGeometry(400, 400, 160, 160);
+groundGeo.rotateX(-Math.PI / 2);
+{
+  const p = groundGeo.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const low = new THREE.Color(0xb98c52);
+  const high = new THREE.Color(0xe3c487);
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const h = duneHeight(p.getX(i), p.getZ(i));
+    p.setY(i, h - 0.05);
+    c.copy(low).lerp(high, Math.min(1, Math.max(0, (h + 1) / 9)));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  groundGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  groundGeo.computeVertexNormals();
+}
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(200, 200),
-  new THREE.MeshStandardMaterial({ color: 0x3b3f35, roughness: 1 })
+  groundGeo,
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false })
 );
-ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
+// Утрамбованная площадка базы
 const pad = new THREE.Mesh(
   new THREE.PlaneGeometry(SIZE * 2 - 10, SIZE * 2 - 10),
-  new THREE.MeshStandardMaterial({ color: 0x4a4e44, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x9c8460, roughness: 1 })
 );
 pad.rotation.x = -Math.PI / 2;
 pad.position.y = 0.02;
 pad.receiveShadow = true;
 scene.add(pad);
 
-const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x6b705f, 0x575b4e);
+const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x7a6544, 0x8a7350);
 grid.position.y = 0.05;
 scene.add(grid);
 
