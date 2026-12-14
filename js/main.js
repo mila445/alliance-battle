@@ -5,6 +5,7 @@ import { tryPickHQ } from './hq.js';
 import './defense.js';
 import './resources.js';
 import './energy.js';
+import './barracks.js';
 
 // ---------- камера: вращение и зум ----------
 let angle = Math.PI / 4, pitch = 0.9, dist = 55;
