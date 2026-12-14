@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-12-14T10:00:37.761Z",
+  "consoleErrors": [
+    "[warning] [.WebGL-0x3e140032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x3e140032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x3e140032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x3e140032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": [
+    {
+      "name": "canvas appeared",
+      "ok": true
+    },
+    {
+      "name": "HQ click shows label",
+      "ok": false,
+      "value": "0"
+    }
+  ],
+  "finishedAt": "2026-12-14T10:02:56.380Z",
+  "ok": false
+}
