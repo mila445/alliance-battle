@@ -11,10 +11,18 @@
     position: fixed; left: 0; right: 0; bottom: 14px; text-align: center;
     color: #c9c2a8; font: 14px sans-serif; opacity: 0.8; pointer-events: none;
   }
+  #label {
+    position: fixed; left: 50%; top: 14%; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 8px;
+    background: rgba(20, 22, 26, 0.85); border: 1px solid #c9a24a;
+    color: #f0d98a; font: bold 16px sans-serif; letter-spacing: 1px;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
 </style>
 </head>
 <body>
-<div id="hint">Проведи пальцем, чтобы повернуть базу. Щипок — приблизить.</div>
+<div id="label">КОМАНДНЫЙ ЦЕНТР</div>
+<div id="hint">Проведи пальцем, чтобы повернуть базу. Щипок — приблизить. Нажми на штаб.</div>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
@@ -52,7 +60,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// площадка базы в центре (пока пустая)
+// площадка базы в центре
 const pad = new THREE.Mesh(
   new THREE.PlaneGeometry(SIZE * 2 - 10, SIZE * 2 - 10),
   new THREE.MeshStandardMaterial({ color: 0x4a4e44, roughness: 1 })
@@ -73,6 +81,9 @@ const mRust = new THREE.MeshStandardMaterial({ color: 0x6b4a32, metalness: 0.4, 
 const mBurnt = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
 const mWire = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.8, roughness: 0.4 });
 const mOlive = new THREE.MeshStandardMaterial({ color: 0x4b5a3a, roughness: 0.8 });
+const mConcrete = new THREE.MeshStandardMaterial({ color: 0x8a8c88, roughness: 0.9 });
+const mDarkSteel = new THREE.MeshStandardMaterial({ color: 0x33373c, metalness: 0.7, roughness: 0.4 });
+const mGlass = new THREE.MeshStandardMaterial({ color: 0x66d9ff, emissive: 0x2288aa, emissiveIntensity: 0.8 });
 
 function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 
@@ -105,11 +116,7 @@ function wireSegment(length) {
     line.position.y = y;
     g.add(line);
   }
-  // колючки-зигзаг
-  const spikes = new THREE.Mesh(
-    new THREE.TorusGeometry(0.28, 0.025, 6, 10),
-    mWire
-  );
+  const spikes = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 10), mWire);
   for (let i = 0; i < n * 2; i++) {
     const s = spikes.clone();
     s.position.set(-length / 2 + (length / (n * 2)) * i, 0.8, 0);
@@ -187,10 +194,136 @@ function makeFire(x, y, z) {
   fires.push({ light, flames, smoke });
 }
 
+// ========== КОМАНДНЫЙ ЦЕНТР ==========
+const hq = new THREE.Group();
+scene.add(hq);
+
+// бетонное основание
+const hqBase = shadowed(new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 14), mConcrete));
+hqBase.position.y = 0.4; hq.add(hqBase);
+
+// нижний ярус
+const tier1 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(11, 3.2, 11), mOlive));
+tier1.position.y = 2.4; hq.add(tier1);
+
+// пояс-броня
+const belt = shadowed(new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.5, 11.6), mDarkSteel));
+belt.position.y = 4.2; hq.add(belt);
+
+// второй ярус
+const tier2 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(7.5, 2.6, 7.5), mOlive));
+tier2.position.y = 5.7; hq.add(tier2);
+
+// окна-полоса на втором ярусе
+for (const [rx, rz, w, d] of [[0, 3.8, 5.5, 0.1], [0, -3.8, 5.5, 0.1], [3.8, 0, 0.1, 5.5], [-3.8, 0, 0.1, 5.5]]) {
+  const win = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, d), mGlass);
+  win.position.set(rx, 5.9, rz);
+  hq.add(win);
+}
+
+// крыша
+const roof = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8, 0.4, 8), mDarkSteel));
+roof.position.y = 7.2; hq.add(roof);
+
+// вход со светящимся порталом
+const doorFrame = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 0.3), mDarkSteel));
+doorFrame.position.set(0, 1.9, 5.5); hq.add(doorFrame);
+const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.2), mGlass);
+door.position.set(0, 1.9, 5.7); hq.add(door);
+
+// радар-тарелка (вращается)
+const radar = new THREE.Group();
+const dish = shadowed(new THREE.Mesh(
+  new THREE.SphereGeometry(1.8, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
+  mSteel
+));
+dish.rotation.x = Math.PI / 2.6;
+dish.position.y = 0.6;
+radar.add(dish);
+const dishPole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), mDarkSteel));
+dishPole.position.y = 0.2; radar.add(dishPole);
+radar.position.set(-1.8, 7.4, -1.5);
+hq.add(radar);
+
+// антенны с мигающими огнями
+const blinkers = [];
+for (const [ax, az, h] of [[2.4, 2.4, 5], [-2.8, 2.6, 3.4], [2.8, -2.6, 4.2]]) {
+  const pole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, h, 6), mDarkSteel));
+  pole.position.set(ax, 7.4 + h / 2, az); hq.add(pole);
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff2020 })
+  );
+  bulb.position.set(ax, 7.4 + h, az); hq.add(bulb);
+  const bl = new THREE.PointLight(0xff2020, 1.2, 8);
+  bl.position.copy(bulb.position); hq.add(bl);
+  blinkers.push({ bulb, light: bl, phase: Math.random() * 6 });
+}
+
+// флаг на крыше
+const flagPole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), mWire));
+flagPole.position.set(3, 8.9, 3); hq.add(flagPole);
+const flag = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.6, 1),
+  new THREE.MeshBasicMaterial({ color: 0xc9a24a, side: THREE.DoubleSide })
+);
+flag.position.set(3.8, 9.9, 3); hq.add(flag);
+
+// ---------- пушки у штаба ----------
+const turrets = [];
+function turretGun() {
+  const g = new THREE.Group();
+  const base = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 0.8, 10), mConcrete));
+  base.position.y = 0.4; g.add(base);
+  const head = new THREE.Group();
+  const body = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.6), mDarkSteel));
+  body.position.y = 1.3; head.add(body);
+  for (const z of [-0.35, 0.35]) {
+    const barrel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8), mSteel));
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(1.7, 1.35, z);
+    head.add(barrel);
+  }
+  g.add(head);
+  g.userData.head = head;
+  return g;
+}
+for (const [x, z] of [[-12, 10], [12, 10], [-12, -10], [12, -10]]) {
+  const tg = turretGun();
+  tg.position.set(x, 0, z);
+  tg.userData.head.rotation.y = Math.atan2(-x, -z) + Math.PI / 2;
+  tg.userData.baseAngle = tg.userData.head.rotation.y;
+  tg.userData.phase = Math.random() * 6;
+  scene.add(tg);
+  turrets.push(tg);
+}
+
+// ---------- дрон ----------
+const drone = new THREE.Group();
+const droneBody = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), mDarkSteel));
+drone.add(droneBody);
+const rotors = [];
+for (const [x, z] of [[0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), mSteel);
+  arm.position.set(x / 2, 0, z / 2);
+  arm.rotation.y = Math.atan2(-z, x);
+  drone.add(arm);
+  const rotor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.55, 0.04, 12),
+    new THREE.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: 0.45 })
+  );
+  rotor.position.set(x, 0.18, z);
+  drone.add(rotor);
+  rotors.push(rotor);
+}
+const droneEye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0x40ff80 }));
+droneEye.position.set(0, -0.2, 0.45);
+drone.add(droneEye);
+scene.add(drone);
+
 // ---------- расстановка по краям базы ----------
 const edge = SIZE - 2;
 
-// проволока по четырём сторонам
 for (const [x, z, ry] of [[0, -edge, 0], [0, edge, 0], [-edge, 0, Math.PI / 2], [edge, 0, Math.PI / 2]]) {
   const w = wireSegment(SIZE * 2 - 8);
   w.position.set(x, 0, z);
@@ -198,7 +331,6 @@ for (const [x, z, ry] of [[0, -edge, 0], [0, edge, 0], [-edge, 0, Math.PI / 2], 
   scene.add(w);
 }
 
-// ежи, чуть снаружи проволоки
 const hedgePos = [];
 for (let i = -24; i <= 24; i += 8) {
   hedgePos.push([i, -edge - 2.5], [i + 4, edge + 2.5], [-edge - 2.5, i + 4], [edge + 2.5, i]);
@@ -210,7 +342,6 @@ for (const [x, z] of hedgePos) {
   scene.add(h);
 }
 
-// разбитые машины и танки по углам и сторонам
 const carSpots = [[-22, -edge + 4, 0.4], [18, edge - 4, 2.6], [-edge + 4, 16, 1.2], [edge - 4, -18, -0.5]];
 for (const [x, z, ry] of carSpots) {
   const c = wreckCar();
@@ -224,28 +355,55 @@ for (const [x, z, ry] of tankSpots) {
   scene.add(t);
 }
 
-// огонь на некоторых обломках
 makeFire(edge - 6, 2.6, edge - 6);
 makeFire(-edge + 6, 2.6, -edge + 6);
 makeFire(-22, 1.8, -edge + 4);
 makeFire(18, 1.8, edge - 4);
 makeFire(edge - 4, 1.8, -18);
 
-// ---------- управление камерой: вращение и зум пальцами ----------
+// ---------- нажатие на штаб ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const label = document.getElementById('label');
+let bounceT = -1;
+let moved = false;
+let downX = 0, downY = 0;
+
+function tryPickHQ(clientX, clientY) {
+  pointer.x = (clientX / innerWidth) * 2 - 1;
+  pointer.y = -(clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(hq, true);
+  if (hits.length) {
+    bounceT = 0;
+    label.style.opacity = 1;
+    setTimeout(() => { label.style.opacity = 0; }, 2200);
+  }
+}
+
+// ---------- камера: вращение и зум ----------
 let angle = Math.PI / 4, pitch = 0.9, dist = 55;
 let lastX = 0, lastY = 0, dragging = false, lastPinch = 0;
 
 const el = renderer.domElement;
-el.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-addEventListener('pointerup', () => { dragging = false; });
+el.addEventListener('pointerdown', e => {
+  dragging = true; moved = false;
+  lastX = downX = e.clientX; lastY = downY = e.clientY;
+});
+addEventListener('pointerup', e => {
+  dragging = false;
+  if (!moved) tryPickHQ(e.clientX, e.clientY);
+});
 addEventListener('pointermove', e => {
   if (!dragging) return;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) moved = true;
   angle -= (e.clientX - lastX) * 0.006;
   pitch = Math.min(1.3, Math.max(0.35, pitch + (e.clientY - lastY) * 0.004));
   lastX = e.clientX; lastY = e.clientY;
 });
 el.addEventListener('touchmove', e => {
   if (e.touches.length === 2) {
+    moved = true;
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     if (lastPinch) dist = Math.min(90, Math.max(25, dist - (d - lastPinch) * 0.15));
     lastPinch = d;
@@ -273,6 +431,39 @@ function animate() {
   );
   camera.lookAt(0, 0, 0);
 
+  // радар крутится
+  radar.rotation.y = t * 0.9;
+
+  // мигающие красные огни
+  for (const b of blinkers) {
+    const on = Math.sin(t * 3 + b.phase) > 0.2;
+    b.bulb.visible = on;
+    b.light.intensity = on ? 1.4 : 0;
+  }
+
+  // флаг колышется
+  flag.rotation.y = Math.sin(t * 3) * 0.35;
+
+  // подпрыгивание штаба при нажатии
+  if (bounceT >= 0) {
+    bounceT += 0.045;
+    hq.position.y = Math.abs(Math.sin(bounceT * 7)) * 0.9 * Math.max(0, 1 - bounceT);
+    if (bounceT >= 1) { bounceT = -1; hq.position.y = 0; }
+  }
+
+  // пушки медленно водят стволами
+  for (const tg of turrets) {
+    tg.userData.head.rotation.y = tg.userData.baseAngle + Math.sin(t * 0.6 + tg.userData.phase) * 0.5;
+  }
+
+  // дрон кружит над базой
+  const da = t * 0.45;
+  drone.position.set(Math.cos(da) * 20, 11 + Math.sin(t * 1.3) * 0.8, Math.sin(da) * 20);
+  drone.rotation.y = -da + Math.PI / 2;
+  drone.rotation.z = Math.sin(t * 2) * 0.06;
+  for (const r of rotors) r.rotation.y += 1.4;
+
+  // огонь и дым
   for (const f of fires) {
     f.light.intensity = 1.3 + Math.sin(t * 12 + f.light.id) * 0.4;
     for (const fl of f.flames) {
