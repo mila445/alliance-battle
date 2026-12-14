@@ -1,26 +1,28 @@
-// Казарма: длинное здание, беговая дорожка вокруг и бойцы, которые бегают по кругу.
-import { THREE, M, shadowed, updaters, placeInCell } from './core.js';
+// Казарма: длинное здание, а перед ним беговая дорожка, по которой бегают бойцы.
+// Всё вместе занимает одну клетку: здание почти на всю ширину клетки, дорожка перед входом.
+import { THREE, M, shadowed, updaters, placeInCell, CELL } from './core.js';
 
-const TRACK_RX = 11, TRACK_RZ = 6.5; // радиусы овальной дорожки
+const TRACK_RX = 5.8, TRACK_RZ = 2.4; // радиусы овальной дорожки
+const TRACK_W = 0.9;                   // половина ширины полотна дорожки
+const TRACK_CZ = 6.7;                  // центр дорожки: прямо перед крыльцом здания
 
 const mTrack = new THREE.MeshStandardMaterial({ color: 0x6a4a3a, roughness: 1 });
-const mLine = new THREE.MeshBasicMaterial({ color: 0xd9d4c0 });
 const mSkin = new THREE.MeshStandardMaterial({ color: 0xd2a77c, roughness: 0.8 });
 const mUniform = new THREE.MeshStandardMaterial({ color: 0x55603f, roughness: 0.9 });
 const mHelmet = new THREE.MeshStandardMaterial({ color: 0x3f4a30, roughness: 0.7, metalness: 0.2 });
-const mBoots = new THREE.MeshStandardMaterial({ color: 0x25211c, roughness: 0.9 });
+const mBoots = new THREE.MeshStandardMaterial({ color: 0x25211c, roughness: 1 });
 
 const barracks = new THREE.Group();
 
-// ---------- беговая дорожка (овальное кольцо) ----------
+// ---------- беговая дорожка (овальное кольцо перед зданием) ----------
 const ringShape = new THREE.Shape();
-ringShape.absellipse(0, 0, TRACK_RX + 1.6, TRACK_RZ + 1.6, 0, Math.PI * 2, false);
+ringShape.absellipse(0, 0, TRACK_RX + TRACK_W, TRACK_RZ + TRACK_W, 0, Math.PI * 2, false);
 const hole = new THREE.Path();
-hole.absellipse(0, 0, TRACK_RX - 1.6, TRACK_RZ - 1.6, 0, Math.PI * 2, true);
+hole.absellipse(0, 0, TRACK_RX - TRACK_W, TRACK_RZ - TRACK_W, 0, Math.PI * 2, true);
 ringShape.holes.push(hole);
 const track = new THREE.Mesh(new THREE.ShapeGeometry(ringShape, 48), mTrack);
 track.rotation.x = -Math.PI / 2;
-track.position.y = 0.08;
+track.position.set(0, 0.08, TRACK_CZ);
 track.receiveShadow = true;
 barracks.add(track);
 
@@ -29,7 +31,9 @@ for (const k of [-0.5, 0.5]) {
   const pts = [];
   for (let i = 0; i <= 64; i++) {
     const a = (i / 64) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * (TRACK_RX + k), 0.1, Math.sin(a) * (TRACK_RZ + k)));
+    pts.push(new THREE.Vector3(
+      Math.cos(a) * (TRACK_RX + k), 0.1, TRACK_CZ + Math.sin(a) * (TRACK_RZ + k)
+    ));
   }
   barracks.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xd9d4c0 })));
 }
@@ -138,21 +142,24 @@ for (let i = 0; i < RUNNERS; i++) {
   const s = soldier();
   s.userData.offset = (i / RUNNERS) * Math.PI * 2;
   s.userData.lane = (i % 2 === 0 ? -0.5 : 0.5) * 0.9;
+  // сразу ставим на дорожку, чтобы габарит считался правильно
+  s.position.set(TRACK_RX, 0.08, TRACK_CZ);
   barracks.add(s);
   runners.push(s);
 }
 
-// Казарма занимает одну клетку: колонка 2, ряд 0 справа от штаба
-placeInCell(barracks, 12.5, 2.5);
+// Казарма занимает одну клетку: колонка 2, ряд 0 справа от штаба.
+// Здание получается почти во всю ширину клетки, дорожка с бойцами лежит перед ним внутри клетки.
+placeInCell(barracks, 12.5, 2.5, CELL * 1.08);
 
 updaters.push(t => {
-  const speed = 0.35; // оборотов дорожки в радианах за секунду
+  const speed = 0.35; // скорость движения по дорожке, радиан в секунду
   for (const s of runners) {
     const a = s.userData.offset + t * speed;
     const rx = TRACK_RX + s.userData.lane;
     const rz = TRACK_RZ + s.userData.lane;
     const x = Math.cos(a) * rx;
-    const z = Math.sin(a) * rz;
+    const z = TRACK_CZ + Math.sin(a) * rz;
     s.position.set(x, 0.08, z);
 
     // лицом по ходу движения
