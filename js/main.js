@@ -2,6 +2,7 @@
 // Чтобы добавить новое здание, создай файл в js/ и подключи его ниже одной строкой.
 import { THREE, scene, camera, renderer, updaters } from './core.js';
 import { tryPickHQ } from './hq.js';
+import { tryPickBuilding } from './labels.js';
 import './defense.js';
 import './resources.js';
 import './energy.js';
@@ -41,7 +42,10 @@ addEventListener('pointerup', e => {
   if (pointers.size < 2) lastPinch = 0;
   if (pointers.size === 0) {
     dragging = false;
-    if (wasOne && !moved) tryPickHQ(e.clientX, e.clientY);
+    if (wasOne && !moved) {
+      tryPickHQ(e.clientX, e.clientY);       // штаб подпрыгивает
+      tryPickBuilding(e.clientX, e.clientY); // подпись для любого здания
+    }
   }
 });
 addEventListener('pointercancel', e => { pointers.delete(e.pointerId); dragging = false; lastPinch = 0; });
