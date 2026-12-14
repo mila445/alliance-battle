@@ -1,5 +1,5 @@
 // Главный файл: подключает модули, управляет камерой и крутит цикл анимации.
-// Чтобы добавить новое здание, создай файл в js/ и подключи его ниже одной строкой.
+// Чтобы добавить новое здание, создай файл в js/, подключи его ниже одной строкой и поставь его в клетку в js/arrange.js.
 import { THREE, scene, camera, renderer, updaters } from './core.js';
 import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
@@ -13,6 +13,7 @@ import './factories.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';
+import './arrange.js'; // всегда последним: раскладывает все здания по клеткам
 
 // ---------- камера: вращение и зум ----------
 const DIST_MIN = 35, DIST_MAX = 140;
