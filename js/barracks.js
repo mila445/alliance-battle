@@ -1,7 +1,6 @@
 // Казарма: длинное здание, беговая дорожка вокруг и бойцы, которые бегают по кругу.
-import { THREE, scene, M, shadowed, updaters } from './core.js';
+import { THREE, M, shadowed, updaters, placeInCell } from './core.js';
 
-const BX = -2, BZ = -22; // положение казармы на площадке
 const TRACK_RX = 11, TRACK_RZ = 6.5; // радиусы овальной дорожки
 
 const mTrack = new THREE.MeshStandardMaterial({ color: 0x6a4a3a, roughness: 1 });
@@ -12,8 +11,6 @@ const mHelmet = new THREE.MeshStandardMaterial({ color: 0x3f4a30, roughness: 0.7
 const mBoots = new THREE.MeshStandardMaterial({ color: 0x25211c, roughness: 0.9 });
 
 const barracks = new THREE.Group();
-barracks.position.set(BX, 0, BZ);
-scene.add(barracks);
 
 // ---------- беговая дорожка (овальное кольцо) ----------
 const ringShape = new THREE.Shape();
@@ -144,6 +141,9 @@ for (let i = 0; i < RUNNERS; i++) {
   barracks.add(s);
   runners.push(s);
 }
+
+// Казарма занимает одну клетку: колонка 2, ряд 0 справа от штаба
+placeInCell(barracks, 12.5, 2.5);
 
 updaters.push(t => {
   const speed = 0.35; // оборотов дорожки в радианах за секунду
