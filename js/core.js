@@ -82,6 +82,32 @@ const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x7a6544, 0x8a7350);
 grid.position.y = 0.05;
 scene.add(grid);
 
+// ---------- клетки: площадка 50 на 50, клетка 5 на 5 ----------
+export const CELL = 5;
+const FIT = 0.84; // доля клетки, которую занимает здание (остальное зазор)
+
+// Кладёт здание в сцену так, чтобы оно целиком влезло в квадрат side на side
+// с центром в (cx, cz). Здание уменьшается (или увеличивается) само и встаёт на землю.
+// Для обычного здания side = CELL (5), для штаба side = CELL * 2 (10).
+export function placeInCell(group, cx, cz, side = CELL) {
+  const holder = new THREE.Group();
+  holder.add(group);
+  group.position.set(0, 0, 0);
+  scene.add(holder);
+  holder.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(holder);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const k = (side * FIT) / Math.max(size.x, size.z, 0.001);
+  holder.scale.setScalar(k);
+  holder.position.set(cx - center.x * k, -box.min.y * k, cz - center.z * k);
+  return holder;
+}
+
 // ---------- материалы ----------
 export const M = {
   steel: new THREE.MeshStandardMaterial({ color: 0x555a60, metalness: 0.6, roughness: 0.5 }),
