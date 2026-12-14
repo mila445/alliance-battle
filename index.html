@@ -84,6 +84,8 @@ const mOlive = new THREE.MeshStandardMaterial({ color: 0x4b5a3a, roughness: 0.8 
 const mConcrete = new THREE.MeshStandardMaterial({ color: 0x8a8c88, roughness: 0.9 });
 const mDarkSteel = new THREE.MeshStandardMaterial({ color: 0x33373c, metalness: 0.7, roughness: 0.4 });
 const mGlass = new THREE.MeshStandardMaterial({ color: 0x66d9ff, emissive: 0x2288aa, emissiveIntensity: 0.8 });
+const mOrange = new THREE.MeshStandardMaterial({ color: 0xd9822b, metalness: 0.5, roughness: 0.5 });
+const mYellow = new THREE.MeshStandardMaterial({ color: 0xe0b83a, metalness: 0.4, roughness: 0.6 });
 
 function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 
@@ -298,6 +300,105 @@ for (const [x, z] of [[-12, 10], [12, 10], [-12, -10], [12, -10]]) {
   turrets.push(tg);
 }
 
+// ========== ТОПЛИВНЫЕ КАЧАЛКИ ==========
+const pumpjacks = [];
+function pumpjack() {
+  const g = new THREE.Group();
+
+  // бетонная плита
+  const slab = shadowed(new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.4, 3.4), mConcrete));
+  slab.position.y = 0.2; g.add(slab);
+
+  // скважина (труба в земле)
+  const well = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 1.0, 10), mDarkSteel));
+  well.position.set(2.2, 0.9, 0); g.add(well);
+
+  // А-образная опора
+  for (const z of [-0.7, 0.7]) {
+    const leg1 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), mYellow));
+    leg1.position.set(-0.35, 2.1, z);
+    leg1.rotation.z = 0.2;
+    g.add(leg1);
+    const leg2 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), mYellow));
+    leg2.position.set(0.35, 2.1, z);
+    leg2.rotation.z = -0.2;
+    g.add(leg2);
+  }
+  const crossbar = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 1.8), mDarkSteel));
+  crossbar.position.set(0, 3.9, 0); g.add(crossbar);
+
+  // качающаяся балка с головой и противовесом
+  const beamPivot = new THREE.Group();
+  beamPivot.position.set(0, 4.0, 0);
+
+  const beam = shadowed(new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 0.5), mOrange));
+  beamPivot.add(beam);
+
+  // «голова» с дугой, к которой цепляется трос
+  const head = shadowed(new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 0.9, 0.45, 12, 1, false, 0, Math.PI),
+    mOrange
+  ));
+  head.rotation.x = Math.PI / 2;
+  head.rotation.z = -Math.PI / 2;
+  head.position.set(2.6, -0.1, 0);
+  beamPivot.add(head);
+
+  // противовес на другом конце
+  const counter = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.9), mDarkSteel));
+  counter.position.set(-2.7, -0.2, 0);
+  beamPivot.add(counter);
+
+  g.add(beamPivot);
+
+  // кривошип и маховик сзади
+  const wheel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 14), mYellow));
+  wheel.rotation.x = Math.PI / 2;
+  wheel.position.set(-2.3, 1.2, 0.9);
+  g.add(wheel);
+
+  // мотор-редуктор
+  const motor = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.0), mDarkSteel));
+  motor.position.set(-2.3, 0.85, -0.3);
+  g.add(motor);
+
+  // бочки с топливом
+  for (const [bx, bz] of [[1.2, 2.2], [2.0, 2.4], [1.6, -2.3]]) {
+    const barrel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 12), mRust));
+    barrel.position.set(bx, 0.55, bz); g.add(barrel);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.14, 12), mYellow);
+    stripe.position.set(bx, 0.7, bz); g.add(stripe);
+  }
+
+  g.userData.beam = beamPivot;
+  return g;
+}
+
+const pumpSpots = [[-14, 20, 0], [14, 21, Math.PI], [-21, -2, Math.PI / 2]];
+for (const [x, z, ry] of pumpSpots) {
+  const p = pumpjack();
+  p.position.set(x, 0, z);
+  p.rotation.y = ry;
+  p.userData.phase = Math.random() * 3;
+  scene.add(p);
+  pumpjacks.push(p);
+}
+
+// топливный резервуар
+const tank = new THREE.Group();
+const tankBody = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3.4, 18), mSteel));
+tankBody.position.y = 1.9; tank.add(tankBody);
+const tankTop = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, 0.5, 18), mDarkSteel));
+tankTop.position.y = 3.85; tank.add(tankTop);
+const tankBand = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.4, 18), mOrange);
+tankBand.position.y = 1.9; tank.add(tankBand);
+const tankLadder = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 0.1), mYellow));
+tankLadder.position.set(2.45, 2.0, 0); tank.add(tankLadder);
+const tankPipe = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 5, 8), mDarkSteel));
+tankPipe.rotation.z = Math.PI / 2; tankPipe.position.set(-3.5, 0.45, 0); tank.add(tankPipe);
+tank.position.set(0, 0, 22);
+scene.add(tank);
+
 // ---------- дрон ----------
 const drone = new THREE.Group();
 const droneBody = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), mDarkSteel));
@@ -454,6 +555,11 @@ function animate() {
   // пушки медленно водят стволами
   for (const tg of turrets) {
     tg.userData.head.rotation.y = tg.userData.baseAngle + Math.sin(t * 0.6 + tg.userData.phase) * 0.5;
+  }
+
+  // качалки качают
+  for (const p of pumpjacks) {
+    p.userData.beam.rotation.z = Math.sin(t * 1.6 + p.userData.phase) * 0.22;
   }
 
   // дрон кружит над базой
