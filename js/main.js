@@ -9,6 +9,7 @@ import './barracks.js';
 import './research.js';
 import './warehouse.js';
 import './factories.js';
+import './intel.js';
 
 // ---------- камера: вращение и зум ----------
 let angle = Math.PI / 4, pitch = 0.9, dist = 55;
