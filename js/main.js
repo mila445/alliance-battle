@@ -18,6 +18,7 @@ import './intel.js';
 import './hospital.js';
 import './clan.js';
 import './arrange.js';   // раскладывает все здания по клеткам
+import './roads.js';     // дороги кладутся ПОСЛЕ раскладки, иначе arrange может их захватить
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
@@ -30,7 +31,7 @@ const DIST_MIN = 12, DIST_MAX = 140;
 const LIMIT = 26;
 const PITCH_MIN = 0.14, PITCH_MAX = 1.45;
 
-let angle = Math.PI / 4, pitch = 0.9, dist = 95;
+let angle = Math.PI / 4, pitch = 0.9, dist = 74;
 const target = new THREE.Vector3(0, 0, 0);
 let homing = false;
 
@@ -135,8 +136,9 @@ addEventListener('pointermove', e => {
   lastX = e.clientX; lastY = e.clientY;
 });
 
+// колесо: через exp, иначе резкий прокрут (deltaY ниже -1000) давал отрицательный множитель
 el.addEventListener('wheel', e => {
-  dist = clampDist(dist * (1 + e.deltaY * 0.001));
+  dist = clampDist(dist * Math.exp(e.deltaY * 0.0012));
 }, { passive: true });
 
 addEventListener('keydown', e => {
