@@ -1,4 +1,4 @@
-// Крупные планы отдельных объектов (качалка, ангар).
+// Крупные планы отдельных объектов.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,9 +22,9 @@ fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
   ['pump-front', 'o=pump&a=0.9&d=13&t=1.2'],
-  ['pump-side', 'o=pump&a=2.6&d=13&t=3.5'],
-  ['hangar-front', 'o=hangar&a=1.571&d=26&t=9.6'],
-  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5']
+  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5'],
+  ['clan-front', 'o=clan&a=1.571&d=26&t=4'],
+  ['clan-side', 'o=clan&a=0.9&d=26&t=7']
 ];
 
 for (const [name, q] of shots) {

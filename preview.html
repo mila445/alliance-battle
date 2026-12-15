@@ -7,12 +7,17 @@
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
 import './js/pumpjack.js';
 import './js/hangar.js';
+import './js/clan.js';
 
 const p = new URLSearchParams(location.search);
 const obj = p.get('o') || 'pump';
-const target = obj === 'hangar'
-  ? new THREE.Vector3(24, 3.5, 14)
-  : new THREE.Vector3(-14, 2.2, 20);
+const targets = {
+  pump: [-14, 2.2, 20],
+  hangar: [24, 3.5, 14],
+  clan: [4, 4.5, -33]
+};
+const tg = targets[obj] || targets.pump;
+const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
 const ang = Number(p.get('a') || 0.9);
 const dist = Number(p.get('d') || 13);
 let t = Number(p.get('t') || 0);
