@@ -12,6 +12,7 @@ import './barracks.js';
 import './research.js';
 import './warehouse.js';
 import './factories.js';
+import './hangar.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';

@@ -1,4 +1,4 @@
-// Крупный план качалки с двух сторон.
+// Крупные планы отдельных объектов (качалка, ангар).
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -20,7 +20,14 @@ const browser = await chromium.launch({
 });
 fs.mkdirSync('test-results', { recursive: true });
 
-for (const [name, q] of [['pump-front', 'a=0.9&d=13&t=1.2'], ['pump-side', 'a=2.6&d=13&t=3.5']]) {
+const shots = [
+  ['pump-front', 'o=pump&a=0.9&d=13&t=1.2'],
+  ['pump-side', 'o=pump&a=2.6&d=13&t=3.5'],
+  ['hangar-front', 'o=hangar&a=1.571&d=26&t=9.6'],
+  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5']
+];
+
+for (const [name, q] of shots) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 760 } });
   const errs = [];
   page.on('pageerror', e => errs.push(String(e)));
