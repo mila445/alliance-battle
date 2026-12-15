@@ -1,23 +1,30 @@
-<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#9fb6c8}canvas{display:block}</style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script></head><body>
+<!doctype html><html><head><meta charset="utf-8">
+<title>Крупный план качалки</title>
+<style>html,body{margin:0;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
 <script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-const names=['concrete_bunker','military_barracks_building','army_base','airport_control_tower','military_checkpoint','military_base_diorama','underground_bunker_room','aircraft_hangar'];
-const r=new THREE.WebGLRenderer({antialias:true});r.setSize(1600,900);document.body.appendChild(r.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fb6c8);
-scene.add(new THREE.HemisphereLight(0xffffff,0x887766,1.4));
-const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(5,10,8);scene.add(d);
-const cam=new THREE.PerspectiveCamera(30,16/9,0.1,500);cam.position.set(0,18,34);cam.lookAt(0,0,0);
-const L=new GLTFLoader();let n=0;
-names.forEach((nm,i)=>{
- const load=(u,f)=>L.load(u,g=>{
-  const o=g.scene;const b=new THREE.Box3().setFromObject(o);const s=b.getSize(new THREE.Vector3());const c=b.getCenter(new THREE.Vector3());
-  const k=7/Math.max(s.x,s.z);o.scale.setScalar(k);
-  o.position.set(((i%4)-1.5)*9-c.x*k,-c.y*k+(Math.floor(i/4)?-0.0:0)-s.y*k/2+s.y*k/2,(Math.floor(i/4)-0.5)*9-c.z*k);
-  o.position.y=-b.min.y*k;
-  scene.add(o);done()},undefined,()=>f&&f());
- load('./models-lite/'+nm+'.glb',()=>load('./models/'+nm+'.glb',done));
-});
-function done(){if(++n===names.length){r.render(scene,cam);window.__done=true}}
+import { THREE, scene, camera, renderer, updaters } from './js/core.js';
+import './js/pumpjack.js';
+
+const target = new THREE.Vector3(-14, 2.2, 20);
+const p = new URLSearchParams(location.search);
+const ang = Number(p.get('a') || 0.9);
+const dist = Number(p.get('d') || 13);
+let t = Number(p.get('t') || 0);
+
+function loop() {
+  requestAnimationFrame(loop);
+  t += 0.016;
+  for (const fn of updaters) fn(t);
+  camera.position.set(
+    target.x + Math.cos(ang) * dist,
+    target.y + dist * 0.55,
+    target.z + Math.sin(ang) * dist
+  );
+  camera.lookAt(target);
+  renderer.render(scene, camera);
+  window.__ready = true;
+}
+loop();
 </script></body></html>
