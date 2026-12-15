@@ -4,36 +4,35 @@
 import { THREE, scene, shadowed, updaters } from './core.js';
 
 // ---------- материалы ----------
-const olive = new THREE.MeshStandardMaterial({ color: 0x5a6446, roughness: 0.8, metalness: 0.2 });
-const oliveD = new THREE.MeshStandardMaterial({ color: 0x434c35, roughness: 0.85, metalness: 0.2 });
-const iron = new THREE.MeshStandardMaterial({ color: 0x3f454a, roughness: 0.5, metalness: 0.65 });
-const ironD = new THREE.MeshStandardMaterial({ color: 0x2c3135, roughness: 0.55, metalness: 0.6 });
-const ribMat = new THREE.MeshStandardMaterial({ color: 0x343a3f, roughness: 0.6, metalness: 0.5 });
-const steel = new THREE.MeshStandardMaterial({ color: 0x7b8187, roughness: 0.45, metalness: 0.6 });
-const floorMat = new THREE.MeshStandardMaterial({ color: 0x8d8c85, roughness: 0.95 });
-const warn = new THREE.MeshStandardMaterial({ color: 0xd9a81c, roughness: 0.6, metalness: 0.2 });
-const dark = new THREE.MeshStandardMaterial({ color: 0x24282b, roughness: 0.8 });
-const winMat = new THREE.MeshStandardMaterial({ color: 0x9ccde0, emissive: 0x2a5566, emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.3 });
-const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
-const emblemA = new THREE.MeshStandardMaterial({ color: 0xd8d3c2, roughness: 0.8 });
+const olive = new THREE.MeshStandardMaterial({ color: 0x79835e, roughness: 0.8, metalness: 0.2 });
+const oliveD = new THREE.MeshStandardMaterial({ color: 0x5f6948, roughness: 0.85, metalness: 0.2 });
+const iron = new THREE.MeshStandardMaterial({ color: 0x697079, roughness: 0.5, metalness: 0.6 });
+const ironD = new THREE.MeshStandardMaterial({ color: 0x4c535b, roughness: 0.55, metalness: 0.55 });
+const ribMat = new THREE.MeshStandardMaterial({ color: 0x565d64, roughness: 0.6, metalness: 0.5 });
+const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.6 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0xa5a49c, roughness: 0.95 });
+const warn = new THREE.MeshStandardMaterial({ color: 0xe0b225, roughness: 0.6, metalness: 0.2 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x2f3337, roughness: 0.8 });
+const red = new THREE.MeshStandardMaterial({ color: 0xb33a2a, roughness: 0.6, metalness: 0.3 });
+const blue = new THREE.MeshStandardMaterial({ color: 0x3f6f99, roughness: 0.55, metalness: 0.4 });
+const winMat = new THREE.MeshStandardMaterial({ color: 0xaddcee, emissive: 0x36697d, emissiveIntensity: 0.7, roughness: 0.2, metalness: 0.3 });
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
+const emblemA = new THREE.MeshStandardMaterial({ color: 0xe2ddcc, roughness: 0.8 });
 const emblemB = new THREE.MeshStandardMaterial({ color: 0x8e9a5e, roughness: 0.8 });
-const robotMat = new THREE.MeshStandardMaterial({ color: 0xd98a1c, roughness: 0.5, metalness: 0.45 });
-const robotD = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.5, metalness: 0.6 });
+const robotMat = new THREE.MeshStandardMaterial({ color: 0xe09422, roughness: 0.5, metalness: 0.45 });
+const robotD = new THREE.MeshStandardMaterial({ color: 0x484e55, roughness: 0.5, metalness: 0.6 });
 const torchGlow = new THREE.MeshBasicMaterial({ color: 0xbfe8ff });
-const planeBody = new THREE.MeshStandardMaterial({ color: 0x6d7566, roughness: 0.55, metalness: 0.45 });
-const planeBody2 = new THREE.MeshStandardMaterial({ color: 0x565d52, roughness: 0.6, metalness: 0.4 });
-const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.1, metalness: 0.7 });
-const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x33373a, roughness: 0.5, metalness: 0.7 });
+const planeBody = new THREE.MeshStandardMaterial({ color: 0x7b836f, roughness: 0.55, metalness: 0.45 });
+const planeBody2 = new THREE.MeshStandardMaterial({ color: 0x646c5b, roughness: 0.6, metalness: 0.4 });
+const canopyMat = new THREE.MeshStandardMaterial({ color: 0x24353f, roughness: 0.1, metalness: 0.7 });
+const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3c4145, roughness: 0.5, metalness: 0.7 });
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.85 });
 const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd060 });
 
 function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
 
 // ---------- размеры ----------
-const W = 8;            // полуширина
-const D = 5.6;          // полуглубина
-const WALL_H = 3.4;     // высота стен и ворот
-const ARCH_K = 0.5;
+const W = 8, D = 5.6, WALL_H = 3.4, ARCH_K = 0.5;
 
 export const hangar = new THREE.Group();
 hangar.position.set(24, 0, 12);
@@ -55,13 +54,12 @@ for (const x of [-3.4, 3.4]) B(0.14, 0.03, D * 2 - 1.6, x, 0.39, 0, warn);
 B(5.0, 0.03, 0.14, 0, 0.39, -D + 1.2, warn);
 for (let i = -3; i <= 3; i++) B(W * 2 - 1.0, 0.02, 0.05, 0, 0.39, i * 1.4, oliveD);
 
-// ---------- боковые и задняя стены ----------
+// ---------- стены ----------
 for (const sx of [-1, 1]) {
   B(0.3, WALL_H, D * 2, sx * W, WALL_H / 2 + 0.3, 0, olive);
   for (let i = -3; i <= 3; i++) B(0.36, WALL_H - 0.3, 0.12, sx * W, WALL_H / 2 + 0.3, i * 1.5, oliveD);
   B(0.44, 0.3, D * 2, sx * W, WALL_H + 0.4, 0, ironD);
   for (const z of [-3.4, -1.1, 1.2, 3.5]) B(0.14, 0.8, 1.3, sx * (W + 0.1), WALL_H - 0.4, z, winMat);
-  // вентиляционные решётки
   for (const z of [-2.3, 2.3]) {
     B(0.14, 0.75, 0.9, sx * (W + 0.1), WALL_H - 1.6, z, ironD);
     for (let i = 0; i < 5; i++) B(0.2, 0.06, 0.8, sx * (W + 0.14), WALL_H - 1.9 + i * 0.14, z, steel);
@@ -73,7 +71,7 @@ for (let i = -4; i <= 4; i++) B(0.14, WALL_H - 0.3, 0.36, i * 1.7, WALL_H / 2 + 
 B(1.6, 2.1, 0.2, -5.6, 1.35, -D - 0.08, ironD);
 B(1.1, 1.75, 0.1, -5.6, 1.2, -D - 0.16, dark);
 
-// ---------- арочные фермы и свет (крыши нет) ----------
+// ---------- фермы и свет ----------
 const ARCH_Y = WALL_H + 0.3;
 for (const z of [-4.4, -2.2, 0, 2.2, 4.4]) {
   const rib = shadowed(new THREE.Mesh(new THREE.TorusGeometry(W, 0.13, 6, 26, Math.PI), ribMat));
@@ -84,13 +82,11 @@ for (const z of [-4.4, -2.2, 0, 2.2, 4.4]) {
 for (const [ax, ay] of [[-0.86, 0.5], [-0.5, 0.86], [0, 1], [0.5, 0.86], [0.86, 0.5]]) {
   B(0.1, 0.1, D * 2, ax * W, ARCH_Y + ay * W * ARCH_K, 0, ribMat);
 }
-const lamps = [];
 for (const z of [-3.3, -1.1, 1.1, 3.3]) {
   for (const x of [-3.6, 3.6]) {
     C(0.04, 0.8, x, ARCH_Y + 2.1, z, ribMat, 6);
-    const l = B(1.3, 0.14, 0.4, x, ARCH_Y + 1.65, z, lampMat);
+    B(1.3, 0.14, 0.4, x, ARCH_Y + 1.65, z, lampMat);
     B(1.4, 0.12, 0.5, x, ARCH_Y + 1.78, z, ironD);
-    lamps.push(l);
   }
 }
 
@@ -110,28 +106,17 @@ for (const side of [-1, 1]) {
   pivot.add(leaf);
 
   const Hh = WALL_H - 0.1;
-  B(W - 0.1, Hh, 0.24, 0, Hh / 2, 0, iron, leaf);           // полотно
-  for (const yy of [Hh * 0.22, Hh * 0.55, Hh * 0.86]) {      // горизонтальные рёбра
-    B(W - 0.1, 0.22, 0.34, 0, yy, 0, ironD, leaf);
-  }
-  for (let i = -1; i <= 1; i++) {                            // вертикальные рёбра
-    B(0.2, Hh - 0.2, 0.32, i * 2.2, Hh / 2, 0, ironD, leaf);
-  }
-  for (const d of [-1, 1]) {                                 // косые раскосы
+  B(W - 0.1, Hh, 0.24, 0, Hh / 2, 0, iron, leaf);
+  for (const yy of [Hh * 0.22, Hh * 0.55, Hh * 0.86]) B(W - 0.1, 0.22, 0.34, 0, yy, 0, ironD, leaf);
+  for (let i = -1; i <= 1; i++) B(0.2, Hh - 0.2, 0.32, i * 2.2, Hh / 2, 0, ironD, leaf);
+  for (const d of [-1, 1]) {
     const br = B(0.16, Hh * 1.05, 0.3, d * 1.1, Hh / 2, 0, ironD, leaf);
     br.rotation.z = d * 0.62;
   }
-  for (let i = -3; i <= 3; i++) {                            // предупреждающая полоса внизу
-    B(0.75, 0.3, 0.3, i * 0.95, 0.22, 0.03, i % 2 ? warn : dark, leaf);
-  }
-  // петли и ручка
-  for (const yy of [0.5, Hh / 2, Hh - 0.4]) {
-    const h = C(0.17, 0.5, side * (W / 2 - 0.08), yy, 0, steel, 10, leaf);
-    h.rotation.x = 0;
-  }
-  const handle = C(0.07, 0.8, -side * (W / 2 - 0.3), Hh * 0.5, 0.2, steel, 8, leaf);
+  for (let i = -3; i <= 3; i++) B(0.75, 0.3, 0.3, i * 0.95, 0.22, 0.03, i % 2 ? warn : dark, leaf);
+  for (const yy of [0.5, Hh / 2, Hh - 0.4]) C(0.17, 0.5, side * (W / 2 - 0.08), yy, 0, steel, 10, leaf);
   B(0.5, 0.35, 0.12, -side * (W / 2 - 0.3), Hh * 0.5, 0.2, ironD, leaf);
-  handle.position.z = 0.28;
+  C(0.07, 0.8, -side * (W / 2 - 0.3), Hh * 0.5, 0.28, steel, 8, leaf);
 
   gates.push({ pivot, side });
 }
@@ -141,7 +126,7 @@ function emblem(x, y, z, r, parent) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
-  const c1 = new THREE.Mesh(new THREE.CircleGeometry(r, 20), emblemA); g.add(c1);
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(r, 20), emblemA));
   const c2 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.66, 20), emblemB); c2.position.z = 0.02; g.add(c2);
   const c3 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.3, 20), emblemA); c3.position.z = 0.04; g.add(c3);
   for (let i = 0; i < 2; i++) {
@@ -153,9 +138,7 @@ function emblem(x, y, z, r, parent) {
   return g;
 }
 emblem(0, WALL_H - 0.6, -D - 0.2, 1.1, hangar).rotation.y = Math.PI;
-for (const sx of [-1, 1]) {
-  emblem(sx * (W + 0.17), WALL_H - 0.5, -2.4, 0.8, hangar).rotation.y = sx * Math.PI / 2;
-}
+for (const sx of [-1, 1]) emblem(sx * (W + 0.17), WALL_H - 0.5, -2.4, 0.8, hangar).rotation.y = sx * Math.PI / 2;
 for (const sx of [-1, 1]) {
   for (const sz of [-1, 1]) {
     C(0.12, 3.8, sx * (W + 0.6), 2.2, sz * (D - 0.4), ironD, 8);
@@ -172,7 +155,8 @@ for (const sx of [-1, 1]) {
 }
 
 // ---------- взлётная полоса ----------
-const runway = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 20), new THREE.MeshStandardMaterial({ color: 0x2f3337, roughness: 0.95 })));
+const runway = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 20),
+  new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: 0.95 })));
 runway.position.set(0, 0.06, D + 10);
 hangar.add(runway);
 for (let z = D + 1.5; z < D + 19; z += 2.2) {
@@ -188,10 +172,90 @@ for (const sx of [-1, 1]) {
   }
 }
 
-// ---------- стапель и мелочи ----------
-for (const z of [-2.6, 0.4, 2.8]) B(2.2, 0.75, 0.4, 0, 0.72, z, warn);
-for (const [cx, cz] of [[-6.4, -4.2], [-6.4, -3.3], [6.4, 3.4]]) B(0.9, 0.9, 0.9, cx, 0.85, cz, oliveD);
-B(1.2, 1.5, 0.6, 6.5, 1.15, -4.2, steel);
+// ---------- обстановка внутри ----------
+for (const z of [-2.6, 0.4, 2.8]) B(2.2, 0.75, 0.4, 0, 0.72, z, warn);   // стапель
+
+// тележка с инструментом
+function toolCart(x, z, ry = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, 0.38, z);
+  g.rotation.y = ry;
+  hangar.add(g);
+  B(1.0, 0.65, 0.6, 0, 0.5, 0, red, g);
+  for (const yy of [0.32, 0.52, 0.72]) B(1.02, 0.05, 0.62, 0, yy, 0, dark, g);
+  B(1.06, 0.07, 0.66, 0, 0.86, 0, steel, g);
+  B(0.9, 0.1, 0.1, 0, 1.05, -0.2, steel, g);
+  for (const sx of [-1, 1]) B(0.07, 0.22, 0.07, sx * 0.4, 0.96, -0.2, steel, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = C(0.1, 0.07, sx * 0.38, 0.1, sz * 0.22, dark, 8, g);
+    w.rotation.z = Math.PI / 2;
+  }
+  return g;
+}
+toolCart(-6.4, -0.6);
+toolCart(6.4, 1.4, Math.PI);
+
+// баллоны с газом
+for (const [bx, bz] of [[-6.8, 1.8], [6.8, -1.6]]) {
+  B(1.0, 0.12, 0.6, bx, 0.44, bz, dark);
+  const cols = [red, blue, steel];
+  for (let i = 0; i < 3; i++) {
+    C(0.15, 1.1, bx - 0.3 + i * 0.3, 1.05, bz, cols[i], 10);
+    C(0.07, 0.18, bx - 0.3 + i * 0.3, 1.68, bz, dark, 8);
+  }
+  B(1.0, 0.07, 0.1, bx, 1.45, bz + 0.2, steel);
+}
+
+// катушки с кабелем
+for (const [cx, cz] of [[-6.6, 4.2], [6.6, -4.2]]) {
+  const reel = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 8, 16), dark));
+  reel.position.set(cx, 0.85, cz);
+  reel.rotation.y = Math.PI / 2;
+  hangar.add(reel);
+  C(0.3, 0.42, cx, 0.85, cz, steel, 12).rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) B(0.08, 0.95, 0.5, cx + sx * 0.3, 0.5, cz, steel);
+}
+
+// бочки и ящики
+for (const [bx, bz, m] of [[-6.9, -4.3, warn], [-6.4, -4.6, oliveD], [6.9, 4.3, warn]]) {
+  C(0.33, 0.85, bx, 0.82, bz, m, 12);
+  C(0.34, 0.08, bx, 1.05, bz, dark, 12);
+}
+for (const [cx, cz, s] of [[-6.5, -2.4, 0.8], [-6.5, -3.2, 0.8], [-6.5, -2.8, 0.7], [6.5, 3.2, 0.8]]) {
+  const c = B(s, s, s, cx, 0.38 + s / 2, cz, oliveD);
+  B(s + 0.02, 0.06, s + 0.02, cx, 0.38 + s - 0.03, cz, dark);
+}
+
+// огнетушители на стене
+for (const sx of [-1, 1]) {
+  for (const dz of [-0.3, 0.3]) {
+    C(0.12, 0.6, sx * (W - 0.3), 1.3, 4.6 + dz, red, 10);
+    C(0.05, 0.14, sx * (W - 0.3), 1.67, 4.6 + dz, dark, 8);
+  }
+  B(0.1, 0.5, 1.1, sx * (W - 0.18), 1.3, 4.6, dark);
+}
+
+// доска с инструментом на задней стене
+B(2.6, 1.3, 0.12, 3.4, 1.6, -D + 0.22, dark);
+for (let i = 0; i < 6; i++) {
+  B(0.1, 0.5 + (i % 3) * 0.18, 0.08, 2.4 + i * 0.4, 1.6, -D + 0.3, i % 2 ? steel : warn);
+}
+
+// тягач
+const tug = new THREE.Group();
+tug.position.set(5.6, 0.38, 4.4);
+tug.rotation.y = -0.4;
+hangar.add(tug);
+B(1.5, 0.5, 0.95, 0, 0.42, 0, warn, tug);
+B(0.8, 0.45, 0.85, -0.3, 0.85, 0, warn, tug);
+B(0.7, 0.35, 0.8, -0.3, 0.88, 0, dark, tug);
+B(0.5, 0.08, 0.95, 0.65, 0.5, 0, dark, tug);
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  const w = C(0.2, 0.16, sx * 0.5, 0.2, sz * 0.46, dark, 10, tug);
+  w.rotation.x = Math.PI / 2;
+}
+B(0.12, 0.3, 0.12, -0.3, 1.2, 0, steel, tug);
+B(0.3, 0.1, 0.2, -0.3, 1.38, 0, lampMat, tug);
 
 // ==========================================================
 // РОБОТЫ-СБОРЩИКИ
@@ -202,10 +266,9 @@ function makeArm(x, z, face) {
   root.rotation.y = face;
   hangar.add(root);
 
-  C(0.5, 0.3, 0, 0.15, 0, ironD, 14, root);                 // тумба
-  for (let i = 0; i < 4; i++) {
-    const bolt = C(0.06, 0.1, Math.cos(i * 1.57) * 0.42, 0.32, Math.sin(i * 1.57) * 0.42, steel, 6, root);
-  }
+  C(0.5, 0.3, 0, 0.15, 0, ironD, 14, root);
+  for (let i = 0; i < 4; i++) C(0.06, 0.1, Math.cos(i * 1.57) * 0.42, 0.32, Math.sin(i * 1.57) * 0.42, steel, 6, root);
+
   const yaw = new THREE.Group();
   yaw.position.y = 0.3;
   root.add(yaw);
@@ -325,9 +388,7 @@ for (const sx of [-1, 1]) {
   s.rotation.y = sx * 0.18;
   part(s, [sx * 6, 4.2, -3.6], [sx * 1.0, 1.72, -2.3]);
 }
-for (const sx of [-1, 1]) {
-  emblem(sx * 2.0, 1.69, -0.5, 0.34, plane).rotation.x = -Math.PI / 2;
-}
+for (const sx of [-1, 1]) emblem(sx * 2.0, 1.69, -0.5, 0.34, plane).rotation.x = -Math.PI / 2;
 
 // ---------- искры ----------
 const sparks = [];
@@ -373,7 +434,6 @@ updaters.push(t => {
     if (sp.mesh.position.y < 0.45) sp.life = 0;
   }
 
-  // роботы работают во время сборки, потом отводятся
   for (const a of arms) {
     const ph = t * 0.9 + a.phase;
     if (working) {
@@ -396,7 +456,6 @@ updaters.push(t => {
     }
   }
 
-  // ворота
   let open;
   if (phase < ASSEMBLE - 2.2) open = 0;
   else if (phase < ASSEMBLE) open = (phase - (ASSEMBLE - 2.2)) / 2.2;
