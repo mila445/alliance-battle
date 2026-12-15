@@ -1,8 +1,6 @@
 // Крупные планы отдельных объектов.
 // Параметр w — прогрев анимации в секундах (чтобы поймать нужный момент цикла).
-//
-// ВАЖНО: держи список коротким (5–6 снимков). Каждый снимок — это полная
-// загрузка сцены на виртуальной видеокарте; при длинном списке прогон не успевает.
+// Каждая страница грузит только свой объект, поэтому снимков можно держать больше.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,11 +23,12 @@ const browser = await chromium.launch({
 fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
-  ['factory-tank-out', 'o=factory&a=2.4&d=23&h=0.42&w=9'],
-  ['factory-closed', 'o=factory&a=1.0&d=23&h=0.5&w=0.6'],
+  ['factory-tank-out', 'o=factory&a=1.571&d=24&h=0.4&w=9'],
+  ['factory-closed', 'o=factory&a=1.15&d=24&h=0.45&w=0.6'],
   ['kitchen-front', 'o=kitchen&a=1.571&d=12&h=0.4&t=6'],
   ['hospital-corner', 'o=hospital&a=1.0&d=20&h=0.6&t=6'],
-  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5']
+  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5'],
+  ['pump-front', 'o=pump&a=0.9&d=13&t=1.2']
 ];
 
 for (const [name, q] of shots) {
