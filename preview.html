@@ -27,7 +27,8 @@ const files = {
   hospital: './js/hospital.js',
   hq: './js/hq.js',
   intel: './js/intel.js',
-  research: './js/research.js'
+  research: './js/research.js',
+  barracks: './js/barracks.js'
 };
 await import(files[obj] || files.pump);
 await import('./js/depthfix.js');
@@ -42,7 +43,8 @@ const targets = {
   kitchen: [20, 1.8, -8],
   factory: [-22, 3.2, -4],
   intel: [24, 4.5, -4],
-  research: [22, 3.2, -22]
+  research: [22, 3.2, -22],
+  barracks: [30, 2.0, 30.5]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
