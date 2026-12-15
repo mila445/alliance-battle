@@ -1,6 +1,8 @@
 {
-  "startedAt": "2026-12-15T06:45:57.936Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-15T06:51:42.119Z",
+  "consoleErrors": [
+    "[warning] arrange: здание не найдено 24 12"
+  ],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -14,6 +16,6 @@
       "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T06:47:28.419Z",
+  "finishedAt": "2026-12-15T06:53:29.934Z",
   "ok": true
 }
