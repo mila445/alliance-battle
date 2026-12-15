@@ -1,64 +1,165 @@
-// Ресурсы базы: топливные качалки с резервуаром и полевые кухни (еда).
+// Ресурсы базы: топливные качалки с резервуарами и полевые кухни (еда).
 import { THREE, scene, M, shadowed, updaters } from './core.js';
 
 // ========== ТОПЛИВНЫЕ КАЧАЛКИ ==========
+// Чёрный станок-качалка: А-образная стойка, балансир с круглой головкой,
+// канаты на шток, вращающиеся кривошипы с грузами и резервуары со стеклом.
+const blk = new THREE.MeshStandardMaterial({ color: 0x191c20, metalness: 0.55, roughness: 0.45 });
+const blk2 = new THREE.MeshStandardMaterial({ color: 0x272b30, metalness: 0.5, roughness: 0.5 });
+const steelG = new THREE.MeshStandardMaterial({ color: 0x5a6066, metalness: 0.6, roughness: 0.4 });
+const warn = new THREE.MeshStandardMaterial({ color: 0xd4a01c, metalness: 0.3, roughness: 0.6 });
+const padMat = new THREE.MeshStandardMaterial({ color: 0x5a554e, roughness: 1 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1 });
+const fuelMat = new THREE.MeshStandardMaterial({ color: 0x8a5513, roughness: 0.25, metalness: 0.25 });
+
+// точка крепления шатуна на балансире и геометрия привода
+const PIV_Y = 4.25;          // высота опоры балансира
+const REAR_X = -2.9, REAR_Y = -0.25;
+const CRANK_X = -2.9, CRANK_Y = 1.25;
+const CRANK_R = 0.64;        // радиус пальца кривошипа
+const AMP = 0.22;            // размах балансира
+const HEAD_X = 2.3, HEAD_R = 0.8;
+const ROD_X = 2.98;          // устье скважины
+const ARM_L0 = 2.75;
+
 const pumpjacks = [];
+
 function pumpjack() {
   const g = new THREE.Group();
+  const B = (w, h, d, x, y, z, m, p = g) => {
+    const o = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m));
+    o.position.set(x, y, z); p.add(o); return o;
+  };
+  const C = (rt, rb, h, x, y, z, m, s = 12, p = g) => {
+    const o = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, s), m));
+    o.position.set(x, y, z); p.add(o); return o;
+  };
 
-  const slab = shadowed(new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.4, 3.4), M.concrete));
-  slab.position.y = 0.2; g.add(slab);
-
-  const well = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 1.0, 10), M.darkSteel));
-  well.position.set(2.2, 0.9, 0); g.add(well);
-
-  for (const z of [-0.7, 0.7]) {
-    const leg1 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), M.yellow));
-    leg1.position.set(-0.35, 2.1, z);
-    leg1.rotation.z = 0.2;
-    g.add(leg1);
-    const leg2 = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), M.yellow));
-    leg2.position.set(0.35, 2.1, z);
-    leg2.rotation.z = -0.2;
-    g.add(leg2);
+  // ---------- бетонная площадка ----------
+  B(6.5, 0.4, 3.4, 0, 0.2, 0, padMat);
+  for (const z of [-1.62, 1.62]) {
+    for (let i = -2; i <= 2; i++) B(0.7, 0.05, 0.14, i * 1.15, 0.42, z, i % 2 ? warn : blk);
   }
-  const crossbar = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 1.8), M.darkSteel));
-  crossbar.position.set(0, 3.9, 0); g.add(crossbar);
 
-  const beamPivot = new THREE.Group();
-  beamPivot.position.set(0, 4.0, 0);
-  beamPivot.add(shadowed(new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 0.5), M.orange)));
+  // ---------- А-образная стойка ----------
+  for (const z of [-0.8, 0.8]) {
+    B(0.2, 3.9, 0.2, -0.52, 2.35, z, blk).rotation.z = -0.27;
+    B(0.2, 3.9, 0.2, 0.52, 2.35, z, blk).rotation.z = 0.27;
+    B(1.25, 0.12, 0.12, 0, 2.5, z, blk2);
+    B(0.75, 0.1, 0.1, -0.3, 3.4, z, blk2);
+    B(0.75, 0.1, 0.1, 0.3, 3.4, z, blk2);
+  }
+  for (const s of [-1, 1]) B(0.1, 0.1, 1.75, s * 0.78, 1.6, 0, blk2);
+  B(0.9, 0.45, 2.1, 0, 4.05, 0, blk2);   // седло
+  C(0.22, 0.22, 2.2, 0, PIV_Y, 0, steelG, 12).rotation.x = Math.PI / 2;
 
+  // ---------- балансир ----------
+  const beam = new THREE.Group();
+  beam.position.set(0, PIV_Y, 0);
+  g.add(beam);
+  B(5.9, 0.44, 0.5, -0.1, 0, 0, blk, beam);
+  B(5.9, 0.08, 0.56, -0.1, 0.24, 0, blk2, beam);
+  for (const s of [-1, 1]) B(0.1, 0.3, 0.6, s * 1.5, -0.05, 0, blk2, beam);
+
+  // круглая головка (полудиск, выпуклостью вперёд)
   const head = shadowed(new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 0.9, 0.45, 12, 1, false, 0, Math.PI), M.orange
+    new THREE.CylinderGeometry(HEAD_R, HEAD_R, 0.5, 24, 1, false, 0, Math.PI), blk
   ));
   head.rotation.x = Math.PI / 2;
-  head.rotation.z = -Math.PI / 2;
-  head.position.set(2.6, -0.1, 0);
-  beamPivot.add(head);
+  head.position.set(HEAD_X, -0.1, 0);
+  beam.add(head);
+  const headRim = shadowed(new THREE.Mesh(new THREE.TorusGeometry(HEAD_R, 0.055, 8, 24, Math.PI), blk2));
+  headRim.position.set(HEAD_X, -0.1, 0.26);
+  headRim.rotation.z = -Math.PI / 2;
+  beam.add(headRim);
+  const headRim2 = headRim.clone();
+  headRim2.position.z = -0.26;
+  beam.add(headRim2);
+  B(0.9, 0.5, 0.46, HEAD_X - 0.55, -0.05, 0, blk, beam);   // шея
 
-  const counter = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.9), M.darkSteel));
-  counter.position.set(-2.7, -0.2, 0);
-  beamPivot.add(counter);
-  g.add(beamPivot);
+  // противовес на хвосте
+  B(1.0, 0.85, 0.95, -2.25, -0.15, 0, blk2, beam);
+  B(1.06, 0.12, 1.0, -2.25, 0.3, 0, warn, beam);
+  B(0.4, 0.34, 0.7, REAR_X, REAR_Y, 0, steelG, beam);      // ухо шатуна
 
-  const wheel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 14), M.yellow));
-  wheel.rotation.x = Math.PI / 2;
-  wheel.position.set(-2.3, 1.2, 0.9);
-  g.add(wheel);
+  // ---------- кривошипы с грузами ----------
+  const crank = new THREE.Group();
+  crank.position.set(CRANK_X, CRANK_Y, 0);
+  g.add(crank);
+  for (const z of [-0.78, 0.78]) {
+    const disc = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.16, 20), blk));
+    disc.rotation.x = Math.PI / 2;
+    disc.position.z = z;
+    crank.add(disc);
+    const wt = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.5, 0.3), blk2));
+    wt.position.set(-0.42, 0, z);
+    crank.add(wt);
+    const pin = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.34, 10), steelG));
+    pin.rotation.x = Math.PI / 2;
+    pin.position.set(CRANK_R, 0, z);
+    crank.add(pin);
+  }
+  C(0.2, 0.2, 1.9, CRANK_X, CRANK_Y, 0, steelG, 12).rotation.x = Math.PI / 2;
 
-  const motor = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.0), M.darkSteel));
-  motor.position.set(-2.3, 0.85, -0.3);
-  g.add(motor);
-
-  for (const [bx, bz] of [[1.2, 2.2], [2.0, 2.4], [1.6, -2.3]]) {
-    const barrel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 12), M.rust));
-    barrel.position.set(bx, 0.55, bz); g.add(barrel);
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.14, 12), M.yellow);
-    stripe.position.set(bx, 0.7, bz); g.add(stripe);
+  // шатуны (длина подгоняется каждый кадр)
+  const arms = [];
+  for (const z of [-0.78, 0.78]) {
+    const arm = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, ARM_L0, 10), blk2));
+    arm.userData = { z, L0: ARM_L0 };
+    g.add(arm);
+    arms.push(arm);
   }
 
-  g.userData.beam = beamPivot;
+  // ---------- двигатель ----------
+  B(1.3, 0.8, 0.9, -1.75, 0.85, -1.15, blk2);
+  B(1.36, 0.1, 0.94, -1.75, 1.3, -1.15, warn);
+  C(0.3, 0.3, 0.14, -1.1, 0.95, -1.15, steelG, 14).rotation.z = Math.PI / 2;
+  B(0.5, 1.0, 0.1, -0.75, 1.0, -1.15, blk);   // кожух ремня
+
+  // ---------- устье скважины ----------
+  C(0.42, 0.5, 0.5, ROD_X, 0.65, 0, blk);
+  C(0.3, 0.3, 0.5, ROD_X, 1.1, 0, blk2);
+  C(0.36, 0.36, 0.12, ROD_X, 1.38, 0, steelG, 12);
+  const valve = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 12), warn));
+  valve.position.set(ROD_X - 0.45, 0.95, 0);
+  valve.rotation.y = Math.PI / 2;
+  g.add(valve);
+  C(0.09, 0.09, 0.45, ROD_X - 0.25, 0.95, 0, steelG, 8).rotation.z = Math.PI / 2;
+
+  // ---------- шток и канаты ----------
+  const rod = new THREE.Group();
+  g.add(rod);
+  C(0.07, 0.07, 1.5, ROD_X, 1.9, 0, steelG, 8, rod);       // полированный шток
+  B(0.26, 0.18, 0.72, ROD_X, 2.62, 0, blk2, rod);          // траверса
+  for (const z of [-0.24, 0.24]) {
+    C(0.035, 0.035, 1.3, ROD_X, 3.32, z, blk2, 6, rod);     // канаты
+  }
+
+  // ---------- резервуары со смотровым стеклом ----------
+  function tankUnit(x, z, r, h) {
+    C(r, r, h, x, 0.4 + h / 2, z, blk2, 16);
+    C(r * 1.08, r * 1.08, 0.1, x, 0.4 + h, z, blk, 16);
+    C(r * 1.08, r * 1.08, 0.09, x, 0.46, z, blk, 16);
+    C(r * 1.02, r * 1.02, 0.07, x, 0.4 + h * 0.55, z, blk, 16);
+    C(0.075, 0.075, h * 0.8, x + r * 0.97, 0.4 + h * 0.5, z, glassMat, 8);
+    C(0.05, 0.05, h * 0.64, x + r * 0.97, 0.4 + h * 0.42, z, fuelMat, 8);
+    C(0.07, 0.07, 0.3, x, 0.4 + h + 0.2, z, steelG, 8);
+  }
+  tankUnit(1.15, 1.2, 0.42, 1.5);
+  tankUnit(2.1, 1.2, 0.42, 1.5);
+  tankUnit(1.6, -1.2, 0.42, 1.5);
+  // трубы от устья к резервуарам
+  C(0.08, 0.08, 1.9, 2.05, 0.62, 1.2, steelG, 8).rotation.z = Math.PI / 2;
+  C(0.08, 0.08, 1.5, 2.3, 0.62, -1.2, steelG, 8).rotation.z = Math.PI / 2;
+  C(0.08, 0.08, 1.25, ROD_X, 0.62, 0.6, steelG, 8).rotation.x = Math.PI / 2;
+
+  // бочки
+  for (const [bx, bz] of [[-2.4, 1.3], [-1.75, 1.35]]) {
+    C(0.34, 0.34, 0.85, bx, 0.82, bz, blk2, 12);
+    C(0.35, 0.35, 0.1, bx, 0.95, bz, warn, 12);
+  }
+
+  g.userData.anim = { beam, crank, rod, arms };
   return g;
 }
 
@@ -66,22 +167,35 @@ for (const [x, z, ry] of [[-14, 20, 0], [14, 21, Math.PI], [-21, -2, Math.PI / 2
   const p = pumpjack();
   p.position.set(x, 0, z);
   p.rotation.y = ry;
-  p.userData.phase = Math.random() * 3;
+  p.userData.phase = Math.random() * 6.28;
   scene.add(p);
   pumpjacks.push(p);
 }
 
-// резервуар
+// ========== БОЛЬШОЙ РЕЗЕРВУАР ==========
 const tank = new THREE.Group();
-const tankBody = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3.4, 18), M.steel));
+const tankBody = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3.4, 20), blk2));
 tankBody.position.y = 1.9; tank.add(tankBody);
-const tankTop = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, 0.5, 18), M.darkSteel));
+const tankTop = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.45, 0.5, 20), blk));
 tankTop.position.y = 3.85; tank.add(tankTop);
-const tankBand = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.4, 18), M.orange);
-tankBand.position.y = 1.9; tank.add(tankBand);
-const tankLadder = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 0.1), M.yellow));
-tankLadder.position.set(2.45, 2.0, 0); tank.add(tankLadder);
-const tankPipe = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 5, 8), M.darkSteel));
+for (const y of [1.0, 2.8]) {
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.22, 20), blk);
+  band.position.y = y; tank.add(band);
+}
+const tankStripe = new THREE.Mesh(new THREE.CylinderGeometry(2.46, 2.46, 0.3, 20), warn);
+tankStripe.position.y = 3.5; tank.add(tankStripe);
+// смотровое стекло: резервуар полный
+const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.9, 10), glassMat);
+gauge.position.set(2.42, 1.85, 0); tank.add(gauge);
+const gaugeFuel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 2.55, 10), fuelMat);
+gaugeFuel.position.set(2.42, 1.68, 0); tank.add(gaugeFuel);
+for (const y of [0.5, 1.85, 3.2]) {
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.2), steelG);
+  clip.position.set(2.42, y, 0); tank.add(clip);
+}
+const tankLadder = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 0.1), warn));
+tankLadder.position.set(0, 2.0, 2.45); tank.add(tankLadder);
+const tankPipe = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 5, 8), steelG));
 tankPipe.rotation.z = Math.PI / 2; tankPipe.position.set(-3.5, 0.45, 0); tank.add(tankPipe);
 tank.position.set(0, 0, 22);
 scene.add(tank);
@@ -192,18 +306,45 @@ for (const [x, z, ry] of [[20, 4, -Math.PI / 2], [20, -8, -Math.PI / 2], [-21, 1
   scene.add(k);
 }
 
+// ========== АНИМАЦИЯ ==========
+// Ставит шатун между двумя точками в плоскости XY.
+function setLink(arm, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  arm.position.set((ax + bx) / 2, (ay + by) / 2, arm.userData.z);
+  arm.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  arm.scale.y = len / arm.userData.L0;
+}
+
 updaters.push(t => {
   for (const p of pumpjacks) {
-    p.userData.beam.rotation.z = Math.sin(t * 1.6 + p.userData.phase) * 0.22;
+    const a = p.userData.anim;
+    const phi = t * 1.25 + p.userData.phase;
+    const ang = Math.sin(phi) * AMP;
+
+    a.beam.rotation.z = ang;
+    a.crank.rotation.z = phi + Math.PI;
+
+    // хвост балансира и палец кривошипа
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const rx = REAR_X * c - REAR_Y * s;
+    const ry = REAR_X * s + REAR_Y * c + PIV_Y;
+    const px = CRANK_X + CRANK_R * Math.cos(phi + Math.PI);
+    const py = CRANK_Y + CRANK_R * Math.sin(phi + Math.PI);
+    for (const arm of a.arms) setLink(arm, px, py, rx, ry);
+
+    // шток ходит вслед за головкой
+    a.rod.position.y = (HEAD_X + HEAD_R * 0.85) * s;
   }
+
   for (const ks of kitchenSmokes) {
-    for (const s of ks.puffs) {
-      s.userData.t = (s.userData.t + 0.005) % 1;
-      const k = s.userData.t;
-      s.position.set(-1.4 + Math.sin(k * 7 + s.id) * 0.25 + k * 0.8, 3.8 + k * 3.2, 0.4 + Math.cos(k * 6 + s.id) * 0.2);
+    for (const sp of ks.puffs) {
+      sp.userData.t = (sp.userData.t + 0.005) % 1;
+      const k = sp.userData.t;
+      sp.position.set(-1.4 + Math.sin(k * 7 + sp.id) * 0.25 + k * 0.8, 3.8 + k * 3.2, 0.4 + Math.cos(k * 6 + sp.id) * 0.2);
       const sc = 0.5 + k * 1.6;
-      s.scale.set(sc, sc, sc);
-      s.material.opacity = 0.45 * (1 - k);
+      sp.scale.set(sc, sc, sc);
+      sp.material.opacity = 0.45 * (1 - k);
     }
     ks.group.userData.glow.material.color.setHex(Math.sin(t * 9 + ks.group.id) > 0 ? 0xff7a20 : 0xffa040);
   }
