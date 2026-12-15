@@ -9,8 +9,8 @@
 // Готовые GLB-танки в игре не используются: они идут одной деталью, гусеницы не отделить.
 // Танк создаётся ОДИН раз и переиспользуется каждый цикл.
 //
-// ВАЖНО про гараж: светильники ставим на потолок и заднюю стенку. Боковые
-// снаружи не видно — они смотрят ребром, и гараж читается чёрной дырой.
+// ВАЖНО про свет в гараже: игровая камера смотрит сверху, поэтому потолочных
+// светильников снаружи не видно. Свет читается только по светлым пятнам на полу.
 import { THREE, scene, shadowed, updaters } from './core.js';
 
 // ---------- материалы ----------
@@ -24,8 +24,12 @@ const olive = new THREE.MeshStandardMaterial({ color: 0x697744, roughness: 0.82,
 const oliveD = new THREE.MeshStandardMaterial({ color: 0x4f5a33, roughness: 0.85, metalness: 0.15 });
 const warn = new THREE.MeshStandardMaterial({ color: 0xe0b52e, roughness: 0.6, metalness: 0.2 });
 const warnD = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.7, metalness: 0.3 });
+const floorM = new THREE.MeshStandardMaterial({ color: 0x4d4538, roughness: 0.9, metalness: 0.2 });
 const glowM = new THREE.MeshStandardMaterial({
   color: 0xffd98a, emissive: 0xffa828, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.1
+});
+const poolM = new THREE.MeshStandardMaterial({
+  color: 0xe8bd72, emissive: 0xff9a20, emissiveIntensity: 0.6, roughness: 0.7, metalness: 0.05
 });
 const beaconM = new THREE.MeshStandardMaterial({
   color: 0xff5a4a, emissive: 0xff2a18, emissiveIntensity: 1.2, roughness: 0.4
@@ -64,11 +68,9 @@ for (const s of [-1, 1]) {
   }
 }
 
-// аппарель — вровень с площадкой, без ступеньки
 B(6.6, PAD_Y, 6.4, 0, PAD_Y / 2, 8.9, concD);
 B(6.9, 0.12, 6.7, 0, 0.06, 8.9, conc);
 for (let i = 0; i < 5; i++) B(0.42, 0.07, 1.0, 0, PAD_Y + 0.03, 6.8 + i * 1.2, warn);
-// шевроны у выезда
 for (let i = 0; i < 4; i++) {
   for (const s of [-1, 1]) {
     const ch = B(1.5, 0.07, 0.34, s * 1.9, PAD_Y + 0.04, 4.6 + i * 0.6, warn);
@@ -96,7 +98,6 @@ for (const s of [-1, 1]) {
   }
 }
 
-// крыша
 B(6.4, 1.0, 5.2, 0, PAD_Y + HH + 0.8, HZ - 0.4, steel);
 B(6.7, 0.25, 5.5, 0, PAD_Y + HH + 1.4, HZ - 0.4, panel);
 for (const gx of [-1.4, 1.4]) {
@@ -128,12 +129,18 @@ B(GW + 2.9, 0.3, 0.9, 0, GY + GH + 1.2, FRONT + 0.22, graph);
 for (const lx of [-1.7, 0, 1.7]) B(1.1, 0.26, 0.12, lx, GY + GH + 0.5, FRONT + 0.6, glowM);
 
 // ---------- ниша гаража ----------
-B(GW, 0.12, 7.0, 0, GY + 0.04, FRONT - 3.5, warnD);                   // пол
+const innerLights = [];
+
+B(GW, 0.12, 7.0, 0, GY + 0.04, FRONT - 3.5, floorM);                  // пол
 B(GW + 0.6, GH + 0.6, 0.3, 0, GY + GH / 2, FRONT - 7.0, graph);       // задняя стенка
 for (const s of [-1, 1]) B(0.3, GH + 0.6, 7.0, s * (GW / 2 + 0.1), GY + GH / 2, FRONT - 3.5, graph);
 
-const innerLights = [];
-// потолочные светильники — их видно снаружи через проём
+// светлые пятна на полу — их видно сверху, в отличие от потолочных ламп
+for (let i = 0; i < 3; i++) {
+  const pool = B(GW - 1.2, 0.06, 1.5, 0, GY + 0.12, FRONT - 1.4 - i * 2.1, poolM.clone());
+  innerLights.push(pool.material);
+}
+// потолочные светильники — видно с низкой камеры
 for (let i = 0; i < 3; i++) {
   const l = B(2.8, 0.18, 0.66, 0, GY + GH - 0.3, FRONT - 1.5 - i * 2.0, glowM.clone());
   innerLights.push(l.material);
@@ -191,7 +198,6 @@ B(2.4, 1.9, 0.16, 6.4, PAD_Y + 0.95, 2.86, steelD);
 for (let i = 0; i < 5; i++) B(2.3, 0.08, 0.08, 6.4, PAD_Y + 0.3 + i * 0.34, 2.96, steel);
 B(3.6, 0.22, 0.12, 6.4, PAD_Y + 2.8, 2.9, glowM);
 
-// промышленная башня
 B(2.8, 6.8, 2.8, 6.0, PAD_Y + 3.4, -3.3, steel);
 B(3.0, 0.5, 3.0, 6.0, PAD_Y + 6.9, -3.3, olive);
 B(3.2, 0.3, 3.2, 6.0, PAD_Y + 7.25, -3.3, graph);
@@ -200,7 +206,6 @@ B(1.6, 0.42, 0.14, 6.0, PAD_Y + 5.3, -1.88, glowM);
 for (const ax of [-0.5, 0.3]) Cy(0.09, 0.09, 2.2, 6.0 + ax, PAD_Y + 8.5, -3.3, steelD, 6);
 const beacon = Cy(0.17, 0.17, 0.3, 6.5, PAD_Y + 9.7, -3.3, beaconM, 8);
 
-// труба с дымом
 Cy(0.42, 0.5, 3.6, 8.3, PAD_Y + 4.6, -0.6, steelD, 10);
 Cy(0.56, 0.56, 0.22, 8.3, PAD_Y + 3.1, -0.6, steel, 10);
 Cy(0.58, 0.44, 0.3, 8.3, PAD_Y + 6.5, -0.6, graph, 10);
