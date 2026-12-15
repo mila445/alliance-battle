@@ -1,4 +1,7 @@
 // Оборона: пушки у штаба, проволока, ёжи, разбитая техника, огонь и дым, дрон над штабом.
+//
+// ВАЖНО: у пожаров НЕТ настоящих ламп (PointLight). Каждая такая лампа заставляет
+// телефон пересчитывать освещение всех зданий. Огонь светится сам — цветом.
 import { THREE, scene, M, shadowed, updaters, SIZE, edge } from './core.js';
 import { loadGLB } from './models.js';
 
@@ -125,14 +128,11 @@ for (const [x, z, ry] of [[edge - 6, edge - 6, -2.4], [-edge + 6, -edge + 6, 0.8
   scene.add(t);
 }
 
-// ---------- огонь и дым ----------
+// ---------- огонь и дым (без настоящих ламп) ----------
 const fires = [];
 function makeFire(x, y, z) {
   const group = new THREE.Group();
   group.position.set(x, y, z);
-  const light = new THREE.PointLight(0xff7a20, 1.6, 12);
-  light.position.y = 1;
-  group.add(light);
   const flames = [];
   for (let i = 0; i < 6; i++) {
     const f = new THREE.Mesh(
@@ -155,7 +155,7 @@ function makeFire(x, y, z) {
     smoke.push(s);
   }
   scene.add(group);
-  fires.push({ light, flames, smoke });
+  fires.push({ flames, smoke });
 }
 makeFire(edge - 6, 2.6, edge - 6);
 makeFire(-edge + 6, 2.6, -edge + 6);
@@ -214,7 +214,6 @@ updaters.push(t => {
   drone.rotation.z = -0.18;        // крен в вираже
   for (const r of rotors) r.rotation.y += 1.4;
   for (const f of fires) {
-    f.light.intensity = 1.3 + Math.sin(t * 12 + f.light.id) * 0.4;
     for (const fl of f.flames) {
       const s = 0.8 + Math.sin(t * 9 + fl.userData.phase) * 0.3;
       fl.scale.set(s, 0.8 + s * 0.5, s);
