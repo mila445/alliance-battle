@@ -10,7 +10,7 @@ const SKY = 0xc9a77a; // тёплый песочный цвет неба и ту
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 60, 190);
+scene.fog = new THREE.Fog(SKY, 70, 200);
 
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -20,21 +20,25 @@ renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 // ---------- свет ----------
-scene.add(new THREE.HemisphereLight(0xffe2b8, 0x8a6a42, 0.75));
-const sun = new THREE.DirectionalLight(0xffd9a0, 1.2);
+// Рассеянный свет держит теневую сторону зданий читаемой, иначе всё уходит в чёрное.
+scene.add(new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));
+const sun = new THREE.DirectionalLight(0xffd9a0, 1.35);
 sun.position.set(18, 28, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
 sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
 scene.add(sun);
+// мягкая подсветка с противоположной стороны
+const fill = new THREE.DirectionalLight(0xffe0bb, 0.3);
+fill.position.set(-20, 14, -16);
+scene.add(fill);
 
 // ---------- земля: пустыня с дюнами ----------
-// Высота дюн в точке (x, z). Внутри площадки базы земля ровная, дальше плавно растут холмы.
 function duneHeight(x, z) {
   const r = Math.hypot(x, z);
-  const flat = SIZE + 2;          // до этого радиуса земля плоская
-  const k = Math.min(1, Math.max(0, (r - flat) / 25)); // плавный подъём за краем базы
+  const flat = SIZE + 2;
+  const k = Math.min(1, Math.max(0, (r - flat) / 25));
   const smooth = k * k * (3 - 2 * k);
   const waves =
     Math.sin(x * 0.11 + z * 0.05) * 3.2 +
@@ -86,11 +90,8 @@ scene.add(grid);
 
 // ---------- клетки: площадка 50 на 50, клетка 5 на 5 ----------
 export const CELL = 5;
-const FIT = 0.84; // доля клетки, которую занимает здание (остальное зазор)
+const FIT = 0.84;
 
-// Кладёт здание в сцену так, чтобы оно целиком влезло в квадрат side на side
-// с центром в (cx, cz). Здание уменьшается (или увеличивается) само и встаёт на землю.
-// Для обычного здания side = CELL (5), для штаба side = CELL * 2 (10).
 export function placeInCell(group, cx, cz, side = CELL) {
   const holder = new THREE.Group();
   holder.add(group);
@@ -112,13 +113,13 @@ export function placeInCell(group, cx, cz, side = CELL) {
 
 // ---------- материалы ----------
 export const M = {
-  steel: new THREE.MeshStandardMaterial({ color: 0x555a60, metalness: 0.6, roughness: 0.5 }),
-  rust: new THREE.MeshStandardMaterial({ color: 0x6b4a32, metalness: 0.4, roughness: 0.8 }),
-  burnt: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x6a7076, metalness: 0.6, roughness: 0.5 }),
+  rust: new THREE.MeshStandardMaterial({ color: 0x7d5a3e, metalness: 0.4, roughness: 0.8 }),
+  burnt: new THREE.MeshStandardMaterial({ color: 0x33373a, roughness: 0.9 }),
   wire: new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.8, roughness: 0.4 }),
-  olive: new THREE.MeshStandardMaterial({ color: 0x4b5a3a, roughness: 0.8 }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0x8a8c88, roughness: 0.9 }),
-  darkSteel: new THREE.MeshStandardMaterial({ color: 0x33373c, metalness: 0.7, roughness: 0.4 }),
+  olive: new THREE.MeshStandardMaterial({ color: 0x5c6c47, roughness: 0.8 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x979995, roughness: 0.9 }),
+  darkSteel: new THREE.MeshStandardMaterial({ color: 0x41464c, metalness: 0.7, roughness: 0.4 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x66d9ff, emissive: 0x2288aa, emissiveIntensity: 0.8 }),
   orange: new THREE.MeshStandardMaterial({ color: 0xd9822b, metalness: 0.5, roughness: 0.5 }),
   yellow: new THREE.MeshStandardMaterial({ color: 0xe0b83a, metalness: 0.4, roughness: 0.6 }),
