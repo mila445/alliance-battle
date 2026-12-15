@@ -1,11 +1,6 @@
 {
-  "startedAt": "2026-12-15T01:46:10.814Z",
-  "consoleErrors": [
-    "[warning] [.WebGL-0x335c0032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x335c0032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x335c0032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0x335c0032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
-  ],
+  "startedAt": "2026-12-15T01:53:18.155Z",
+  "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -15,10 +10,10 @@
     },
     {
       "name": "HQ click shows label",
-      "ok": false,
-      "value": "0"
+      "ok": true,
+      "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T01:47:14.004Z",
-  "ok": false
+  "finishedAt": "2026-12-15T01:54:54.869Z",
+  "ok": true
 }
