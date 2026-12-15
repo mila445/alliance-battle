@@ -5,6 +5,9 @@
 </head><body>
 <div id="label" style="opacity:0"></div>
 <script type="module">
+// ВАЖНО: здесь НЕ подключается arrange.js, поэтому объекты стоят на своих
+// исходных местах из своих файлов, а не по клеткам. Выбирая ракурс, следи,
+// чтобы камера не оказалась внутри соседнего здания.
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
 import './js/pumpjack.js';
 import './js/tank.js';
@@ -24,7 +27,7 @@ const targets = {
   hq: [0, 3.6, 0],
   tank: [0, 2.2, 22],
   hospital: [-22, 3.4, -20],
-  kitchen: [20, 1.8, 4]
+  kitchen: [20, 1.8, -8]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
