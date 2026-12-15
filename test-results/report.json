@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-15T23:04:50.700Z",
+  "startedAt": "2026-12-15T23:32:56.164Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -15,10 +15,10 @@
     },
     {
       "name": "HQ click shows label",
-      "ok": false,
-      "value": "0"
+      "ok": true,
+      "value": "КОМАНДНЫЙ ЦЕНТР"
     }
   ],
-  "finishedAt": "2026-12-15T23:07:06.016Z",
-  "ok": false
+  "finishedAt": "2026-12-15T23:34:22.860Z",
+  "ok": true
 }
