@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-15T11:21:46.062Z",
+  "startedAt": "2026-12-15T11:29:06.439Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -9,11 +9,16 @@
       "ok": true
     },
     {
+      "name": "camera buttons present",
+      "ok": true,
+      "value": 7
+    },
+    {
       "name": "HQ click shows label",
       "ok": false,
       "value": "0"
     }
   ],
-  "finishedAt": "2026-12-15T11:23:45.827Z",
+  "finishedAt": "2026-12-15T11:30:48.952Z",
   "ok": false
 }
