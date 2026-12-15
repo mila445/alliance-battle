@@ -1,9 +1,11 @@
 // Автотест: поднимает локальный сервер, открывает игру в браузере,
 // собирает ошибки консоли, делает снимки с разных сторон и пишет отчёт.
 //
-// ВАЖНО про камеру: левая кнопка теперь ДВИГАЕТ базу, а не крутит камеру.
-// Для поворота нужна правая кнопка (или Shift). Если тянуть левой, база уедет
-// в сторону и клик по центру экрана уже не попадёт в штаб.
+// Две важные вещи про камеру:
+// 1. Левая кнопка ДВИГАЕТ базу, поворот — правой кнопкой.
+// 2. На виртуальной видеокарте сцена идёт пару кадров в секунду, поэтому плавный
+//    возврат к штабу за пару секунд не успевает. Клик по штабу делаем ДО того,
+//    как сдвинем базу, и ровно в центр экрана.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,7 +28,6 @@ const MIME = {
   '.bin': 'application/octet-stream'
 };
 
-// простой статический сервер
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
@@ -47,7 +48,6 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
 page.on('console', msg => {
-  // шум от виртуальной видеокарты не считаем
   if ((msg.type() === 'error' || msg.type() === 'warning') && !/GPU stall|GL Driver Message/.test(msg.text())) {
     report.consoleErrors.push(`[${msg.type()}] ${msg.text()}`);
   }
@@ -60,7 +60,6 @@ page.on('response', r => {
 
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
-// ждём, пока three.js подгрузится с CDN и появится canvas
 try {
   await page.waitForSelector('canvas', { timeout: 30000 });
   report.checks.push({ name: 'canvas appeared', ok: true });
@@ -68,17 +67,25 @@ try {
   report.checks.push({ name: 'canvas appeared', ok: false, error: String(e) });
 }
 
-// кнопки управления камерой должны быть на экране
 const ctrlCount = await page.evaluate(() =>
   ['rotL', 'rotR', 'tiltU', 'tiltD', 'zIn', 'zOut', 'home'].filter(id => document.getElementById(id)).length
 );
 report.checks.push({ name: 'camera buttons present', ok: ctrlCount === 7, value: ctrlCount });
 
-await page.waitForTimeout(4000);
+await page.waitForTimeout(4500);
 
-// снимки лёгкие (jpeg), чтобы их можно было просмотреть
 const shot = (name, clip) =>
   page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) });
+
+// сначала клик по штабу: камера ещё смотрит ровно в центр базы
+await page.mouse.click(640, 400);
+await page.waitForTimeout(1500);
+const labelOpacity = await page.evaluate(() => {
+  const el = document.getElementById('label');
+  return el ? getComputedStyle(el).opacity : null;
+});
+report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
+await shot('after-click');
 
 // скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой
 const views = ['overview', 'right', 'back', 'left'];
@@ -91,33 +98,21 @@ for (let i = 0; i < views.length; i++) {
   await page.waitForTimeout(1200);
 }
 
-// проверяем жест «двигать базу одним пальцем» (левая кнопка)
+// жест «двигать базу одним пальцем» (левая кнопка)
 await page.mouse.move(640, 400);
 await page.mouse.down();
-await page.mouse.move(640 - 200, 460, { steps: 10 });
+await page.mouse.move(640 - 220, 470, { steps: 10 });
 await page.mouse.up();
-await page.waitForTimeout(800);
+await page.waitForTimeout(900);
 await shot('panned');
 
-// кнопка «К штабу» должна вернуть камеру в центр базы
+// кнопка «К штабу» и приближение
 await page.click('#home');
-await page.waitForTimeout(1800);
-
-// клик по штабу в центре экрана — проверяем, что надпись появляется
-await page.mouse.click(640, 430);
-await page.waitForTimeout(1500);
-const labelOpacity = await page.evaluate(() => {
-  const el = document.getElementById('label');
-  return el ? getComputedStyle(el).opacity : null;
-});
-report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
-await shot('after-click');
-
-// приближаем
-await page.mouse.wheel(0, -600);
+await page.waitForTimeout(5000);
+await page.mouse.move(640, 400);
+await page.mouse.wheel(0, -500);
 await page.waitForTimeout(1500);
 await shot('zoomed-in');
-// крупные куски экрана для разглядывания деталей
 await shot('closeup-left', { x: 60, y: 260, width: 560, height: 420 });
 await shot('closeup-right', { x: 660, y: 260, width: 560, height: 420 });
 

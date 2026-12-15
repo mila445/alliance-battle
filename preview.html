@@ -10,6 +10,7 @@ import './js/pumpjack.js';
 import './js/tank.js';
 import './js/hangar.js';
 import './js/clan.js';
+import './js/hospital.js';
 import './js/hq.js';
 import './js/depthfix.js';
 
@@ -20,7 +21,8 @@ const targets = {
   hangar: [24, 3.5, 14],
   clan: [4, 4.5, -33],
   hq: [0, 3.6, 0],
-  tank: [0, 2.2, 22]
+  tank: [0, 2.2, 22],
+  hospital: [-22, 3.4, -20]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
