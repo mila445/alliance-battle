@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-15T13:08:30.666Z",
+  "startedAt": "2026-12-15T13:16:15.435Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -15,10 +15,10 @@
     },
     {
       "name": "HQ click shows label",
-      "ok": false,
-      "value": "0"
+      "ok": true,
+      "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T13:10:41.521Z",
-  "ok": false
+  "finishedAt": "2026-12-15T13:18:12.789Z",
+  "ok": true
 }
