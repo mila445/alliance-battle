@@ -5,6 +5,7 @@ import './terrain.js';
 import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
 import './defense.js';
+import './pumpjack.js';
 import './resources.js';
 import './energy.js';
 import './barracks.js';
