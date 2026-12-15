@@ -1,5 +1,5 @@
 // Госпиталь: белый корпус в два уровня, боковые медицинские крылья,
-// красные кресты, тёплые окна и вертолётная площадка с санитарным вертолётом.
+// красные кресты, тёплые окна и вертолётная площадка с вертолётом.
 //
 // Фасад с входом смотрит в сторону +z — js/arrange.js разворачивает здание этой стороной к штабу.
 // ВАЖНО: накладки (кресты, полосы, окна) выступают из стены, а не лежат в одной
@@ -226,8 +226,12 @@ for (let k = 0; k < 8; k++) {
   hospital.add(rl);
 }
 
-// ---------- санитарный вертолёт (готовая модель) ----------
-// Самый лёгкий из трёх имеющихся вертолётов, перекрашен в бело-серый.
+// ---------- вертолёт на площадке ----------
+// Просто стоит: винт не крутится, крестов нет.
+// Корпус синий, лопасти чёрные, окна белые.
+// Детали определяются по имени, а если имён нет — по форме:
+// лопасть это тонкая и широкая пластина в верхней части модели.
+// Список деталей пишется в консоль — по нему видно, что в модели на самом деле.
 loadGLB('low_poly_military_helicopter').then(o => {
   const holder = new THREE.Group();
   holder.position.set(0, padTop + 0.1, 0);
@@ -236,76 +240,53 @@ loadGLB('low_poly_military_helicopter').then(o => {
 
   let box = new THREE.Box3().setFromObject(o);
   const size = box.getSize(new THREE.Vector3());
-  const k = 4.7 / Math.max(size.x, size.y, size.z);
-  o.scale.setScalar(k);
+  o.scale.setScalar(4.7 / Math.max(size.x, size.y, size.z));
 
   box = new THREE.Box3().setFromObject(o);
   const c = box.getCenter(new THREE.Vector3());
   o.position.set(-c.x, -box.min.y, -c.z);
   holder.add(o);
+  o.updateMatrixWorld(true);
 
-  // перекраска; заодно ищем винт и самую крупную деталь — это фюзеляж
-  let rotor = null, body = null, bestN = 0;
+  const whole = new THREE.Box3().setFromObject(o);
+  const ws = whole.getSize(new THREE.Vector3());
+  const longW = Math.max(ws.x, ws.z);
+  const topY = whole.max.y, botY = whole.min.y;
+
+  const BLUE = 0x2a5bb0;
+  const BLACK = 0x15181d;
+  const WHITE = 0xf0f3f6;
+
+  const parts = [];
   o.traverse(m => {
-    if (!rotor && /rotor|blade|propell|\bprop\b/i.test(m.name || '')) rotor = m;
     if (!m.isMesh) return;
-    const n = (m.geometry && m.geometry.attributes && m.geometry.attributes.position)
-      ? m.geometry.attributes.position.count : 0;
-    if (n > bestN) { bestN = n; body = m; }
+    const nm = ((m.name || '') + ' ' + ((m.material && m.material.name) || '')).toLowerCase().trim();
+
+    const mb = new THREE.Box3().setFromObject(m);
+    const ms = mb.getSize(new THREE.Vector3());
+    const wide = Math.max(ms.x, ms.z);
+    const high = (mb.getCenter(new THREE.Vector3()).y - botY) > (topY - botY) * 0.6;
+    const flat = ms.y < wide * 0.12 && wide > longW * 0.45 && high;
+
+    let col = BLUE, tag = 'синий';
+    if (/rotor|blade|prop|vint|lopast/.test(nm) || flat) { col = BLACK; tag = 'чёрный'; }
+    else if (/glass|window|canopy|windshield|windscreen|cockpit|screen|lens/.test(nm)) { col = WHITE; tag = 'белый'; }
+
+    parts.push((nm || 'без имени') + ' → ' + tag);
+
     m.castShadow = true; m.receiveShadow = true;
     m.material = m.material.clone();
     m.material.map = null;
-    m.material.color = new THREE.Color(0xe4e2dc);
-    m.material.metalness = 0.22;
-    m.material.roughness = 0.72;
+    m.material.transparent = false;
+    m.material.opacity = 1;
+    m.material.color = new THREE.Color(col);
+    m.material.metalness = col === BLACK ? 0.35 : 0.2;
+    m.material.roughness = col === WHITE ? 0.4 : 0.72;
     m.material.needsUpdate = true;
   });
 
-  const whole = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
-  const H = whole.y;
-  const long = Math.max(whole.x, whole.z);
-
-  // ВАЖНО: кресты ставим по габаритам ФЮЗЕЛЯЖА, а не всей модели:
-  // в габариты всей модели входит размах винта, и кресты висли в воздухе.
-  if (body) {
-    o.updateMatrixWorld(true);
-    if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
-    const rel = new THREE.Matrix4().copy(o.matrixWorld).invert().multiply(body.matrixWorld);
-    const bb = body.geometry.boundingBox.clone().applyMatrix4(rel);
-    const bc = bb.getCenter(new THREE.Vector3());
-    const bs = bb.getSize(new THREE.Vector3());
-    const cx = o.position.x + bc.x * k, cy = o.position.y + bc.y * k, cz = o.position.z + bc.z * k;
-    const hx = bs.x * k / 2, hz = bs.z * k / 2;
-    const narrowX = hx < hz;
-    const halfN = narrowX ? hx : hz;
-    const CS = Math.max(0.3, Math.min(0.62, (narrowX ? hz : hx) * 0.5));
-    // Пластина толстая и утоплена в борт: так крест лежит на обшивке даже там,
-    // где корпус у́же своего габарита, а не парит рядом с ним.
-    const TH = 0.34, off = Math.max(0.05, halfN - 0.14);
-    for (const s of [-1, 1]) {
-      const g = new THREE.Group();
-      if (narrowX) g.position.set(cx + s * off, cy, cz);
-      else { g.position.set(cx, cy, cz + s * off); g.rotation.y = Math.PI / 2; }
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(TH, CS * 0.34, CS), red));
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(TH, CS, CS * 0.34), red));
-      holder.add(g);
-    }
-  }
-
-  if (rotor) {
-    updaters.push(t => { rotor.rotation.y = t * 6.5; });
-  } else {
-    const rg = new THREE.Group();
-    rg.position.set(0, H + 0.04, 0);
-    holder.add(rg);
-    for (let i = 0; i < 2; i++) {
-      const bl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(long * 1.02, 0.05, 0.2), greyD));
-      bl.rotation.y = i * Math.PI / 2;
-      rg.add(bl);
-    }
-    rg.add(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.16, 8), grey)));
-    updaters.push(t => { rg.rotation.y = t * 6.5; });
-  }
+  // в отчёт теста, чтобы видеть реальный состав модели
+  console.warn('вертолёт, детали: ' + parts.join(' | '));
 }).catch(e => console.warn('вертолёт не загрузился', e));
 
 // ---------- двор: ящики и кашпо ----------
