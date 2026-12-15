@@ -1,11 +1,13 @@
 // Автотест: поднимает локальный сервер, открывает игру в браузере,
 // собирает ошибки консоли, делает снимки с разных сторон и пишет отчёт.
 //
-// Две важные вещи про камеру:
+// Три важные вещи про камеру:
 // 1. Левая кнопка ДВИГАЕТ базу, поворот — правой кнопкой.
 // 2. На виртуальной видеокарте сцена идёт пару кадров в секунду, поэтому плавный
 //    возврат к штабу за пару секунд не успевает. Клик по штабу делаем ДО того,
 //    как сдвинем базу, и ровно в центр экрана.
+// 3. После клика подпись ЖДЁМ до 8 секунд, а не проверяем один раз: на медленном
+//    прогоне игра дорисовывает кадр и обрабатывает нажатие с опозданием.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -77,14 +79,22 @@ await page.waitForTimeout(4500);
 const shot = (name, clip) =>
   page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) });
 
-// сначала клик по штабу: камера ещё смотрит ровно в центр базы
+// сначала клик по штабу: камера ещё смотрит ровно в центр базы.
+// Подпись ждём до 8 секунд: на медленной виртуальной видеокарте нажатие доходит позже.
 await page.mouse.click(640, 400);
-await page.waitForTimeout(1500);
-const labelOpacity = await page.evaluate(() => {
+let labelSeen = false;
+try {
+  await page.waitForFunction(() => {
+    const el = document.getElementById('label');
+    return el && Number(getComputedStyle(el).opacity) > 0.3;
+  }, null, { timeout: 8000, polling: 150 });
+  labelSeen = true;
+} catch (e) { /* подпись так и не появилась */ }
+const labelText = await page.evaluate(() => {
   const el = document.getElementById('label');
-  return el ? getComputedStyle(el).opacity : null;
+  return el ? el.textContent : null;
 });
-report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
+report.checks.push({ name: 'HQ click shows label', ok: labelSeen, value: labelText });
 await shot('after-click');
 
 // скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой

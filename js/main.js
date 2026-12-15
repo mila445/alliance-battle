@@ -17,6 +17,7 @@ import './hangar.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';
+import './voenkomat.js';
 import './arrange.js';   // раскладывает все здания по клеткам
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
