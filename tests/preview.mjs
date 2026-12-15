@@ -1,4 +1,5 @@
 // Крупные планы отдельных объектов.
+// Параметр w — прогрев анимации в секундах (чтобы поймать нужный момент цикла).
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -21,6 +22,8 @@ const browser = await chromium.launch({
 fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
+  ['factory-tank-out', 'o=factory&a=2.4&d=23&h=0.42&w=9'],
+  ['factory-closed', 'o=factory&a=1.0&d=23&h=0.5&w=0.6'],
   ['kitchen-front', 'o=kitchen&a=1.571&d=12&h=0.4&t=6'],
   ['kitchen-corner', 'o=kitchen&a=2.2&d=12&h=0.5&t=9'],
   ['hospital-front', 'o=hospital&a=1.571&d=21&h=0.42&t=3'],

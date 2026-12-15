@@ -8,10 +8,14 @@
 // ВАЖНО: здесь НЕ подключается arrange.js, поэтому объекты стоят на своих
 // исходных местах из своих файлов, а не по клеткам. Выбирая ракурс, следи,
 // чтобы камера не оказалась внутри соседнего здания.
+//
+// Параметр w — прогрев анимации в секундах. Нужен для длинных циклов
+// (завод, ангар): без него снимок ловит только первые секунды.
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
 import './js/pumpjack.js';
 import './js/tank.js';
 import './js/resources.js';
+import './js/factories.js';
 import './js/hangar.js';
 import './js/clan.js';
 import './js/hospital.js';
@@ -27,14 +31,20 @@ const targets = {
   hq: [0, 3.6, 0],
   tank: [0, 2.2, 22],
   hospital: [-22, 3.4, -20],
-  kitchen: [20, 1.8, -8]
+  kitchen: [20, 1.8, -8],
+  factory: [-22, 3.2, -4]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
 const ang = Number(p.get('a') || 0.9);
 const dist = Number(p.get('d') || 13);
 const hi = Number(p.get('h') || 0.5);
-let t = Number(p.get('t') || 0);
+const warm = Number(p.get('w') || 0);
+
+let wt = 0;
+while (wt < warm) { wt += 0.05; for (const fn of updaters) fn(wt); }
+
+let t = Number(p.get('t') || 0) + warm;
 
 function loop() {
   requestAnimationFrame(loop);
