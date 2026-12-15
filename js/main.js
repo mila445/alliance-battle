@@ -3,6 +3,7 @@
 import { THREE, scene, camera, renderer, updaters } from './core.js';
 import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
+import './hq-extra.js';
 import './defense.js';
 import './resources.js';
 import './energy.js';

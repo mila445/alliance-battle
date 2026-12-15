@@ -1,9 +1,11 @@
-// Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем.
+// Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем, а также GLB из папки models.
 import { THREE } from './core.js';
 import { OBJLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
 import { MTLLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
+import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const cache = new Map();
+const glbCache = new Map();
 
 // Загружает модель по имени без расширения, например 'Wall_1'. Возвращает копию Group.
 export function loadModel(name) {
@@ -19,6 +21,19 @@ export function loadModel(name) {
     }));
   }
   return cache.get(name).then(o => o.clone(true));
+}
+
+// Загружает GLB из папки models по имени без расширения, например 'concrete_bunker'. Возвращает копию.
+export function loadGLB(name) {
+  if (!glbCache.has(name)) {
+    glbCache.set(name, new Promise((resolve, reject) => {
+      new GLTFLoader().load('./models/' + name + '.glb', gltf => {
+        gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        resolve(gltf.scene);
+      }, undefined, reject);
+    }));
+  }
+  return glbCache.get(name).then(o => o.clone(true));
 }
 
 // Ставит модель в сцену: x, z, поворот в градусах, масштаб.
