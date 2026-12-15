@@ -21,20 +21,24 @@ import './arrange.js';   // раскладывает все здания по к
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
-// СВОБОДНАЯ КАМЕРА
-// Один палец — поворот. Два пальца — сдвиг и приближение.
-// Двойное нажатие — вернуться к штабу. Мышь: левая — поворот, правая или Shift — сдвиг, колёсо — зум.
+// СВОБОДНАЯ КАМЕРА, как в играх
+//
+// Один палец   — двигать базу (камера едет над землёй).
+// Два пальца   — поворот (крутить пальцы), наклон (вести вверх-вниз), зум (щипок).
+// Двойное нажатие — вернуться к штабу.
+// Мышь: левая — двигать, правая или Shift — поворот и наклон, колёсо — зум.
 // Центр обзора не выходит за пределы базы.
 // ==========================================================
-const DIST_MIN = 14, DIST_MAX = 140;
+const DIST_MIN = 12, DIST_MAX = 140;
 const LIMIT = 26;
+const PITCH_MIN = 0.14, PITCH_MAX = 1.45;
 
 let angle = Math.PI / 4, pitch = 0.9, dist = 95;
 const target = new THREE.Vector3(0, 0, 0);
 let homing = false;
 
-let lastX = 0, lastY = 0, dragging = false, panning = false;
-let lastPinch = 0, lastMid = null;
+let lastX = 0, lastY = 0, dragging = false, rotating = false;
+let lastPinch = 0, lastMid = null, lastTwist = null;
 let moved = false, downX = 0, downY = 0, lastTap = 0;
 const pointers = new Map();
 
@@ -43,11 +47,13 @@ el.style.touchAction = 'none';
 el.addEventListener('contextmenu', e => e.preventDefault());
 
 const clampDist = d => Math.min(DIST_MAX, Math.max(DIST_MIN, d));
+const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
 
+// движение по земле: пиксели экрана → мировые координаты
 function panBy(dxPix, dyPix) {
-  const k = dist * 0.0016;
-  const rx = Math.sin(angle), rz = -Math.cos(angle);
-  const fx = -Math.cos(angle), fz = -Math.sin(angle);
+  const k = dist * 0.0017 / Math.max(0.3, Math.sin(pitch) + 0.25);
+  const rx = Math.sin(angle), rz = -Math.cos(angle);   // вправо на экране
+  const fx = -Math.cos(angle), fz = -Math.sin(angle);  // вглубь экрана
   target.x += (-rx * dxPix + fx * dyPix) * k;
   target.z += (-rz * dxPix + fz * dyPix) * k;
   target.x = Math.max(-LIMIT, Math.min(LIMIT, target.x));
@@ -60,23 +66,24 @@ el.addEventListener('pointerdown', e => {
   homing = false;
   if (pointers.size === 1) {
     dragging = true;
-    panning = (e.button === 2 || e.shiftKey);
+    rotating = (e.button === 2 || e.shiftKey);   // на мыши правая кнопка крутит
     moved = false;
     lastX = downX = e.clientX; lastY = downY = e.clientY;
   } else if (pointers.size === 2) {
-    dragging = false; panning = false; moved = true;
+    dragging = false; rotating = false; moved = true;
     const [a, b] = [...pointers.values()];
     lastPinch = Math.hypot(a.x - b.x, a.y - b.y);
     lastMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    lastTwist = Math.atan2(b.y - a.y, b.x - a.x);
   }
 });
 
 addEventListener('pointerup', e => {
   const wasOne = pointers.size === 1;
   pointers.delete(e.pointerId);
-  if (pointers.size < 2) { lastPinch = 0; lastMid = null; }
+  if (pointers.size < 2) { lastPinch = 0; lastMid = null; lastTwist = null; }
   if (pointers.size === 0) {
-    dragging = false; panning = false;
+    dragging = false; rotating = false;
     if (wasOne && !moved) {
       const now = performance.now();
       if (now - lastTap < 350) {
@@ -91,20 +98,32 @@ addEventListener('pointerup', e => {
 });
 addEventListener('pointercancel', e => {
   pointers.delete(e.pointerId);
-  dragging = false; panning = false; lastPinch = 0; lastMid = null;
+  dragging = false; rotating = false;
+  lastPinch = 0; lastMid = null; lastTwist = null;
 });
 
 addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
+  // два пальца: поворот, наклон и зум
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const tw = Math.atan2(b.y - a.y, b.x - a.x);
+
     if (lastPinch && d > 0) dist = clampDist(dist * (lastPinch / d));
-    if (lastMid) panBy(mx - lastMid.x, my - lastMid.y);
+    if (lastTwist !== null) {
+      let dd = tw - lastTwist;
+      while (dd > Math.PI) dd -= Math.PI * 2;
+      while (dd < -Math.PI) dd += Math.PI * 2;
+      angle += dd;
+    }
+    if (lastMid) pitch = clampPitch(pitch + (my - lastMid.y) * 0.005);
+
     lastPinch = d;
     lastMid = { x: mx, y: my };
+    lastTwist = tw;
     return;
   }
 
@@ -112,11 +131,11 @@ addEventListener('pointermove', e => {
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) moved = true;
 
-  if (panning) {
-    panBy(dx, dy);
-  } else {
+  if (rotating) {
     angle -= dx * 0.006;
-    pitch = Math.min(1.35, Math.max(0.3, pitch + dy * 0.004));
+    pitch = clampPitch(pitch + dy * 0.004);
+  } else {
+    panBy(dx, dy);          // один палец двигает базу
   }
   lastX = e.clientX; lastY = e.clientY;
 });
@@ -131,6 +150,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') panBy(-step, 0);
   else if (e.key === 'ArrowUp') panBy(0, step);
   else if (e.key === 'ArrowDown') panBy(0, -step);
+  else if (e.key === 'q' || e.key === 'Q') angle += 0.12;
+  else if (e.key === 'e' || e.key === 'E') angle -= 0.12;
   else if (e.key === ' ') homing = true;
 });
 
@@ -155,12 +176,14 @@ function animate() {
     }
   }
 
+  // чтобы при низком наклоне камера не уходила под землю
+  const camY = Math.max(1.5, target.y + Math.sin(pitch) * dist);
   camera.position.set(
     target.x + Math.cos(angle) * Math.cos(pitch) * dist,
-    target.y + Math.sin(pitch) * dist,
+    camY,
     target.z + Math.sin(angle) * Math.cos(pitch) * dist
   );
-  camera.lookAt(target);
+  camera.lookAt(target.x, target.y + 1.2, target.z);
 
   for (const fn of updaters) fn(t);
   renderer.render(scene, camera);
