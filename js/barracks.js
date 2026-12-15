@@ -7,8 +7,11 @@
 //
 // ВАЖНО про лёгкость: неподвижное СКЛЕЕНО — по одной детали на материал (списки L.*).
 // Настоящих ламп нет — свечение сделано светящим цветом.
+//
 // Солдаты собраны кодом: готовые GLB-солдаты идут одной деталью без скелета,
-// руки и ноги у них не шевелятся. Солдаты создаются ОДИН раз и бегают бесконечно.
+// руки и ноги у них не шевелятся. Каждый солдат — 5 деталей (туловище со снаряжением,
+// две руки, две ноги). Формы общие на всех, цвета зашиты в вершины (один материал).
+// Солдаты создаются ОДИН раз и бегают бесконечно.
 import { THREE, scene, M, shadowed, updaters } from './core.js';
 
 export const barracks = new THREE.Group();
@@ -39,12 +42,7 @@ const mLineW = lineMat(0xe8e4d6), mLineY = lineMat(0xe0b52e);
 const mRed = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
 const mRedOff = new THREE.MeshBasicMaterial({ color: 0x4a1410 });
 const mFlag = new THREE.MeshStandardMaterial({ color: 0x55653a, roughness: 0.9, side: THREE.DoubleSide });
-
-// материалы солдата
-const mSkin = new THREE.MeshStandardMaterial({ color: 0xd2a77c, roughness: 0.8 });
-const mUniform = new THREE.MeshStandardMaterial({ color: 0x55603f, roughness: 0.9 });
-const mHelmet = new THREE.MeshStandardMaterial({ color: 0x3f4a30, roughness: 0.7, metalness: 0.2 });
-const mBoots = new THREE.MeshStandardMaterial({ color: 0x25211c, roughness: 1 });
+const mSoldier = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
 
 // ---------- помощники ----------
 function merge(list) {
@@ -63,6 +61,21 @@ function merge(list) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   return out;
+}
+// склейка с цветом в вершинах: список [геометрия, цвет]
+function mergeColored(list) {
+  const geo = merge(list.map(([g]) => g));
+  const col = new Float32Array(geo.attributes.position.count * 3);
+  let o = 0;
+  const c = new THREE.Color();
+  for (const [g, hex] of list) {
+    const cnt = g.index ? g.index.count : g.attributes.position.count;
+    c.setHex(hex);
+    for (let i = 0; i < cnt; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; }
+    o += cnt;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
 }
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -356,48 +369,70 @@ barracks.add(new THREE.Mesh(merge(L.warm), mWarm));
 barracks.add(new THREE.Mesh(merge(L.glow), mGlow));
 
 // ==========================================================
-// БЕГУЩИЕ СОЛДАТЫ (будут улучшены на следующем шаге)
+// БЕГУЩИЕ СОЛДАТЫ
 // ==========================================================
+// цвета солдата: светлая олива, чтобы не сливались с тёмной дорожкой
+const C = {
+  uniform: 0x8a9a52, pants: 0x75844a, vest: 0x56632f, helmet: 0x5f7033,
+  pack: 0x7a6c44, roll: 0x9c8b5c, belt: 0x3c3526, skin: 0xd8ad80, boots: 0x2a2520, gun: 0x2c2d2e
+};
+const G = (g, x, y, z) => { g.translate(x, y, z); return g; };
+
+// туловище со снаряжением — одна общая геометрия на всех
+const bodyGeo = (() => {
+  const helmet = new THREE.SphereGeometry(0.255, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  const roll = new THREE.CylinderGeometry(0.09, 0.09, 0.46, 8);
+  roll.rotateZ(Math.PI / 2);
+  const rifle = new THREE.BoxGeometry(0.07, 0.07, 0.95);
+  rifle.rotateY(0.25);
+  rifle.rotateX(-0.55);
+  const mag = new THREE.BoxGeometry(0.06, 0.18, 0.08);
+  mag.rotateX(-0.55);
+  return mergeColored([
+    [G(new THREE.BoxGeometry(0.56, 0.78, 0.34), 0, 1.36, 0), C.uniform],
+    [G(new THREE.BoxGeometry(0.6, 0.48, 0.4), 0, 1.44, 0), C.vest],
+    [G(new THREE.BoxGeometry(0.6, 0.1, 0.38), 0, 1.0, 0), C.belt],
+    [G(new THREE.BoxGeometry(0.44, 0.52, 0.26), 0, 1.42, -0.32), C.pack],
+    [G(roll, 0, 1.74, -0.32), C.roll],
+    [G(new THREE.BoxGeometry(0.14, 0.12, 0.14), 0, 1.79, 0), C.skin],       // шея
+    [G(new THREE.SphereGeometry(0.2, 10, 8), 0, 1.97, 0.01), C.skin],
+    [G(helmet, 0, 2.0, 0), C.helmet],
+    [G(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12), 0, 2.0, 0), C.helmet],
+    [G(rifle, 0.05, 1.35, 0.3), C.gun],
+    [G(mag, 0.03, 1.22, 0.33), C.gun]
+  ]);
+})();
+const armGeo = mergeColored([
+  [G(new THREE.BoxGeometry(0.18, 0.62, 0.18), 0, -0.31, 0), C.uniform],
+  [G(new THREE.BoxGeometry(0.15, 0.15, 0.15), 0, -0.66, 0.02), C.skin]
+]);
+const legGeo = mergeColored([
+  [G(new THREE.BoxGeometry(0.21, 0.8, 0.22), 0, -0.4, 0), C.pants],
+  [G(new THREE.BoxGeometry(0.24, 0.17, 0.36), 0, -0.87, 0.06), C.boots]
+]);
+
 function soldier() {
-  const g = new THREE.Group();
-
-  const torso = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.8, 0.32), mUniform));
-  torso.position.y = 1.35;
-  g.add(torso);
-
-  const head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), mSkin));
-  head.position.y = 1.97;
-  g.add(head);
-
-  const helmet = shadowed(new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 10, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), mHelmet
-  ));
-  helmet.position.y = 2.02;
-  g.add(helmet);
-
+  const s = new THREE.Group();
+  const rig = new THREE.Group();          // наклон корпуса вперёд на бегу
+  rig.rotation.x = 0.14;
+  s.add(rig);
+  const body = new THREE.Mesh(bodyGeo, mSoldier);
+  body.castShadow = true;
+  rig.add(body);
   const limbs = {};
-  for (const [name, x, y, len, mat] of [
-    ['armL', -0.37, 1.7, 0.7, mUniform],
-    ['armR', 0.37, 1.7, 0.7, mUniform],
-    ['legL', -0.15, 0.95, 0.95, mUniform],
-    ['legR', 0.15, 0.95, 0.95, mUniform]
+  for (const [name, geo, x, y] of [
+    ['armL', armGeo, -0.37, 1.68], ['armR', armGeo, 0.37, 1.68],
+    ['legL', legGeo, -0.15, 0.97], ['legR', legGeo, 0.15, 0.97]
   ]) {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const limb = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.2, len, 0.2), mat));
-    limb.position.y = -len / 2;
-    pivot.add(limb);
-    if (name.startsWith('leg')) {
-      const boot = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.36), mBoots));
-      boot.position.set(0, -len + 0.05, 0.06);
-      pivot.add(boot);
-    }
-    g.add(pivot);
+    pivot.add(new THREE.Mesh(geo, mSoldier));
+    rig.add(pivot);
     limbs[name] = pivot;
   }
-
-  g.userData.limbs = limbs;
-  return g;
+  s.userData.limbs = limbs;
+  s.scale.setScalar(1.15);
+  return s;
 }
 
 const runners = [];
@@ -423,13 +458,13 @@ updaters.push(t => {
     s.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));         // лицом по ходу движения
 
     const ph = t * 9 + s.userData.offset * 3;
-    const swing = Math.sin(ph) * 0.9;
+    const swing = Math.sin(ph) * 0.85;
     const Lm = s.userData.limbs;
     Lm.legL.rotation.x = swing;
     Lm.legR.rotation.x = -swing;
-    Lm.armL.rotation.x = -swing * 0.9;
-    Lm.armR.rotation.x = swing * 0.9;
-    s.position.y = Y0 + Math.abs(Math.cos(ph)) * 0.06;
+    Lm.armL.rotation.x = -swing * 0.8;
+    Lm.armR.rotation.x = swing * 0.8;
+    s.position.y = Y0 + Math.abs(Math.cos(ph)) * 0.07;
   }
 
   flag.rotation.y = Math.sin(t * 1.4) * 0.25;
