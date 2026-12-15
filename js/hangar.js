@@ -1,14 +1,14 @@
-// Авиационный ангар: арочная крыша, металлические панели и балки, окна, вентиляция,
-// широкие ворота, которые открываются перед вылетом. Внутри — ровный пол и свет.
-// Самолёт собирается внутри, выкатывается через ворота и взлетает.
-import { THREE, scene, M, shadowed, updaters } from './core.js';
+// Авиационный ангар без крыши: видно всё, что внутри.
+// Стены с панелями и окнами, арочные фермы со светильниками, тяжёлые железные
+// ворота на петлях и четыре робота-сборщика. Самолёт собирается, выкатывается и взлетает.
+import { THREE, scene, shadowed, updaters } from './core.js';
 
 // ---------- материалы ----------
 const olive = new THREE.MeshStandardMaterial({ color: 0x5a6446, roughness: 0.8, metalness: 0.2 });
 const oliveD = new THREE.MeshStandardMaterial({ color: 0x434c35, roughness: 0.85, metalness: 0.2 });
-const roofMat = new THREE.MeshStandardMaterial({ color: 0x4d545a, roughness: 0.6, metalness: 0.45, side: THREE.DoubleSide });
+const iron = new THREE.MeshStandardMaterial({ color: 0x3f454a, roughness: 0.5, metalness: 0.65 });
+const ironD = new THREE.MeshStandardMaterial({ color: 0x2c3135, roughness: 0.55, metalness: 0.6 });
 const ribMat = new THREE.MeshStandardMaterial({ color: 0x343a3f, roughness: 0.6, metalness: 0.5 });
-const steelD = new THREE.MeshStandardMaterial({ color: 0x3d4247, roughness: 0.6, metalness: 0.5 });
 const steel = new THREE.MeshStandardMaterial({ color: 0x7b8187, roughness: 0.45, metalness: 0.6 });
 const floorMat = new THREE.MeshStandardMaterial({ color: 0x8d8c85, roughness: 0.95 });
 const warn = new THREE.MeshStandardMaterial({ color: 0xd9a81c, roughness: 0.6, metalness: 0.2 });
@@ -17,6 +17,9 @@ const winMat = new THREE.MeshStandardMaterial({ color: 0x9ccde0, emissive: 0x2a5
 const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
 const emblemA = new THREE.MeshStandardMaterial({ color: 0xd8d3c2, roughness: 0.8 });
 const emblemB = new THREE.MeshStandardMaterial({ color: 0x8e9a5e, roughness: 0.8 });
+const robotMat = new THREE.MeshStandardMaterial({ color: 0xd98a1c, roughness: 0.5, metalness: 0.45 });
+const robotD = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.5, metalness: 0.6 });
+const torchGlow = new THREE.MeshBasicMaterial({ color: 0xbfe8ff });
 const planeBody = new THREE.MeshStandardMaterial({ color: 0x6d7566, roughness: 0.55, metalness: 0.45 });
 const planeBody2 = new THREE.MeshStandardMaterial({ color: 0x565d52, roughness: 0.6, metalness: 0.4 });
 const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.1, metalness: 0.7 });
@@ -27,10 +30,10 @@ const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd060 });
 function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
 
 // ---------- размеры ----------
-const W = 8;            // полуширина ангара
+const W = 8;            // полуширина
 const D = 5.6;          // полуглубина
-const WALL_H = 2.5;     // высота боковых стен
-const ARCH_K = 0.56;    // сплющенность арки
+const WALL_H = 3.4;     // высота стен и ворот
+const ARCH_K = 0.5;
 
 export const hangar = new THREE.Group();
 hangar.position.set(24, 0, 12);
@@ -45,113 +48,102 @@ const C = (r, h, x, y, z, m, s = 12, p = hangar) => {
   o.position.set(x, y, z); p.add(o); return o;
 };
 
-// ---------- пол и фундамент ----------
-B(W * 2 + 0.6, 0.3, D * 2 + 0.6, 0, 0.15, 0, steelD);
-const floor = B(W * 2 - 0.4, 0.12, D * 2 - 0.4, 0, 0.32, 0, floorMat);
-// разметка на полу
-for (const x of [-3.2, 3.2]) B(0.14, 0.03, D * 2 - 1.6, x, 0.39, 0, warn);
+// ---------- пол ----------
+B(W * 2 + 0.6, 0.3, D * 2 + 0.6, 0, 0.15, 0, ironD);
+B(W * 2 - 0.4, 0.12, D * 2 - 0.4, 0, 0.32, 0, floorMat);
+for (const x of [-3.4, 3.4]) B(0.14, 0.03, D * 2 - 1.6, x, 0.39, 0, warn);
 B(5.0, 0.03, 0.14, 0, 0.39, -D + 1.2, warn);
+for (let i = -3; i <= 3; i++) B(W * 2 - 1.0, 0.02, 0.05, 0, 0.39, i * 1.4, oliveD);
 
-// ---------- боковые стены с панелями и окнами ----------
+// ---------- боковые и задняя стены ----------
 for (const sx of [-1, 1]) {
   B(0.3, WALL_H, D * 2, sx * W, WALL_H / 2 + 0.3, 0, olive);
   for (let i = -3; i <= 3; i++) B(0.36, WALL_H - 0.3, 0.12, sx * W, WALL_H / 2 + 0.3, i * 1.5, oliveD);
-  B(0.4, 0.25, D * 2, sx * W, WALL_H + 0.35, 0, oliveD);
-  for (const z of [-3.4, -1.1, 1.2, 3.5]) B(0.14, 0.7, 1.3, sx * (W + 0.1), WALL_H - 0.2, z, winMat);
+  B(0.44, 0.3, D * 2, sx * W, WALL_H + 0.4, 0, ironD);
+  for (const z of [-3.4, -1.1, 1.2, 3.5]) B(0.14, 0.8, 1.3, sx * (W + 0.1), WALL_H - 0.4, z, winMat);
+  // вентиляционные решётки
+  for (const z of [-2.3, 2.3]) {
+    B(0.14, 0.75, 0.9, sx * (W + 0.1), WALL_H - 1.6, z, ironD);
+    for (let i = 0; i < 5; i++) B(0.2, 0.06, 0.8, sx * (W + 0.14), WALL_H - 1.9 + i * 0.14, z, steel);
+  }
 }
+B(W * 2, WALL_H, 0.3, 0, WALL_H / 2 + 0.3, -D, olive);
+B(W * 2, 0.3, 0.44, 0, WALL_H + 0.4, -D, ironD);
+for (let i = -4; i <= 4; i++) B(0.14, WALL_H - 0.3, 0.36, i * 1.7, WALL_H / 2 + 0.3, -D, oliveD);
+B(1.6, 2.1, 0.2, -5.6, 1.35, -D - 0.08, ironD);
+B(1.1, 1.75, 0.1, -5.6, 1.2, -D - 0.16, dark);
 
-// ---------- арочная крыша ----------
-const shell = shadowed(new THREE.Mesh(
-  new THREE.CylinderGeometry(W, W, D * 2, 36, 1, true, Math.PI / 2, Math.PI), roofMat
-));
-shell.rotation.x = Math.PI / 2;
-shell.scale.y = ARCH_K;
-shell.position.y = WALL_H + 0.3;
-hangar.add(shell);
-// рёбра жёсткости
-for (let i = -3; i <= 3; i++) {
-  const rib = shadowed(new THREE.Mesh(new THREE.TorusGeometry(W + 0.06, 0.1, 6, 28, Math.PI), ribMat));
-  rib.position.set(0, WALL_H + 0.3, i * (D * 2 / 7));
+// ---------- арочные фермы и свет (крыши нет) ----------
+const ARCH_Y = WALL_H + 0.3;
+for (const z of [-4.4, -2.2, 0, 2.2, 4.4]) {
+  const rib = shadowed(new THREE.Mesh(new THREE.TorusGeometry(W, 0.13, 6, 26, Math.PI), ribMat));
+  rib.position.set(0, ARCH_Y, z);
   rib.scale.y = ARCH_K;
   hangar.add(rib);
 }
-// световой фонарь по гребню
-B(1.1, 0.12, D * 2 - 1.2, 0, WALL_H + 0.3 + W * ARCH_K - 0.05, 0, winMat);
-// вентиляция на крыше
-const fans = [];
-for (const z of [-3.2, 0, 3.2]) {
-  const y = WALL_H + 0.3 + W * ARCH_K;
-  B(1.5, 0.5, 1.5, 0.9, y - 0.1, z, steelD);
-  C(0.62, 0.12, 0.9, y + 0.2, z, ribMat, 14);
-  const blades = new THREE.Group();
-  blades.position.set(0.9, y + 0.3, z);
-  B(1.05, 0.05, 0.16, 0, 0, 0, steel, blades);
-  B(0.16, 0.05, 1.05, 0, 0, 0, steel, blades);
-  hangar.add(blades);
-  fans.push(blades);
+for (const [ax, ay] of [[-0.86, 0.5], [-0.5, 0.86], [0, 1], [0.5, 0.86], [0.86, 0.5]]) {
+  B(0.1, 0.1, D * 2, ax * W, ARCH_Y + ay * W * ARCH_K, 0, ribMat);
+}
+const lamps = [];
+for (const z of [-3.3, -1.1, 1.1, 3.3]) {
+  for (const x of [-3.6, 3.6]) {
+    C(0.04, 0.8, x, ARCH_Y + 2.1, z, ribMat, 6);
+    const l = B(1.3, 0.14, 0.4, x, ARCH_Y + 1.65, z, lampMat);
+    B(1.4, 0.12, 0.5, x, ARCH_Y + 1.78, z, ironD);
+    lamps.push(l);
+  }
 }
 
-// ---------- задняя стена ----------
-const backArch = shadowed(new THREE.Mesh(new THREE.CircleGeometry(W, 36, 0, Math.PI), olive));
-backArch.scale.y = ARCH_K;
-backArch.position.set(0, WALL_H + 0.3, -D);
-hangar.add(backArch);
-B(W * 2, WALL_H + 0.3, 0.25, 0, (WALL_H + 0.3) / 2, -D, olive);
-for (let i = -4; i <= 4; i++) B(0.14, WALL_H, 0.3, i * 1.7, WALL_H / 2 + 0.3, -D - 0.05, oliveD);
-B(1.6, 2.0, 0.2, -5.6, 1.3, -D - 0.08, oliveD);     // служебная дверь
-B(1.1, 1.7, 0.1, -5.6, 1.15, -D - 0.16, dark);
-
-// внутренние балки и свет
-for (const z of [-3.2, 0, 3.2]) {
-  B(W * 2 - 1.2, 0.18, 0.18, 0, WALL_H + 1.5, z, ribMat);
-  for (const x of [-3.6, 0, 3.6]) B(1.5, 0.12, 0.35, x, WALL_H + 1.35, z, lampMat);
-}
-
-// ---------- ворота ----------
-const gateFrame = new THREE.Group();
-hangar.add(gateFrame);
-const frameRing = shadowed(new THREE.Mesh(new THREE.TorusGeometry(W + 0.12, 0.22, 8, 30, Math.PI), warn));
-frameRing.position.set(0, WALL_H + 0.3, D);
-frameRing.scale.y = ARCH_K;
-gateFrame.add(frameRing);
-for (const sx of [-1, 1]) B(0.3, WALL_H + 0.3, 0.3, sx * W, (WALL_H + 0.3) / 2, D, warn, gateFrame);
-B(W * 2, 0.22, 0.4, 0, 0.42, D, warn, gateFrame);
+// ---------- железные ворота ----------
+for (const sx of [-1, 1]) B(0.4, WALL_H + 0.4, 0.4, sx * W, (WALL_H + 0.4) / 2 + 0.3, D, ironD);
+B(W * 2 + 0.4, 0.45, 0.45, 0, WALL_H + 0.5, D, ironD);
+B(W * 2, 0.1, 0.5, 0, 0.36, D, warn);
 
 const gates = [];
 for (const side of [-1, 1]) {
   const pivot = new THREE.Group();
-  pivot.position.set(side * (W - 0.1), 0.35, D - 0.15);
+  pivot.position.set(side * (W - 0.12), 0.38, D - 0.22);
   hangar.add(pivot);
-  const leafGeo = new THREE.CircleGeometry(W - 0.15, 24,
-    side < 0 ? Math.PI / 2 : 0, Math.PI / 2);
-  const leaf = shadowed(new THREE.Mesh(leafGeo, oliveD));
-  leaf.scale.y = ARCH_K;
-  leaf.position.x = -side * (W - 0.1);
-  leaf.position.y = WALL_H - 0.05;
+
+  const leaf = new THREE.Group();
+  leaf.position.x = -side * (W / 2);
   pivot.add(leaf);
-  // рёбра на створке
-  for (let i = 1; i <= 4; i++) {
-    const r = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.12, WALL_H * 1.6, 0.12), olive));
-    r.position.set(-side * (W - 0.1) + side * i * 1.5, WALL_H * 0.75, 0.12);
-    pivot.add(r);
+
+  const Hh = WALL_H - 0.1;
+  B(W - 0.1, Hh, 0.24, 0, Hh / 2, 0, iron, leaf);           // полотно
+  for (const yy of [Hh * 0.22, Hh * 0.55, Hh * 0.86]) {      // горизонтальные рёбра
+    B(W - 0.1, 0.22, 0.34, 0, yy, 0, ironD, leaf);
   }
-  const edge = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.24, WALL_H * 1.5, 0.24), warn));
-  edge.position.set(0, WALL_H * 0.7, 0.12);
-  pivot.add(edge);
+  for (let i = -1; i <= 1; i++) {                            // вертикальные рёбра
+    B(0.2, Hh - 0.2, 0.32, i * 2.2, Hh / 2, 0, ironD, leaf);
+  }
+  for (const d of [-1, 1]) {                                 // косые раскосы
+    const br = B(0.16, Hh * 1.05, 0.3, d * 1.1, Hh / 2, 0, ironD, leaf);
+    br.rotation.z = d * 0.62;
+  }
+  for (let i = -3; i <= 3; i++) {                            // предупреждающая полоса внизу
+    B(0.75, 0.3, 0.3, i * 0.95, 0.22, 0.03, i % 2 ? warn : dark, leaf);
+  }
+  // петли и ручка
+  for (const yy of [0.5, Hh / 2, Hh - 0.4]) {
+    const h = C(0.17, 0.5, side * (W / 2 - 0.08), yy, 0, steel, 10, leaf);
+    h.rotation.x = 0;
+  }
+  const handle = C(0.07, 0.8, -side * (W / 2 - 0.3), Hh * 0.5, 0.2, steel, 8, leaf);
+  B(0.5, 0.35, 0.12, -side * (W / 2 - 0.3), Hh * 0.5, 0.2, ironD, leaf);
+  handle.position.z = 0.28;
+
   gates.push({ pivot, side });
 }
 
-// ---------- эмблема и освещение снаружи ----------
+// ---------- эмблема и свет снаружи ----------
 function emblem(x, y, z, r, parent) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   parent.add(g);
-  const c1 = new THREE.Mesh(new THREE.CircleGeometry(r, 20), emblemA);
-  g.add(c1);
-  const c2 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.66, 20), emblemB);
-  c2.position.z = 0.02; g.add(c2);
-  const c3 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.3, 20), emblemA);
-  c3.position.z = 0.04; g.add(c3);
+  const c1 = new THREE.Mesh(new THREE.CircleGeometry(r, 20), emblemA); g.add(c1);
+  const c2 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.66, 20), emblemB); c2.position.z = 0.02; g.add(c2);
+  const c3 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.3, 20), emblemA); c3.position.z = 0.04; g.add(c3);
   for (let i = 0; i < 2; i++) {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, r * 0.16, 0.02), emblemA);
     wing.position.set((i ? 1 : -1) * r * 1.05, 0, 0.03);
@@ -160,24 +152,21 @@ function emblem(x, y, z, r, parent) {
   }
   return g;
 }
-emblem(0, WALL_H + 2.1, -D - 0.2, 1.1, hangar).rotation.y = Math.PI;
+emblem(0, WALL_H - 0.6, -D - 0.2, 1.1, hangar).rotation.y = Math.PI;
 for (const sx of [-1, 1]) {
-  const e = emblem(sx * (W + 0.17), WALL_H - 0.1, -2.4, 0.8, hangar);
-  e.rotation.y = sx * Math.PI / 2;
+  emblem(sx * (W + 0.17), WALL_H - 0.5, -2.4, 0.8, hangar).rotation.y = sx * Math.PI / 2;
 }
-// прожекторы по углам
 for (const sx of [-1, 1]) {
   for (const sz of [-1, 1]) {
-    C(0.12, 3.2, sx * (W + 0.6), 1.9, sz * (D - 0.4), steelD, 8);
-    B(0.6, 0.4, 0.4, sx * (W + 0.6), 3.6, sz * (D - 0.4), steelD);
-    B(0.1, 0.3, 0.3, sx * (W + 0.3), 3.6, sz * (D - 0.4), lampMat);
+    C(0.12, 3.8, sx * (W + 0.6), 2.2, sz * (D - 0.4), ironD, 8);
+    B(0.6, 0.4, 0.4, sx * (W + 0.6), 4.2, sz * (D - 0.4), ironD);
+    B(0.1, 0.3, 0.3, sx * (W + 0.3), 4.2, sz * (D - 0.4), lampMat);
   }
 }
-// сигнальные огни по краю ворот
 const beacons = [];
 for (const sx of [-1, 1]) {
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b20 }));
-  b.position.set(sx * W, WALL_H + 0.6, D + 0.1);
+  b.position.set(sx * W, WALL_H + 0.9, D + 0.1);
   hangar.add(b);
   beacons.push(b);
 }
@@ -199,12 +188,71 @@ for (const sx of [-1, 1]) {
   }
 }
 
-// ---------- внутри: стапель и мелочи ----------
+// ---------- стапель и мелочи ----------
 for (const z of [-2.6, 0.4, 2.8]) B(2.2, 0.75, 0.4, 0, 0.72, z, warn);
-for (const [cx, cz] of [[-6.2, -3.6], [-6.2, -2.7], [6.2, 2.8]]) {
-  B(0.9, 0.9, 0.9, cx, 0.85, cz, oliveD);
+for (const [cx, cz] of [[-6.4, -4.2], [-6.4, -3.3], [6.4, 3.4]]) B(0.9, 0.9, 0.9, cx, 0.85, cz, oliveD);
+B(1.2, 1.5, 0.6, 6.5, 1.15, -4.2, steel);
+
+// ==========================================================
+// РОБОТЫ-СБОРЩИКИ
+// ==========================================================
+function makeArm(x, z, face) {
+  const root = new THREE.Group();
+  root.position.set(x, 0.38, z);
+  root.rotation.y = face;
+  hangar.add(root);
+
+  C(0.5, 0.3, 0, 0.15, 0, ironD, 14, root);                 // тумба
+  for (let i = 0; i < 4; i++) {
+    const bolt = C(0.06, 0.1, Math.cos(i * 1.57) * 0.42, 0.32, Math.sin(i * 1.57) * 0.42, steel, 6, root);
+  }
+  const yaw = new THREE.Group();
+  yaw.position.y = 0.3;
+  root.add(yaw);
+  C(0.42, 0.45, 0, 0.22, 0, robotMat, 14, yaw);
+  B(0.8, 0.45, 0.7, 0, 0.6, 0, robotMat, yaw);
+  B(0.86, 0.12, 0.76, 0, 0.84, 0, robotD, yaw);
+
+  const shoulder = new THREE.Group();
+  shoulder.position.y = 0.62;
+  yaw.add(shoulder);
+  C(0.22, 0.78, 0, 0, 0, robotD, 12, shoulder).rotation.x = Math.PI / 2;
+  B(0.34, 1.75, 0.4, 0, 0.88, 0, robotMat, shoulder);
+  B(0.4, 0.3, 0.46, 0, 0.3, 0, robotD, shoulder);
+  for (const sz of [-0.24, 0.24]) B(0.1, 1.4, 0.06, 0, 0.9, sz, robotD, shoulder);
+
+  const elbow = new THREE.Group();
+  elbow.position.y = 1.75;
+  shoulder.add(elbow);
+  C(0.19, 0.6, 0, 0, 0, robotD, 12, elbow).rotation.x = Math.PI / 2;
+  B(0.28, 1.4, 0.32, 0, 0.7, 0, robotMat, elbow);
+  B(0.2, 0.9, 0.08, 0.12, 0.75, 0.2, robotD, elbow);
+
+  const wrist = new THREE.Group();
+  wrist.position.y = 1.4;
+  elbow.add(wrist);
+  C(0.15, 0.4, 0, 0, 0, robotD, 10, wrist).rotation.x = Math.PI / 2;
+  B(0.22, 0.42, 0.22, 0, 0.22, 0, robotMat, wrist);
+  const torch = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.42, 10), robotD));
+  torch.position.y = 0.6;
+  torch.rotation.x = Math.PI;
+  wrist.add(torch);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), torchGlow);
+  glow.position.y = 0.82;
+  wrist.add(glow);
+  const tip = new THREE.Object3D();
+  tip.position.y = 0.86;
+  wrist.add(tip);
+
+  return { yaw, shoulder, elbow, wrist, glow, tip, phase: Math.random() * 6.28 };
 }
-B(1.2, 1.5, 0.6, 6.3, 1.15, -3.4, steel);
+
+const arms = [
+  makeArm(-5.6, -2.2, 0),
+  makeArm(-5.6, 2.2, 0),
+  makeArm(5.6, -2.2, Math.PI),
+  makeArm(5.6, 2.2, Math.PI)
+];
 
 // ==========================================================
 // САМОЛЁТ
@@ -222,19 +270,16 @@ function part(mesh, from, to) {
 }
 const P = (geo, mat) => shadowed(new THREE.Mesh(geo, mat));
 
-// фюзеляж
 const fus = P(new THREE.CylinderGeometry(0.44, 0.52, 5.4, 14), planeBody);
 fus.rotation.x = Math.PI / 2;
-part(fus, [0, 5.5, 0], [0, 1.65, 0]);
-// нос
+part(fus, [0, 6.5, 0], [0, 1.65, 0]);
 const nose = P(new THREE.ConeGeometry(0.44, 1.9, 14), planeBody);
 nose.rotation.x = Math.PI / 2;
 part(nose, [0, 1.65, 9], [0, 1.65, 3.6]);
-// фонарь кабины
 const canopy = P(new THREE.SphereGeometry(0.42, 14, 10), canopyMat);
 canopy.scale.set(1, 0.75, 2.3);
-part(canopy, [0, 6.5, 1.4], [0, 2.02, 1.5]);
-// крылья (стреловидные)
+part(canopy, [0, 7, 1.4], [0, 2.02, 1.5]);
+
 const wingShape = new THREE.Shape();
 wingShape.moveTo(0, 1.25);
 wingShape.lineTo(4.4, -0.55);
@@ -246,14 +291,14 @@ wingGeo.rotateX(-Math.PI / 2);
 for (const sx of [-1, 1]) {
   const w = P(wingGeo, planeBody2);
   w.scale.x = sx;
-  part(w, [sx * 8, 1.6, -0.4], [sx * 0.45, 1.6, -0.4]);
+  part(w, [sx * 9, 1.6, -0.4], [sx * 0.45, 1.6, -0.4]);
 }
-// двигатели с соплами
+
 const nozzles = [];
 for (const sx of [-1, 1]) {
   const e = P(new THREE.CylinderGeometry(0.3, 0.26, 1.6, 12), nozzleMat);
   e.rotation.x = Math.PI / 2;
-  part(e, [sx * 5, 5, -1.2], [sx * 0.42, 1.55, -2.4]);
+  part(e, [sx * 5, 6, -1.2], [sx * 0.42, 1.55, -2.4]);
   const fl = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.3, 10), flameMat);
   fl.rotation.x = -Math.PI / 2;
   fl.position.set(sx * 0.42, 1.55, -3.9);
@@ -261,7 +306,7 @@ for (const sx of [-1, 1]) {
   plane.add(fl);
   nozzles.push(fl);
 }
-// два киля
+
 const finShape = new THREE.Shape();
 finShape.moveTo(0, 0);
 finShape.lineTo(1.0, 0);
@@ -273,23 +318,20 @@ for (const sx of [-1, 1]) {
   const f = P(finGeo, planeBody2);
   f.rotation.y = Math.PI / 2;
   f.rotation.z = sx * 0.28;
-  part(f, [sx * 3, 6.5, -2.4], [sx * 0.55, 2.9, -1.4]);
+  part(f, [sx * 3, 7, -2.4], [sx * 0.55, 2.9, -1.4]);
 }
-// стабилизаторы
 for (const sx of [-1, 1]) {
   const s = P(new THREE.BoxGeometry(1.5, 0.09, 0.8), planeBody2);
   s.rotation.y = sx * 0.18;
-  part(s, [sx * 6, 3.6, -3.6], [sx * 1.0, 1.72, -2.3]);
+  part(s, [sx * 6, 4.2, -3.6], [sx * 1.0, 1.72, -2.3]);
 }
-// эмблемы на крыльях
 for (const sx of [-1, 1]) {
-  const e = emblem(sx * 2.0, 1.69, -0.5, 0.34, plane);
-  e.rotation.x = -Math.PI / 2;
+  emblem(sx * 2.0, 1.69, -0.5, 0.34, plane).rotation.x = -Math.PI / 2;
 }
 
-// искры сварки
+// ---------- искры ----------
 const sparks = [];
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 26; i++) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), sparkMat);
   s.visible = false;
   hangar.add(s);
@@ -298,10 +340,10 @@ for (let i = 0; i < 20; i++) {
 function burst(x, y, z) {
   for (const sp of sparks) {
     if (sp.life > 0) continue;
-    sp.life = 0.5 + Math.random() * 0.4;
+    sp.life = 0.45 + Math.random() * 0.4;
     sp.mesh.position.set(x, y, z);
     sp.vx = (Math.random() - 0.5) * 3;
-    sp.vy = 1.5 + Math.random() * 2.5;
+    sp.vy = 1.2 + Math.random() * 2.5;
     sp.vz = (Math.random() - 0.5) * 3;
     sp.mesh.visible = true;
     return;
@@ -309,15 +351,16 @@ function burst(x, y, z) {
 }
 
 // ---------- анимация ----------
-const ASSEMBLE = 10, TAKEOFF = 7, TOTAL = ASSEMBLE + TAKEOFF;
+const ASSEMBLE = 11, TAKEOFF = 7, TOTAL = ASSEMBLE + TAKEOFF;
 let phase = 0, lastT = 0;
+const tmp = new THREE.Vector3();
 
 updaters.push(t => {
   const dt = Math.min(0.05, t - lastT || 0.016);
   lastT = t;
   phase = (phase + dt) % TOTAL;
+  const working = phase < ASSEMBLE;
 
-  for (const f of fans) f.rotation.y = t * 4;
   for (const b of beacons) b.visible = Math.sin(t * 3) > 0.1;
 
   for (const sp of sparks) {
@@ -327,31 +370,51 @@ updaters.push(t => {
     sp.mesh.position.x += sp.vx * dt;
     sp.mesh.position.y += sp.vy * dt;
     sp.mesh.position.z += sp.vz * dt;
-    if (sp.mesh.position.y < 0.4) sp.life = 0;
+    if (sp.mesh.position.y < 0.45) sp.life = 0;
   }
 
-  // ворота: открываются перед вылетом, закрываются после
-  let open;
-  if (phase < ASSEMBLE - 2) open = 0;
-  else if (phase < ASSEMBLE) open = (phase - (ASSEMBLE - 2)) / 2;
-  else if (phase < TOTAL - 1.5) open = 1;
-  else open = Math.max(0, 1 - (phase - (TOTAL - 1.5)) / 1.5);
-  const oa = ease(Math.min(1, Math.max(0, open))) * 1.85;
-  for (const g of gates) g.pivot.rotation.y = -g.side * oa;
+  // роботы работают во время сборки, потом отводятся
+  for (const a of arms) {
+    const ph = t * 0.9 + a.phase;
+    if (working) {
+      a.yaw.rotation.y = Math.sin(ph * 0.6) * 0.55;
+      a.shoulder.rotation.z = -0.78 + Math.sin(ph) * 0.22;
+      a.elbow.rotation.z = 1.15 + Math.sin(ph * 1.3 + 1) * 0.3;
+      a.wrist.rotation.z = -0.5 + Math.sin(ph * 1.7) * 0.3;
+      a.glow.visible = Math.sin(ph * 9) > -0.2;
+      if (a.glow.visible && Math.random() < 0.3) {
+        a.tip.getWorldPosition(tmp);
+        hangar.worldToLocal(tmp);
+        burst(tmp.x, tmp.y, tmp.z);
+      }
+    } else {
+      a.yaw.rotation.y *= 0.94;
+      a.shoulder.rotation.z += (-0.15 - a.shoulder.rotation.z) * 0.06;
+      a.elbow.rotation.z += (0.35 - a.elbow.rotation.z) * 0.06;
+      a.wrist.rotation.z *= 0.94;
+      a.glow.visible = false;
+    }
+  }
 
-  if (phase < ASSEMBLE) {
+  // ворота
+  let open;
+  if (phase < ASSEMBLE - 2.2) open = 0;
+  else if (phase < ASSEMBLE) open = (phase - (ASSEMBLE - 2.2)) / 2.2;
+  else if (phase < TOTAL - 1.6) open = 1;
+  else open = Math.max(0, 1 - (phase - (TOTAL - 1.6)) / 1.6);
+  const oa = ease(Math.min(1, Math.max(0, open))) * 1.8;
+  for (const g of gates) g.pivot.rotation.y = g.side * oa;
+
+  if (working) {
     const k = phase / ASSEMBLE;
     plane.position.set(0, 0, 0);
     plane.rotation.set(0, 0, 0);
     for (const fl of nozzles) fl.visible = false;
     planeParts.forEach((m, i) => {
-      const start = i * 0.085, end = start + 0.2;
+      const start = i * 0.08, end = start + 0.18;
       const p = ease(Math.max(0, Math.min(1, (k - start) / (end - start))));
       m.visible = k >= start;
       m.position.lerpVectors(m.userData.from, m.userData.to, p);
-      if (p > 0.92 && p < 1 && Math.random() < 0.4) {
-        burst(m.userData.to.x, m.userData.to.y, m.userData.to.z);
-      }
     });
   } else {
     const k = (phase - ASSEMBLE) / TAKEOFF;
