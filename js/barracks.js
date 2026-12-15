@@ -11,6 +11,7 @@
 // Солдаты собраны кодом: готовые GLB-солдаты идут одной деталью без скелета,
 // руки и ноги у них не шевелятся. Каждый солдат — 5 деталей (туловище со снаряжением,
 // две руки, две ноги). Формы общие на всех, цвета зашиты в вершины (один материал).
+// Автоматов у бегущих нет — убраны по просьбе.
 // Солдаты создаются ОДИН раз и бегают бесконечно.
 import { THREE, scene, M, shadowed, updaters } from './core.js';
 
@@ -374,7 +375,7 @@ barracks.add(new THREE.Mesh(merge(L.glow), mGlow));
 // цвета солдата: светлая олива, чтобы не сливались с тёмной дорожкой
 const C = {
   uniform: 0x8a9a52, pants: 0x75844a, vest: 0x56632f, helmet: 0x5f7033,
-  pack: 0x7a6c44, roll: 0x9c8b5c, belt: 0x3c3526, skin: 0xd8ad80, boots: 0x2a2520, gun: 0x2c2d2e
+  pack: 0x7a6c44, roll: 0x9c8b5c, belt: 0x3c3526, skin: 0xd8ad80, boots: 0x2a2520
 };
 const G = (g, x, y, z) => { g.translate(x, y, z); return g; };
 
@@ -383,11 +384,6 @@ const bodyGeo = (() => {
   const helmet = new THREE.SphereGeometry(0.255, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
   const roll = new THREE.CylinderGeometry(0.09, 0.09, 0.46, 8);
   roll.rotateZ(Math.PI / 2);
-  const rifle = new THREE.BoxGeometry(0.07, 0.07, 0.95);
-  rifle.rotateY(0.25);
-  rifle.rotateX(-0.55);
-  const mag = new THREE.BoxGeometry(0.06, 0.18, 0.08);
-  mag.rotateX(-0.55);
   return mergeColored([
     [G(new THREE.BoxGeometry(0.56, 0.78, 0.34), 0, 1.36, 0), C.uniform],
     [G(new THREE.BoxGeometry(0.6, 0.48, 0.4), 0, 1.44, 0), C.vest],
@@ -397,9 +393,7 @@ const bodyGeo = (() => {
     [G(new THREE.BoxGeometry(0.14, 0.12, 0.14), 0, 1.79, 0), C.skin],       // шея
     [G(new THREE.SphereGeometry(0.2, 10, 8), 0, 1.97, 0.01), C.skin],
     [G(helmet, 0, 2.0, 0), C.helmet],
-    [G(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12), 0, 2.0, 0), C.helmet],
-    [G(rifle, 0.05, 1.35, 0.3), C.gun],
-    [G(mag, 0.03, 1.22, 0.33), C.gun]
+    [G(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12), 0, 2.0, 0), C.helmet]
   ]);
 })();
 const armGeo = mergeColored([
