@@ -1,8 +1,17 @@
 {
-  "startedAt": "2026-12-15T07:16:11.303Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-15T07:23:17.177Z",
+  "consoleErrors": [
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[error] THREE.GLTFLoader: Couldn't load texture Textures/colormap.png"
+  ],
   "pageErrors": [],
-  "failedRequests": [],
+  "failedRequests": [
+    "http://localhost:8080/models/kenney/Textures/colormap.png — HTTP 404"
+  ],
   "checks": [
     {
       "name": "canvas appeared",
@@ -14,6 +23,6 @@
       "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T07:18:45.195Z",
+  "finishedAt": "2026-12-15T07:25:21.370Z",
   "ok": true
 }
