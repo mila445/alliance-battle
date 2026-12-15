@@ -5,6 +5,7 @@
 // ВАЖНО: накладки (кресты, полосы, окна) выступают из стены, а не лежат в одной
 // плоскости с ней — иначе при повороте камеры они начнут мелькать.
 import { THREE, scene, shadowed, updaters } from './core.js';
+import { loadGLB } from './models.js';
 
 const white = new THREE.MeshStandardMaterial({ color: 0xeceae4, roughness: 0.85, metalness: 0.05 });
 const whiteD = new THREE.MeshStandardMaterial({ color: 0xcecbc4, roughness: 0.88, metalness: 0.05 });
@@ -36,12 +37,12 @@ const C = (rt, rb, h, x, y, z, m, seg = 12, p = hospital) => {
 };
 
 // ---------- размеры ----------
-const SLAB = 0.36;            // верх бетонного основания
-const W1 = 10.4, D1 = 7.6, H1 = 3.3;       // нижний корпус
-const TOP1 = SLAB + H1;                     // 3.66 — крыша нижнего этажа
-const R2 = 3.95, H2 = 2.9;                  // восьмигранный верхний ярус
-const TOP2 = TOP1 + 0.22 + H2;              // крыша верхнего яруса
-const PAD_Y = TOP2 + 0.3;                   // вертолётная площадка
+const SLAB = 0.36;
+const W1 = 10.4, D1 = 7.6, H1 = 3.3;
+const TOP1 = SLAB + H1;
+const R2 = 3.95, H2 = 2.9;
+const TOP2 = TOP1 + 0.22 + H2;
+const PAD_Y = TOP2 + 0.3;
 
 // ---------- основание ----------
 B(13.4, 0.16, 11.6, 0, 0.08, 0, concD);
@@ -49,19 +50,16 @@ B(12.6, SLAB, 10.8, 0, SLAB / 2, 0, conc);
 
 // ---------- нижний корпус ----------
 B(W1, H1, D1, 0, SLAB + H1 / 2, 0, white);
-B(W1 + 0.4, 0.3, D1 + 0.4, 0, TOP1 + 0.07, 0, whiteD);   // карниз
-B(W1 - 0.5, 0.2, D1 - 0.5, 0, TOP1 + 0.3, 0, grey);      // пол террасы (выше карниза)
+B(W1 + 0.4, 0.3, D1 + 0.4, 0, TOP1 + 0.07, 0, whiteD);
+B(W1 - 0.5, 0.2, D1 - 0.5, 0, TOP1 + 0.3, 0, grey);
 
-// красная полоса под карнизом
 for (const sz of [-1, 1]) B(W1 - 1.2, 0.26, 0.12, 0, TOP1 - 0.42, sz * (D1 / 2 + 0.05), red);
 for (const sx of [-1, 1]) B(0.12, 0.26, D1 - 1.2, sx * (W1 / 2 + 0.05), TOP1 - 0.42, 0, red);
 
-// угловые серые пилоны
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
   B(0.7, H1 + 0.1, 0.7, sx * (W1 / 2 - 0.3), SLAB + H1 / 2, sz * (D1 / 2 - 0.3), grey);
 }
 
-// окна нижнего этажа
 function windowRow(sz) {
   const z = sz * (D1 / 2 + 0.07);
   for (const bx of [-3.6, 3.6]) {
@@ -76,51 +74,12 @@ for (const sx of [-1, 1]) {
   for (let i = 0; i < 3; i++) B(0.1, 0.95, 0.95, x + sx * 0.06, SLAB + 1.9, -1.1 + i * 1.1, win);
 }
 
-// ---------- боковые крылья ----------
-function wing(sx) {
-  const X = sx * 7.1;
-  const WH = 2.5;
-  B(4.2, WH, 5.0, X, SLAB + WH / 2, 0.6, white);
-  B(4.5, 0.26, 5.3, X, SLAB + WH + 0.08, 0.6, whiteD);
-  B(4.0, 0.16, 4.8, X, SLAB + WH + 0.28, 0.6, grey);
-  B(3.2, 0.22, 0.12, X, SLAB + WH - 0.42, 3.16, red);
-
-  // ворота с крестом
-  B(2.4, 1.9, 0.16, X, SLAB + 0.95, 3.14, whiteD);
-  for (let i = 0; i < 5; i++) B(2.3, 0.08, 0.08, X, SLAB + 0.35 + i * 0.36, 3.24, grey);
-  cross(X, SLAB + 1.0, 3.3, 0.5, 0.14, red);
-
-  // боковой крест на торце
-  crossSide(sx * 9.25, SLAB + 1.45, 0.3, 0.7, sx);
-
-  // окна
-  B(0.16, 1.0, 2.4, sx * 9.18, SLAB + 1.5, -1.3, dark);
-  for (let i = 0; i < 2; i++) B(0.1, 0.76, 0.9, sx * 9.24, SLAB + 1.5, -1.9 + i * 1.2, win);
-
-  // вентиляция на крыше крыла
-  const vy = SLAB + WH + 0.36;
-  B(1.9, 0.95, 1.6, X, vy + 0.48, 1.2, whiteD);
-  B(2.0, 0.12, 1.7, X, vy + 0.99, 1.2, grey);
-  B(1.5, 0.6, 0.1, X, vy + 0.45, 2.02, greyD);
-  for (let i = 0; i < 4; i++) B(1.4, 0.07, 0.12, X, vy + 0.25 + i * 0.14, 2.07, dark);
-  const fan = C(0.52, 0.52, 0.12, X - 0.1, vy + 1.08, 0.5, greyD, 14);
-  for (let i = 0; i < 4; i++) {
-    const bl = B(0.9, 0.05, 0.2, 0, 0.06, 0, grey, fan);
-    bl.rotation.y = i * Math.PI / 4;
-  }
-  updaters.push(t => { fan.rotation.y = t * 1.4 * sx; });
-
-  // ограждение крыши крыла
-  hospital.add(rail(X, SLAB + WH + 0.36, -1.75, 3.9, true));
-  hospital.add(rail(sx * 8.95, SLAB + WH + 0.36, 0.6, 4.7, false));
-}
-
 // ---------- красные кресты ----------
-function cross(x, y, z, s, t, m) {        // на фасаде, плоскость XY
+function cross(x, y, z, s, t, m) {
   B(s * 2, s * 0.66, t, x, y, z, m);
   B(s * 0.66, s * 2, t, x, y, z, m);
 }
-function crossSide(x, y, z, s, sx) {      // на боковой стене, плоскость ZY
+function crossSide(x, y, z, s, sx) {
   B(0.14, s * 0.66, s * 2, x + sx * 0.05, y, z, red);
   B(0.14, s * 2, s * 0.66, x + sx * 0.05, y, z, red);
 }
@@ -145,21 +104,58 @@ function rail(x, y, z, len, horiz, h = 0.78) {
   return g;
 }
 
+// ---------- боковые крылья ----------
+function wing(sx) {
+  const X = sx * 7.1;
+  const WH = 2.5;
+  B(4.2, WH, 5.0, X, SLAB + WH / 2, 0.6, white);
+  B(4.5, 0.26, 5.3, X, SLAB + WH + 0.08, 0.6, whiteD);
+  B(4.0, 0.16, 4.8, X, SLAB + WH + 0.28, 0.6, grey);
+  B(3.2, 0.22, 0.12, X, SLAB + WH - 0.42, 3.16, red);
+
+  B(2.4, 1.9, 0.16, X, SLAB + 0.95, 3.14, whiteD);
+  for (let i = 0; i < 5; i++) B(2.3, 0.08, 0.08, X, SLAB + 0.35 + i * 0.36, 3.24, grey);
+  cross(X, SLAB + 1.0, 3.3, 0.5, 0.14, red);
+
+  crossSide(sx * 9.25, SLAB + 1.45, 0.3, 0.7, sx);
+
+  B(0.16, 1.0, 2.4, sx * 9.18, SLAB + 1.5, -1.3, dark);
+  for (let i = 0; i < 2; i++) B(0.1, 0.76, 0.9, sx * 9.24, SLAB + 1.5, -1.9 + i * 1.2, win);
+
+  const vy = SLAB + WH + 0.36;
+  B(1.9, 0.95, 1.6, X, vy + 0.48, 1.2, whiteD);
+  B(2.0, 0.12, 1.7, X, vy + 0.99, 1.2, grey);
+  B(1.5, 0.6, 0.1, X, vy + 0.45, 2.02, greyD);
+  for (let i = 0; i < 4; i++) B(1.4, 0.07, 0.12, X, vy + 0.25 + i * 0.14, 2.07, dark);
+  const fan = C(0.52, 0.52, 0.12, X - 0.1, vy + 1.08, 0.5, greyD, 14);
+  for (let i = 0; i < 4; i++) {
+    const bl = B(0.9, 0.05, 0.2, 0, 0.06, 0, grey, fan);
+    bl.rotation.y = i * Math.PI / 4;
+  }
+  updaters.push(t => { fan.rotation.y = t * 1.4 * sx; });
+
+  hospital.add(rail(X, SLAB + WH + 0.36, -1.75, 3.9, true));
+  hospital.add(rail(sx * 8.95, SLAB + WH + 0.36, 0.6, 4.7, false));
+}
 wing(-1); wing(1);
 
 // ---------- главный вход ----------
 {
   const Z = D1 / 2;
-  B(4.4, H1 + 0.2, 1.1, 0, SLAB + (H1 + 0.2) / 2, Z + 0.4, white);      // ризалит
-  B(4.8, 0.34, 1.4, 0, SLAB + H1 + 0.25, Z + 0.4, grey);                 // козырёк
-  B(3.0, 2.0, 0.3, 0, SLAB + 1.05, Z + 1.0, dark);                       // ниша входа
-  for (const sx of [-1, 1]) B(1.25, 1.75, 0.12, sx * 0.7, SLAB + 0.95, Z + 1.06, win);
-  for (const sx of [-1, 1]) B(0.1, 1.75, 0.16, sx * 0.04, SLAB + 0.95, Z + 1.12, greyD);
+  B(4.4, H1 + 0.2, 1.1, 0, SLAB + (H1 + 0.2) / 2, Z + 0.4, white);
+  B(4.8, 0.34, 1.4, 0, SLAB + H1 + 0.25, Z + 0.4, grey);
+
+  // ВАЖНО: стекло дверей должно торчать ПЕРЕД нишей, иначе вход чёрный.
+  B(3.2, 2.1, 0.26, 0, SLAB + 1.05, Z + 0.98, dark);                 // ниша, перёд на Z+1.11
+  for (const sx of [-1, 1]) B(1.28, 1.8, 0.12, sx * 0.72, SLAB + 0.95, Z + 1.16, win);
+  B(0.14, 1.92, 0.16, 0, SLAB + 0.95, Z + 1.19, greyD);              // стойка между дверями
+  B(3.0, 0.14, 0.18, 0, SLAB + 1.93, Z + 1.19, greyD);               // перекладина
+  for (const sx of [-1, 1]) B(0.07, 0.5, 0.1, sx * 0.3, SLAB + 0.85, Z + 1.25, grey);  // ручки
+
   for (const sx of [-1, 1]) B(0.34, 2.2, 0.34, sx * 1.75, SLAB + 1.1, Z + 1.0, grey);
   for (const sx of [-1, 1]) B(0.18, 0.5, 0.1, sx * 1.75, SLAB + 1.9, Z + 1.2, win);
-  cross(0, SLAB + 2.5, Z + 1.0, 0.62, 0.16, red);                        // крест над входом
+  cross(0, SLAB + 2.5, Z + 1.0, 0.62, 0.16, red);
 
-  // лестница
   for (let i = 0; i < 4; i++) {
     const w = 4.2 + i * 0.3;
     B(w, 0.17, 0.5, 0, SLAB - 0.08 - i * 0.09, Z + 1.3 + i * 0.5, conc);
@@ -174,11 +170,10 @@ const oct = (rt, rb, h, y, m) => {
   o.rotation.y = Math.PI / 8;
   return o;
 };
-oct(R2 + 0.2, R2 + 0.2, 0.26, TOP1 + 0.33, whiteD);        // подошва яруса
+oct(R2 + 0.2, R2 + 0.2, 0.26, TOP1 + 0.33, whiteD);
 oct(R2, R2 + 0.12, H2, TOP1 + 0.22 + H2 / 2, white);
-oct(R2 + 0.26, R2 + 0.26, 0.3, TOP2 - 0.08, whiteD);        // карниз верха
+oct(R2 + 0.26, R2 + 0.26, 0.3, TOP2 - 0.08, whiteD);
 
-// окна и красные вставки по восьми граням
 const AP = Math.cos(Math.PI / 8);
 for (let k = 0; k < 8; k++) {
   const a = k * Math.PI / 4;
@@ -205,106 +200,97 @@ for (let k = 0; k < 8; k++) {
   }
 }
 
-// ограждение террасы вокруг верхнего яруса
 for (const sz of [-1, 1]) hospital.add(rail(0, TOP1 + 0.4, sz * (D1 / 2 - 0.45), W1 - 1.2, true));
 for (const sx of [-1, 1]) hospital.add(rail(sx * (W1 / 2 - 0.45), TOP1 + 0.4, 0, D1 - 1.6, false));
 
 // ---------- вертолётная площадка ----------
 oct(R2 + 0.18, R2 + 0.18, 0.3, TOP2 + 0.15, grey);
 const padTop = PAD_Y + 0.02;
-const disc = C(R2 - 0.25, R2 - 0.25, 0.14, 0, padTop, 0, dark, 24);
+C(R2 - 0.25, R2 - 0.25, 0.14, 0, padTop, 0, dark, 24);
 const ring = shadowed(new THREE.Mesh(new THREE.TorusGeometry(R2 - 0.62, 0.13, 8, 28), warn));
 ring.rotation.x = Math.PI / 2;
 ring.position.y = padTop + 0.1;
 hospital.add(ring);
-// буква H
 B(0.4, 0.07, 2.0, -0.62, padTop + 0.09, 0, white);
 B(0.4, 0.07, 2.0, 0.62, padTop + 0.09, 0, white);
 B(0.9, 0.07, 0.4, 0, padTop + 0.09, 0, white);
-// ограждение и огни по краю
 for (let k = 0; k < 8; k++) {
   const a = k * Math.PI / 4 + Math.PI / 8;
   const px = Math.sin(a) * (R2 + 0.02), pz = Math.cos(a) * (R2 + 0.02);
-  const post = C(0.055, 0.055, 0.8, px, padTop + 0.4, pz, greyD, 6);
-  const lamp = C(0.11, 0.11, 0.16, px, padTop + 0.86, pz, beacon, 8);
-  const rl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.07, 0.07), greyD));
+  C(0.055, 0.055, 0.8, px, padTop + 0.4, pz, greyD, 6);
+  C(0.11, 0.11, 0.16, px, padTop + 0.86, pz, beacon, 8);
   const b = (k + 0.5) * Math.PI / 4 + Math.PI / 8;
+  const rl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.07, 0.07), greyD));
   rl.position.set(Math.sin(b) * (R2 + 0.02) * AP, padTop + 0.76, Math.cos(b) * (R2 + 0.02) * AP);
   rl.rotation.y = b;
   hospital.add(rl);
-  void post; void lamp;
 }
 
-// ---------- санитарный вертолёт ----------
-{
-  const heli = new THREE.Group();
-  heli.position.set(0.1, padTop + 0.52, 0.1);
-  heli.rotation.y = -0.5;
-  hospital.add(heli);
+// ---------- санитарный вертолёт (готовая модель) ----------
+// Берём самый лёгкий из трёх имеющихся вертолётов и перекрашиваем в бело-серый.
+// Винт ищем по имени детали; если его нет отдельной деталью — ставим свой сверху.
+loadGLB('low_poly_military_helicopter').then(o => {
+  const holder = new THREE.Group();
+  holder.position.set(0, padTop + 0.1, 0);
+  holder.rotation.y = -0.55;
+  hospital.add(holder);
 
-  const body = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 10), white));
-  body.scale.set(1.05, 0.82, 1.5);
-  body.position.set(0, 0.2, 0);
-  heli.add(body);
-  B(1.5, 0.42, 1.2, 0, -0.18, 0.1, grey, heli);
-  // кабина
-  const cab = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), dark));
-  cab.scale.set(1.0, 0.8, 1.0);
-  cab.position.set(0, 0.22, 1.05);
-  heli.add(cab);
-  // хвостовая балка
-  const boom = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 2.1, 10), white));
-  boom.rotation.x = Math.PI / 2;
-  boom.position.set(0, 0.3, -1.6);
-  heli.add(boom);
-  B(0.1, 0.78, 0.6, 0, 0.62, -2.5, white, heli);
-  B(0.9, 0.09, 0.4, 0, 0.18, -2.35, grey, heli);
-  // кресты
-  for (const sx of [-1, 1]) {
-    B(0.06, 0.16, 0.46, sx * 0.88, 0.26, -0.1, red, heli);
-    B(0.06, 0.46, 0.16, sx * 0.88, 0.26, -0.1, red, heli);
-  }
-  B(0.34, 0.05, 0.12, 0, 0.9, -0.2, red, heli);
-  B(0.12, 0.05, 0.34, 0, 0.9, -0.2, red, heli);
-  // полозья
-  for (const sx of [-1, 1]) {
-    const sk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.1, 6), greyD));
-    sk.rotation.x = Math.PI / 2;
-    sk.position.set(sx * 0.62, -0.5, 0.1);
-    heli.add(sk);
-    for (const sz of [-0.6, 0.8]) {
-      const st = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.42, 6), greyD));
-      st.position.set(sx * 0.5, -0.32, sz);
-      st.rotation.z = -sx * 0.3;
-      heli.add(st);
-    }
-  }
-  // винты
-  const mast = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.34, 8), greyD));
-  mast.position.set(0, 0.86, 0.1);
-  heli.add(mast);
-  const rotor = new THREE.Group();
-  rotor.position.set(0, 1.04, 0.1);
-  heli.add(rotor);
-  for (let i = 0; i < 2; i++) {
-    const bl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.05, 0.22), greyD));
-    bl.rotation.y = i * Math.PI / 2;
-    rotor.add(bl);
-  }
-  rotor.add(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 8), grey)));
-  const tail = new THREE.Group();
-  tail.position.set(0.14, 0.62, -2.5);
-  heli.add(tail);
-  for (let i = 0; i < 2; i++) {
-    const bl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.12), greyD));
-    bl.rotation.x = i * Math.PI / 2;
-    tail.add(bl);
-  }
-  updaters.push(t => {
-    rotor.rotation.y = t * 1.8;
-    tail.rotation.x = t * 4.0;
+  let box = new THREE.Box3().setFromObject(o);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const k = 5.4 / Math.max(size.x, size.y, size.z);
+  o.scale.setScalar(k);
+
+  box = new THREE.Box3().setFromObject(o);
+  const c = new THREE.Vector3(); box.getCenter(c);
+  o.position.set(-c.x, -box.min.y, -c.z);
+  holder.add(o);
+
+  let rotor = null;
+  o.traverse(m => {
+    if (!rotor && /rotor|blade|propell|\bprop\b|vint|winit/i.test(m.name || '')) rotor = m;
+    if (!m.isMesh) return;
+    m.castShadow = true; m.receiveShadow = true;
+    m.material = m.material.clone();
+    m.material.map = null;
+    m.material.color = new THREE.Color(0xe4e2dc);
+    m.material.metalness = 0.22;
+    m.material.roughness = 0.72;
+    m.material.needsUpdate = true;
   });
-}
+
+  const b2 = new THREE.Box3().setFromObject(o);
+  const s2 = new THREE.Vector3(); b2.getSize(s2);
+  const H = s2.y;
+  const narrowX = s2.x < s2.z;
+  const halfN = (narrowX ? s2.x : s2.z) / 2;
+  const long = Math.max(s2.x, s2.z);
+
+  // красные кресты по бокам и сверху
+  const CS = Math.min(0.75, long * 0.17);
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group();
+    if (narrowX) g.position.set(s * (halfN + 0.04), H * 0.52, 0);
+    else { g.position.set(0, H * 0.52, s * (halfN + 0.04)); g.rotation.y = Math.PI / 2; }
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, CS * 0.34, CS), red));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, CS, CS * 0.34), red));
+    holder.add(g);
+  }
+
+  if (rotor) {
+    updaters.push(t => { rotor.rotation.y = t * 6.5; });
+  } else {
+    const rg = new THREE.Group();
+    rg.position.set(0, H + 0.04, 0);
+    holder.add(rg);
+    for (let i = 0; i < 2; i++) {
+      const bl = shadowed(new THREE.Mesh(new THREE.BoxGeometry(long * 1.02, 0.05, 0.2), greyD));
+      bl.rotation.y = i * Math.PI / 2;
+      rg.add(bl);
+    }
+    rg.add(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.16, 8), grey)));
+    updaters.push(t => { rg.rotation.y = t * 6.5; });
+  }
+}).catch(e => console.warn('вертолёт не загрузился', e));
 
 // ---------- двор: ящики и кашпо ----------
 for (const [bx, bz, s] of [[-4.6, 4.6, 1], [-3.5, 4.9, 0.85], [4.3, 4.7, 1], [5.4, 4.4, 0.8]]) {
