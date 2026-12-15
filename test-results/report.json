@@ -1,10 +1,10 @@
 {
-  "startedAt": "2026-12-15T01:10:31.004Z",
+  "startedAt": "2026-12-15T01:29:59.183Z",
   "consoleErrors": [
-    "[warning] [.WebGL-0xf440032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0xf440032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0xf440032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[warning] [.WebGL-0xf440032a400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    "[warning] [.WebGL-0x297c0032aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x297c0032aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x297c0032aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[warning] [.WebGL-0x297c0032aa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
   ],
   "pageErrors": [],
   "failedRequests": [],
@@ -19,6 +19,6 @@
       "value": "0"
     }
   ],
-  "finishedAt": "2026-12-15T01:12:27.988Z",
+  "finishedAt": "2026-12-15T01:31:11.920Z",
   "ok": false
 }
