@@ -15,6 +15,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.json': 'application/json',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
@@ -65,10 +66,14 @@ try {
 
 await page.waitForTimeout(4000);
 
+// снимки лёгкие (jpeg), чтобы их можно было просмотреть
+const shot = (name, clip) =>
+  page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) });
+
 // скриншоты с четырёх ракурсов: поворачиваем камеру мышью
 const views = ['overview', 'right', 'back', 'left'];
 for (let i = 0; i < views.length; i++) {
-  await page.screenshot({ path: path.join(OUT, `view-${i + 1}-${views[i]}.png`) });
+  await shot(`view-${i + 1}-${views[i]}`);
   await page.mouse.move(640, 400);
   await page.mouse.down();
   await page.mouse.move(640 + 260, 400, { steps: 12 });
@@ -76,7 +81,7 @@ for (let i = 0; i < views.length; i++) {
   await page.waitForTimeout(1200);
 }
 
-// клик по штабу в центре экрана — проверяем, что надпись появляется (ждём дольше: виртуальная видеокарта медленная)
+// клик по штабу в центре экрана — проверяем, что надпись появляется
 await page.mouse.click(640, 430);
 await page.waitForTimeout(1500);
 const labelOpacity = await page.evaluate(() => {
@@ -84,12 +89,15 @@ const labelOpacity = await page.evaluate(() => {
   return el ? getComputedStyle(el).opacity : null;
 });
 report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
-await page.screenshot({ path: path.join(OUT, 'after-click.png') });
+await shot('after-click');
 
 // приближаем
 await page.mouse.wheel(0, -600);
 await page.waitForTimeout(1500);
-await page.screenshot({ path: path.join(OUT, 'zoomed-in.png') });
+await shot('zoomed-in');
+// крупные куски экрана для разглядывания деталей
+await shot('closeup-left', { x: 60, y: 260, width: 560, height: 420 });
+await shot('closeup-right', { x: 660, y: 260, width: 560, height: 420 });
 
 await browser.close();
 server.close();
