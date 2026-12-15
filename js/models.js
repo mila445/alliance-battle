@@ -7,6 +7,16 @@ import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders
 const cache = new Map();
 const glbCache = new Map();
 
+// Набор Kenney упакован без общей текстуры colormap.png: без неё загрузчик
+// сыплет ошибки 404, а модели становятся чёрными. Подсовываем белый пиксель:
+// цвет тогда берётся из материала, и модель выглядит нормально.
+const WHITE_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const manager = new THREE.LoadingManager();
+manager.setURLModifier(url => {
+  if (/models(-lite)?\/kenney\/.*\.(png|jpg|jpeg|webp)$/i.test(url)) return WHITE_PIXEL;
+  return url;
+});
+
 // Загружает модель по имени без расширения, например 'Wall_1'. Возвращает копию Group.
 export function loadModel(name) {
   if (!cache.has(name)) {
@@ -27,7 +37,7 @@ function loadGLBFrom(dir, name) {
   const key = dir + '/' + name;
   if (!glbCache.has(key)) {
     glbCache.set(key, new Promise((resolve, reject) => {
-      new GLTFLoader().load('./' + key + '.glb', gltf => {
+      new GLTFLoader(manager).load('./' + key + '.glb', gltf => {
         gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         resolve(gltf.scene);
       }, undefined, reject);
