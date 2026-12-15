@@ -6,6 +6,7 @@ import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
 import './defense.js';
 import './pumpjack.js';
+import './tank.js';
 import './resources.js';
 import './energy.js';
 import './barracks.js';
@@ -26,7 +27,7 @@ import './depthfix.js';  // всегда последним: убирает ме
 // Центр обзора не выходит за пределы базы.
 // ==========================================================
 const DIST_MIN = 14, DIST_MAX = 140;
-const LIMIT = 26;                 // дальше края базы не уйти
+const LIMIT = 26;
 
 let angle = Math.PI / 4, pitch = 0.9, dist = 95;
 const target = new THREE.Vector3(0, 0, 0);
@@ -43,11 +44,10 @@ el.addEventListener('contextmenu', e => e.preventDefault());
 
 const clampDist = d => Math.min(DIST_MAX, Math.max(DIST_MIN, d));
 
-// сдвиг центра обзора по земле, в пикселях экрана
 function panBy(dxPix, dyPix) {
   const k = dist * 0.0016;
-  const rx = Math.sin(angle), rz = -Math.cos(angle);   // вправо на экране
-  const fx = -Math.cos(angle), fz = -Math.sin(angle);  // вглубь экрана
+  const rx = Math.sin(angle), rz = -Math.cos(angle);
+  const fx = -Math.cos(angle), fz = -Math.sin(angle);
   target.x += (-rx * dxPix + fx * dyPix) * k;
   target.z += (-rz * dxPix + fz * dyPix) * k;
   target.x = Math.max(-LIMIT, Math.min(LIMIT, target.x));
@@ -80,7 +80,7 @@ addEventListener('pointerup', e => {
     if (wasOne && !moved) {
       const now = performance.now();
       if (now - lastTap < 350) {
-        homing = true;                     // двойное нажатие — назад к штабу
+        homing = true;
       } else {
         tryPickHQ(e.clientX, e.clientY);
         tryPickBuilding(e.clientX, e.clientY);
@@ -97,7 +97,6 @@ addEventListener('pointercancel', e => {
 addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-  // два пальца: сдвиг и приближение одновременно
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -126,7 +125,6 @@ el.addEventListener('wheel', e => {
   dist = clampDist(dist * (1 + e.deltaY * 0.001));
 }, { passive: true });
 
-// клавиши со стрелками — тоже сдвиг
 addEventListener('keydown', e => {
   const step = 26;
   if (e.key === 'ArrowLeft') panBy(step, 0);
