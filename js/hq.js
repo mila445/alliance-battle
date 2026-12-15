@@ -1,195 +1,216 @@
-// Командный центр: небольшой военный дворец.
-// Каменный фасад с колоннадой и фронтоном, золотая звезда, зелёный купол, две башни, флаги,
-// радар и антенны с мигающими огнями на крыше. Всё помещается в 4 клетки (10 на 10).
+// Командный центр: многоярусный военный бункер в оливково-бежевом камуфляже.
+// Низкий широкий корпус с входом-воротами, второй ярус с остекленным поясом, на крыше тарелка, радар,
+// купол и мачта с красными огнями. Мешки с песком, ящики (из моделей), лестница. Всё в 4 клетках (10 на 10).
 import { THREE, scene, camera, M, shadowed, updaters } from './core.js';
+import { loadModel } from './models.js';
 
 export const hq = new THREE.Group();
 scene.add(hq);
 
-// Контейнер здания: сдвинут назад, чтобы лестница не выходила за пределы 10 на 10.
 const build = new THREE.Group();
-build.position.z = -1.1;
+build.position.z = 0.1;
 hq.add(build);
 
 // ---------- материалы ----------
-const stone = new THREE.MeshStandardMaterial({ color: 0xcfc3a0, roughness: 0.85 });
-const stoneDark = new THREE.MeshStandardMaterial({ color: 0xa89c7a, roughness: 0.9 });
-const gold = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.7, roughness: 0.35 });
-const green = new THREE.MeshStandardMaterial({ color: 0x3f5a46, metalness: 0.3, roughness: 0.5 });
+const beige = new THREE.MeshStandardMaterial({ color: 0xbdb196, roughness: 0.9 });
+const olive = new THREE.MeshStandardMaterial({ color: 0x56603a, roughness: 0.75, metalness: 0.1 });
+const oliveDark = new THREE.MeshStandardMaterial({ color: 0x3f4a2e, roughness: 0.8 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.7, metalness: 0.3 });
+const grey = new THREE.MeshStandardMaterial({ color: 0x777b7d, roughness: 0.6, metalness: 0.4 });
+const yellow = new THREE.MeshStandardMaterial({ color: 0xe0b020, roughness: 0.6 });
+const sand = new THREE.MeshStandardMaterial({ color: 0xc2a36b, roughness: 1 });
+const white = new THREE.MeshStandardMaterial({ color: 0xe8e6de, roughness: 0.5 });
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xffc040 });
 
 // ---------- помощники ----------
-function box(w, h, d, x, y, z, mat) {
+function box(w, h, d, x, y, z, mat, parent = build) {
   const m = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat));
   m.position.set(x, y, z);
-  build.add(m);
+  parent.add(m);
   return m;
 }
-function cyl(rTop, rBot, h, x, y, z, mat, seg = 20) {
+function cyl(rTop, rBot, h, x, y, z, mat, seg = 16, parent = build) {
   const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat));
   m.position.set(x, y, z);
-  build.add(m);
+  parent.add(m);
   return m;
 }
-// окно на передней стене: золотая рамка и стекло
-function win(x, y, z) {
-  box(0.7, 1.1, 0.06, x, y, z, gold);
-  box(0.55, 0.95, 0.1, x, y, z + 0.03, M.glass);
+// модель из репозитория, подгонка под размер (самая длинная сторона = size), низ в y
+function fitModel(name, size, x, y, z, rotDeg = 0) {
+  loadModel(name).then(m => {
+    const g = new THREE.Group();
+    g.add(m);
+    const b = new THREE.Box3().setFromObject(m);
+    const sz = b.getSize(new THREE.Vector3());
+    const c = b.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, -b.min.y, -c.z);
+    g.scale.setScalar(size / Math.max(sz.x, sz.y, sz.z));
+    g.position.set(x, y, z);
+    g.rotation.y = THREE.MathUtils.degToRad(rotDeg);
+    build.add(g);
+  }).catch(() => {});
+}
+// перила вдоль отрезка: стойки и верхняя перекладина
+function rail(x1, z1, x2, z2, y) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const n = Math.max(2, Math.round(len / 1.3));
+  for (let i = 0; i <= n; i++) {
+    const x = x1 + (x2 - x1) * i / n, z = z1 + (z2 - z1) * i / n;
+    box(0.07, 0.55, 0.07, x, y + 0.275, z, grey);
+  }
+  const bar = box(0.07, 0.07, len, (x1 + x2) / 2, y + 0.55, (z1 + z2) / 2, yellow);
+  bar.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+  bar.scale.z = 1;
 }
 
-// ---------- основание и лестница ----------
-box(9.8, 0.4, 7.6, 0, 0.2, 0.4, M.concrete);
-for (let i = 0; i < 3; i++) {
-  const h = (3 - i) * 0.13;
-  box(3.8, h, 0.45, 0, h / 2, 4.2 + 0.225 + i * 0.45, stoneDark);
-}
+// ---------- нижний ярус: широкий бункер ----------
+// занимает x -4.7..4.7, z -4.5..3.9, высота 1.9
+box(9.4, 1.9, 8.4, 0, 0.95, -0.3, beige);
+box(9.5, 0.5, 8.5, 0, 1.45, -0.3, olive);               // оливковый пояс под крышей
+box(9.6, 0.12, 8.6, 0, 1.96, -0.3, dark);               // крыша-платформа
+box(9.7, 0.2, 8.7, 0, 0.1, -0.3, M.concrete);           // фундамент
 
-// ---------- главный корпус ----------
-box(5.4, 0.3, 5.2, 0, 0.55, -0.4, stoneDark);           // цоколь
-box(5.2, 3.6, 5.0, 0, 2.2, -0.4, stone);                // стены, верх на высоте 4.0
-box(5.5, 0.2, 5.3, 0, 4.1, -0.4, M.darkSteel);          // карниз и плоская крыша
-
-// окна на двух этажах между колоннами
-for (const x of [-1.84, -0.92, 0.92, 1.84]) {
-  win(x, 1.5, 2.15);
-  win(x, 3.0, 2.15);
-}
-win(0, 3.0, 2.15);
-
-// парадная дверь
-box(1.0, 1.9, 0.08, 0, 1.35, 2.13, gold);
-box(0.8, 1.7, 0.1, 0, 1.25, 2.16, M.darkSteel);
-
-// ---------- портик с колоннадой и фронтоном ----------
-box(5.6, 0.1, 1.5, 0, 0.45, 2.85, stoneDark);           // площадка портика
-for (const x of [-2.3, -1.38, -0.46, 0.46, 1.38, 2.3]) {
-  cyl(0.2, 0.22, 2.9, x, 1.95, 3.1, stone, 16);          // колонна
-  box(0.5, 0.12, 0.5, x, 3.46, 3.1, gold);               // золотой капитель
-}
-box(5.8, 0.35, 1.6, 0, 3.6, 2.9, stone);                 // антаблемент
-
-const gableShape = new THREE.Shape();
-gableShape.moveTo(-2.9, 0);
-gableShape.lineTo(2.9, 0);
-gableShape.lineTo(0, 1.1);
-gableShape.lineTo(-2.9, 0);
-
-// тёмная двускатная крыша портика
-const gableRoof = shadowed(new THREE.Mesh(
-  new THREE.ExtrudeGeometry(gableShape, { depth: 1.45, bevelEnabled: false }),
-  M.darkSteel
-));
-gableRoof.position.set(0, 3.775, 2.1);
-build.add(gableRoof);
-
-// каменный фронтон спереди и золотая звезда
-const gableFront = shadowed(new THREE.Mesh(
-  new THREE.ExtrudeGeometry(gableShape, { depth: 0.15, bevelEnabled: false }),
-  stone
-));
-gableFront.position.set(0, 3.775, 3.55);
-build.add(gableFront);
-
-const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 5), gold);
-emblem.rotation.x = Math.PI / 2;
-emblem.position.set(0, 4.2, 3.73);
-build.add(emblem);
-
-// ---------- боковые крылья ----------
+// вход: ворота, пилястры, козырёк, лампы, пандус
+box(1.8, 1.5, 0.25, 0, 0.95, 3.95, dark);
+box(0.9, 1.3, 0.12, 0, 0.95, 4.1, grey);                 // створка ворот
 for (const sx of [-1, 1]) {
-  box(2.3, 0.25, 4.3, sx * 3.7, 0.525, -0.4, stoneDark);        // цоколь крыла
-  box(2.2, 2.4, 4.2, sx * 3.7, 1.6, -0.4, stone);                // стены
-  box(2.5, 0.15, 4.5, sx * 3.7, 2.875, -0.4, M.darkSteel);       // плоская крыша
-  win(sx * 3.1, 1.7, 1.75);                                      // окно на фасаде
-  for (const z of [-0.9, -2.0]) {                                // окна на боковой стороне
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.95, 0.55), M.glass);
-    w.position.set(sx * 4.82, 1.7, z);
-    build.add(w);
+  box(0.8, 2.0, 0.7, sx * 1.5, 1.05, 4.0, beige);       // пилястры
+  box(0.35, 0.25, 0.1, sx * 1.5, 1.4, 4.4, lampMat);    // жёлтая лампа
+  box(0.5, 0.15, 0.4, sx * 2.1, 0.3, 4.1, grey);
+}
+box(3.6, 0.4, 1.2, 0, 2.1, 4.0, olive);                 // козырёк
+box(2.4, 0.08, 1.0, 0, 0.1, 4.45, dark);                // пандус
+for (const z of [4.1, 4.45, 4.8]) box(2.4, 0.09, 0.1, 0, 0.1, z, yellow);
+for (const sx of [-1, 1]) cyl(0.12, 0.12, 0.8, sx * 1.6, 0.4, 4.85, yellow, 10);   // столбики
+
+// окна на боковых крыльях
+for (const sx of [-1, 1]) {
+  box(1.3, 0.6, 0.08, sx * 3.3, 1.0, 3.93, M.glass);
+  box(0.08, 0.6, 1.4, sx * 4.72, 1.0, 0.5, M.glass);
+  box(0.08, 0.6, 1.4, sx * 4.72, 1.0, -2.2, M.glass);
+}
+
+// мешки с песком у входа (в 2 ряда)
+for (const sx of [-1, 1]) {
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 4 - row; i++) {
+      const x = sx * (2.3 + i * 0.5 + row * 0.25);
+      const bag = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.28, 0.45), sand));
+      bag.position.set(x, 0.14 + row * 0.27, 4.4 + (i % 2) * 0.05);
+      bag.rotation.y = (i % 2 ? 0.12 : -0.1);
+      build.add(bag);
+    }
   }
 }
 
-// ---------- башни по краям фасада ----------
+// ящики из моделей у левого угла
+fitModel('Props_Crate', 0.9, -4.3, 0.2, 3.3, 15);
+fitModel('Props_Crate', 0.8, -4.3, 0.2, 2.3, -10);
+fitModel('Props_Crate', 0.7, -4.3, 1.05, 3.1, 30);
+fitModel('Props_CrateLong', 1.2, 4.2, 0.2, 3.2, 0);
+
+// лестница на левой стене
+for (const dz of [-0.2, 0.2]) cyl(0.04, 0.04, 2.1, -4.82, 1.1, 1.6 + dz, yellow, 6);
+for (let i = 0; i < 7; i++) box(0.06, 0.05, 0.5, -4.82, 0.25 + i * 0.3, 1.6, yellow);
+
+// ---------- крыша нижнего яруса: вентиляторы, кондиционер, перила ----------
+const fans = [];
+for (const [fx, fz] of [[-3.8, 2.2], [3.8, 0.8]]) {
+  box(1.6, 0.14, 1.6, fx, 2.08, fz, olive);
+  cyl(0.6, 0.6, 0.05, fx, 2.17, fz, dark, 20);
+  const blades = new THREE.Group();
+  blades.position.set(fx, 2.22, fz);
+  box(1.0, 0.03, 0.12, 0, 0, 0, grey, blades);
+  box(0.12, 0.03, 1.0, 0, 0, 0, grey, blades);
+  build.add(blades);
+  fans.push(blades);
+}
+box(1.1, 0.8, 0.8, 3.7, 2.4, -2.4, grey);               // кондиционер
+box(1.0, 0.1, 0.7, 3.7, 2.85, -2.4, dark);
+box(1.1, 0.5, 0.8, -3.7, 2.25, -2.6, grey);
+rail(-4.55, -3.6, -4.55, 3.0, 2.02);
+rail(4.55, -3.6, 4.55, 3.0, 2.02);
+
+// ---------- второй ярус: командный пост ----------
+// x -2.8..2.8, z -3.4..1.8, y 2.0..4.0
+box(5.6, 2.0, 5.2, 0, 3.0, -0.8, beige);
+box(5.7, 0.55, 5.3, 0, 3.65, -0.8, olive);              // верхний оливковый пояс
+box(5.7, 0.6, 5.3, 0, 2.3, -0.8, oliveDark);            // нижний пояс
+// остекленный пояс поста (фронт и бока)
+box(4.8, 0.6, 0.1, 0, 2.95, 1.83, M.glass);
 for (const sx of [-1, 1]) {
-  cyl(0.55, 0.6, 3.2, sx * 4.3, 2.0, 1.4, stone);
-  cyl(0.62, 0.62, 0.12, sx * 4.3, 3.64, 1.4, gold);              // золотой поясок
-  const cone = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.1, 20), green));
-  cone.position.set(sx * 4.3, 4.15, 1.4);
-  build.add(cone);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), gold);
-  ball.position.set(sx * 4.3, 4.78, 1.4);
-  build.add(ball);
-  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.8, 0.08), M.glass);
-  slit.position.set(sx * 4.3, 2.3, 1.97);
-  build.add(slit);
+  box(0.1, 0.6, 3.8, sx * 2.83, 2.95, -0.8, M.glass);
 }
+box(4.8, 0.6, 0.1, 0, 2.95, -3.43, M.glass);
+// скошенные углы — бежевые блоки по краям фронта
+for (const sx of [-1, 1]) box(0.5, 2.0, 0.5, sx * 2.8, 3.0, 1.8, beige);
+// крыша-платформа второго яруса
+box(6.0, 0.25, 5.6, 0, 4.1, -0.8, olive);
+box(5.7, 0.06, 5.3, 0, 4.25, -0.8, dark);
+const y0 = 4.25;
+rail(-2.8, 2.0, 2.8, 2.0, y0);
+rail(-2.8, 2.0, -2.8, -3.6, y0);
+rail(2.8, 2.0, 2.8, -3.6, y0);
+rail(-2.8, -3.6, 2.8, -3.6, y0);
 
-// ---------- купол ----------
-cyl(1.5, 1.5, 0.8, 0, 4.6, -0.4, stone, 28);                     // барабан
-for (let i = 0; i < 8; i++) {
-  const a = (i / 8) * Math.PI * 2;
-  const w = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.1), M.glass);
-  w.position.set(Math.sin(a) * 1.52, 4.6, -0.4 + Math.cos(a) * 1.52);
-  w.rotation.y = a;
-  build.add(w);
-}
-const dome = shadowed(new THREE.Mesh(
-  new THREE.SphereGeometry(1.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), green
+// ---------- на крыше: тарелка, радар, купол, мачта ----------
+// тарелка на подставке
+const dishBase = new THREE.Group();
+dishBase.position.set(-1.5, y0, -1.9);
+build.add(dishBase);
+box(1.5, 0.35, 1.5, 0, 0.18, 0, dark, dishBase);
+cyl(0.45, 0.6, 0.6, 0, 0.6, 0, grey, 16, dishBase);
+const dishYaw = new THREE.Group();
+dishYaw.position.y = 1.2;
+dishBase.add(dishYaw);
+cyl(0.18, 0.22, 0.4, 0, 0, 0, dark, 12, dishYaw);
+const dishTilt = new THREE.Group();
+dishTilt.position.y = 0.45;
+dishTilt.rotation.x = 0.8;
+dishYaw.add(dishTilt);
+const bowl = shadowed(new THREE.Mesh(
+  new THREE.SphereGeometry(1.0, 20, 10, 0, Math.PI * 2, 0, 1.2),
+  new THREE.MeshStandardMaterial({ color: 0xcfd2d4, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide })
 ));
-dome.scale.y = 0.9;
-dome.position.set(0, 5.0, -0.4);
-build.add(dome);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 8, 36), gold);
-ring.rotation.x = Math.PI / 2;
-ring.position.set(0, 5.0, -0.4);
-build.add(ring);
-cyl(0.05, 0.08, 1.0, 0, 6.85, -0.4, gold, 8);                    // шпиль
-const domeStar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 5), gold);
-domeStar.rotation.x = Math.PI / 2;
-domeStar.position.set(0, 7.45, -0.4);
-build.add(domeStar);
+bowl.rotation.x = Math.PI;
+bowl.position.y = 0.86;
+dishTilt.add(bowl);
+cyl(0.04, 0.04, 0.9, 0, 0.45, 0, dark, 6, dishTilt);   // штанга облучателя
+const feed = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), dark);
+feed.position.y = 0.95;
+dishTilt.add(feed);
 
-// ---------- радар на правом крыле ----------
-const radar = new THREE.Group();
-const dish = shadowed(new THREE.Mesh(
-  new THREE.SphereGeometry(1.0, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), M.steel
-));
-dish.rotation.x = Math.PI / 2.6;
-dish.position.y = 0.4;
-radar.add(dish);
-const dishPole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), M.darkSteel));
-dishPole.position.y = 0.1;
-radar.add(dishPole);
-radar.scale.setScalar(0.8);
-radar.position.set(3.4, 3.35, -0.6);
-build.add(radar);
+// радар-панель
+const radarBase = new THREE.Group();
+radarBase.position.set(1.7, y0, -2.0);
+build.add(radarBase);
+box(1.2, 0.4, 1.2, 0, 0.2, 0, dark, radarBase);
+cyl(0.4, 0.5, 0.6, 0, 0.7, 0, grey, 12, radarBase);
+const radarRotor = new THREE.Group();
+radarRotor.position.y = 1.0;
+radarBase.add(radarRotor);
+box(2.0, 1.1, 0.15, 0, 0.75, 0, olive, radarRotor).rotation.x = -0.12;
+box(1.9, 0.08, 0.2, 0, 0.2, 0, dark, radarRotor);
 
-// ---------- антенны с мигающими огнями ----------
+// белый купол
+const radome = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), white));
+radome.position.set(0.2, y0, 0.1);
+build.add(radome);
+cyl(0.6, 0.6, 0.1, 0.2, y0 + 0.05, 0.1, dark, 18);
+
+// мачта с тремя красными огнями
 const blinkers = [];
-for (const [ax, ay, az, h] of [[-3.5, 2.95, -2.0, 2.2], [3.9, 2.95, -2.3, 2.6], [0, 4.2, -2.5, 2.4]]) {
-  const pole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, h, 6), M.darkSteel));
-  pole.position.set(ax, ay + h / 2, az);
-  build.add(pole);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
-  bulb.position.set(ax, ay + h, az);
+const mastX = 0.1, mastZ = -3.0;
+box(0.5, 0.3, 0.5, mastX, y0 + 0.15, mastZ, dark);
+for (const [dx, h] of [[0, 3.3], [0.5, 2.5], [-0.45, 1.9]]) {
+  cyl(0.05, 0.08, h, mastX + dx, y0 + 0.3 + h / 2, mastZ, dark, 8);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+  bulb.position.set(mastX + dx, y0 + 0.3 + h, mastZ);
   build.add(bulb);
-  const bl = new THREE.PointLight(0xff2020, 1.0, 6);
-  bl.position.copy(bulb.position);
-  build.add(bl);
-  blinkers.push({ bulb, light: bl, phase: Math.random() * 6 });
+  blinkers.push({ bulb, phase: Math.random() * 6 });
 }
-
-// ---------- флаги перед лестницей ----------
-const flags = [];
-for (const sx of [-1, 1]) {
-  const pole = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6), M.wire));
-  pole.position.set(sx * 3.6, 2.0, 3.7);
-  build.add(pole);
-  const flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.0, 0.65),
-    new THREE.MeshBasicMaterial({ color: 0xc9a24a, side: THREE.DoubleSide })
-  );
-  flag.position.set(sx * 3.6 + 0.55, 3.2, 3.7);
-  build.add(flag);
-  flags.push(flag);
+for (let i = 0; i < 6; i++) {            // перекладины решётки мачты
+  box(0.55, 0.04, 0.04, mastX + 0.25, y0 + 0.8 + i * 0.4, mastZ, grey);
 }
 
 // ---------- нажатие на штаб ----------
@@ -210,14 +231,10 @@ export function tryPickHQ(clientX, clientY) {
 }
 
 updaters.push(t => {
-  radar.rotation.y = t * 0.9;
-  for (const b of blinkers) {
-    const on = Math.sin(t * 3 + b.phase) > 0.2;
-    b.bulb.visible = on;
-    b.light.intensity = on ? 1.2 : 0;
-  }
-  for (const f of flags) f.rotation.y = Math.sin(t * 3) * 0.35;
-  domeStar.rotation.z = t * 0.8;
+  dishYaw.rotation.y = Math.sin(t * 0.5) * 0.9;
+  radarRotor.rotation.y = t * 0.9;
+  for (const f of fans) f.rotation.y = t * 6;
+  for (const b of blinkers) b.bulb.visible = Math.sin(t * 3 + b.phase) > 0.2;
   if (bounceT >= 0) {
     bounceT += 0.045;
     hq.position.y = Math.abs(Math.sin(bounceT * 7)) * 0.5 * Math.max(0, 1 - bounceT);
