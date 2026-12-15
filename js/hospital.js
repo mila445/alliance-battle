@@ -228,10 +228,10 @@ for (let k = 0; k < 8; k++) {
 
 // ---------- вертолёт на площадке ----------
 // Просто стоит: винт не крутится, крестов нет.
-// Корпус синий, лопасти чёрные, окна белые.
-// Детали определяются по имени, а если имён нет — по форме:
-// лопасть это тонкая и широкая пластина в верхней части модели.
-// Список деталей пишется в консоль — по нему видно, что в модели на самом деле.
+//
+// ВАЖНО: в этой модели ВСЁ слеплено в одну деталь с именем «mesh» (проверено через автотест).
+// Поэтому красим не детали, а вершины: всё, что выше корпуса, — это винт, его в чёрный,
+// остальное в синий. Окна так не выделить — они по высоте не отличаются от обшивки.
 loadGLB('low_poly_military_helicopter').then(o => {
   const holder = new THREE.Group();
   holder.position.set(0, padTop + 0.1, 0);
@@ -249,44 +249,35 @@ loadGLB('low_poly_military_helicopter').then(o => {
   o.updateMatrixWorld(true);
 
   const whole = new THREE.Box3().setFromObject(o);
-  const ws = whole.getSize(new THREE.Vector3());
-  const longW = Math.max(ws.x, ws.z);
-  const topY = whole.max.y, botY = whole.min.y;
+  const THR = whole.min.y + (whole.max.y - whole.min.y) * 0.84;   // выше этого — винт
 
-  const BLUE = 0x2a5bb0;
-  const BLACK = 0x15181d;
-  const WHITE = 0xf0f3f6;
+  const BLUE = new THREE.Color(0x2a5bb0);
+  const BLACK = new THREE.Color(0x14171c);
+  const v = new THREE.Vector3();
 
-  const parts = [];
   o.traverse(m => {
     if (!m.isMesh) return;
-    const nm = ((m.name || '') + ' ' + ((m.material && m.material.name) || '')).toLowerCase().trim();
-
-    const mb = new THREE.Box3().setFromObject(m);
-    const ms = mb.getSize(new THREE.Vector3());
-    const wide = Math.max(ms.x, ms.z);
-    const high = (mb.getCenter(new THREE.Vector3()).y - botY) > (topY - botY) * 0.6;
-    const flat = ms.y < wide * 0.12 && wide > longW * 0.45 && high;
-
-    let col = BLUE, tag = 'синий';
-    if (/rotor|blade|prop|vint|lopast/.test(nm) || flat) { col = BLACK; tag = 'чёрный'; }
-    else if (/glass|window|canopy|windshield|windscreen|cockpit|screen|lens/.test(nm)) { col = WHITE; tag = 'белый'; }
-
-    parts.push((nm || 'без имени') + ' → ' + tag);
+    const geo = m.geometry;
+    const pos = geo.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      const cc = v.y > THR ? BLACK : BLUE;
+      col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 
     m.castShadow = true; m.receiveShadow = true;
     m.material = m.material.clone();
     m.material.map = null;
     m.material.transparent = false;
     m.material.opacity = 1;
-    m.material.color = new THREE.Color(col);
-    m.material.metalness = col === BLACK ? 0.35 : 0.2;
-    m.material.roughness = col === WHITE ? 0.4 : 0.72;
+    m.material.vertexColors = true;
+    m.material.color = new THREE.Color(0xffffff);   // цвет берётся из вершин
+    m.material.metalness = 0.22;
+    m.material.roughness = 0.7;
     m.material.needsUpdate = true;
   });
-
-  // в отчёт теста, чтобы видеть реальный состав модели
-  console.warn('вертолёт, детали: ' + parts.join(' | '));
 }).catch(e => console.warn('вертолёт не загрузился', e));
 
 // ---------- двор: ящики и кашпо ----------
