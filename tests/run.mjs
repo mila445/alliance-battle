@@ -15,7 +15,10 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css',
   '.png': 'image/png',
-  '.json': 'application/json'
+  '.json': 'application/json',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.bin': 'application/octet-stream'
 };
 
 // простой статический сервер
@@ -39,12 +42,16 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
 page.on('console', msg => {
-  if (msg.type() === 'error' || msg.type() === 'warning') {
+  // шум от виртуальной видеокарты не считаем
+  if ((msg.type() === 'error' || msg.type() === 'warning') && !/GPU stall|GL Driver Message/.test(msg.text())) {
     report.consoleErrors.push(`[${msg.type()}] ${msg.text()}`);
   }
 });
 page.on('pageerror', err => report.pageErrors.push(String(err && err.stack || err)));
 page.on('requestfailed', req => report.failedRequests.push(`${req.url()} — ${req.failure() && req.failure().errorText}`));
+page.on('response', r => {
+  if (r.status() >= 400 && !/models-lite/.test(r.url())) report.failedRequests.push(`${r.url()} — HTTP ${r.status()}`);
+});
 
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
@@ -56,7 +63,7 @@ try {
   report.checks.push({ name: 'canvas appeared', ok: false, error: String(e) });
 }
 
-await page.waitForTimeout(3000);
+await page.waitForTimeout(4000);
 
 // скриншоты с четырёх ракурсов: поворачиваем камеру мышью
 const views = ['overview', 'right', 'back', 'left'];
@@ -69,9 +76,9 @@ for (let i = 0; i < views.length; i++) {
   await page.waitForTimeout(1200);
 }
 
-// клик по штабу в центре экрана — проверяем, что надпись появляется
+// клик по штабу в центре экрана — проверяем, что надпись появляется (ждём дольше: виртуальная видеокарта медленная)
 await page.mouse.click(640, 430);
-await page.waitForTimeout(500);
+await page.waitForTimeout(1500);
 const labelOpacity = await page.evaluate(() => {
   const el = document.getElementById('label');
   return el ? getComputedStyle(el).opacity : null;
@@ -81,7 +88,7 @@ await page.screenshot({ path: path.join(OUT, 'after-click.png') });
 
 // приближаем
 await page.mouse.wheel(0, -600);
-await page.waitForTimeout(800);
+await page.waitForTimeout(1500);
 await page.screenshot({ path: path.join(OUT, 'zoomed-in.png') });
 
 await browser.close();

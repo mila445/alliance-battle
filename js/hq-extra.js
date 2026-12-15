@@ -1,5 +1,5 @@
-// Дополнения к штабу: модели Mint (CC0) и детали «настоящего командного центра»:
-// светящиеся экраны в окнах поста, звёзда на фасаде, флаги. Сам штаб (hq.js) не меняется.
+// Дополнения к штабу: будка охраны (модель Mint, CC0), светящиеся экраны, звезда на фасаде, флаги.
+// Сам штаб (hq.js) не меняется.
 import { THREE, M, shadowed, updaters } from './core.js';
 import { hq } from './hq.js';
 import { loadGLB } from './models.js';
@@ -21,10 +21,7 @@ function addGLB(name, size, x, y, z, rotDeg = 0) {
   }).catch(err => console.warn('штаб: модель не загрузилась', name, err));
 }
 
-addGLB('low_poly_wooden_watchtower', 2.8, -3.8, 2.0, -0.6, 0);   // сторожевая вышка на левом крыле
-adgLBPlaceholder();
-function adgLBPlaceholder() {}
-addGLB('security_guard_house', 1.4, 3.8, 2.0, -0.7, 180);       // будка охраны на правом крыле
+addGLB('security_guard_house', 1.4, 3.8, 2.0, -0.7, 180);   // будка охраны на правом крыле
 
 // ---------- светящиеся экраны командного поста ----------
 const screenMat = new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: 0.55 });
@@ -33,9 +30,9 @@ function screen(w, h, d, x, y, z) {
   m.position.set(x, y, z + DZ);
   hq.add(m);
 }
-screen(4.6, 0.45, 0.04, 0, 2.95, 1.88);    // фронт
-screen(0.04, 0.45, 3.6, 2.88, 2.95, -0.8); // правый бок
-screen(0.04, 0.45, 3.6, -2.88, 2.95, -0.8);// левый бок
+screen(4.6, 0.45, 0.04, 0, 2.95, 1.88);
+screen(0.04, 0.45, 3.6, 2.88, 2.95, -0.8);
+screen(0.04, 0.45, 3.6, -2.88, 2.95, -0.8);
 
 // ---------- золотая звезда на фасаде поста ----------
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0b020, metalness: 0.6, roughness: 0.35, emissive: 0x3a2a00 });
