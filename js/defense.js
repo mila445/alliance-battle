@@ -163,9 +163,9 @@ makeFire(-22, 1.8, -edge + 4);
 makeFire(18, 1.8, edge - 4);
 makeFire(edge - 4, 1.8, -18);
 
-// ---------- дрон: кружит только над штабом ----------
-// Радиус полёта и высота — вокруг центра базы (0, 0), где стоит штаб.
-const DRONE_R = 9.5, DRONE_Y = 11;
+// ---------- дрон: кружит только над крышей штаба ----------
+// Центр базы (0, 0) — там стоит штаб. Мачта штаба выше ~7.7, поэтому летим на 9.5.
+const DRONE_R = 5.0, DRONE_Y = 9.5;
 const DRONE_YAW = 0;   // если модель летит боком — сменить на Math.PI / 2, Math.PI или -Math.PI / 2
 const drone = new THREE.Group();
 scene.add(drone);
@@ -197,7 +197,7 @@ loadGLB('military_surveillance_drone').then(m => {
   const sz = b.getSize(new THREE.Vector3());
   const c = b.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -c.y, -c.z);
-  g.scale.setScalar(3.4 / Math.max(sz.x, sz.y, sz.z));
+  g.scale.setScalar(3.0 / Math.max(sz.x, sz.y, sz.z));
   g.rotation.y = DRONE_YAW;
   drone.remove(simple);
   rotors.length = 0;
@@ -208,8 +208,8 @@ updaters.push(t => {
   for (const tg of turrets) {
     tg.userData.head.rotation.y = tg.userData.baseAngle + Math.sin(t * 0.6 + tg.userData.phase) * 0.5;
   }
-  const da = t * 0.5;
-  drone.position.set(Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.5, Math.sin(da) * DRONE_R);
+  const da = t * 0.6;
+  drone.position.set(Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.4, Math.sin(da) * DRONE_R);
   drone.rotation.y = -da;          // нос в сторону движения по кругу
   drone.rotation.z = -0.18;        // крен в вираже
   for (const r of rotors) r.rotation.y += 1.4;
