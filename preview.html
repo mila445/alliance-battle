@@ -11,6 +11,9 @@
 // здания заслоняют кадр (здесь нет arrange.js, все стоят на исходных местах),
 // да и прогон на виртуальной видеокарте становится очень долгим.
 //
+// Казарма исходно стоит в точке (30, 30) — за краем базы, где дюны перекрывают
+// плиту. Для снимка переносим её на ровное место (MOVE).
+//
 // Параметр w — прогрев анимации в секундах, чтобы поймать нужный момент длинного цикла.
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
 
@@ -30,8 +33,14 @@ const files = {
   research: './js/research.js',
   barracks: './js/barracks.js'
 };
-await import(files[obj] || files.pump);
+const mod = await import(files[obj] || files.pump);
 await import('./js/depthfix.js');
+
+const MOVE = { barracks: ['barracks', 6, 6] };
+if (MOVE[obj]) {
+  const [name, x, z] = MOVE[obj];
+  mod[name].position.set(x, 0, z);
+}
 
 const targets = {
   pump: [-14, 2.2, 20],
@@ -44,7 +53,7 @@ const targets = {
   factory: [-22, 3.2, -4],
   intel: [24, 4.5, -4],
   research: [22, 3.2, -22],
-  barracks: [30, 2.0, 30.5]
+  barracks: [6, 2.0, 6.5]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
