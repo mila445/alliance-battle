@@ -1,5 +1,9 @@
 // Автотест: поднимает локальный сервер, открывает игру в браузере,
-// собирает ошибки консоли, делает скриншоты с разных сторон и пишет отчёт.
+// собирает ошибки консоли, делает снимки с разных сторон и пишет отчёт.
+//
+// ВАЖНО про камеру: левая кнопка теперь ДВИГАЕТ базу, а не крутит камеру.
+// Для поворота нужна правая кнопка (или Shift). Если тянуть левой, база уедет
+// в сторону и клик по центру экрана уже не попадёт в штаб.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -64,22 +68,40 @@ try {
   report.checks.push({ name: 'canvas appeared', ok: false, error: String(e) });
 }
 
+// кнопки управления камерой должны быть на экране
+const ctrlCount = await page.evaluate(() =>
+  ['rotL', 'rotR', 'tiltU', 'tiltD', 'zIn', 'zOut', 'home'].filter(id => document.getElementById(id)).length
+);
+report.checks.push({ name: 'camera buttons present', ok: ctrlCount === 7, value: ctrlCount });
+
 await page.waitForTimeout(4000);
 
 // снимки лёгкие (jpeg), чтобы их можно было просмотреть
 const shot = (name, clip) =>
   page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) });
 
-// скриншоты с четырёх ракурсов: поворачиваем камеру мышью
+// скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой
 const views = ['overview', 'right', 'back', 'left'];
 for (let i = 0; i < views.length; i++) {
   await shot(`view-${i + 1}-${views[i]}`);
   await page.mouse.move(640, 400);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
   await page.mouse.move(640 + 260, 400, { steps: 12 });
-  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
   await page.waitForTimeout(1200);
 }
+
+// проверяем жест «двигать базу одним пальцем» (левая кнопка)
+await page.mouse.move(640, 400);
+await page.mouse.down();
+await page.mouse.move(640 - 200, 460, { steps: 10 });
+await page.mouse.up();
+await page.waitForTimeout(800);
+await shot('panned');
+
+// кнопка «К штабу» должна вернуть камеру в центр базы
+await page.click('#home');
+await page.waitForTimeout(1800);
 
 // клик по штабу в центре экрана — проверяем, что надпись появляется
 await page.mouse.click(640, 430);
