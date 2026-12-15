@@ -146,11 +146,11 @@ wing(-1); wing(1);
   B(4.8, 0.34, 1.4, 0, SLAB + H1 + 0.25, Z + 0.4, grey);
 
   // ВАЖНО: стекло дверей должно торчать ПЕРЕД нишей, иначе вход чёрный.
-  B(3.2, 2.1, 0.26, 0, SLAB + 1.05, Z + 0.98, dark);                 // ниша, перёд на Z+1.11
+  B(3.2, 2.1, 0.26, 0, SLAB + 1.05, Z + 0.98, dark);
   for (const sx of [-1, 1]) B(1.28, 1.8, 0.12, sx * 0.72, SLAB + 0.95, Z + 1.16, win);
-  B(0.14, 1.92, 0.16, 0, SLAB + 0.95, Z + 1.19, greyD);              // стойка между дверями
-  B(3.0, 0.14, 0.18, 0, SLAB + 1.93, Z + 1.19, greyD);               // перекладина
-  for (const sx of [-1, 1]) B(0.07, 0.5, 0.1, sx * 0.3, SLAB + 0.85, Z + 1.25, grey);  // ручки
+  B(0.14, 1.92, 0.16, 0, SLAB + 0.95, Z + 1.19, greyD);
+  B(3.0, 0.14, 0.18, 0, SLAB + 1.93, Z + 1.19, greyD);
+  for (const sx of [-1, 1]) B(0.07, 0.5, 0.1, sx * 0.3, SLAB + 0.85, Z + 1.25, grey);
 
   for (const sx of [-1, 1]) B(0.34, 2.2, 0.34, sx * 1.75, SLAB + 1.1, Z + 1.0, grey);
   for (const sx of [-1, 1]) B(0.18, 0.5, 0.1, sx * 1.75, SLAB + 1.9, Z + 1.2, win);
@@ -227,8 +227,7 @@ for (let k = 0; k < 8; k++) {
 }
 
 // ---------- санитарный вертолёт (готовая модель) ----------
-// Берём самый лёгкий из трёх имеющихся вертолётов и перекрашиваем в бело-серый.
-// Винт ищем по имени детали; если его нет отдельной деталью — ставим свой сверху.
+// Самый лёгкий из трёх имеющихся вертолётов, перекрашен в бело-серый.
 loadGLB('low_poly_military_helicopter').then(o => {
   const holder = new THREE.Group();
   holder.position.set(0, padTop + 0.1, 0);
@@ -236,19 +235,23 @@ loadGLB('low_poly_military_helicopter').then(o => {
   hospital.add(holder);
 
   let box = new THREE.Box3().setFromObject(o);
-  const size = new THREE.Vector3(); box.getSize(size);
-  const k = 5.4 / Math.max(size.x, size.y, size.z);
+  const size = box.getSize(new THREE.Vector3());
+  const k = 4.7 / Math.max(size.x, size.y, size.z);
   o.scale.setScalar(k);
 
   box = new THREE.Box3().setFromObject(o);
-  const c = new THREE.Vector3(); box.getCenter(c);
+  const c = box.getCenter(new THREE.Vector3());
   o.position.set(-c.x, -box.min.y, -c.z);
   holder.add(o);
 
-  let rotor = null;
+  // перекраска; заодно ищем винт и самую крупную деталь — это фюзеляж
+  let rotor = null, body = null, bestN = 0;
   o.traverse(m => {
-    if (!rotor && /rotor|blade|propell|\bprop\b|vint|winit/i.test(m.name || '')) rotor = m;
+    if (!rotor && /rotor|blade|propell|\bprop\b/i.test(m.name || '')) rotor = m;
     if (!m.isMesh) return;
+    const n = (m.geometry && m.geometry.attributes && m.geometry.attributes.position)
+      ? m.geometry.attributes.position.count : 0;
+    if (n > bestN) { bestN = n; body = m; }
     m.castShadow = true; m.receiveShadow = true;
     m.material = m.material.clone();
     m.material.map = null;
@@ -258,22 +261,32 @@ loadGLB('low_poly_military_helicopter').then(o => {
     m.material.needsUpdate = true;
   });
 
-  const b2 = new THREE.Box3().setFromObject(o);
-  const s2 = new THREE.Vector3(); b2.getSize(s2);
-  const H = s2.y;
-  const narrowX = s2.x < s2.z;
-  const halfN = (narrowX ? s2.x : s2.z) / 2;
-  const long = Math.max(s2.x, s2.z);
+  const whole = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  const H = whole.y;
+  const long = Math.max(whole.x, whole.z);
 
-  // красные кресты по бокам и сверху
-  const CS = Math.min(0.75, long * 0.17);
-  for (const s of [-1, 1]) {
-    const g = new THREE.Group();
-    if (narrowX) g.position.set(s * (halfN + 0.04), H * 0.52, 0);
-    else { g.position.set(0, H * 0.52, s * (halfN + 0.04)); g.rotation.y = Math.PI / 2; }
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, CS * 0.34, CS), red));
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, CS, CS * 0.34), red));
-    holder.add(g);
+  // ВАЖНО: кресты ставим по габаритам ФЮЗЕЛЯЖА, а не всей модели:
+  // в габариты всей модели входит размах винта, и кресты висли в воздухе.
+  if (body) {
+    o.updateMatrixWorld(true);
+    if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
+    const rel = new THREE.Matrix4().copy(o.matrixWorld).invert().multiply(body.matrixWorld);
+    const bb = body.geometry.boundingBox.clone().applyMatrix4(rel);
+    const bc = bb.getCenter(new THREE.Vector3());
+    const bs = bb.getSize(new THREE.Vector3());
+    const cx = o.position.x + bc.x * k, cy = o.position.y + bc.y * k, cz = o.position.z + bc.z * k;
+    const hx = bs.x * k / 2, hz = bs.z * k / 2;
+    const narrowX = hx < hz;
+    const halfN = narrowX ? hx : hz;
+    const CS = Math.max(0.3, Math.min(0.62, (narrowX ? hz : hx) * 0.5));
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      if (narrowX) g.position.set(cx + s * (halfN + 0.03), cy, cz);
+      else { g.position.set(cx, cy, cz + s * (halfN + 0.03)); g.rotation.y = Math.PI / 2; }
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, CS * 0.34, CS), red));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, CS, CS * 0.34), red));
+      holder.add(g);
+    }
   }
 
   if (rotor) {
