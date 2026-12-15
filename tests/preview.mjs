@@ -24,7 +24,7 @@ fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
   ['factory-tank-out', 'o=factory&a=1.571&d=24&h=0.4&w=9'],
-  ['factory-closed', 'o=factory&a=1.15&d=24&h=0.45&w=0.6'],
+  ['intel-tower', 'o=intel&a=1.2&d=30&h=0.35&t=2'],
   ['kitchen-front', 'o=kitchen&a=1.571&d=12&h=0.4&t=6'],
   ['hospital-corner', 'o=hospital&a=1.0&d=20&h=0.6&t=6'],
   ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5'],
