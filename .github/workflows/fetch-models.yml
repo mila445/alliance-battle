@@ -1,0 +1,37 @@
+name: Fetch models
+# Скачивает бесплатные модели (CC0, Mint) в папку models и сохраняет в репозиторий.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-models.yml'
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          mkdir -p models
+          curl -fsSL -o models/aircraft_hangar.glb 'https://cdn.mint.gg/owned-artifacts/5d7d4c43737be0d0ca0b69c96d61e5c18edfcd457e83d5f9f2a71e4f7b3ef5dd'
+          curl -fsSL -o models/airport_control_tower.glb 'https://cdn.mint.gg/owned-artifacts/c9c9b1b9a43743bdd6a8a2b709f1251912cc5521fe824a6c489f9c107366b5d4'
+          curl -fsSL -o models/army_base.glb 'https://cdn.mint.gg/owned-artifacts/5f02fad23da9a08aafac517a9e27bd0447ea29a899b680cd87ff51871915b1cb'
+          curl -fsSL -o models/concrete_bunker.glb 'https://cdn.mint.gg/owned-artifacts/cfe3d65d5a5a354465a1fb96cc8fca4f2c008a036e20925bceef3990107fc758'
+          curl -fsSL -o models/low_poly_warehouse.glb 'https://cdn.mint.gg/owned-artifacts/4afd5c361bd03cbacc720b29f5256fa5f37717e16e6449b8f3b82a440403ec41'
+          curl -fsSL -o models/low_poly_wooden_watchtower.glb 'https://cdn.mint.gg/owned-artifacts/633c360ae71be1a4011110307d39c3100affc5ce16175b1b2ea16a95d4da055d'
+          curl -fsSL -o models/military_barracks_building.glb 'https://cdn.mint.gg/owned-artifacts/7d6d8e33ec78453625aecf18bef16af2a0da368ae78bebe361971dd13188e6a4'
+          curl -fsSL -o models/military_base_diorama.glb 'https://cdn.mint.gg/owned-artifacts/26dc51015c689c5c834adc97a06c43e269f5300a9d1d7e36eb26a468bf511373'
+          curl -fsSL -o models/military_checkpoint.glb 'https://cdn.mint.gg/owned-artifacts/8dd0460a2498a7ef4e258727f8d3eedee955c216ee5257966d673c7aaaa3512a'
+          curl -fsSL -o models/sci_fi_laboratory_room.glb 'https://cdn.mint.gg/owned-artifacts/790d4405468a8bdb435f4b85349b12e7f27a9ff7b551b81b75ee7843e3cacf8d'
+          curl -fsSL -o models/security_guard_house.glb 'https://cdn.mint.gg/owned-artifacts/14ef525bd10a2c0fd21222b72e69866b4d54e8494f3e7b782d12e9d65930f3d6'
+          curl -fsSL -o models/underground_bunker_room.glb 'https://cdn.mint.gg/owned-artifacts/f8c2920fa459907775fc77e080e4e2868db6cb19ddd1b09607fd276cdf7a5788'
+          ls -la models
+      - name: Commit
+        run: |
+          git config user.name "models-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add models
+          git commit -m "Модели Mint (CC0): военные здания" || echo "нечего коммитить"
+          git push
