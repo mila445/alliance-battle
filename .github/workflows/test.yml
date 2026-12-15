@@ -29,6 +29,10 @@ jobs:
       - name: Run browser test
         run: node tests/run.mjs
 
+      - name: Model contact sheet
+        run: node tests/preview.mjs
+        continue-on-error: true
+
       - name: Save results to repository
         if: always()
         run: |
