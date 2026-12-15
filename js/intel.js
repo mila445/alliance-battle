@@ -5,6 +5,8 @@
 // материал (функция merge). Раньше вышка была из ~100 отдельных палочек.
 // Новые неподвижные мелочи добавлять в списки (L.dark, L.sand и т.д.), а не отдельными Mesh.
 // Настоящих ламп (PointLight) нет — всё свечение сделано светящим цветом.
+// Тёмные детали здания — МАТОВЫЙ графит (mTrim): металлический M.darkSteel без отражений
+// выходит почти чёрным, и здание становилось мрачным.
 //
 // Точка группы (24, -4) нужна arrange.js — не двигать. Всё содержимое держать
 // в квадрате ±5.5 вокруг неё: в arrange.js стоит размер 11.
@@ -23,7 +25,8 @@ const mGlow = new THREE.MeshStandardMaterial({
 const mWin = new THREE.MeshStandardMaterial({
   color: 0xffe2a0, emissive: 0xffb840, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.1
 });
-const mSand = new THREE.MeshStandardMaterial({ color: 0xa89d80, roughness: 0.9, metalness: 0.05 });
+const mSand = new THREE.MeshStandardMaterial({ color: 0xc8b993, roughness: 0.9, metalness: 0.05 });
+const mTrim = new THREE.MeshStandardMaterial({ color: 0x5b6066, roughness: 0.75, metalness: 0.25 });
 const mRadome = new THREE.MeshStandardMaterial({ color: 0xd3d6d8, roughness: 0.45, metalness: 0.3 });
 const mRed = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
 const mRedOff = new THREE.MeshBasicMaterial({ color: 0x4a1410 });
@@ -263,7 +266,7 @@ const DX = BX + 0.75;
 box(L.dark, 1.5, 2.1, 0.14, DX, FLOOR + 1.05, FZ + 0.07);
 box(L.win, 1.0, 1.65, 0.1, DX, FLOOR + 0.85, FZ + 0.15);
 box(L.dark, 0.07, 1.65, 0.06, DX, FLOOR + 0.85, FZ + 0.22);
-box(L.dark, 2.0, 0.18, 0.9, DX, FLOOR + 2.2, FZ + 0.45);
+box(L.olive, 2.0, 0.18, 0.9, DX, FLOOR + 2.2, FZ + 0.45);
 box(L.glow, 1.4, 0.12, 0.1, DX, FLOOR + 2.2, FZ + 0.92);
 for (const s of [-1, 1]) box(L.glow, 0.16, 0.4, 0.12, DX + s * 0.95, FLOOR + 1.2, FZ + 0.1);
 for (let i = 0; i < 3; i++) {
@@ -280,9 +283,9 @@ for (const sx of [-1, 1]) {
 }
 
 // крыша: вентиляция, блок с радомом, две антенны
-box(L.dark, 1.5, 0.6, 1.1, BX - 1.6, RT + 0.3, BZ - 0.6);
+box(L.olive, 1.5, 0.6, 1.1, BX - 1.6, RT + 0.3, BZ - 0.6);
 box(L.glow, 1.0, 0.1, 0.06, BX - 1.6, RT + 0.32, BZ - 0.02);
-for (let i = 0; i < 3; i++) box(L.olive, 1.3, 0.06, 0.12, BX - 1.6, RT + 0.62, BZ - 0.95 + i * 0.35);
+for (let i = 0; i < 3; i++) box(L.dark, 1.3, 0.06, 0.12, BX - 1.6, RT + 0.62, BZ - 0.95 + i * 0.35);
 box(L.dark, 1.0, 0.45, 1.0, BX + 0.7, RT + 0.225, BZ - 0.5);
 const radome = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), mRadome));
 radome.position.set(BX + 0.7, RT + 0.45 + 0.5, BZ - 0.5);
@@ -314,7 +317,7 @@ rod(L.dark, V(WX - 1.0, Y0, PZ), V(WX - 1.0, PY, PZ), 0.08, 6);          // оп
 intel.add(shadowed(new THREE.Mesh(merge(L.conc), M.concrete)));
 intel.add(shadowed(new THREE.Mesh(merge(L.sand), mSand)));
 intel.add(shadowed(new THREE.Mesh(merge(L.olive), M.olive)));
-intel.add(shadowed(new THREE.Mesh(merge(L.dark), M.darkSteel)));
+intel.add(shadowed(new THREE.Mesh(merge(L.dark), mTrim)));
 intel.add(shadowed(new THREE.Mesh(merge(L.yellow), M.yellow)));
 intel.add(new THREE.Mesh(merge(L.win), mWin));
 intel.add(new THREE.Mesh(merge(L.glow), mGlow));
