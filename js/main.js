@@ -16,7 +16,8 @@ import './hangar.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';
-import './arrange.js'; // всегда последним: раскладывает все здания по клеткам
+import './arrange.js';   // раскладывает все здания по клеткам
+import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ---------- камера: вращение и зум ----------
 const DIST_MIN = 35, DIST_MAX = 140;
@@ -47,8 +48,8 @@ addEventListener('pointerup', e => {
   if (pointers.size === 0) {
     dragging = false;
     if (wasOne && !moved) {
-      tryPickHQ(e.clientX, e.clientY);       // штаб подпрыгивает
-      tryPickBuilding(e.clientX, e.clientY); // подпись для любого здания
+      tryPickHQ(e.clientX, e.clientY);
+      tryPickBuilding(e.clientX, e.clientY);
     }
   }
 });
@@ -57,7 +58,6 @@ addEventListener('pointercancel', e => { pointers.delete(e.pointerId); dragging 
 addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-  // два пальца: щипок приближает и отдаляет
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -66,7 +66,6 @@ addEventListener('pointermove', e => {
     return;
   }
 
-  // один палец: поворот
   if (!dragging) return;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) moved = true;
   angle -= (e.clientX - lastX) * 0.006;

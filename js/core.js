@@ -6,16 +6,16 @@ export { THREE };
 export const SIZE = 30; // половина стороны базы
 export const edge = SIZE - 2;
 
-const SKY = 0xc9a77a; // тёплый песочный цвет неба и тумана
+const SKY = 0xc9a77a;
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 70, 200);
+scene.fog = new THREE.Fog(SKY, 70, 185);
 
-// Ближняя плоскость намеренно далеко (1, а не 0.1): иначе точности буфера глубины
-// не хватает и при повороте камеры соседние поверхности начинают просвечивать друг через друга.
-export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 400);
-export const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
+// Ближняя плоскость намеренно далеко, а дальняя — близко: чем уже диапазон,
+// тем точнее буфер глубины и тем меньше поверхности мигают друг через друга.
+export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 260);
+export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -27,14 +27,13 @@ scene.add(new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));
 const sun = new THREE.DirectionalLight(0xffd9a0, 1.35);
 sun.position.set(18, 28, 12);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -34; sun.shadow.camera.right = 34;
-sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -32; sun.shadow.camera.right = 32;
+sun.shadow.camera.top = 32; sun.shadow.camera.bottom = -32;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 90;
-// смещения убирают полосы и рябь на освещённых гранях
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.03;
+sun.shadow.camera.far = 80;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.035;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffe0bb, 0.3);
 fill.position.set(-20, 14, -16);
@@ -54,7 +53,7 @@ function duneHeight(x, z) {
   return smooth * (waves + 4);
 }
 
-const groundGeo = new THREE.PlaneGeometry(400, 400, 160, 160);
+const groundGeo = new THREE.PlaneGeometry(300, 300, 130, 130);
 groundGeo.rotateX(-Math.PI / 2);
 {
   const p = groundGeo.attributes.position;
@@ -84,18 +83,18 @@ export const pad = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x9c8460, roughness: 1 })
 );
 pad.rotation.x = -Math.PI / 2;
-pad.position.y = 0.02;
+pad.position.y = 0.06;
 pad.receiveShadow = true;
 scene.add(pad);
 
 const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x6b5636, 0x7a6342);
-grid.material.opacity = 0.45;
+grid.material.opacity = 0.4;
 grid.material.transparent = true;
 grid.material.depthWrite = false;
-grid.position.y = 0.06;
+grid.position.y = 0.1;
 scene.add(grid);
 
-// ---------- клетки: площадка 50 на 50, клетка 5 на 5 ----------
+// ---------- клетки ----------
 export const CELL = 5;
 const FIT = 0.84;
 
@@ -137,5 +136,4 @@ export const M = {
 
 export function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 
-// Все модули добавляют сюда функции, которые вызываются каждый кадр: fn(time)
 export const updaters = [];
