@@ -21,10 +21,13 @@ const browser = await chromium.launch({
 fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
-  ['pump-front', 'o=pump&a=0.9&d=13&t=1.2'],
-  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5'],
+  ['hq-front', 'o=hq&a=1.571&d=20&h=0.45&t=3'],
+  ['hq-corner', 'o=hq&a=0.7&d=20&h=0.55&t=5'],
+  ['hq-back', 'o=hq&a=4.2&d=20&h=0.4&t=7'],
+  ['hq-low', 'o=hq&a=2.4&d=17&h=0.18&t=9'],
   ['clan-front', 'o=clan&a=1.571&d=26&t=4'],
-  ['clan-side', 'o=clan&a=0.9&d=26&t=7']
+  ['hangar-open', 'o=hangar&a=1.2&d=26&t=12.5'],
+  ['pump-front', 'o=pump&a=0.9&d=13&t=1.2']
 ];
 
 for (const [name, q] of shots) {
@@ -33,7 +36,7 @@ for (const [name, q] of shots) {
   page.on('pageerror', e => errs.push(String(e)));
   await page.goto('http://localhost:8081/preview.html?' + q, { waitUntil: 'load', timeout: 60000 });
   try { await page.waitForFunction(() => window.__ready, null, { timeout: 40000 }); } catch (e) { errs.push('timeout'); }
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2200);
   await page.screenshot({ path: `test-results/${name}.jpg`, type: 'jpeg', quality: 72 });
   if (errs.length) console.log(name, errs);
   await page.close();

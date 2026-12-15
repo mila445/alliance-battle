@@ -3,23 +3,27 @@
 <style>html,body{margin:0;overflow:hidden}</style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
+<div id="label" style="opacity:0"></div>
 <script type="module">
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
 import './js/pumpjack.js';
 import './js/hangar.js';
 import './js/clan.js';
+import './js/hq.js';
 
 const p = new URLSearchParams(location.search);
 const obj = p.get('o') || 'pump';
 const targets = {
   pump: [-14, 2.2, 20],
   hangar: [24, 3.5, 14],
-  clan: [4, 4.5, -33]
+  clan: [4, 4.5, -33],
+  hq: [0, 3.6, 0]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
 const ang = Number(p.get('a') || 0.9);
 const dist = Number(p.get('d') || 13);
+const hi = Number(p.get('h') || 0.5);
 let t = Number(p.get('t') || 0);
 
 function loop() {
@@ -28,7 +32,7 @@ function loop() {
   for (const fn of updaters) fn(t);
   camera.position.set(
     target.x + Math.cos(ang) * dist,
-    target.y + dist * 0.5,
+    target.y + dist * hi,
     target.z + Math.sin(ang) * dist
   );
   camera.lookAt(target);

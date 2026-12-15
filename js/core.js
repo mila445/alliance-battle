@@ -12,24 +12,30 @@ export const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 70, 200);
 
-export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-export const renderer = new THREE.WebGLRenderer({ antialias: true });
+// Ближняя плоскость намеренно далеко (1, а не 0.1): иначе точности буфера глубины
+// не хватает и при повороте камеры соседние поверхности начинают просвечивать друг через друга.
+export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 400);
+export const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 // ---------- свет ----------
-// Рассеянный свет держит теневую сторону зданий читаемой, иначе всё уходит в чёрное.
 scene.add(new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));
 const sun = new THREE.DirectionalLight(0xffd9a0, 1.35);
 sun.position.set(18, 28, 12);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -34; sun.shadow.camera.right = 34;
+sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 90;
+// смещения убирают полосы и рябь на освещённых гранях
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.03;
 scene.add(sun);
-// мягкая подсветка с противоположной стороны
 const fill = new THREE.DirectionalLight(0xffe0bb, 0.3);
 fill.position.set(-20, 14, -16);
 scene.add(fill);
@@ -85,7 +91,8 @@ scene.add(pad);
 const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x6b5636, 0x7a6342);
 grid.material.opacity = 0.45;
 grid.material.transparent = true;
-grid.position.y = 0.05;
+grid.material.depthWrite = false;
+grid.position.y = 0.06;
 scene.add(grid);
 
 // ---------- клетки: площадка 50 на 50, клетка 5 на 5 ----------
