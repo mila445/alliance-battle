@@ -21,13 +21,10 @@ import './arrange.js';   // раскладывает все здания по к
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
-// СВОБОДНАЯ КАМЕРА, как в играх
-//
-// Один палец   — двигать базу (камера едет над землёй).
-// Два пальца   — поворот (крутить пальцы), наклон (вести вверх-вниз), зум (щипок).
-// Двойное нажатие — вернуться к штабу.
+// СВОБОДНАЯ КАМЕРА
+// Палец — двигать базу. Два пальца — приближение (и поворот, если крутить пальцы).
+// Кнопки справа — поворот, наклон, зум и возврат к штабу.
 // Мышь: левая — двигать, правая или Shift — поворот и наклон, колёсо — зум.
-// Центр обзора не выходит за пределы базы.
 // ==========================================================
 const DIST_MIN = 12, DIST_MAX = 140;
 const LIMIT = 26;
@@ -49,11 +46,10 @@ el.addEventListener('contextmenu', e => e.preventDefault());
 const clampDist = d => Math.min(DIST_MAX, Math.max(DIST_MIN, d));
 const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
 
-// движение по земле: пиксели экрана → мировые координаты
 function panBy(dxPix, dyPix) {
   const k = dist * 0.0017 / Math.max(0.3, Math.sin(pitch) + 0.25);
-  const rx = Math.sin(angle), rz = -Math.cos(angle);   // вправо на экране
-  const fx = -Math.cos(angle), fz = -Math.sin(angle);  // вглубь экрана
+  const rx = Math.sin(angle), rz = -Math.cos(angle);
+  const fx = -Math.cos(angle), fz = -Math.sin(angle);
   target.x += (-rx * dxPix + fx * dyPix) * k;
   target.z += (-rz * dxPix + fz * dyPix) * k;
   target.x = Math.max(-LIMIT, Math.min(LIMIT, target.x));
@@ -66,7 +62,7 @@ el.addEventListener('pointerdown', e => {
   homing = false;
   if (pointers.size === 1) {
     dragging = true;
-    rotating = (e.button === 2 || e.shiftKey);   // на мыши правая кнопка крутит
+    rotating = (e.button === 2 || e.shiftKey);
     moved = false;
     lastX = downX = e.clientX; lastY = downY = e.clientY;
   } else if (pointers.size === 2) {
@@ -105,7 +101,6 @@ addEventListener('pointercancel', e => {
 addEventListener('pointermove', e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-  // два пальца: поворот, наклон и зум
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -119,7 +114,7 @@ addEventListener('pointermove', e => {
       while (dd < -Math.PI) dd += Math.PI * 2;
       angle += dd;
     }
-    if (lastMid) pitch = clampPitch(pitch + (my - lastMid.y) * 0.005);
+    if (lastMid) pitch = clampPitch(pitch + (my - lastMid.y) * 0.004);
 
     lastPinch = d;
     lastMid = { x: mx, y: my };
@@ -135,7 +130,7 @@ addEventListener('pointermove', e => {
     angle -= dx * 0.006;
     pitch = clampPitch(pitch + dy * 0.004);
   } else {
-    panBy(dx, dy);          // один палец двигает базу
+    panBy(dx, dy);
   }
   lastX = e.clientX; lastY = e.clientY;
 });
@@ -154,6 +149,33 @@ addEventListener('keydown', e => {
   else if (e.key === 'e' || e.key === 'E') angle -= 0.12;
   else if (e.key === ' ') homing = true;
 });
+
+// ---------- кнопки на экране ----------
+function hold(id, fn) {
+  const b = document.getElementById(id);
+  if (!b) return;
+  let iv = null;
+  const stop = () => { if (iv) { clearInterval(iv); iv = null; } };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    homing = false;
+    fn();
+    stop();
+    iv = setInterval(fn, 40);
+  });
+  addEventListener('pointerup', stop);
+  addEventListener('pointercancel', stop);
+  b.addEventListener('pointerleave', stop);
+}
+hold('rotL', () => { angle += 0.035; });
+hold('rotR', () => { angle -= 0.035; });
+hold('tiltU', () => { pitch = clampPitch(pitch + 0.02); });
+hold('tiltD', () => { pitch = clampPitch(pitch - 0.02); });
+hold('zIn', () => { dist = clampDist(dist * 0.975); });
+hold('zOut', () => { dist = clampDist(dist * 1.025); });
+const homeBtn = document.getElementById('home');
+if (homeBtn) homeBtn.addEventListener('pointerdown', e => { e.preventDefault(); homing = true; });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -176,7 +198,6 @@ function animate() {
     }
   }
 
-  // чтобы при низком наклоне камера не уходила под землю
   const camY = Math.max(1.5, target.y + Math.sin(pitch) * dist);
   camera.position.set(
     target.x + Math.cos(angle) * Math.cos(pitch) * dist,
