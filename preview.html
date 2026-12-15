@@ -10,6 +10,8 @@ import './js/pumpjack.js';
 import './js/hangar.js';
 import './js/clan.js';
 import './js/hq.js';
+import './js/resources.js';
+import './js/depthfix.js';
 
 const p = new URLSearchParams(location.search);
 const obj = p.get('o') || 'pump';
@@ -17,7 +19,8 @@ const targets = {
   pump: [-14, 2.2, 20],
   hangar: [24, 3.5, 14],
   clan: [4, 4.5, -33],
-  hq: [0, 3.6, 0]
+  hq: [0, 3.6, 0],
+  tank: [0, 2.1, 22]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
