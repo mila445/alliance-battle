@@ -1,5 +1,6 @@
-// Оборона: пушки у штаба, проволока, ежи, разбитая техника, огонь и дым, дрон.
+// Оборона: пушки у штаба, проволока, ёжи, разбитая техника, огонь и дым, дрон над штабом.
 import { THREE, scene, M, shadowed, updaters, SIZE, edge } from './core.js';
+import { loadGLB } from './models.js';
 
 // ---------- пушки у штаба ----------
 const turrets = [];
@@ -162,36 +163,55 @@ makeFire(-22, 1.8, -edge + 4);
 makeFire(18, 1.8, edge - 4);
 makeFire(edge - 4, 1.8, -18);
 
-// ---------- дрон ----------
+// ---------- дрон: кружит только над штабом ----------
+// Радиус полёта и высота — вокруг центра базы (0, 0), где стоит штаб.
+const DRONE_R = 9.5, DRONE_Y = 11;
+const DRONE_YAW = 0;   // если модель летит боком — сменить на Math.PI / 2, Math.PI или -Math.PI / 2
 const drone = new THREE.Group();
-drone.add(shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), M.darkSteel)));
+scene.add(drone);
+
+// запасной простой вариант (пока не загрузилась модель)
+const simple = new THREE.Group();
+simple.add(shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), M.darkSteel)));
 const rotors = [];
 for (const [x, z] of [[0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
   const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), M.steel);
   arm.position.set(x / 2, 0, z / 2);
   arm.rotation.y = Math.atan2(-z, x);
-  drone.add(arm);
+  simple.add(arm);
   const rotor = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.55, 0.04, 12),
     new THREE.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: 0.45 })
   );
   rotor.position.set(x, 0.18, z);
-  drone.add(rotor);
+  simple.add(rotor);
   rotors.push(rotor);
 }
-const droneEye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0x40ff80 }));
-droneEye.position.set(0, -0.2, 0.45);
-drone.add(droneEye);
-scene.add(drone);
+drone.add(simple);
+
+// новый внешний вид: военный дрон-разведчик из моделей Mint
+loadGLB('military_surveillance_drone').then(m => {
+  const g = new THREE.Group();
+  g.add(m);
+  const b = new THREE.Box3().setFromObject(m);
+  const sz = b.getSize(new THREE.Vector3());
+  const c = b.getCenter(new THREE.Vector3());
+  m.position.set(-c.x, -c.y, -c.z);
+  g.scale.setScalar(3.4 / Math.max(sz.x, sz.y, sz.z));
+  g.rotation.y = DRONE_YAW;
+  drone.remove(simple);
+  rotors.length = 0;
+  drone.add(g);
+}).catch(err => console.warn('дрон: модель не загрузилась, остаётся простой', err));
 
 updaters.push(t => {
   for (const tg of turrets) {
     tg.userData.head.rotation.y = tg.userData.baseAngle + Math.sin(t * 0.6 + tg.userData.phase) * 0.5;
   }
-  const da = t * 0.45;
-  drone.position.set(Math.cos(da) * 20, 11 + Math.sin(t * 1.3) * 0.8, Math.sin(da) * 20);
-  drone.rotation.y = -da + Math.PI / 2;
-  drone.rotation.z = Math.sin(t * 2) * 0.06;
+  const da = t * 0.5;
+  drone.position.set(Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.5, Math.sin(da) * DRONE_R);
+  drone.rotation.y = -da;          // нос в сторону движения по кругу
+  drone.rotation.z = -0.18;        // крен в вираже
   for (const r of rotors) r.rotation.y += 1.4;
   for (const f of fires) {
     f.light.intensity = 1.3 + Math.sin(t * 12 + f.light.id) * 0.4;

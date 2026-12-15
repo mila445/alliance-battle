@@ -1,4 +1,4 @@
-// Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем, а также GLB из папки models.
+// Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем, а также GLB из папок models-lite и models.
 import { THREE } from './core.js';
 import { OBJLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
 import { MTLLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
@@ -23,17 +23,23 @@ export function loadModel(name) {
   return cache.get(name).then(o => o.clone(true));
 }
 
-// Загружает GLB из папки models по имени без расширения, например 'concrete_bunker'. Возвращает копию.
-export function loadGLB(name) {
-  if (!glbCache.has(name)) {
-    glbCache.set(name, new Promise((resolve, reject) => {
-      new GLTFLoader().load('./models/' + name + '.glb', gltf => {
+function loadGLBFrom(dir, name) {
+  const key = dir + '/' + name;
+  if (!glbCache.has(key)) {
+    glbCache.set(key, new Promise((resolve, reject) => {
+      new GLTFLoader().load('./' + key + '.glb', gltf => {
         gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         resolve(gltf.scene);
       }, undefined, reject);
     }));
   }
-  return glbCache.get(name).then(o => o.clone(true));
+  return glbCache.get(key).then(o => o.clone(true));
+}
+
+// Загружает GLB по имени без расширения, например 'concrete_bunker'.
+// Сначала берёт лёгкую копию из models-lite, если её нет — оригинал из models.
+export function loadGLB(name) {
+  return loadGLBFrom('models-lite', name).catch(() => loadGLBFrom('models', name));
 }
 
 // Ставит модель в сцену: x, z, поворот в градусах, масштаб.
