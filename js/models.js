@@ -13,7 +13,7 @@ const glbCache = new Map();
 const WHITE_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const manager = new THREE.LoadingManager();
 manager.setURLModifier(url => {
-  if (/models(-lite)?\/kenney\/.*\.(png|jpg|jpeg|webp)$/i.test(url)) return WHITE_PIXEL;
+  if (/models(-lite)?\/(kenney|city)\/.*\.(png|jpg|jpeg|webp)$/i.test(url)) return WHITE_PIXEL;
   return url;
 });
 
@@ -47,8 +47,9 @@ function loadGLBFrom(dir, name) {
 }
 
 // Загружает GLB по имени без расширения, например 'concrete_bunker'.
-// Сначала берёт лёгкую копию из models-lite, если её нет — оригинал из models.
+// Для моделей из подпапок (kenney/…, city/…) лёгких копий нет, идём сразу в models.
 export function loadGLB(name) {
+  if (name.includes('/')) return loadGLBFrom('models', name);
   return loadGLBFrom('models-lite', name).catch(() => loadGLBFrom('models', name));
 }
 

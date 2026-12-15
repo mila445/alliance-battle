@@ -15,13 +15,12 @@ const metal = new THREE.MeshStandardMaterial({ color: 0x4b525a, roughness: 0.55,
 const metalD = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.6, metalness: 0.45 });
 const railMat = new THREE.MeshStandardMaterial({ color: 0x272b2f, roughness: 0.5, metalness: 0.6 });
 const glassD = new THREE.MeshStandardMaterial({ color: 0x1b2328, roughness: 0.15, metalness: 0.7 });
-const sand = new THREE.MeshStandardMaterial({ color: 0xc3b38a, roughness: 1 });
 const glow = new THREE.MeshBasicMaterial({ color: 0xffc62e });
 const redLamp = new THREE.MeshBasicMaterial({ color: 0xff3418 });
 
 // ---------- помощники ----------
-const AP = Math.cos(Math.PI / 8);          // апофема восьмигранника
-const FA = k => k * Math.PI / 4;           // угол грани от +Z
+const AP = Math.cos(Math.PI / 8);
+const FA = k => k * Math.PI / 4;
 
 const B = (w, h, d, x, y, z, m, p = hq) => {
   const o = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m));
@@ -31,7 +30,6 @@ const C = (r, h, x, y, z, m, s = 12, p = hq) => {
   const o = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, s), m));
   o.position.set(x, y, z); p.add(o); return o;
 };
-// восьмигранный ярус: низ rBot, верх rTop, основание в y
 function oct(rBot, rTop, h, y, m) {
   const g = new THREE.CylinderGeometry(rTop, rBot, h, 8);
   g.rotateY(Math.PI / 8);
@@ -41,15 +39,12 @@ function oct(rBot, rTop, h, y, m) {
   hq.add(o);
   return o;
 }
-// панель на грани k на радиусе r
-function onFace(k, r, w, h, d, y, m, lift = 0) {
+function onFace(k, r, w, h, d, y, m) {
   const a = FA(k);
   const o = B(w, h, d, Math.sin(a) * r * AP, y, Math.cos(a) * r * AP, m);
   o.rotation.y = a;
-  o.position.y += lift;
   return o;
 }
-// пояс подсветки вокруг яруса
 function glowRing(r, y, m = glow, hh = 0.1, skip = []) {
   const s = 2 * r * Math.sin(Math.PI / 8) * 0.88;
   for (let k = 0; k < 8; k++) {
@@ -57,7 +52,6 @@ function glowRing(r, y, m = glow, hh = 0.1, skip = []) {
     onFace(k, r + 0.03, s, hh, 0.1, y, m);
   }
 }
-// перила по восьмиграннику
 function octRailing(r, y, skip = []) {
   const s = 2 * r * Math.sin(Math.PI / 8) * 0.96;
   for (let k = 0; k < 8; k++) {
@@ -74,7 +68,6 @@ function octRailing(r, y, skip = []) {
     }
   }
 }
-// фонарь на столбике
 function lantern(x, y, z, h = 0.9) {
   C(0.07, h, x, y + h / 2, z, railMat, 6);
   B(0.34, 0.42, 0.34, x, y + h + 0.2, z, railMat);
@@ -94,7 +87,6 @@ function louver(w, h, k, r, y) {
 
 // ---------- основание ----------
 oct(5.0, 4.95, 0.34, 0, concL);
-// бетонные упоры по краю
 for (let k = 0; k < 8; k++) {
   if (k === 0) continue;
   const a = FA(k);
@@ -110,12 +102,9 @@ for (let k = 0; k < 8; k++) {
 const T1 = 2.05, Y1 = 0.34;
 oct(4.7, 4.3, T1, Y1, olive);
 for (let k = 1; k < 8; k += 2) onFace(k, 4.52, 1.5, T1 - 0.1, 0.22, Y1 + T1 / 2, concL);
-for (let k = 0; k < 8; k += 2) {
-  if (k === 0) continue;
-  onFace(k, 4.5, 2.5, T1 - 0.6, 0.18, Y1 + T1 / 2 - 0.05, oliveD);
-}
+for (let k = 2; k < 8; k += 2) onFace(k, 4.5, 2.5, T1 - 0.6, 0.18, Y1 + T1 / 2 - 0.05, oliveD);
 glowRing(4.35, Y1 + T1 - 0.26, glow, 0.13, [0]);
-oct(4.78, 4.78, 0.26, Y1 + T1, metalD);        // карниз террасы
+oct(4.78, 4.78, 0.26, Y1 + T1, metalD);
 const DECK1 = Y1 + T1 + 0.26;
 oct(4.72, 4.72, 0.1, DECK1 - 0.1, metal);
 louver(0.9, 0.75, 6, 4.4, Y1 + 1.1);
@@ -131,7 +120,6 @@ for (const sx of [-1, 1]) {
   B(0.3, 0.42, 0.14, sx * 1.75, Y1 + 1.5, FR + 0.26, glow);
 }
 B(3.6, 0.3, 0.7, 0, Y1 + 2.15, FR + 0.1, metalD);
-// пандус с жёлто-чёрной разметкой
 B(2.9, 0.16, 2.2, 0, 0.12, FR + 1.25, conc);
 for (const sx of [-1, 1]) B(0.3, 0.2, 2.2, sx * 1.3, 0.16, FR + 1.25, glow);
 for (let i = 0; i < 4; i++) B(2.2, 0.03, 0.18, 0, 0.21, FR + 0.6 + i * 0.5, i % 2 ? glow : metalD);
@@ -143,7 +131,6 @@ for (let k = 1; k < 8; k += 2) {
   const a = FA(k);
   lantern(Math.sin(a) * 4.3 * AP, DECK1, Math.cos(a) * 4.3 * AP);
 }
-// ящики на террасе
 for (const [cx, cz, s] of [[-3.2, 1.4, 0.55], [-3.2, 2.0, 0.55], [-3.3, 1.7, 0.5]]) {
   const c = B(s, s, s, cx, DECK1 + s / 2, cz, oliveD);
   B(s + 0.03, 0.05, s + 0.03, cx, DECK1 + s - 0.02, cz, metalD);
@@ -151,11 +138,9 @@ for (const [cx, cz, s] of [[-3.2, 1.4, 0.55], [-3.2, 2.0, 0.55], [-3.3, 1.7, 0.5
 }
 
 // наружная лестница слева
-for (let i = 0; i < 7; i++) {
-  B(1.3, 0.1, 0.42, -4.4, 0.45 + i * 0.3, 2.6 - i * 0.42, metal);
-}
+for (let i = 0; i < 7; i++) B(1.3, 0.1, 0.42, -4.4, 0.45 + i * 0.3, 2.6 - i * 0.42, metal);
 for (const dz of [-0.6, 0.6]) {
-  const r = B(0.08, 2.5, 0.08, -4.4 + dz * 0.0, 1.5, 1.5 + dz, railMat);
+  const r = B(0.08, 2.5, 0.08, -4.4, 1.5, 1.5 + dz, railMat);
   r.rotation.x = 0.62;
 }
 B(1.4, 0.12, 0.9, -4.4, DECK1 - 0.06, -0.2, metal);
@@ -185,11 +170,13 @@ oct(2.95, 2.95, 0.26, Y3 + T3, oliveD);
 const ROOF = Y3 + T3 + 0.26;
 oct(2.88, 2.88, 0.1, ROOF - 0.1, metalD);
 
-// ---------- крыша: вертолётная площадка ----------
-const pad = C(2.0, 0.06, 0, ROOF + 0.03, 0.2, metalD, 24);
-const padRing = shadowed(new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.07, 6, 28), glow));
+// ---------- крыша ----------
+// вертолётная площадка спереди, оборудование сзади — ничего не перекрывается
+const PADZ = 1.15;
+C(1.55, 0.06, 0, ROOF + 0.03, PADZ, metalD, 24);
+const padRing = shadowed(new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.07, 6, 28), glow));
 padRing.rotation.x = Math.PI / 2;
-padRing.position.set(0, ROOF + 0.08, 0.2);
+padRing.position.set(0, ROOF + 0.08, PADZ);
 hq.add(padRing);
 octRailing(2.8, ROOF, []);
 for (let k = 1; k < 8; k += 2) {
@@ -199,7 +186,7 @@ for (let k = 1; k < 8; k += 2) {
 
 // спутниковая тарелка
 const dishBase = new THREE.Group();
-dishBase.position.set(-1.35, ROOF, -1.0);
+dishBase.position.set(-1.6, ROOF, -1.3);
 hq.add(dishBase);
 B(1.1, 0.3, 1.1, 0, 0.15, 0, metalD, dishBase);
 C(0.3, 0.5, 0, 0.5, 0, metal, 10, dishBase);
@@ -229,8 +216,8 @@ for (let i = 0; i < 3; i++) {
 
 // антенны с красными огнями
 const beacons = [];
-B(1.3, 0.3, 1.0, 0.8, ROOF + 0.15, -1.3, metalD);
-for (const [mx, mz, mh, r] of [[0.45, -1.35, 2.5, 0.09], [1.05, -1.5, 1.9, 0.08], [1.25, -1.0, 1.4, 0.07]]) {
+B(1.4, 0.3, 1.0, 0.65, ROOF + 0.15, -1.75, metalD);
+for (const [mx, mz, mh, r] of [[0.25, -1.8, 2.5, 0.09], [0.85, -1.95, 1.9, 0.08], [1.1, -1.45, 1.4, 0.07]]) {
   C(r, mh, mx, ROOF + 0.3 + mh / 2, mz, metalD, 8);
   for (let i = 1; i <= 2; i++) C(r * 2, 0.07, mx, ROOF + 0.3 + mh * i / 3, mz, metal, 8);
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), redLamp);
@@ -239,22 +226,22 @@ for (const [mx, mz, mh, r] of [[0.45, -1.35, 2.5, 0.09], [1.05, -1.5, 1.9, 0.08]
   beacons.push(b);
 }
 
-// малая восьмигранная надстройка
-const hut = new THREE.CylinderGeometry(0.62, 0.68, 0.9, 8);
-hut.rotateY(Math.PI / 8);
-const hutMesh = shadowed(new THREE.Mesh(hut, olive));
-hutMesh.position.set(1.75, ROOF + 0.45, 0.5);
+// малая восьмигранная надстройка (сбоку от площадки)
+const hutGeo = new THREE.CylinderGeometry(0.52, 0.58, 0.85, 8);
+hutGeo.rotateY(Math.PI / 8);
+const hutMesh = shadowed(new THREE.Mesh(hutGeo, olive));
+hutMesh.position.set(1.95, ROOF + 0.42, -0.45);
 hq.add(hutMesh);
-C(0.74, 0.14, 1.75, ROOF + 0.95, 0.5, metalD, 8);
-C(0.5, 0.1, 1.75, ROOF + 1.06, 0.5, metal, 8);
-B(0.2, 0.3, 0.1, 1.75, ROOF + 0.5, 1.12, glow);
+C(0.64, 0.13, 1.95, ROOF + 0.9, -0.45, metalD, 8);
+C(0.42, 0.1, 1.95, ROOF + 1.0, -0.45, metal, 8);
+B(0.18, 0.26, 0.1, 1.95, ROOF + 0.45, 0.1, glow);
 
-// малые мачты на террасе 2
-for (const [mx, mz] of [[-3.0, -1.2]]) {
-  B(0.8, 0.26, 0.8, mx, DECK2 + 0.13, mz, metalD);
-  C(0.08, 2.0, mx, DECK2 + 1.26, mz, metalD, 8);
+// малая мачта на террасе 2
+B(0.8, 0.26, 0.8, -3.0, DECK2 + 0.13, -1.2, metalD);
+C(0.08, 2.0, -3.0, DECK2 + 1.26, -1.2, metalD, 8);
+{
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), redLamp);
-  b.position.set(mx, DECK2 + 2.34, mz);
+  b.position.set(-3.0, DECK2 + 2.34, -1.2);
   hq.add(b);
   beacons.push(b);
 }
