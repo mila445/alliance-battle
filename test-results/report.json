@@ -1,6 +1,8 @@
 {
-  "startedAt": "2026-12-15T12:21:15.926Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-15T12:29:59.079Z",
+  "consoleErrors": [
+    "[warning] вертолёт, детали: mesh → синий"
+  ],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -15,10 +17,10 @@
     },
     {
       "name": "HQ click shows label",
-      "ok": false,
-      "value": "0"
+      "ok": true,
+      "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T12:23:39.747Z",
-  "ok": false
+  "finishedAt": "2026-12-15T12:31:26.223Z",
+  "ok": true
 }
