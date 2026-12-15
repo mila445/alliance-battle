@@ -1,0 +1,63 @@
+name: Fetch models 2
+# Скачивает ещё бесплатные модели (CC0, Mint): техника, авиация, солдаты, sci-fi. Кладёт в models/.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-models-2.yml'
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          mkdir -p models
+          curl -fsSL -o models/attack_helicopter.glb 'https://cdn.mint.gg/owned-artifacts/d540d36d969713cfbfc93b22de1e4875ae8a220c0b328d7a08e710c9144a09d8'
+          curl -fsSL -o models/fighter_jet_low_poly.glb 'https://cdn.mint.gg/owned-artifacts/7948a7cb608dbc39d330e6973199f3173441a713e52f98bf04e22de50d7c7990'
+          curl -fsSL -o models/low_poly_military_helicopter.glb 'https://cdn.mint.gg/owned-artifacts/4ad60fca0b75ba61c1a08cf51f01d7eeb0a1a0110de6a9c781c3bc787c103c20'
+          curl -fsSL -o models/military_cargo_plane.glb 'https://cdn.mint.gg/owned-artifacts/e373c303f9f6fd60aa2595a9c19c3d51de4c9e86483d4f6156d504f3b20fa9f5'
+          curl -fsSL -o models/military_surveillance_drone.glb 'https://cdn.mint.gg/owned-artifacts/b1118d7598fa1ae9e0efc1c536c7e445b45b3a75d99dc096c9ba54124fae0941'
+          curl -fsSL -o models/military_transport_helicopter.glb 'https://cdn.mint.gg/owned-artifacts/5f2387570bf4c54a515a42022c7ec4cbb33256f4e752d66476a9bbc17f481846'
+          curl -fsSL -o models/modern_fighter_jet.glb 'https://cdn.mint.gg/owned-artifacts/de467885e3fe0aa6d8104ffaf3320e2b98f4e52384bda0920c424300a565399c'
+          curl -fsSL -o models/stealth_bomber_flying_wing.glb 'https://cdn.mint.gg/owned-artifacts/7510ecaed55b516a2971976f1f2d7f0cb2ccef0e57588ee5295021fd8f7231b8'
+          curl -fsSL -o models/armored_black_suv.glb 'https://cdn.mint.gg/owned-artifacts/62f8efed89461b538b2b5b2d9343de7fe55a382ecb182c8783883408e3fec59a'
+          curl -fsSL -o models/armored_personnel_carrier.glb 'https://cdn.mint.gg/owned-artifacts/7c9d2c020b7f296f7f940d1275014ce11980bf81a0d3f629d2fa4fcee1ae31d8'
+          curl -fsSL -o models/camouflage_off_road_4x4.glb 'https://cdn.mint.gg/owned-artifacts/08b5326312d567f95398d97709ee73ad2ec6020ba3ef27fae3aad2f009ecd677'
+          curl -fsSL -o models/cartoon_tank.glb 'https://cdn.mint.gg/owned-artifacts/89e7cba3043ac09f5348c5ce5cd51ba354af73478a8631fd75eea4de915237c7'
+          curl -fsSL -o models/low_poly_army_truck.glb 'https://cdn.mint.gg/owned-artifacts/a4ae2ce495bf33769737060196094510729c78fc738ead2dc2de3a4b67ffb687'
+          curl -fsSL -o models/low_poly_tank.glb 'https://cdn.mint.gg/owned-artifacts/b78d0d92f879f737ed052982c4a2eacc203a9fe191e2e99bb0d98ee547993a95'
+          curl -fsSL -o models/military_cargo_truck.glb 'https://cdn.mint.gg/owned-artifacts/9ec1aa8eef90239c3a3117cba53022eff4802fd17c4688ae4e9802e7b16366f1'
+          curl -fsSL -o models/military_utility_4x4.glb 'https://cdn.mint.gg/owned-artifacts/1c1ca8fff6599ffa1c6c4a3865f254e98d0a50c8b233d9a6709272b0d2a39fa5'
+          curl -fsSL -o models/vintage_world_war_tank.glb 'https://cdn.mint.gg/owned-artifacts/e240932d5a10f73436751e309fe11575308c4ac14ab833a35fc33056fb2c0600'
+          curl -fsSL -o models/wheeled_armored_personnel_carrier.glb 'https://cdn.mint.gg/owned-artifacts/7a93248f6bf250334878ef0cca3dbd72efd279d182d829f26ccea0dec80ae5e8'
+          curl -fsSL -o models/army_soldier_in_desert_camouflage.glb 'https://cdn.mint.gg/owned-artifacts/52e31513e90cdd4f8d6dabf398804424de129378412a7b507e993eb5ed6842cf'
+          curl -fsSL -o models/combat_medic.glb 'https://cdn.mint.gg/owned-artifacts/2607daf8c1da18c6710658e4aedae018ec067ea7ae1ab66865ef8d9de94411d8'
+          curl -fsSL -o models/heavy_combat_mech.glb 'https://cdn.mint.gg/owned-artifacts/530dc5c38fbfddfa89ec913bc2a8bc8d804f26e14746d7b2aa845aa3265543bc'
+          curl -fsSL -o models/low_poly_soldier.glb 'https://cdn.mint.gg/owned-artifacts/a0a58f5affb9f3457581d47ba413948fb211727e7da06e60ece3763c116b1711'
+          curl -fsSL -o models/military_paratrooper.glb 'https://cdn.mint.gg/owned-artifacts/aa8247b1ff205c252812ada3bc442e7950954055d308eb9269c9f14e46a2a03d'
+          curl -fsSL -o models/soldier_in_camouflage_uniform.glb 'https://cdn.mint.gg/owned-artifacts/1afe19cacd0a333a388fd45e1f1b75c1416935eeb98c1f1ec3a2ce1e836c2b7b'
+          curl -fsSL -o models/special_forces_soldier.glb 'https://cdn.mint.gg/owned-artifacts/a655edc950f1e715736ffbf5da59f19cee674db9dfa0450bee8d8267f20b8c91'
+          curl -fsSL -o models/tank_crewman.glb 'https://cdn.mint.gg/owned-artifacts/8fe6757886e64bd761b54b64275c333d4910e5a78874c9d53012125cc00e1e8b'
+          curl -fsSL -o models/sci_fi_hover_tank.glb 'https://cdn.mint.gg/owned-artifacts/d997afaf54457b7265c9de518226e52c87409cb2a18427469129b371e4b08f8c'
+          curl -fsSL -o models/spider_tank_mech.glb 'https://cdn.mint.gg/owned-artifacts/cd65d7ad95ad542f9088e6b86f52943a44229795faceabecf56b5b806a452cb6'
+          curl -fsSL -o models/sci_fi_laser_turret.glb 'https://cdn.mint.gg/owned-artifacts/9093c78f07ee7c64c86a2374d8af92107deee0dfb026253615d2675f6757b80b'
+          curl -fsSL -o models/sci_fi_antenna_dish.glb 'https://cdn.mint.gg/owned-artifacts/9052a3330e612fb4d4692b03bb46d77e53dfaccaf0a311647513eb7a2eb34326'
+          curl -fsSL -o models/sci_fi_landing_pad.glb 'https://cdn.mint.gg/owned-artifacts/4e6c27ce1d61e0f68cc2ca90308df20df61d3d1819dc250d6a05e6b1db0ea6e4'
+          curl -fsSL -o models/sci_fi_power_generator.glb 'https://cdn.mint.gg/owned-artifacts/159c87c630890d8f300c355d15ef47ea9a37fe5cc369b3f81572423c94f77b5a'
+          curl -fsSL -o models/sci_fi_command_table.glb 'https://cdn.mint.gg/owned-artifacts/ed746902efc3fee42f5f92bf5444108906cc978193a145f6f1adc385522333fe'
+          curl -fsSL -o models/sci_fi_hologram_projector.glb 'https://cdn.mint.gg/owned-artifacts/66c3ba27934a8818b107b03717b0eb01f30165fcb8eaf1df0683274b19504b41'
+          curl -fsSL -o models/sci_fi_reactor_core.glb 'https://cdn.mint.gg/owned-artifacts/8b2e1a18062426b34842e678a3aea0a4fa0177a8fe9085cf1a3991132b49faaa'
+          curl -fsSL -o models/sci_fi_cargo_loader_mech.glb 'https://cdn.mint.gg/owned-artifacts/5fe2044e78e1fcabe35e30506f0db09a472a818968def16ef35af00906488ccd'
+          curl -fsSL -o models/sci_fi_robotic_arm.glb 'https://cdn.mint.gg/owned-artifacts/aa111d10b78079553d0da3040b85b146481daf66f528ed99bfc2a6024c571a83'
+          ls -la models
+      - name: Commit
+        run: |
+          git config user.name "models-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git pull --rebase || true
+          git add models
+          git commit -m "Модели Mint (CC0): техника, авиация, солдаты, sci-fi" || echo "нечего коммитить"
+          git push
