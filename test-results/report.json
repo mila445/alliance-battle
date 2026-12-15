@@ -1,11 +1,6 @@
 {
-  "startedAt": "2026-12-15T07:40:50.011Z",
-  "consoleErrors": [
-    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "[error] Failed to load resource: the server responded with a status of 404 (Not Found)"
-  ],
+  "startedAt": "2026-12-15T07:49:21.598Z",
+  "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -19,6 +14,6 @@
       "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T07:43:26.385Z",
+  "finishedAt": "2026-12-15T07:51:24.135Z",
   "ok": true
 }
