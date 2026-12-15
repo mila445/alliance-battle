@@ -279,12 +279,15 @@ loadGLB('low_poly_military_helicopter').then(o => {
     const narrowX = hx < hz;
     const halfN = narrowX ? hx : hz;
     const CS = Math.max(0.3, Math.min(0.62, (narrowX ? hz : hx) * 0.5));
+    // Пластина толстая и утоплена в борт: так крест лежит на обшивке даже там,
+    // где корпус у́же своего габарита, а не парит рядом с ним.
+    const TH = 0.34, off = Math.max(0.05, halfN - 0.14);
     for (const s of [-1, 1]) {
       const g = new THREE.Group();
-      if (narrowX) g.position.set(cx + s * (halfN + 0.03), cy, cz);
-      else { g.position.set(cx, cy, cz + s * (halfN + 0.03)); g.rotation.y = Math.PI / 2; }
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, CS * 0.34, CS), red));
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, CS, CS * 0.34), red));
+      if (narrowX) g.position.set(cx + s * off, cy, cz);
+      else { g.position.set(cx, cy, cz + s * off); g.rotation.y = Math.PI / 2; }
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(TH, CS * 0.34, CS), red));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(TH, CS, CS * 0.34), red));
       holder.add(g);
     }
   }
