@@ -1,0 +1,46 @@
+name: Optimize models
+# Делает лёгкие копии моделей: в ~3 раза меньше треугольников, текстуры до 1024 и WebP.
+# Результат лежит в models-lite/, оригиналы в models/ не трогаем.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Fetch models", "Fetch models 2"]
+    types: [completed]
+  push:
+    paths:
+      - '.github/workflows/optimize-models.yml'
+permissions:
+  contents: write
+concurrency:
+  group: optimize-models
+  cancel-in-progress: false
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Optimize
+        run: |
+          mkdir -p models-lite
+          shopt -s nullglob
+          for f in models/*.glb; do
+            n=$(basename "$f")
+            if [ -f "models-lite/$n" ]; then continue; fi
+            echo "== $n"
+            npx --yes @gltf-transform/cli simplify "$f" /tmp/a.glb --ratio 0.3 --error 0.01 \
+              && npx --yes @gltf-transform/cli resize /tmp/a.glb /tmp/b.glb --width 1024 --height 1024 \
+              && npx --yes @gltf-transform/cli webp /tmp/b.glb "models-lite/$n" \
+              || { echo "ошибка, берём оригинал"; cp "$f" "models-lite/$n"; }
+          done
+          ls -la models-lite
+      - name: Commit
+        run: |
+          git config user.name "models-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add models-lite
+          git commit -m "Лёгкие копии моделей" || echo "нечего коммитить"
+          git pull --rebase || true
+          git push
