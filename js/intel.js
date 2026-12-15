@@ -67,9 +67,9 @@ intel.add(slab);
 // ==========================================================
 // РЕШЁТЧАТАЯ ВЫШКА (одна деталь)
 // ==========================================================
-const H = 12;           // высота решётки
-const baseW = 3.4;      // ширина у основания
-const topW = 1.6;       // ширина наверху
+const H = 9;            // высота решётки
+const baseW = 4.0;      // ширина у основания
+const topW = 2.0;       // ширина наверху
 const Y0 = 0.5;         // верх плиты
 const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
@@ -81,25 +81,25 @@ function pt(level, c, out = 0) {
 const lattice = [], glow = [], footings = [];
 
 for (const c of corners) {
-  rod(lattice, pt(0, c), pt(H, c), 0.17);                       // ноги
+  rod(lattice, pt(0, c), pt(H, c), 0.24);                       // ноги
   const f = pt(0, c);
-  box(footings, 1.0, 0.6, 1.0, f.x, Y0 + 0.3, f.z);             // бетонные опоры
+  box(footings, 1.1, 0.7, 1.1, f.x, Y0 + 0.35, f.z);            // бетонные опоры
 }
 
-const SECT = 5;
+const SECT = 4;
 for (let i = 0; i < SECT; i++) {
   const l0 = (i / SECT) * H, l1 = ((i + 1) / SECT) * H;
   for (let j = 0; j < 4; j++) {
     const a = corners[j], b = corners[(j + 1) % 4];
-    rod(lattice, pt(l1, a), pt(l1, b), 0.09);                    // пояс
-    rod(lattice, pt(l0, a), pt(l1, b), 0.06, 4);                 // раскосы крестом
-    rod(lattice, pt(l0, b), pt(l1, a), 0.06, 4);
+    rod(lattice, pt(l1, a), pt(l1, b), 0.13);                    // пояс
+    rod(lattice, pt(l0, a), pt(l1, b), 0.08, 4);                 // раскосы крестом
+    rod(lattice, pt(l0, b), pt(l1, a), 0.08, 4);
   }
   // жёлтые фонари на углах средних поясов
-  if (i === 1 || i === 3) {
+  if (i === 0 || i === 2) {
     for (const c of corners) {
-      const p = pt(l1, c, 0.45);
-      box(glow, 0.24, 0.34, 0.24, p.x, p.y - 0.3, p.z);
+      const p = pt(l1, c, 0.55);
+      box(glow, 0.3, 0.4, 0.3, p.x, p.y - 0.35, p.z);
     }
   }
 }
@@ -115,39 +115,39 @@ intel.add(footMesh);
 const DY = Y0 + H + 0.18;   // центр настила
 const DECK_TOP = DY + 0.18;
 
-const deck = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.7, 0.36, 8), M.darkSteel));
+const deck = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.8, 0.36, 8), M.darkSteel));
 deck.position.y = DY;
 intel.add(deck);
 
 // жёлтое кольцо подсветки под настилом
 {
-  const g = new THREE.CylinderGeometry(1.76, 1.76, 0.12, 8);
-  g.translate(0, DY - 0.26, 0);
+  const g = new THREE.CylinderGeometry(1.86, 1.86, 0.14, 8);
+  g.translate(0, DY - 0.27, 0);
   glow.push(g);
 }
 
-// перила: стойки + кольцо поручня
+// перила: стойки + два кольца
 const rail = [];
 for (let i = 0; i < 8; i++) {
   const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-  const x = Math.sin(a) * 1.86, z = Math.cos(a) * 1.86;
-  rod(rail, new THREE.Vector3(x, DECK_TOP, z), new THREE.Vector3(x, DECK_TOP + 0.7, z), 0.05, 4);
+  const x = Math.sin(a) * 1.95, z = Math.cos(a) * 1.95;
+  rod(rail, new THREE.Vector3(x, DECK_TOP, z), new THREE.Vector3(x, DECK_TOP + 0.7, z), 0.06, 4);
 }
 {
-  const g = new THREE.TorusGeometry(1.86, 0.06, 4, 16);
+  const g = new THREE.TorusGeometry(1.95, 0.07, 4, 16);
   g.rotateX(Math.PI / 2);
   g.translate(0, DECK_TOP + 0.7, 0);
   rail.push(g);
-  const g2 = new THREE.TorusGeometry(1.86, 0.04, 4, 16);
+  const g2 = new THREE.TorusGeometry(1.95, 0.05, 4, 16);
   g2.rotateX(Math.PI / 2);
   g2.translate(0, DECK_TOP + 0.36, 0);
   rail.push(g2);
 }
 
 // кронштейн мачты — за краем настила, чтобы тарелка её не задевала
-const MX = 1.65, MZ = -1.65;
-box(rail, 0.6, 0.22, 0.6, MX, DY, MZ);
-rod(rail, new THREE.Vector3(MX, DY, MZ), new THREE.Vector3(MX, DY + 4.2, MZ), 0.07, 6);
+const MX = 1.9, MZ = -1.9;
+box(rail, 0.8, 0.24, 0.8, MX - 0.15, DY, MZ + 0.15);
+rod(rail, new THREE.Vector3(MX, DY, MZ), new THREE.Vector3(MX, DY + 5.2, MZ), 0.08, 6);
 
 intel.add(shadowed(new THREE.Mesh(merge(rail), M.darkSteel)));
 
@@ -155,15 +155,15 @@ intel.add(shadowed(new THREE.Mesh(merge(rail), M.darkSteel)));
 intel.add(new THREE.Mesh(merge(glow), mGlow));
 
 // красный огонь на мачте
-const redMast = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mRed);
-redMast.position.set(MX, DY + 4.35, MZ);
+const redMast = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), mRed);
+redMast.position.set(MX, DY + 5.35, MZ);
 intel.add(redMast);
 
 // неподвижное основание поворотного круга
-const turret = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.45, 10), M.darkSteel));
+const turret = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.45, 10), M.darkSteel));
 turret.position.y = DECK_TOP + 0.225;
 intel.add(turret);
-const turretBand = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.12, 10), mGlow);
+const turretBand = new THREE.Mesh(new THREE.CylinderGeometry(1.13, 1.13, 0.12, 10), mGlow);
 turretBand.position.y = DECK_TOP + 0.2;
 intel.add(turretBand);
 
@@ -174,19 +174,19 @@ const spin = new THREE.Group();
 spin.position.y = DECK_TOP + 0.45;
 intel.add(spin);
 
-const rotor = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.3, 10), M.olive));
+const rotor = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.3, 10), M.olive));
 rotor.position.y = 0.15;
 spin.add(rotor);
-const mount = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.7), M.darkSteel));
-mount.position.set(0, 0.95, -0.2);
+const mount = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.8), M.darkSteel));
+mount.position.set(0, 1.25, -0.2);
 spin.add(mount);
 
 // тарелка смотрит вперёд и чуть вверх (угол EL)
-const R = 3.4, TH = 0.62, EL = 0.45;
+const R = 4.0, TH = 0.62, EL = 0.45;
 const RIM = R * Math.sin(TH), DEPTH = R * (1 - Math.cos(TH));
 
 const pivot = new THREE.Group();
-pivot.position.set(0, 1.7, -0.2);
+pivot.position.set(0, 2.2, -0.2);
 pivot.rotation.x = -(Math.PI / 2 + EL);   // чаша открыта в сторону -y своей группы
 spin.add(pivot);
 
@@ -197,32 +197,32 @@ spin.add(pivot);
 }
 const dishSteel = [];
 {
-  const g = new THREE.TorusGeometry(RIM, 0.1, 4, 20);   // обод
+  const g = new THREE.TorusGeometry(RIM, 0.12, 4, 20);   // обод
   g.rotateX(Math.PI / 2);
   g.translate(0, -DEPTH, 0);
   dishSteel.push(g);
-  const hub = new THREE.CylinderGeometry(0.35, 0.5, 0.55, 8);  // ступица сзади
-  hub.translate(0, 0.22, 0);
+  const hub = new THREE.CylinderGeometry(0.4, 0.55, 0.6, 8);   // ступица сзади
+  hub.translate(0, 0.25, 0);
   dishSteel.push(hub);
-  const feed = new THREE.CylinderGeometry(0.13, 0.2, 0.5, 6);  // облучатель
-  feed.translate(0, -1.7, 0);
+  const feed = new THREE.CylinderGeometry(0.15, 0.24, 0.55, 6); // облучатель
+  feed.translate(0, -2.0, 0);
   dishSteel.push(feed);
   for (const a of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) {  // три растяжки
     rod(dishSteel,
       new THREE.Vector3(Math.cos(a) * RIM, -DEPTH, Math.sin(a) * RIM),
-      new THREE.Vector3(0, -1.55, 0), 0.05, 4);
+      new THREE.Vector3(0, -1.85, 0), 0.06, 4);
   }
 }
 pivot.add(shadowed(new THREE.Mesh(merge(dishSteel), M.darkSteel)));
 
 // светящийся индикатор на облучателе
-const feedTip = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), mFeed);
-feedTip.position.y = -2.0;
+const feedTip = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mFeed);
+feedTip.position.y = -2.35;
 pivot.add(feedTip);
 
 // красный огонь на ступице тарелки
-const redDish = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mRed);
-redDish.position.y = 0.6;
+const redDish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mRed);
+redDish.position.y = 0.68;
 pivot.add(redDish);
 
 // ==========================================================
