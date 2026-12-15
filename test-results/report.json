@@ -1,8 +1,6 @@
 {
-  "startedAt": "2026-12-15T12:29:59.079Z",
-  "consoleErrors": [
-    "[warning] вертолёт, детали: mesh → синий"
-  ],
+  "startedAt": "2026-12-15T12:37:25.184Z",
+  "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -21,6 +19,6 @@
       "value": "1"
     }
   ],
-  "finishedAt": "2026-12-15T12:31:26.223Z",
+  "finishedAt": "2026-12-15T12:39:00.706Z",
   "ok": true
 }
