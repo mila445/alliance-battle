@@ -29,66 +29,6 @@ sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
 sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
 scene.add(sun);
 
-// ---------- текстура потрескавшейся земли ----------
-// Рисуется кодом при запуске: ничего не качается и стыков нет, потому что
-// точки трещин лежат на замкнутой сетке (края продолжают друг друга).
-function crackedSoilTexture(size = 512, cells = 7) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(size, size);
-  const d = img.data;
-  const cs = size / cells;
-
-  const px = new Float32Array(cells * cells);
-  const py = new Float32Array(cells * cells);
-  const tint = new Float32Array(cells * cells);
-  for (let j = 0; j < cells; j++) {
-    for (let i = 0; i < cells; i++) {
-      const k = j * cells + i;
-      px[k] = (i + 0.18 + Math.random() * 0.64) * cs;
-      py[k] = (j + 0.18 + Math.random() * 0.64) * cs;
-      tint[k] = Math.random();
-    }
-  }
-
-  const w = cs * 0.17;            // толщина трещины
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const gi = Math.floor(x / cs), gj = Math.floor(y / cs);
-      let d1 = 1e9, d2 = 1e9, best = 0;
-      for (let dj = -1; dj <= 1; dj++) {
-        for (let di = -1; di <= 1; di++) {
-          const gx = gi + di, gy = gj + dj;
-          const k = ((gy + cells) % cells) * cells + ((gx + cells) % cells);
-          const ox = px[k] + (gx < 0 ? -size : gx >= cells ? size : 0);
-          const oy = py[k] + (gy < 0 ? -size : gy >= cells ? size : 0);
-          const ddx = ox - x, ddy = oy - y;
-          const dd = Math.sqrt(ddx * ddx + ddy * ddy);
-          if (dd < d1) { d2 = d1; d1 = dd; best = k; } else if (dd < d2) { d2 = dd; }
-        }
-      }
-      let crack = d2 - d1 < w ? 1 - (d2 - d1) / w : 0;
-      crack = crack * crack * (0.75 + tint[best] * 0.35);
-      if (crack > 1) crack = 1;
-
-      const t = (tint[best] - 0.5) * 14;        // плитки слегка разного оттенка
-      const g = (Math.random() - 0.5) * 15;     // зерно грунта
-      const o = (y * size + x) * 4;
-      d[o]     = (178 + t + g) * (1 - crack) + 62 * crack;
-      d[o + 1] = (118 + t * 0.8 + g) * (1 - crack) + 40 * crack;
-      d[o + 2] = (78 + t * 0.6 + g) * (1 - crack) + 28 * crack;
-      d[o + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return tex;
-}
-
 // ---------- земля: пустыня с дюнами ----------
 // Высота дюн в точке (x, z). Внутри площадки базы земля ровная, дальше плавно растут холмы.
 function duneHeight(x, z) {
@@ -128,12 +68,10 @@ const ground = new THREE.Mesh(
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Утрамбованная площадка базы: потрескавшийся грунт
-const soil = crackedSoilTexture(512, 7);
-soil.repeat.set(9, 9);
-const pad = new THREE.Mesh(
+// Утрамбованная площадка базы (текстура грунта ставится в js/terrain.js)
+export const pad = new THREE.Mesh(
   new THREE.PlaneGeometry(SIZE * 2 - 10, SIZE * 2 - 10),
-  new THREE.MeshStandardMaterial({ map: soil, bumpMap: soil, bumpScale: 0.4, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x9c8460, roughness: 1 })
 );
 pad.rotation.x = -Math.PI / 2;
 pad.position.y = 0.02;
@@ -141,7 +79,7 @@ pad.receiveShadow = true;
 scene.add(pad);
 
 const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x6b5636, 0x7a6342);
-grid.material.opacity = 0.5;
+grid.material.opacity = 0.45;
 grid.material.transparent = true;
 grid.position.y = 0.05;
 scene.add(grid);

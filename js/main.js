@@ -1,10 +1,9 @@
 // Главный файл: подключает модули, управляет камерой и крутит цикл анимации.
 // Чтобы добавить новое здание, создай файл в js/, подключи его ниже одной строкой и поставь его в клетку в js/arrange.js.
 import { THREE, scene, camera, renderer, updaters } from './core.js';
+import './terrain.js';
 import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
-import './hq-extra.js';
-import './hq-bunker.js';
 import './defense.js';
 import './resources.js';
 import './energy.js';
@@ -19,7 +18,7 @@ import './arrange.js'; // всегда последним: раскладыва�
 
 // ---------- камера: вращение и зум ----------
 const DIST_MIN = 35, DIST_MAX = 140;
-let angle = Math.PI / 4, pitch = 0.9, dist = 95;   // стартовая дистанция больше прежней (было 55)
+let angle = Math.PI / 4, pitch = 0.9, dist = 95;
 let lastX = 0, lastY = 0, dragging = false, lastPinch = 0;
 let moved = false, downX = 0, downY = 0;
 const pointers = new Map();
