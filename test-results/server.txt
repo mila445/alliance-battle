@@ -1,0 +1,33 @@
+outcome: success
+url: https://alliance-battle.mi-la.workers.dev
+--- output
+
+ ⛅️ wrangler 3.90.0 (update available 4.173.1)
+----------------------------------------------
+
+Total Upload: 8.06 KiB / gzip: 2.75 KiB
+Your worker has access to the following bindings:
+- Durable Objects:
+  - PLAYER: Player
+Uploaded alliance-battle (2.34 sec)
+Deployed alliance-battle triggers (0.12 sec)
+  https://alliance-battle.mi-la.workers.dev
+Current Version ID: 607bf1ce-94e7-40fa-bc3c-64ac1d92b373
+
+--- stderr
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mThe version of Wrangler you are using is now out-of-date.[0m
+
+  Please update to the latest version to prevent critical errors.
+  Run `npm install --save-dev wrangler@4` to update to the latest version.
+  After installation, run Wrangler with `npx wrangler`.
+
+
+
+--- GET /
+Битва альянсов: сервер работает
+--- state
+{"ok":true,"error":null,"state":{"res":{"fuel":500,"energy":500,"food":500},"cap":2000,"perHour":{"fuel":180,"energy":180,"food":180},"stars":0,"lv":{"pump":[1,1,1],"wind":[1,1,1],"kitchen":[1,1,1],"warehouse":1,"voenkomat":1},"army":{},"costs":{"pump":[150,150,150],"wind":[150,150,150],"kitchen":[150,150,150],"warehouse":400,"voenkomat":400},"units":[{"id":"rifle","name":"Стрелок","vk":1,"cost":{"food":40,"fuel":10,"energy":10}},{"id":"shield","name":"Щитовик","vk":3,"cost":{"food":70,"fuel":25,"energy":15}},{"id":"mg","name":"Пулемётчик","vk":6,"cost":{"food":100,"fuel":40,"energy":25}},{"id":"sniper","name":"Снайпер","vk":10,"cost":{"food":140,"fuel":40,"energy":60}},{"id":"mortar","name":"Миномётчик","vk":15,"cost":{"food":180,"fuel":120,"energy":60}},{"id":"night","name":"Ночной спецназ","vk":20,"cost":{"food":250,"fuel":120,"energy":150}}]}}
+--- upgrade pump
+{"ok":true,"error":null,"state":{"res":{"fuel":500,"energy":350,"food":350},"cap":2000,"perHour":{"fuel":186,"energy":180,"food":180},"stars":0,"lv":{"pump":[2,1,1],"wind":[1,1,1],"kitchen":[1,1,1],"warehouse":1,"voenkomat":1},"army":{},"costs":{"pump":[180,150,150],"wind":[150,150,150],"kitchen":[150,150,150],"warehouse":400,"voenkomat":400},"units":[{"id":"rifle","name":"Стрелок","vk":1,"cost":{"food":40,"fuel":10,"energy":10}},{"id":"shield","name":"Щитовик","vk":3,"cost":{"food":70,"fuel":25,"energy":15}},{"id":"mg","name":"Пулемётчик","vk":6,"cost":{"food":100,"fuel":40,"energy":25}},{"id":"sniper","name":"Снайпер","vk":10,"cost":{"food":140,"fuel":40,"energy":60}},{"id":"mortar","name":"Миномётчик","vk":15,"cost":{"food":180,"fuel":120,"energy":60}},{"id":"night","name":"Ночной спецназ","vk":20,"cost":{"food":250,"fuel":120,"energy":150}}]}}
+--- hire rifle 2
+{"ok":true,"error":null,"state":{"res":{"fuel":480,"energy":330,"food":270},"cap":2000,"perHour":{"fuel":186,"energy":180,"food":180},"stars":0,"lv":{"pump":[2,1,1],"wind":[1,1,1],"kitchen":[1,1,1],"warehouse":1,"voenkomat":1},"army":{"rifle":2},"costs":{"pump":[180,150,150],"wind":[150,150,150],"kitchen":[150,150,150],"warehouse":400,"voenkomat":400},"units":[{"id":"rifle","name":"Стрелок","vk":1,"cost":{"food":40,"fuel":10,"energy":10}},{"id":"shield","name":"Щитовик","vk":3,"cost":{"food":70,"fuel":25,"energy":15}},{"id":"mg","name":"Пулемётчик","vk":6,"cost":{"food":100,"fuel":40,"energy":25}},{"id":"sniper","name":"Снайпер","vk":10,"cost":{"food":140,"fuel":40,"energy":60}},{"id":"mortar","name":"Миномётчик","vk":15,"cost":{"food":180,"fuel":120,"energy":60}},{"id":"night","name":"Ночной спецназ","vk":20,"cost":{"food":250,"fuel":120,"energy":150}}]}}
