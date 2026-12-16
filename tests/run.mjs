@@ -1,13 +1,9 @@
 // Автотест: поднимает локальный сервер, открывает игру в браузере,
-// собирает ошибки консоли, делает снимки с разных сторон и пишет отчёт.
+// собирает ошибки консоли, делает снимки и пишет отчёт.
 //
-// Три важные вещи про камеру:
-// 1. Левая кнопка ДВИГАЕТ базу, поворот — правой кнопкой.
-// 2. На виртуальной видеокарте сцена идёт пару кадров в секунду, поэтому плавный
-//    возврат к штабу за пару секунд не успевает. Клик по штабу делаем ДО того,
-//    как сдвинем базу, и ровно в центр экрана.
-// 3. После клика подпись ЖДЁМ до 8 секунд, а не проверяем один раз: на медленном
-//    прогоне игра дорисовывает кадр и обрабатывает нажатие с опозданием.
+// Про камеру: левая кнопка ДВИГАЕТ базу, поворот — правой. На виртуальной
+// видеокарте сцена идёт пару кадров в секунду, поэтому клик по штабу делаем ДО
+// того, как сдвинем базу, и ровно в центр экрана.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -79,23 +75,45 @@ await page.waitForTimeout(4500);
 const shot = (name, clip) =>
   page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 70, ...(clip ? { clip } : {}) });
 
-// сначала клик по штабу: камера ещё смотрит ровно в центр базы.
-// Подпись ждём до 8 секунд: на медленной виртуальной видеокарте нажатие доходит позже.
+// клик по штабу: камера ещё смотрит ровно в центр базы
 await page.mouse.click(640, 400);
-let labelSeen = false;
-try {
-  await page.waitForFunction(() => {
-    const el = document.getElementById('label');
-    return el && Number(getComputedStyle(el).opacity) > 0.3;
-  }, null, { timeout: 8000, polling: 150 });
-  labelSeen = true;
-} catch (e) { /* подпись так и не появилась */ }
-const labelText = await page.evaluate(() => {
+await page.waitForTimeout(1500);
+const labelOpacity = await page.evaluate(() => {
   const el = document.getElementById('label');
-  return el ? el.textContent : null;
+  return el ? getComputedStyle(el).opacity : null;
 });
-report.checks.push({ name: 'HQ click shows label', ok: labelSeen, value: labelText });
+report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
 await shot('after-click');
+
+// ---------- окно военкомата ----------
+await page.evaluate(() => dispatchEvent(new CustomEvent('open-building', { detail: 'barracks' })));
+await page.waitForTimeout(700);
+const winOn = await page.evaluate(() => {
+  const w = document.getElementById('win');
+  return !!w && w.classList.contains('on');
+});
+report.checks.push({ name: 'window opens', ok: winOn });
+await shot('win-info');
+
+try {
+  await page.click('#win .tabs button[data-tab="hire"]');
+  await page.waitForTimeout(500);
+  await shot('win-hire');
+  const cards = await page.evaluate(() => document.querySelectorAll('#win .u-card').length);
+  const locked = await page.evaluate(() => document.querySelectorAll('#win .u-card.locked').length);
+  report.checks.push({ name: 'hire cards', ok: cards > 0, value: `${cards}, закрыто ${locked}` });
+} catch (e) {
+  report.checks.push({ name: 'hire cards', ok: false, error: String(e) });
+}
+
+try {
+  await page.click('#win .x');
+  await page.waitForTimeout(400);
+  const closed = await page.evaluate(() => !document.getElementById('win').classList.contains('on'));
+  report.checks.push({ name: 'window closes', ok: closed });
+} catch (e) {
+  report.checks.push({ name: 'window closes', ok: false, error: String(e) });
+}
 
 // скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой
 const views = ['overview', 'right', 'back', 'left'];
@@ -108,7 +126,7 @@ for (let i = 0; i < views.length; i++) {
   await page.waitForTimeout(1200);
 }
 
-// жест «двигать базу одним пальцем» (левая кнопка)
+// жест «двигать базу одним пальцем»
 await page.mouse.move(640, 400);
 await page.mouse.down();
 await page.mouse.move(640 - 220, 470, { steps: 10 });
@@ -116,15 +134,12 @@ await page.mouse.up();
 await page.waitForTimeout(900);
 await shot('panned');
 
-// кнопка «К штабу» и приближение
 await page.click('#home');
 await page.waitForTimeout(5000);
 await page.mouse.move(640, 400);
 await page.mouse.wheel(0, -500);
 await page.waitForTimeout(1500);
 await shot('zoomed-in');
-await shot('closeup-left', { x: 60, y: 260, width: 560, height: 420 });
-await shot('closeup-right', { x: 660, y: 260, width: 560, height: 420 });
 
 await browser.close();
 server.close();
