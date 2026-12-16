@@ -1,0 +1,16 @@
+# Сервер экономики «Битвы альянсов» (Cloudflare Workers).
+# Выкладывается сам через GitHub Actions (.github/workflows/deploy-server.yml).
+name = "alliance-battle"
+main = "server/worker.js"
+compatibility_date = "2025-04-01"
+account_id = "e82fbebfd944a915b5095719d7c00c32"
+workers_dev = true
+
+# Один Durable Object на игрока: его ресурсы, уровни и армия.
+[[durable_objects.bindings]]
+name = "PLAYER"
+class_name = "Player"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Player"]
