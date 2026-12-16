@@ -37,7 +37,7 @@
   #win {
     position: fixed; inset: 0; z-index: 50;
     display: none; align-items: center; justify-content: center;
-    background: rgba(8, 10, 13, 0.72); backdrop-filter: blur(2px);
+    background: rgba(8, 10, 13, 0.72);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   #win.on { display: flex; }
@@ -59,7 +59,7 @@
     width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
     background: #2c333d; border: 1px solid #454e59; color: #cfd6de; font-size: 20px; line-height: 1;
   }
-  #win .x:active { background: #3a4插; }
+  #win .x:active { background: #3a4450; }
   #win .tabs { display: flex; background: #171b20; border-bottom: 1px solid #39414b; }
   #win .tabs button {
     flex: 1; padding: 12px 0; cursor: pointer;
@@ -138,7 +138,7 @@
   <button id="home" class="wide" title="К штабу">К штабу</button>
 </div>
 
-<div id="hint">Палец — двигать базу. Два пальца — приблизить. Кнопки справа — поворот и наклон.</div>
+<div id="hint">Палец — двигать базу. Два пальца — приблизить. Нажми на здание, чтобы открыть его.</div>
 
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
