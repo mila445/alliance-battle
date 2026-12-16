@@ -232,11 +232,6 @@ const JW = (PW - OW) / 2;          // ширина боковой стойки
 for (const s of [-1, 1]) {
   box(L.red, JW, PH, PD, s * (OW / 2 + JW / 2), PH / 2, PZ);           // стойки
   box(L.graph, JW + 0.12, 0.5, PD + 0.12, s * (OW / 2 + JW / 2), 0.25, PZ); // графитовое основание стоек
-  // скос верхнего угла
-  const c = new THREE.BoxGeometry(0.9, 0.9, PD + 0.02);
-  c.rotateZ(Math.PI / 4);
-  c.translate(s * (PW / 2 - 0.05), PH - 0.05, PZ);
-  L.bordo.push(c);
   // защитные накладки на стойках
   box(L.bordo, JW - 0.3, 1.0, 0.08, s * (OW / 2 + JW / 2), 1.6, ZF + 0.04);
   box(L.graph, JW - 0.5, 0.5, 0.06, s * (OW / 2 + JW / 2), 2.55, ZF + 0.04);
@@ -260,12 +255,16 @@ box(L.graph, 0.22, OH, 0.2, -OW / 2 - 0.06, OH / 2, ZF - 0.05);
 box(L.graph, 0.22, OH, 0.2, OW / 2 + 0.06, OH / 2, ZF - 0.05);
 box(L.graph, OW + 0.34, 0.22, 0.2, 0, OH + 0.05, ZF - 0.05);
 // темнота за воротами и свет под потолком
-box(L.inside, OW, OH, 0.05, 0, OH / 2, ZB + 0.3);
-box(L.inside, 0.05, OH, PD - 0.4, -OW / 2 + 0.03, OH / 2, PZ - 0.2);
-box(L.inside, 0.05, OH, PD - 0.4, OW / 2 - 0.03, OH / 2, PZ - 0.2);
-box(L.inside, OW, 0.05, PD - 0.4, 0, OH - 0.02, PZ - 0.2);
-box(L.glowA, OW - 0.6, 0.05, 0.25, 0, OH - 0.06, PZ - 0.2);
-box(L.conc, OW, 0.06, PD, 0, 0.03, PZ);
+// (задняя стенка стоит ПЕРЕД стеной свода, иначе в открытых воротах виден красный свод)
+const ZI = ZF - 0.9, ZD = ZF - 0.45;   // глубина тёмной ниши
+box(L.inside, OW, OH, 0.05, 0, OH / 2, ZI);
+box(L.inside, 0.05, OH, ZD - ZI, -OW / 2 + 0.03, OH / 2, (ZI + ZD) / 2);
+box(L.inside, 0.05, OH, ZD - ZI, OW / 2 - 0.03, OH / 2, (ZI + ZD) / 2);
+box(L.inside, OW, 0.05, ZD - ZI, 0, OH - 0.02, (ZI + ZD) / 2);
+box(L.glowA, OW - 0.6, 0.05, 0.2, 0, OH - 0.06, (ZI + ZD) / 2);
+box(L.glowA, 0.08, 0.05, ZD - ZI, -0.5, 0.08, (ZI + ZD) / 2);
+box(L.glowA, 0.08, 0.05, ZD - ZI, 0.5, 0.08, (ZI + ZD) / 2);
+box(L.conc, OW, 0.06, ZF - ZI, 0, 0.03, (ZI + ZF) / 2);
 
 // створки: раздвигаются в стороны внутрь стоек
 const DZ = ZF - 0.35;
