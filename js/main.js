@@ -17,14 +17,13 @@ import './hangar.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';
-import './voenkomat.js';
-import './bunker.js';
 import './arrange.js';   // раскладывает все здания по клеткам
+import './ui.js';        // окно здания (военкомат)
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
 // СВОБОДНАЯ КАМЕРА
-// Палец — двигать базу. Два пальца — приближение (и поворот, если крутить пальцы).
+// Палец — двигать базу. Два пальца — приближение.
 // Кнопки справа — поворот, наклон, зум и возврат к штабу.
 // Мышь: левая — двигать, правая или Shift — поворот и наклон, колёсо — зум.
 // ==========================================================
@@ -48,6 +47,12 @@ el.addEventListener('contextmenu', e => e.preventDefault());
 const clampDist = d => Math.min(DIST_MAX, Math.max(DIST_MIN, d));
 const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
 
+// пока открыто окно здания, камера не должна реагировать на касания
+const winOpen = () => {
+  const w = document.getElementById('win');
+  return !!w && w.classList.contains('on');
+};
+
 function panBy(dxPix, dyPix) {
   const k = dist * 0.0017 / Math.max(0.3, Math.sin(pitch) + 0.25);
   const rx = Math.sin(angle), rz = -Math.cos(angle);
@@ -60,6 +65,7 @@ function panBy(dxPix, dyPix) {
 }
 
 el.addEventListener('pointerdown', e => {
+  if (winOpen()) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   homing = false;
   if (pointers.size === 1) {
@@ -82,7 +88,7 @@ addEventListener('pointerup', e => {
   if (pointers.size < 2) { lastPinch = 0; lastMid = null; lastTwist = null; }
   if (pointers.size === 0) {
     dragging = false; rotating = false;
-    if (wasOne && !moved) {
+    if (wasOne && !moved && !winOpen()) {
       const now = performance.now();
       if (now - lastTap < 350) {
         homing = true;
@@ -137,12 +143,14 @@ addEventListener('pointermove', e => {
   lastX = e.clientX; lastY = e.clientY;
 });
 
-// колесо: через exp, иначе резкий прокрут (deltaY ниже -1000) давал отрицательный множитель
+// колесо: через exp, иначе резкий прокрут давал отрицательный множитель
 el.addEventListener('wheel', e => {
+  if (winOpen()) return;
   dist = clampDist(dist * Math.exp(e.deltaY * 0.0012));
 }, { passive: true });
 
 addEventListener('keydown', e => {
+  if (winOpen()) return;
   const step = 26;
   if (e.key === 'ArrowLeft') panBy(step, 0);
   else if (e.key === 'ArrowRight') panBy(-step, 0);
