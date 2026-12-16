@@ -5,16 +5,23 @@
 //
 // РАЗМЕР СЧИТАЕТСЯ САМ: раскладка меряет здание целиком (габарит по x и z со всеми деталями)
 // и масштабирует так, чтобы оно ЦЕЛИКОМ помещалось в свои клетки с запасом FIT. Ничего не выпирает.
-// То, что двигается за габарит (выезд танка, лопасти ветряка), добавляется через grow.
-// Здания из догружаемых моделей (склад) меряются по заданному размеру fixed/fp.
+// То, что двигается за габарит (выезд танка, лопасти ветряка, поворот стволов), добавляется через grow.
+// Склад собран из догружаемых моделей: сначала ставится по примерному размеру, а когда модели
+// загрузятся (warehouseReady) — перемеряется и вписывается заново.
 //
 // ПОДСТАВКА: под каждым строением одинаковая бетонная плита РОВНО на его клетки
 // (как у топливного резервуара: светлый верх, тёмный кант, жёлтые столбики по углам).
 // У штаба — на все его 4 клетки. Здания подняты на высоту подставки (PAD_H).
-// sink — высота собственной площадки здания, если её убрали: здание опускается, чтобы не висеть.
+//
+// СВОЯ ПЛИТА ЗДАНИЯ (strip): у многих зданий есть собственная плита с кантом — поверх общей подставки
+// это выглядит как вторая подставка. strip = высота верха такой плиты: раскладка убирает у здания всё
+// неподвижное, что лежит ЦЕЛИКОМ ниже этой высоты (плиту и кант), и опускает здание на подставку.
+// Трогаются только детали, лежащие прямо в группе здания и непрозрачные: движущиеся части
+// (солдаты, танк, дым) сидят во вложенных группах и не задеваются.
 // Все подставки склеены в четыре детали на всю базу.
 import { THREE, scene, CELL, shadowed } from './core.js';
 import { hq } from './hq.js';
+import { warehouseReady } from './warehouse.js';
 
 const FIT = 0.9;   // доля клеток, которую занимает здание по габариту
 const PAD_H = 0.2; // высота бетонной подставки
@@ -52,6 +59,45 @@ function merge(list) {
   return out;
 }
 
+// ---------- убрать собственную плиту здания (всё неподвижное целиком ниже yMax) ----------
+const stripCache = new Map();   // одна геометрия может быть общей у нескольких зданий (ветряки)
+function stripBelow(g, yMax) {
+  const v = new THREE.Vector3();
+  for (const m of [...g.children]) {
+    if (!m.isMesh || !m.geometry || (m.material && m.material.transparent)) continue;
+    const key = m.geometry.uuid + '|' + yMax + '|' + m.position.y;
+    if (stripCache.has(key)) { applyStripped(m, stripCache.get(key)); continue; }
+    m.updateMatrix();
+    const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    const pos = src.attributes.position;
+    const keep = [];
+    for (let t = 0; t < pos.count; t += 3) {
+      let low = true;
+      for (let i = 0; i < 3 && low; i++) {
+        v.fromBufferAttribute(pos, t + i).applyMatrix4(m.matrix);
+        if (v.y > yMax + 1e-4) low = false;
+      }
+      if (!low) keep.push(t);
+    }
+    let out = m.geometry;
+    if (keep.length * 3 !== pos.count) {
+      out = new THREE.BufferGeometry();
+      for (const name of Object.keys(src.attributes)) {
+        const a = src.attributes[name], n = a.itemSize;
+        const arr = new Float32Array(keep.length * 3 * n);
+        keep.forEach((t, j) => arr.set(a.array.subarray(t * n, (t + 3) * n), j * 3 * n));
+        out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+      }
+    }
+    stripCache.set(key, out);
+    applyStripped(m, out);
+  }
+}
+function applyStripped(m, geo) {
+  m.geometry = geo;
+  if (!geo.attributes.position || geo.attributes.position.count === 0) m.visible = false;
+}
+
 // ищем группу, которая раньше стояла в точке (x, z)
 function find(x, z) {
   return scene.children.find(o =>
@@ -65,8 +111,6 @@ function find(x, z) {
 // габарит здания в его собственных координатах: [x0, x1, z0, z1]
 function footprint(g, o) {
   if (o.fixed) { const h = o.fp / 2; return [-h, h, -h, h]; }
-  g.position.set(0, 0, 0);
-  g.rotation.set(0, 0, 0);
   g.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(g);
   let r;
@@ -78,13 +122,12 @@ function footprint(g, o) {
   return r;
 }
 
-// (x, z) — старое место здания; cells — список клеток [[колонка, ряд], ...];
-// o.rot — угол поворота (по умолчанию лицом к штабу), o.grow — добавка к габариту,
-// o.fixed + o.fp — размер для зданий из догружаемых моделей, o.sink — высота убранной своей площадки.
-function arrange(x, z, cells, o = {}) {
-  const g = find(x, z);
-  if (!g) { console.warn('arrange: здание не найдено', x, z); return; }
-  scene.remove(g);
+// вписать здание g в клетки cells через держатель holder
+function fitInto(g, holder, cells, o) {
+  if (g.parent) g.parent.remove(g);
+  g.position.set(0, 0, 0);
+  g.rotation.set(0, 0, 0);
+  if (o.strip && !g.userData.stripped) { stripBelow(g, o.strip); g.userData.stripped = true; }
   const [x0, x1, z0, z1] = footprint(g, o);
 
   const cols = cells.map(c => c[0]), rows = cells.map(c => c[1]);
@@ -104,14 +147,26 @@ function arrange(x, z, cells, o = {}) {
   const s = Math.sin(th), co = Math.cos(th);
   const wx = lx * co + lz * s, wz = -lx * s + lz * co;
 
-  g.position.set(0, 0, 0);
   g.rotation.set(0, th, 0);
-  const holder = new THREE.Group();
   holder.add(g);
   holder.scale.setScalar(k);
-  holder.position.set(cx - wx * k, PAD_H - (o.sink || 0) * k, cz - wz * k);
+  const sink = o.sink !== undefined ? o.sink : (o.strip || 0);
+  holder.position.set(cx - wx * k, PAD_H - sink * k, cz - wz * k);
+  return { cx, cz, W, D };
+}
+
+// (x, z) — старое место здания; cells — список клеток [[колонка, ряд], ...];
+// o.rot — угол поворота (по умолчанию лицом к штабу), o.grow — добавка к габариту,
+// o.strip — высота своей плиты здания (убрать и опустить), o.sink — опустить без удаления,
+// o.fixed + o.fp — примерный размер для зданий из догружаемых моделей.
+function arrange(x, z, cells, o = {}) {
+  const g = find(x, z);
+  if (!g) { console.warn('arrange: здание не найдено', x, z); return null; }
+  const holder = new THREE.Group();
   scene.add(holder);
+  const { cx, cz, W, D } = fitInto(g, holder, cells, o);
   cellPad(cx, cz, W, D);
+  return { g, holder, cells, o };
 }
 
 // ---------- штаб: большой, на своих 4 клетках, тоже ничего не выпирает ----------
@@ -132,36 +187,40 @@ function arrange(x, z, cells, o = {}) {
 }
 
 // ---------- крупные здания ----------
-arrange(4, -33,    [[-1, -3]]);                               // штаб клана
-arrange(22, -22,   [[1, -3]]);                                // исследовательский центр
-arrange(-22, -20,  [[-3, -2]]);                               // госпиталь
-arrange(-22, -4,   [[-3, 0]], { grow: [0, 0, -5.6, 13.1] });  // танковый завод (+ выезд танка)
-arrange(0, -8,     [[-3, 2]], { fixed: true, fp: 10 });       // склад (модели догружаются позже)
-arrange(24, -4,    [[2, -2]]);                                // разведка
-arrange(30, 30,    [[2, 0]]);                                 // казарма с беговой площадкой
-arrange(24, 12,    [[2, 2]], { rot: -Math.PI / 2 });          // ангар авиации
-arrange(-30, 30,   [[-3, 4]]);                                // военкомат
+arrange(4, -33,    [[-1, -3]]);                                            // штаб клана
+arrange(22, -22,   [[1, -3]], { strip: 0.4 });                             // исследовательский центр
+arrange(-22, -20,  [[-3, -2]], { strip: 0.36 });                           // госпиталь
+arrange(-22, -4,   [[-3, 0]], { strip: 0.3, grow: [0, 0, -5.6, 13.1] });   // танковый завод (+ выезд танка)
+const wh = arrange(0, -8, [[-3, 2]], { fixed: true, fp: 10 });             // склад: модели догружаются позже
+arrange(24, -4,    [[2, -2]], { strip: 0.5 });                             // разведка
+arrange(30, 30,    [[2, 0]], { strip: 0.3 });                              // казарма с беговой площадкой
+arrange(24, 12,    [[2, 2]], { rot: -Math.PI / 2, strip: 0.3 });           // ангар авиации
+arrange(-30, 30,   [[-3, 4]], { strip: 0.3 });                             // военкомат
+
+// склад: когда все модели загрузились — перемеряем и вписываем по настоящему размеру
+if (wh) warehouseReady.then(() => fitInto(wh.g, wh.holder, wh.cells, {}));
 
 // ---------- ресурсы ----------
-arrange(-14, 20,   [[-1, 2]]);                                // топливная качалка
-arrange(14, 21,    [[1, 2]]);                                 // топливная качалка
-arrange(-21, -2,   [[-1, 4]]);                                // топливная качалка
-arrange(0, 22,     [[1, 4]], { sink: 0.22 });                 // топливный резервуар (своя площадка убрана)
-arrange(20, 4,     [[4, 0]]);                                 // полевая кухня
-arrange(20, -8,    [[4, -2]]);                                // полевая кухня
-arrange(-21, 10,   [[4, 2]]);                                 // полевая кухня
+arrange(-14, 20,   [[-1, 2]]);                                             // топливная качалка
+arrange(14, 21,    [[1, 2]]);                                              // топливная качалка
+arrange(-21, -2,   [[-1, 4]]);                                             // топливная качалка
+arrange(0, 22,     [[1, 4]], { sink: 0.22 });                              // топливный резервуар (своя площадка убрана в tank.js)
+arrange(20, 4,     [[4, 0]], { strip: 0.14 });                             // полевая кухня
+arrange(20, -8,    [[4, -2]], { strip: 0.14 });                            // полевая кухня
+arrange(-21, 10,   [[4, 2]], { strip: 0.14 });                             // полевая кухня
 
 // ---------- энергия: лопасти крутятся по кругу радиусом ~4.8 ----------
-const BLADES = { grow: [-4.85, 4.85, -3.9, 3.9] };
-arrange(-22, 22,   [[-5, 2]], BLADES);                        // ветрогенератор
-arrange(24, 18,    [[-5, 0]], BLADES);                        // ветрогенератор
-arrange(-24, -14,  [[-5, -2]], BLADES);                       // ветрогенератор
+const WIND = { strip: 0.25, grow: [-4.85, 4.85, -3.9, 3.9] };
+arrange(-22, 22,   [[-5, 2]], WIND);                                       // ветрогенератор
+arrange(24, 18,    [[-5, 0]], WIND);                                       // ветрогенератор
+arrange(-24, -14,  [[-5, -2]], WIND);                                      // ветрогенератор
 
-// ---------- оборона: орудия по углам ----------
-arrange(-12, 10,   [[-4, 3]], { rot: 0 });
-arrange(12, 10,    [[3, 3]], { rot: 0 });
-arrange(-12, -10,  [[-4, -4]], { rot: 0 });
-arrange(12, -10,   [[3, -4]], { rot: 0 });
+// ---------- оборона: орудия по углам (башня поворачивается — стволы описывают круг ~3) ----------
+const GUN = { rot: 0, grow: [-3.1, 3.1, -3.1, 3.1] };
+arrange(-12, 10,   [[-4, 3]], GUN);
+arrange(12, 10,    [[3, 3]], GUN);
+arrange(-12, -10,  [[-4, -4]], GUN);
+arrange(12, -10,   [[3, -4]], GUN);
 
 // ---------- все подставки — четырьмя деталями на всю базу ----------
 {

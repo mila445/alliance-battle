@@ -16,6 +16,10 @@ const N = 3;            // здание 3 на 3 плитки
 const H = 2.4 * S;      // высота стены
 const half = (N * T) / 2;
 
+// все модели корпуса собираются в список: когда загрузятся, arrange.js перемерит склад и впишет в клетку
+const all = [];
+const P = (...a) => { const p = place(...a); all.push(p); return p; };
+
 // Загружает модель и подгоняет под нужный размер.
 // length: нужная длина самой длинной стороны; along: 'x' или 'y' - куда повернуть длинную сторону;
 // center: true - центр по высоте в нуле, иначе низ в нуле.
@@ -50,10 +54,10 @@ for (let i = 0; i < N; i++) {
   for (let j = 0; j < N; j++) {
     const x = -half + T / 2 + i * T;
     const z = -half + T / 2 + j * T;
-    place(warehouse, 'FloorTile_Basic', x, 0, z, 0, S);
+    P(warehouse, 'FloorTile_Basic', x, 0, z, 0, S);
     const roofName = (i + j) % 3 === 0 ? 'RoofTile_Vents' : (i + j) % 3 === 1 ? 'RoofTile_Pipes1' : 'RoofTile_Plate';
     pending.push(
-      place(warehouse, roofName, x, H, z, 0, S).then(m => {
+      P(warehouse, roofName, x, H, z, 0, S).then(m => {
         m.userData.home = m.position.clone();
         roofTiles[i * N + j] = m;
       })
@@ -65,15 +69,17 @@ const wallNames = ['Wall_1', 'Window_Wall_SideA', 'Wall_2'];
 for (let k = 0; k < N; k++) {
   const off = -half + T / 2 + k * T;
   const pick = (side) => (side === 'front' && k === 1) ? 'DoorSingle_Wall_SideA' : wallNames[k];
-  place(warehouse, pick('front'), off, 0, half, 0, S);
-  place(warehouse, wallNames[(k + 1) % 3], off, 0, -half, 180, S);
-  place(warehouse, wallNames[(k + 2) % 3], half, 0, off, 90, S);
-  place(warehouse, wallNames[k], -half, 0, off, -90, S);
+  P(warehouse, pick('front'), off, 0, half, 0, S);
+  P(warehouse, wallNames[(k + 1) % 3], off, 0, -half, 180, S);
+  P(warehouse, wallNames[(k + 2) % 3], half, 0, off, 90, S);
+  P(warehouse, wallNames[k], -half, 0, off, -90, S);
 }
 
 for (const [cx, cz] of [[half, half], [-half, half], [half, -half], [-half, -half]]) {
-  place(warehouse, 'Column_1', cx, 0, cz, 0, S);
+  P(warehouse, 'Column_1', cx, 0, cz, 0, S);
 }
+
+export const warehouseReady = Promise.allSettled(all);
 
 // ---------- робот-рука на крыше ----------
 Promise.all([Promise.all(pending), loadModel('RoofTile_Plate')])
