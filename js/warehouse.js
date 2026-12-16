@@ -16,7 +16,7 @@
 // но warehouseReady оставлен (сразу готов), его ждёт arrange.js.
 //
 // Лёгкость: неподвижное склеено по одной детали на материал (списки L.*),
-// настоящих ламп нет.
+// настоящих ламп нет. Металл без отражений темнеет — поэтому metalness низкий.
 import { THREE, scene, shadowed, updaters } from './core.js';
 
 const warehouse = new THREE.Group();
@@ -25,13 +25,13 @@ scene.add(warehouse);
 export const warehouseReady = Promise.resolve();
 
 // ---------- материалы ----------
-const std = (color, rough = 0.6, metal = 0.45, extra = {}) =>
+const std = (color, rough = 0.6, metal = 0.2, extra = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
-const mPanel = std(0xffffff, 0.6, 0.45, { vertexColors: true });   // стены: оттенки стали
-const mSteel = std(0x8d939a);              // стальной серый
-const mDark = std(0x4b5056, 0.65, 0.45);   // тёмно-серый
-const mGraph = std(0x35393e, 0.7, 0.4);    // графит
-const mSilver = std(0xc3c8cd, 0.35, 0.7);  // серебристый: трубы, перила
+const mPanel = std(0xffffff, 0.6, 0.2, { vertexColors: true });   // стены: оттенки стали
+const mSteel = std(0xa4aab0);              // стальной серый
+const mDark = std(0x60656b, 0.65, 0.25);   // тёмно-серый
+const mGraph = std(0x464b51, 0.7, 0.3);    // графит
+const mSilver = std(0xc9ced3, 0.35, 0.45);  // серебристый: трубы, перила
 const mBlack = std(0x1d1f22, 0.8, 0.3);
 const mYellow = std(0xe3b02a, 0.55, 0.25);
 const mArm = std(0xe0a21c, 0.5, 0.35);     // жёлтая рука
@@ -94,7 +94,7 @@ function cyl(list, r, h, x, y, z, seg = 12) {
 // панель стены своего оттенка стали
 let seed = 11;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const SHADES = [0x8a9097, 0x7f858c, 0x959ba1, 0x868c92, 0x9ca1a6].map(c => new THREE.Color(c));
+const SHADES = [0xa2a8ae, 0x979da3, 0xadb3b8, 0x9ea4aa, 0xb5babf].map(c => new THREE.Color(c));
 function panel(w, h, d, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   const c = SHADES[Math.floor(rnd() * SHADES.length)];
@@ -281,7 +281,7 @@ const contGeo = (() => {
   return merge(a);
 })();
 const contMat = {};
-for (const [k, c] of Object.entries(CONT)) contMat[k] = std(c, 0.65, 0.35);
+for (const [k, c] of Object.entries(CONT)) contMat[k] = std(c, 0.65, 0.2);
 function container(color, x, y, z, ry = 0, parent = warehouse, mat = null) {
   const m = shadowed(new THREE.Mesh(contGeo, mat || contMat[color]));
   m.position.set(x, y, z);
@@ -451,7 +451,7 @@ hyd.add(hydBody, hydRod);
 const H0 = new THREE.Vector2(SX + 0.55, 1.3);   // нижняя точка (в плоскости руки)
 
 // переносимый контейнер — один на все циклы, с плавным растворением
-const moverMat = std(CONT.red, 0.65, 0.35, { transparent: true });
+const moverMat = std(CONT.red, 0.65, 0.2, { transparent: true });
 const mover = container('red', AX, RAIL, AZ, yawOf(PHI_A), warehouse, moverMat);
 
 // ==========================================================
@@ -547,7 +547,6 @@ function pose(t) {
   return { phi: lerp(s[1], s[2], k), wy: lerp(s[3], s[4], k), grip: lerp(s[5], s[6], k), stage: i, k: c / s[0] };
 }
 
-const tmp = new THREE.Vector3();
 function update(t) {
   const p = pose(t);
   turret.rotation.y = yawOf(p.phi);
