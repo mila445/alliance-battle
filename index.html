@@ -32,6 +32,97 @@
   }
   #ctrl button:active { background: rgba(201, 162, 74, 0.35); border-color: #c9a24a; }
   #ctrl .wide { grid-column: span 3; width: auto; font-size: 14px; }
+
+  /* ---------- окно здания ---------- */
+  #win {
+    position: fixed; inset: 0; z-index: 50;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(8, 10, 13, 0.72); backdrop-filter: blur(2px);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #win.on { display: flex; }
+  #win .panel {
+    width: min(96vw, 460px); max-height: 88vh;
+    display: flex; flex-direction: column;
+    background: #1b1f24; color: #e7e2d4;
+    border: 1px solid #5c6a3a; border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  #win .head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; background: #222831;
+    border-bottom: 1px solid #39414b;
+  }
+  #win .title { font-weight: 700; letter-spacing: 1.5px; color: #e8c767; font-size: 15px; }
+  #win .x {
+    width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+    background: #2c333d; border: 1px solid #454e59; color: #cfd6de; font-size: 20px; line-height: 1;
+  }
+  #win .x:active { background: #3a4插; }
+  #win .tabs { display: flex; background: #171b20; border-bottom: 1px solid #39414b; }
+  #win .tabs button {
+    flex: 1; padding: 12px 0; cursor: pointer;
+    background: none; border: 0; border-bottom: 3px solid transparent;
+    color: #9aa3ad; font-weight: 700; font-size: 13px; letter-spacing: 1px;
+  }
+  #win .tabs button.on { color: #e8c767; border-bottom-color: #c9a24a; background: #1f252c; }
+  #win .body { padding: 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  #win .wallet {
+    display: flex; gap: 14px; justify-content: center;
+    padding: 9px; margin-bottom: 12px;
+    background: #161a1f; border: 1px solid #333b45; border-radius: 10px;
+  }
+  #win .res { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
+  #win .res i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  #win .res.bad { color: #e8655a; }
+
+  #win .card { background: #222831; border: 1px solid #39414b; border-radius: 11px; }
+  #win .b-card { display: flex; gap: 12px; padding: 12px; align-items: center; }
+  #win .b-art { position: relative; flex: 0 0 76px; height: 76px; display: grid; place-items: center;
+    background: #1a1f25; border: 1px solid #3c4752; border-radius: 10px; }
+  #win .lvl {
+    position: absolute; right: -4px; bottom: -6px;
+    background: #c9a24a; color: #1b1f24; font-size: 11px; font-weight: 800;
+    padding: 2px 7px; border-radius: 7px;
+  }
+  #win .b-txt h3 { margin: 0 0 5px; font-size: 15px; color: #e8c767; letter-spacing: 1px; }
+  #win .b-txt p { margin: 0; font-size: 13px; line-height: 1.45; color: #b9c0c8; }
+
+  #win .ic { width: 46px; height: 46px; fill: #93a65c; }
+  #win .locked .ic { fill: #6b737c; }
+
+  #win .next { margin-top: 12px; padding: 12px; background: #1a1f25; border: 1px solid #333b45; border-radius: 11px; }
+  #win .next-h, #win .cost-h { font-size: 11px; letter-spacing: 1.2px; color: #8e97a1; margin-bottom: 6px; }
+  #win .cost-h { margin-top: 10px; }
+  #win .next p { margin: 0; font-size: 13px; line-height: 1.45; color: #cfd6de; }
+  #win .cost { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  #win .go {
+    width: 100%; margin-top: 12px; padding: 13px 0; cursor: pointer;
+    background: #6d7d3c; border: 1px solid #8aa04c; border-radius: 10px;
+    color: #f3f0e2; font-weight: 800; letter-spacing: 1.4px; font-size: 14px;
+  }
+  #win .go:active { background: #5d6c33; }
+  #win .go[disabled] { background: #2c333d; border-color: #3d4651; color: #747d87; cursor: default; }
+  #win .warn { margin-top: 7px; text-align: center; font-size: 12px; color: #e8655a; }
+  #win .note { margin-top: 12px; text-align: center; font-size: 13px; color: #9aa3ad; }
+
+  #win .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #win .u-card { padding: 11px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  #win .u-card.locked { opacity: 0.55; filter: grayscale(1); }
+  #win .u-art { position: relative; width: 100%; height: 64px; display: grid; place-items: center;
+    background: #1a1f25; border: 1px solid #3c4752; border-radius: 9px; margin-bottom: 8px; }
+  #win .have { position: absolute; right: 5px; bottom: 4px; font-size: 11px; font-weight: 800; color: #e8c767; }
+  #win .u-name { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  #win .stats { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: #9aa3ad; margin-bottom: 8px; }
+  #win .stats b { color: #dfe4ea; }
+  #win .lockmsg { font-size: 11.5px; line-height: 1.35; color: #c9a24a; margin-top: auto; }
+  #win .u-card .go { padding: 10px 0; font-size: 12.5px; }
+  #win .u-card .cost { justify-content: center; gap: 9px; }
+
+  @media (max-width: 360px) { #win .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -52,8 +143,6 @@
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script type="module" src="js/main.js"></script>
-<script type="module" src="js/hud.js"></script>
 </body>
 </html>
