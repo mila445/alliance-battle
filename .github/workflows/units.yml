@@ -1,0 +1,40 @@
+name: Unit pictures
+on:
+  push:
+    paths: ['file_*.png', '.github/workflows/units.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shrink:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - name: Shrink cards into img/units
+        run: |
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          MAP = {
+            '1a9c8210': 'night', '5d248210': 'sniper', '64188210': 'rifle',
+            '76588210': 'mg', '79108210': 'mortar', 'bee08210': 'shield',
+          }
+          os.makedirs('img/units', exist_ok=True)
+          for f in sorted(os.listdir('.')):
+              if not (f.startswith('file_') and f.endswith('.png')): continue
+              key = next((k for k in MAP if k in f), None)
+              if not key: print('unknown', f); continue
+              im = Image.open(f).convert('RGB').resize((160, 240), Image.LANCZOS)
+              out = f'img/units/{MAP[key]}.jpg'
+              im.save(out, quality=80, progressive=True)
+              os.remove(f)
+              print(f, '->', out, os.path.getsize(out))
+          PY
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A img/units
+          git add -u
+          git diff --cached --quiet || git commit -m "Unit pictures: shrink to img/units"
+          git push

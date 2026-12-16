@@ -56,7 +56,9 @@ css.textContent = `
 #sheet .btn:disabled{background:#4a4d53;color:#8d8a80}
 #sheet .no{color:#e07a72}
 .unit{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2c3036}
-.unit .ic{width:44px;height:44px;border-radius:10px;background:#2a2e34;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.unit .ic{width:52px;height:78px;border-radius:8px;background:#2a2e34;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none;overflow:hidden;box-shadow:0 0 0 1px #4a4536}
+.unit .ic img{width:100%;height:100%;object-fit:cover;display:block}
+.unit.lock .ic img{filter:grayscale(1)}
 .unit .tx{flex:1;min-width:0}
 .unit .tx b{color:#f0d98a}
 .unit .tx div{color:#9a9480;font-size:12px}
@@ -189,7 +191,7 @@ function openPanel(key) {
     for (const u of S.units) {
       const lock = l < u.vk, have = S.army[u.id] || 0, n = hireN[u.id] || 1;
       const costs = {}; for (const r in u.cost) costs[r] = u.cost[r] * n;
-      h += `<div class="unit${lock ? ' lock' : ''}"><div class="ic">${UNIT_ICON[u.id] || '🪖'}</div><div class="tx"><b>${u.name}</b> <small>×${have}</small>`;
+      h += `<div class="unit${lock ? ' lock' : ''}"><div class="ic"><img src="img/units/${u.id}.jpg" alt="" loading="lazy" onerror="this.replaceWith('${UNIT_ICON[u.id] || '🪖'}')"></div><div class="tx"><b>${u.name}</b> <small>×${have}</small>`;
       h += lock ? `<div>Откроется на ${u.vk} уровне военкомата</div>` : `<div>${need(costs)}</div>`;
       h += '</div>';
       if (!lock) h += `<div class="step"><button data-a="n-" data-u="${u.id}">−</button><span>${n}</span><button data-a="n+" data-u="${u.id}">+</button><button class="hire" data-a="hire" data-u="${u.id}" ${enough(costs) ? '' : 'disabled'}>Нанять</button></div>`;
