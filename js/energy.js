@@ -8,12 +8,16 @@
 // Фасад (сторона оборудования и лицо ротора) — +z. Ветряк сдвинут назад (z = -1.6).
 // ВАЖНО про лёгкость: геометрии строятся ОДИН раз и делятся между тремя установками,
 // неподвижное склеено. Настоящих ламп нет.
+// Камера игры смотрит сверху: верхние грани шкафов делать светлыми, иначе они кажутся чёрными.
 import { THREE, scene, M, shadowed, updaters } from './core.js';
 
 // ---------- материалы ----------
-const mWhite = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.55, metalness: 0.1 });
-const mLight = new THREE.MeshStandardMaterial({ color: 0xc3c7ca, roughness: 0.6, metalness: 0.25 });
-const mSilver = new THREE.MeshStandardMaterial({ color: 0xb8bec4, roughness: 0.35, metalness: 0.7 });
+// белый с лёгким самосвечением: под тёплым пустынным светом иначе выходит бежевым
+const mWhite = new THREE.MeshStandardMaterial({
+  color: 0xf6f6f2, emissive: 0x2e2e2c, roughness: 0.5, metalness: 0.05
+});
+const mLight = new THREE.MeshStandardMaterial({ color: 0xcdd1d4, roughness: 0.6, metalness: 0.2 });
+const mSilver = new THREE.MeshStandardMaterial({ color: 0xc4cad0, roughness: 0.35, metalness: 0.6 });
 const mGraph = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.7, metalness: 0.3 });
 const mPad = new THREE.MeshStandardMaterial({ color: 0xa9a8a2, roughness: 0.95 });
 const mTip = new THREE.MeshStandardMaterial({ color: 0xd8432e, roughness: 0.6 });
@@ -138,11 +142,12 @@ for (const z of CAB_Z) {
   for (const x of CAB_X) {
     const y0 = Y0 + 0.15, f = z + CAB_D / 2;
     box(L.white, CAB_W, CAB_H, CAB_D, x, y0 + CAB_H / 2, z);
-    box(L.graph, CAB_W + 0.04, 0.08, CAB_D + 0.04, x, y0 + CAB_H + 0.04, z);           // крышка
+    box(L.light, CAB_W + 0.04, 0.08, CAB_D + 0.04, x, y0 + CAB_H + 0.04, z);           // светлая крышка
+    box(L.graph, 0.5, 0.06, 0.3, x, y0 + CAB_H + 0.11, z - 0.15);                      // тёмная решётка на крышке
     box(L.graph, 0.42, 1.1, 0.04, x - 0.12, y0 + 0.62, f + 0.02);                      // тёмная панель
     box(L.blue, 0.05, 0.9, 0.03, x + 0.2, y0 + 0.62, f + 0.02);                        // голубая полоса
     box(L.light, 0.22, 0.14, 0.03, x + 0.2, y0 + 1.22, f + 0.02);                      // табличка
-    for (let i = 0; i < 4; i++) box(L.graph, 0.04, 0.5, 0.5, x + CAB_W / 2 + 0.02, y0 + 0.75, z - 0.2 + i * 0.13 - 0.07); // вентрешётка сбоку
+    for (let i = 0; i < 4; i++) box(L.graph, 0.04, 0.5, 0.05, x + CAB_W / 2 + 0.02, y0 + 0.75, z - 0.27 + i * 0.13); // вентрешётка сбоку
     // полоса заряда внутри тёмной панели (анимируется высотой)
     const g = new THREE.BoxGeometry(0.28, BAR_H, 0.03);
     g.translate(x - 0.12, BAR_H / 2, f + 0.05);
@@ -180,7 +185,7 @@ box(L.glow, 0.24, 0.12, 0.03, TRX + 0.35, Y0 + 0.85, TRZ + 0.42);
 // ---------- распределительный блок (общий узел) с панелью управления ----------
 const DBX = -0.55, DBZ = 2.75;
 box(L.white, 0.95, 0.85, 0.6, DBX, Y0 + 0.425, DBZ);
-box(L.graph, 0.99, 0.07, 0.64, DBX, Y0 + 0.885, DBZ);
+box(L.light, 0.99, 0.07, 0.64, DBX, Y0 + 0.885, DBZ);
 box(L.graph, 0.6, 0.36, 0.03, DBX, Y0 + 0.5, DBZ + 0.31);
 box(L.blue, 0.48, 0.24, 0.03, DBX, Y0 + 0.5, DBZ + 0.33);
 
