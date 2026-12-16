@@ -11,8 +11,8 @@
 // здания заслоняют кадр (здесь нет arrange.js, все стоят на исходных местах),
 // да и прогон на виртуальной видеокарте становится очень долгим.
 //
-// Казарма и военкомат исходно стоят за краем базы (±30, 30), где дюны перекрывают
-// плиту. Для снимка переносим их на ровное место (MOVE).
+// Здания с исходной точкой у края базы (казарма, военкомат, ветряки) переносим
+// на ровное место (MOVE): там дюны перекрывают плиту. Для массива берётся первый.
 //
 // Параметр w — прогрев анимации в секундах, чтобы поймать нужный момент длинного цикла.
 import { THREE, scene, camera, renderer, updaters } from './js/core.js';
@@ -32,15 +32,21 @@ const files = {
   intel: './js/intel.js',
   research: './js/research.js',
   barracks: './js/barracks.js',
-  voenkomat: './js/voenkomat.js'
+  voenkomat: './js/voenkomat.js',
+  wind: './js/energy.js'
 };
 const mod = await import(files[obj] || files.pump);
 await import('./js/depthfix.js');
 
-const MOVE = { barracks: ['barracks', 6, 6], voenkomat: ['voenkomat', 6, 6] };
+const MOVE = {
+  barracks: ['barracks', 6, 6],
+  voenkomat: ['voenkomat', 6, 6],
+  wind: ['turbines', 6, 6]
+};
 if (MOVE[obj]) {
   const [name, x, z] = MOVE[obj];
-  mod[name].position.set(x, 0, z);
+  const o = Array.isArray(mod[name]) ? mod[name][0] : mod[name];
+  o.position.set(x, 0, z);
 }
 
 const targets = {
@@ -55,7 +61,8 @@ const targets = {
   intel: [24, 4.5, -4],
   research: [22, 3.2, -22],
   barracks: [6, 2.0, 6.5],
-  voenkomat: [6, 2.0, 6.5]
+  voenkomat: [6, 2.0, 6.5],
+  wind: [6, 5.5, 6]
 };
 const tg = targets[obj] || targets.pump;
 const target = new THREE.Vector3(tg[0], tg[1], tg[2]);
