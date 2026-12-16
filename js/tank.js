@@ -41,19 +41,8 @@ const BX = 1.3;            // где стоят бандажи
 const PAD_Y = 0.22;        // верх бетонной площадки
 const BOT = CY - R;        // низ бочки
 
-// ---------- бетонная площадка ----------
-B(4.9, PAD_Y, 3.6, 0, PAD_Y / 2, 0.3, conc);
-B(5.06, 0.09, 3.76, 0, 0.045, 0.3, concD);
-for (const cx of [-2.2, 2.2]) {
-  for (const cz of [-1.2, 1.8]) {
-    const st = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.5, 8), warn));
-    st.position.set(cx, PAD_Y + 0.25, cz);
-    tank.add(st);
-    const cap = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8), darkD));
-    cap.position.set(cx, PAD_Y + 0.52, cz);
-    tank.add(cap);
-  }
-}
+// ---------- своей бетонной площадки нет: резервуар стоит на общей подставке клетки (arrange.js).
+// PAD_Y оставлен — от него отсчитываются седла; arrange.js опускает резервуар на эту высоту (sink).
 
 // ---------- топливо: сегмент с ровной поверхностью ----------
 {
