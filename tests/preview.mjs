@@ -23,10 +23,10 @@ const browser = await chromium.launch({
 fs.mkdirSync('test-results', { recursive: true });
 
 const shots = [
-  ['wind-front', 'o=wind&a=1.2&d=24&h=0.25&t=2'],
-  ['wind-pad', 'o=wind&a=0.9&d=11&h=0.75&t=40'],
+  ['bunker-front', 'o=bunker&a=1.35&d=20&h=0.4&t=10'],
+  ['bunker-open', 'o=bunker&a=1.05&d=15&h=0.35&w=4'],
+  ['bunker-back', 'o=bunker&a=4.2&d=20&h=0.55&t=2'],
   ['voenkomat-front', 'o=voenkomat&a=1.25&d=17&h=0.5&t=2'],
-  ['barracks-low', 'o=barracks&a=1.45&d=17&h=0.3&t=5'],
   ['research-front', 'o=research&a=1.2&d=24&h=0.5&t=3'],
   ['intel-tower', 'o=intel&a=1.2&d=24&h=0.35&t=2']
 ];
