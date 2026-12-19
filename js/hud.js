@@ -44,10 +44,25 @@ css.textContent = `
 .chip.full .bar i{background:#d9534f}
 .chip small{color:#9a9480;font-weight:400}
 #hud.off .chip{opacity:.5}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;overflow:auto;z-index:6;
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;overflow:auto;z-index:6;box-sizing:border-box;width:min(100%,520px);margin:auto;overscroll-behavior:contain;touch-action:pan-y;
   background:rgba(18,20,24,.96);border-top:2px solid #c9a24a;border-radius:16px 16px 0 0;
   color:#e8e0c4;font:14px sans-serif;padding:14px 16px 18px;transform:translateY(105%);transition:transform .25s}
 #sheet.open{transform:none}
+#sheet:not(.open){visibility:hidden}
+#sheet h3{padding-right:36px}
+#sheet button,.chip{cursor:pointer}
+#sheet .tabs{display:flex;gap:6px;margin:12px 0}
+#sheet .tabs button{flex:1;padding:10px;background:#292d33;border:1px solid #454e59;color:#dad5c6;border-radius:9px;font-weight:bold}
+#sheet .tabs [aria-pressed=true]{color:#f0d98a;border-color:#c9a24a}
+@media(max-width:540px){
+ #hud{font-size:11px;gap:3px;padding:6px 3px}
+ #hud .chip{padding:6px 4px 8px;gap:2px;white-space:nowrap}
+ #hud small{display:none}
+ #sheet .unit{flex-wrap:wrap}
+ #sheet .step{width:100%;justify-content:flex-end}
+ #sheet .step button{min-height:40px;min-width:40px}
+ #sheet .row{flex-wrap:wrap}
+}
 #sheet h3{margin:0 0 2px;color:#f0d98a;font-size:17px;letter-spacing:.5px}
 #sheet .lv{color:#9a9480;margin-bottom:10px}
 #sheet .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #2c3036}
@@ -92,29 +107,48 @@ function toast(t) {
 for (const ev of ['pointerdown', 'pointerup', 'wheel']) sheet.addEventListener(ev, e => e.stopPropagation());
 
 // ---------- связь с сервером ----------
-let S = null, got = 0, busy = false;
+let S = null, got = 0, busy = false, syncing = false, revision = 0;
+let offline = false, tab = 'info';
 async function call(op, extra = {}) {
+  const start = revision;
   const r = await fetch(API, {
+    signal: AbortSignal.timeout(12000),
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ guest, initData, op, ...extra })
   });
   const j = await r.json();
+  if (start !== revision) return j;
+  if (!r.ok || !j.state) throw new Error(j.error || 'Нет ответа сервера');
+  offline = false;
+  hud.classList.remove('off');
   if (j.state) { S = j.state; got = Date.now(); }
   return j;
 }
 async function sync() {
-  try { await call('state'); hud.classList.remove('off'); }
-  catch { hud.classList.add('off'); }
+  if (syncing || busy) return;
+  syncing = true;
+  const start = revision;
+  try { await call('state'); }
+  catch (err) {
+    if (start === revision) {
+      offline = true;
+      hud.classList.add('off');
+      toast(err.message === 'Вход не подтверждён' ? err.message : 'Нет связи с сервером');
+    }
+  } finally { syncing = false; }
   draw();
+  if (openKey && !busy) openPanel(openKey);
 }
 async function act(op, extra) {
   if (busy) return;
   busy = true;
+  revision++;
+  sheet.querySelectorAll('.btn,.hire').forEach(b => b.disabled = true);
   try {
     const j = await call(op, extra);
     if (!j.ok) toast(j.error || 'Не получилось');
     else toast(op === 'hire' ? 'Воины наняты' : 'Улучшено');
-  } catch { toast('Нет связи с сервером'); }
+  } catch { offline = true; hud.classList.add('off'); toast('Проверьте связь и обновите данные'); }
   busy = false;
   draw();
   if (openKey) openPanel(openKey);
@@ -130,6 +164,7 @@ function now(r) {
 
 // ---------- полоска ресурсов ----------
 function draw() {
+  if (offline) { hud.innerHTML = '<button class="chip" style="color:inherit">Нет связи · Повторить</button>'; return; }
   if (!S) { hud.innerHTML = '<div class="chip">Загрузка…</div>'; return; }
   let h = '';
   for (const r in RES) {
@@ -141,6 +176,7 @@ function draw() {
 }
 hud.addEventListener('click', e => {
   const c = e.target.closest('.chip');
+  if (offline) return sync();
   if (!c || !S) return;
   const r = c.dataset.r;
   if (r === 'stars') return toast('Звёзды Telegram — покупка появится вместе с ботом');
@@ -157,8 +193,18 @@ function need(costs) {
 const enough = costs => Object.entries(costs).every(([r, c]) => now(r) >= c);
 
 function openPanel(key) {
-  if (!S) { toast('Нет связи с сервером'); return; }
+  if (key !== openKey) {
+    sheet.scrollTop = 0;
+    tab = key === 'barracks' ? 'hire' : 'info';
+  }
   openKey = key;
+  if (!S || offline) {
+    sheet.innerHTML = '<button class="x" data-a="close">×</button>' +
+      (offline ? '<button class="btn" data-a="retry">Повторить загрузку</button>' : 'Загрузка…');
+    sheet.classList.add('open');
+    return;
+  }
+  if (key === 'barracks') key = 'voenkomat';
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
   let h = '<button class="x" data-a="close">×</button>';
@@ -188,7 +234,14 @@ function openPanel(key) {
     const l = S.lv.voenkomat, c = S.costs.voenkomat;
     const total = Object.values(S.army).reduce((a, n) => a + n, 0);
     h += `<h3>ВОЕНКОМАТ</h3><div class="lv">Уровень ${l} из 30 · армия: ${fmt(total)} бойцов</div>`;
-    for (const u of S.units) {
+    h += `<div class="tabs"><button data-a="info" aria-pressed="${tab === 'info'}">Военкомат</button><button data-a="hireTab" aria-pressed="${tab === 'hire'}">Найм</button></div>`;
+    if (tab === 'info') {
+      const next = S.units.filter(u => u.vk > l).sort((a,b) => a.vk - b.vk)[0];
+      h += '<p>Улучшайте военкомат, чтобы открывать новые подразделения.</p>';
+      h += next ? `<p>${next.name} — с ${next.vk} уровня</p>` : '<p>Все подразделения открыты</p>';
+      if (c === null) h += '<p>Максимальный уровень</p>';
+    }
+    if (tab === 'hire') for (const u of S.units) {
       const lock = l < u.vk, have = S.army[u.id] || 0, n = hireN[u.id] || 1;
       const costs = {}; for (const r in u.cost) costs[r] = u.cost[r] * n;
       h += `<div class="unit${lock ? ' lock' : ''}"><div class="ic"><img src="img/units/${u.id}.jpg" alt="" loading="lazy" onerror="this.replaceWith('${UNIT_ICON[u.id] || '🪖'}')"></div><div class="tx"><b>${u.name}</b> <small>×${have}</small>`;
@@ -197,7 +250,7 @@ function openPanel(key) {
       if (!lock) h += `<div class="step"><button data-a="n-" data-u="${u.id}">−</button><span>${n}</span><button data-a="n+" data-u="${u.id}">+</button><button class="hire" data-a="hire" data-u="${u.id}" ${enough(costs) ? '' : 'disabled'}>Нанять</button></div>`;
       h += '</div>';
     }
-    if (c !== null) {
+    if (tab === 'info' && c !== null) {
       const costs = { fuel: c, energy: c, food: c };
       h += `<div class="row"><span>Улучшить военкомат</span><span>${need(costs)}</span></div>`;
       h += `<button class="btn" data-a="up" ${enough(costs) ? '' : 'disabled'}>Улучшить до ${l + 1} ур.</button>`;
@@ -212,13 +265,20 @@ function openPanel(key) {
 function closePanel() {
   openKey = null;
   sheet.classList.remove('open');
+  document.getElementById('hint').style.display = '';
 }
 const hireN = {};
 sheet.addEventListener('click', e => {
   const t = e.target.closest('[data-a]');
   if (!t) return;
   const a = t.dataset.a;
-  const [b, iStr] = (openKey || '').split(':');
+  const [b, iStr] = (openKey === 'barracks' ? 'voenkomat' : openKey || '').split(':');
+  if (a === 'retry') return sync();
+  if (a === 'info' || a === 'hireTab') {
+    tab = a === 'info' ? 'info' : 'hire';
+    sheet.scrollTop = 0;
+    return openPanel(openKey);
+  }
   if (a === 'close') return closePanel();
   if (a === 'up') return act('upgrade', { b, i: Number(iStr) || 0 });
   const u = t.dataset.u;
@@ -237,6 +297,7 @@ window.addEventListener('building', e => {
   else closePanel();
 });
 
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
 // ---------- запуск ----------
 draw();
 sync();

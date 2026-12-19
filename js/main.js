@@ -17,8 +17,10 @@ import './hangar.js';
 import './intel.js';
 import './hospital.js';
 import './clan.js';
+import './voenkomat.js';
+import './bunker.js';
 import './arrange.js';   // раскладывает все здания по клеткам
-import './ui.js';        // окно здания (военкомат)
+import './hud.js';
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
@@ -49,8 +51,8 @@ const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
 
 // пока открыто окно здания, камера не должна реагировать на касания
 const winOpen = () => {
-  const w = document.getElementById('win');
-  return !!w && w.classList.contains('on');
+  const w = document.getElementById('sheet');
+  return !!w && w.classList.contains('open');
 };
 
 function panBy(dxPix, dyPix) {

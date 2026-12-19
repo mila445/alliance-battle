@@ -77,7 +77,7 @@ const shot = (name, clip) =>
 
 // клик по штабу: камера ещё смотрит ровно в центр базы
 await page.mouse.click(640, 400);
-await page.waitForTimeout(1500);
+await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#label')).opacity) > .3, null, { timeout: 8000 }).catch(() => {});
 const labelOpacity = await page.evaluate(() => {
   const el = document.getElementById('label');
   return el ? getComputedStyle(el).opacity : null;
@@ -86,30 +86,36 @@ report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && 
 await shot('after-click');
 
 // ---------- окно военкомата ----------
-await page.evaluate(() => dispatchEvent(new CustomEvent('open-building', { detail: 'barracks' })));
-await page.waitForTimeout(700);
+report.checks.push({ name: 'buildings placed', ok: !report.consoleErrors.some(e => e.includes('arrange:')) });
+await page.evaluate(async () => {
+  const { THREE, camera } = await import('/js/core.js');
+  const { tryPickBuilding } = await import('/js/labels.js');
+  const p = new THREE.Vector3(-12.5, 0, 22.5).project(camera);
+  tryPickBuilding((1+p.x)*innerWidth/2, (1-p.y)*innerHeight/2);
+});
+await page.waitForSelector('#sheet.open [data-a="hireTab"]', {timeout:15000}).catch(()=>{});
 const winOn = await page.evaluate(() => {
-  const w = document.getElementById('win');
-  return !!w && w.classList.contains('on');
+  const w = document.getElementById('sheet');
+  return !!w && w.classList.contains('open');
 });
 report.checks.push({ name: 'window opens', ok: winOn });
 await shot('win-info');
 
 try {
-  await page.click('#win .tabs button[data-tab="hire"]');
+  await page.click('#sheet [data-a="hireTab"]');
   await page.waitForTimeout(500);
   await shot('win-hire');
-  const cards = await page.evaluate(() => document.querySelectorAll('#win .u-card').length);
-  const locked = await page.evaluate(() => document.querySelectorAll('#win .u-card.locked').length);
-  report.checks.push({ name: 'hire cards', ok: cards > 0, value: `${cards}, закрыто ${locked}` });
+  const cards = await page.evaluate(() => document.querySelectorAll('#sheet .unit').length);
+  const locked = await page.evaluate(() => document.querySelectorAll('#sheet .unit.lock').length);
+  report.checks.push({ name: 'hire cards', ok: cards === 6, value: `${cards}, закрыто ${locked}` });
 } catch (e) {
   report.checks.push({ name: 'hire cards', ok: false, error: String(e) });
 }
 
 try {
-  await page.click('#win .x');
+  await page.click('#sheet .x');
   await page.waitForTimeout(400);
-  const closed = await page.evaluate(() => !document.getElementById('win').classList.contains('on'));
+  const closed = await page.evaluate(() => !document.getElementById('sheet').classList.contains('open'));
   report.checks.push({ name: 'window closes', ok: closed });
 } catch (e) {
   report.checks.push({ name: 'window closes', ok: false, error: String(e) });
@@ -149,4 +155,4 @@ report.ok = report.pageErrors.length === 0 && report.checks.every(c => c.ok);
 fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
 console.log(JSON.stringify(report, null, 2));
-process.exit(0);
+process.exitCode = report.ok ? 0 : 1;
