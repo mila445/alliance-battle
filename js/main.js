@@ -20,8 +20,12 @@ import './clan.js';
 import './voenkomat.js';
 import './bunker.js';
 import './arrange.js';   // раскладывает все здания по клеткам
-import './base-tools.js';
-import './hud.js';
+if(new URLSearchParams(location.search).get('base')==='2'){
+  await import('./command.js');
+}else{
+  await import('./base-tools.js');
+  await import('./hud.js');
+}
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================

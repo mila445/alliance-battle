@@ -282,6 +282,26 @@ for(const width of [320,375,768,1280]){
 }
 await page.goto('http://localhost:8080/404.html');
 report.checks.push({name:'404 base link',ok:await page.locator('a[href="/alliance-battle/"]').isVisible()});
+// Новая база, живой Worker. Проверка без расходов и вмешательства в прогресс.
+try {
+ await page.setViewportSize({width:375,height:740});
+ await page.goto('http://localhost:8080/?base=2',{timeout:60000});
+ await page.waitForSelector('#ops header button',{timeout:45000});
+ await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
+ const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
+ await show('voenkomat');
+ await page.locator('[data-c="tab hire"]').evaluate(e=>e.click());
+ await page.waitForSelector('#sheet .unit');
+ report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===7});
+ await page.screenshot({path:path.join(OUT,'sector-recruit.jpg'),quality:78});
+ if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+  for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
+   await show(k);
+   await page.locator('[data-c="tab '+tab+'"]').evaluate(e=>e.click());
+   report.checks.push({name:'v2 '+k,ok:await page.locator('#sheet '+selector).count()>0});
+  }
+ }
+} catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();
 
