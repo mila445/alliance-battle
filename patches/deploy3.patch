@@ -1,0 +1,13 @@
+diff --git a/server/deploy.sh b/server/deploy.sh
+index 6c96d9a..45d42ff 100644
+--- a/server/deploy.sh
++++ b/server/deploy.sh
+@@ -24,3 +24,7 @@ finish(){
+   fi
+-  code=$(curl -sS -m 12 -o /dev/null -w '%{http_code}' "$URL/" || true)
++  for i in {1..20}; do
++    code=$(curl -sS -m 12 -o /dev/null -w '%{http_code}' "$URL/" || true)
++    [[ $code == 200 ]] && break
++    sleep 6
++  done
+   printf 'phase: %s\nGET: %s\n' "$stage" "$code" >> "$report"

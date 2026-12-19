@@ -11,9 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Apply and commit
+        id: apply
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          if grep -hqE '^\+\+\+ b/(server/|domain/|wrangler\.toml)' patches/*.patch; then echo "server=1" >> "$GITHUB_OUTPUT"; fi
           for p in patches/*.patch; do
             git apply --whitespace=nowarn "$p"
             git rm -q "$p"
@@ -21,9 +23,9 @@ jobs:
           git add -A
           git commit -m "Apply patches from patches/"
           git push
-      - name: Run deploy and browser test
+      - name: Run deploy (only if server changed) and browser test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run deploy-server.yml --ref main || true
+          if [ "${{ steps.apply.outputs.server }}" = "1" ]; then gh workflow run deploy-server.yml --ref main || true; fi
           gh workflow run test.yml --ref main || true
