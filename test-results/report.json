@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T13:48:42.011Z",
+  "startedAt": "2026-12-19T14:46:35.972Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -15,6 +15,10 @@
     },
     {
       "name": "HQ panel",
+      "ok": true
+    },
+    {
+      "name": "loading screen cleared",
       "ok": true
     },
     {
@@ -94,8 +98,12 @@
     {
       "name": "resource bar 1280",
       "ok": true
+    },
+    {
+      "name": "404 base link",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T13:50:53.213Z",
+  "finishedAt": "2026-12-19T14:49:58.281Z",
   "ok": true
 }
