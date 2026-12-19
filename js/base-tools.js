@@ -74,22 +74,32 @@ const labels=sites.filter(b=>/^(pump|kitchen|wind):/.test(b.key)).map((b,i)=>{
  el.style.animationDelay=-i*.59+'s';return {el,b};
 });
 const v=new THREE.Vector3();
-let last=0;
-updaters.push(t=>{
- if(t-last<.07)return;last=t;camera.updateMatrixWorld();
- for(const {el,b} of labels){
-  if(!el.textContent)continue;
+// Используем тот же кадр и дробные координаты, что и при отрисовке базы.
+updaters.push(()=>{
+ camera.updateMatrixWorld();
+ const w=innerWidth/2,h=innerHeight/2;
+ for(const item of labels){
+  const {el,b}=item;
+  if(!item.value)continue;
   v.set(b.x,.5,b.z+2).project(camera);
-  el.style.transform='translate(-50%,0) translate('+Math.round((1+v.x)*innerWidth/2)+'px,'+Math.round((1-v.y)*innerHeight/2)+'px)';
-  el.hidden=v.z>1||v.z< -1||v.y>.77;
+  const x=(1+v.x)*w,y=(1-v.y)*h;
+  const hide=v.z>1||v.z< -1||y<48||y>2*h||x< -50||x>2*w+50;
+  if(el.hidden!==hide)el.hidden=hide;
+  if(hide||(x===item.x&&y===item.y))continue;
+  item.x=x;item.y=y;
+  el.style.transform='translate3d('+x+'px,'+y+'px,0) translateX(-50%)';
  }
 });
-export function production(S){
- for(const {el,b} of labels){
-  const [kind,i]=b.key.split(':');
-  const [icon,r]={pump:['⛽','fuel'],wind:['⚡','energy'],kitchen:['🍖','food']}[kind];
-  const value=icon+' '+(S.res[r]+(S.safe?.res[r]||0)>=S.cap?'Лимит':'+'+Math.round(100*1.1**(S.lv[kind][i]-1))+'/ч');
-  if(el.textContent!==value)el.textContent=value;
+export const rate=l=>100*1.1**(l-1);
+export const perSecond=hourly=>(hourly/3600).toFixed(3).replace('.',',');
+const types={pump:['⛽','fuel'],wind:['⚡','energy'],kitchen:['🍖','food']};
+export function production(S,now){
+ for(const item of labels){
+  const [kind,i]=item.b.key.split(':');
+  const [icon,r]=types[kind];
+  const full=now(r)+(S.safe?.res[r]||0)>=S.cap;
+  const value=icon+' '+(full?'Лимит':'+'+perSecond(rate(S.lv[kind][i]))+'/с');
+  if(item.value!==value)item.el.textContent=item.value=value;
  }
 }
 // Одно изображение из реальной геометрии без второго контекста WebGL.

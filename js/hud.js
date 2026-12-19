@@ -1,4 +1,4 @@
-import {preview,production as updateRates} from './base-tools.js';
+import {preview,rate,perSecond,production as updateRates} from './base-tools.js';
 import { catalog } from './vehicles.js';
 // Интерфейс экономики: полоска ресурсов вверху, панели зданий, найм в военкомате.
 // Всё считает сервер (server/worker.js), здесь только показ и кнопки.
@@ -19,7 +19,7 @@ const BUILD = {
   kitchen: { name: 'Полевая кухня',     res: 'food' }
 };
 const PAY = { pump: ['energy', 'food'], wind: ['fuel', 'food'], kitchen: ['fuel', 'energy'] };
-const rate = l => 100 * 1.1 ** (l - 1);
+
 const capOf = l => Math.round(3000 * 1.2 ** (l - 1) / 100) * 100;
 const fmt = n => Math.floor(n).toLocaleString('ru-RU');
 
@@ -203,7 +203,7 @@ async function call(op, extra = {}) {
   if (!r.ok || !j.state) throw new Error(j.error || 'Нет ответа сервера');
   offline = false;
   hud.classList.remove('off');
-  if (j.state) { S = j.state; updateRates(S); got = Date.now(); }
+  if (j.state) { S = j.state; got = Date.now(); }
   return j;
 }
 async function sync() {
@@ -249,7 +249,7 @@ function now(r) {
 
 // ---------- полоска ресурсов ----------
 const renderBar = mountBar(hud, RES, fmt);
-function draw() { renderBar(S, offline, now); }
+function draw() { if(S&&!offline)updateRates(S,now); renderBar(S, offline, now); }
 hud.addEventListener('click', e => {
   const c = e.target.closest('.chip');
   if (offline && e.target.closest('.reconnect')) return sync();
@@ -257,7 +257,7 @@ hud.addEventListener('click', e => {
   const r = c.dataset.r;
   if (r === 'stars') return toast('Звёзды Telegram — покупка появится вместе с ботом');
   const R = RES[r];
-  toast(`${R.name} · ${fmt(now(r))} / ${fmt(S.cap)} · в бункере ${fmt(S.safe.res[r])} · +${fmt(S.perHour[r])} в час`);
+  toast(`${R.name} · ${fmt(now(r))} / ${fmt(S.cap)} · в бункере ${fmt(S.safe.res[r])} · +${perSecond(S.perHour[r])}/с`);
 });
 
 // ---------- панели зданий ----------
@@ -320,7 +320,7 @@ function basePanel(b,i) {
     html+='<p>'+description+'</p>';
     if(production||warehouse||b==="factory"||b==="bunker"){
       const cost=production?S.costs[b][i]:S.costs[b];
-      const value=l=>production?fmt(rate(l))+' / ч':warehouse?fmt(capOf(l)):b==='factory'?S.fleet.filter(u=>u.vk<=l).length+' / 11':(10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%';
+      const value=l=>production?perSecond(rate(l))+' / с':warehouse?fmt(capOf(l)):b==='factory'?S.fleet.filter(u=>u.vk<=l).length+' / 11':(10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%';
       html+=group(row(production?RES[production.res].name:warehouse?'Лимит на ресурс':b==='factory'?'Доступно моделей':'Запасы · бойцы',value(lv))+
         (cost===null?'':row('После улучшения',value(lv+1))));
       if(cost===null) html+='<p>Максимальный уровень</p>';
@@ -333,12 +333,12 @@ function basePanel(b,i) {
     }
   }else if(production){
     const r=production.res;
-    html+=group(row('За час',fmt(rate(lv)))+row('За сутки',fmt(rate(lv)*24))+row('Все три здания',fmt(S.perHour[r])+' / ч'));
+    html+=group(row('За секунду',perSecond(rate(lv)))+row('За час',fmt(rate(lv)))+row('За сутки',fmt(rate(lv)*24))+row('Все три здания',perSecond(S.perHour[r])+' / с'));
     html+='<h4>На складе</h4>'+reserves([r]);
     if(now(r)+(S.safe?.res[r]||0)>=S.cap) html+='<p>Склад заполнен. Потратьте ресурс или улучшите склад.</p>';
   }else {
     html+=reserves(b==='tank'?['fuel']:Object.keys(RES));
-    html+=group(b==='tank'?row('Добыча в час',fmt(S.perHour.fuel)):row('Бойцов в строю',fmt(army))+row('Уровень склада',S.lv.warehouse));
+    html+=group(b==='tank'?row('Добыча в секунду',perSecond(S.perHour.fuel)):row('Бойцов в строю',fmt(army))+row('Уровень склада',S.lv.warehouse));
   }
   if(count) html+='<div class="links">'+Array.from({length:count},(_,k)=>link(b+':'+k,'№ '+(k+1))).join('')+'</div>';
   if(!info) html+='<div class="links">'+(warehouse?link('hq','Штаб'):link('warehouse','Склад'))+link('voenkomat','Военкомат')+'</div>';

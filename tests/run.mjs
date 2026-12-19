@@ -204,6 +204,19 @@ await page.mouse.move(640 - 220, 470, { steps: 10 });
 await page.mouse.up();
 await page.waitForTimeout(900);
 await shot('panned');
+report.checks.push({name:'production per second and tracking',ok:await page.evaluate(async()=>{
+ const {BUILDINGS}=await import('/js/labels.js');
+ const {THREE,camera}=await import('/js/core.js');
+ const sites=BUILDINGS.filter(b=>/^(pump|kitchen|wind):/.test(b.key));
+ const labels=[...document.querySelectorAll('.yield')];
+ return labels.length===9&&labels.some(el=>!el.hidden)&&labels.every((el,i)=>{
+   if(!el.textContent.endsWith('+0,028/с'))return false;
+   if(el.hidden)return true;
+   const b=sites[i],p=new THREE.Vector3(b.x,.5,b.z+2).project(camera);
+   const r=el.getBoundingClientRect();
+   return Math.abs(r.x+r.width/2-(1+p.x)*innerWidth/2)<1&&Math.abs(r.y-(1-p.y)*innerHeight/2)<1;
+ });
+})});
 
 await page.click('#home');
 await page.waitForTimeout(5000);

@@ -176,22 +176,33 @@ addEventListener('resize', () => {
 
 // ---------- цикл ----------
 const clock = new THREE.Clock();
+const focus=target.clone();
+let yaw=angle,tilt=pitch,distance=dist,previous=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
 
+  const dt=t-previous;previous=t;
+  const ease=reduced.matches?1:1-Math.exp(-dt/.042);
   if(homing){
     const {x,z}=scene.userData.home;
-    target.x+=(x-target.x)*.18;target.z+=(z-target.z)*.18;
+    const follow=reduced.matches?1:1-Math.exp(-dt/.09);
+    target.x+=(x-target.x)*follow;target.z+=(z-target.z)*follow;
     if(Math.hypot(x-target.x,z-target.z)<.05){target.set(x,0,z);homing=false;}
   }
-  const camY = Math.max(1.5, target.y + Math.sin(pitch) * dist);
+  focus.lerp(target,ease);
+  if(focus.distanceToSquared(target)<1e-8)focus.copy(target);
+  yaw+=(angle-yaw)*ease;
+  tilt+=(pitch-tilt)*ease;
+  distance+=(dist-distance)*ease;
+  const radius=Math.cos(tilt)*distance;
   camera.position.set(
-    target.x + Math.cos(angle) * Math.cos(pitch) * dist,
-    camY,
-    target.z + Math.sin(angle) * Math.cos(pitch) * dist
+    focus.x+Math.cos(yaw)*radius,
+    Math.max(1.5,focus.y+Math.sin(tilt)*distance),
+    focus.z+Math.sin(yaw)*radius
   );
-  camera.lookAt(target.x, target.y + 1.2, target.z);
+  camera.lookAt(focus.x,focus.y+1.2,focus.z);
 
   for (const fn of updaters) fn(t);
   renderer.render(scene, camera);
