@@ -47,9 +47,9 @@ stage=deploy
 stage=gated
 git restore -- server/worker.js
 # Wait for an actual maintenance response before probing the candidate.
-for i in {1..10}; do
+for i in {1..40}; do
   if curl -sS -m 5 "$URL/" | grep -q '"maintenance"'; then break; fi
-  sleep 2
+  sleep 3
 done
 curl -sS -m 8 "$URL/" | grep -q '"maintenance"'
 echo 'maintenance: enabled' >> "$report"
