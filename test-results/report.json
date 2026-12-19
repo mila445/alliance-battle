@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T15:22:18.967Z",
+  "startedAt": "2026-12-19T15:28:03.840Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -134,8 +134,12 @@
     {
       "name": "language ru",
       "ok": true
+    },
+    {
+      "name": "v2 sound settings and decoding",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T15:26:27.001Z",
+  "finishedAt": "2026-12-19T15:32:09.988Z",
   "ok": true
 }
