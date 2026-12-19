@@ -44,20 +44,20 @@ export const CONFIG={
  start,goods,prod,kinds,cycle,branches,sources,
  resourcePack:1000,resourceFee:10,collectDelay:60,builderDays:2,shieldIntro:320,
  steelStart:15,steelUnit:[10,3,40],healDivisor:[4,3],recruitGrowth:1.1,
- timeNew:15,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.4,
- progressGift:50,bonusEvery:5,goalGift:100,goalTokens:2,builderGoal:10,
- beginnerGift:{food:150,'any:60':1},dailyReward:{fuel:200,'any:60':1,tokens:2},
+ timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.4,
+ progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
+ beginnerGift:{food:150,'any:60':1},dailyReward:{fuel:300,energy:300,food:300,'any:60':1,tokens:2},
  startBag:{'any:60':2},boostMinute:60,
  unlock:{hq:[1],warehouse:[1],tank:[1,5,15,25],pump:[1,1,1,5,15,25],wind:[1,1,1,5,15,25],kitchen:[1,1,1,5,15,25],voenkomat:[1,5,15],barracks:[1,5,15],clan:[2],bunker:[3,15],gun:[4,4,10,15],intel:[5],hospital:[5],research:[7],factory:[10,15,25],range:[10,15,25],hangar:[20,25],airfield:[20,25]},
  starter:['hq','pump:0','wind:0','kitchen:0','warehouse','tank','voenkomat','barracks'],
  // Время в секундах до целевого уровня штаба.
- hqTime:[0,30,90,240,600,1800,3600,7200,14400,21600,28800,36000,43200,54000,64800,79200,93600,115200,144000,172800,216000,259200,302400,345600,388800,432000,518400,604800,691200,864000],
+ hqTime:[0,60,120,240,660,1920,3900,7920,15960,24300,32760,41460,50340,63660,77340,95580,114240,142200,179760,218100,275580,334260,394140,455220,517500,580980,704280,830040,958140,1209600],
  hqNeeds:Array.from({length:30},(_,i)=>i===0?[]:i<7?['warehouse']:['research',cycle[(i-7)%cycle.length]]),
- slots:{troops:['barracks',50,1.15],vehicles:['range',5,1.16],air:['airfield',3,1.16]},
+ slots:{troops:['barracks',100,1.2],vehicles:['range',10,1.18],air:['airfield',6,1.18]},
  levels:{voenkomat:[1,3,4,5,7,9,10],factory:[10,11,12,13,14,15,16,17,18,19,20,12],hangar:[20]},
- price:{hq:480,barracks:240,warehouse:360,voenkomat:360,bunker:360,factory:360,default:270,production:180},
- growth:{production:1.23,building:1.25},storage:[3000,1.2],output:[100,1.1],beds:[15,1.17],hide:[[300,1.26],[5,1.20]],
- initial:850,demoStock:500000,demoTokens:5000,demoTime:12,
+ price:{hq:1000,barracks:600,warehouse:800,voenkomat:800,bunker:800,factory:900,default:600,production:400},
+ growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
+ initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
  packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800],fees:[1,5,50,350],types:['any','build','research','troops','vehicles','air','heal'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
@@ -132,8 +132,8 @@ const vip=s=>C.vip.filter(v=>s.spent>=v).length;
 const bonus=(s,b,id)=>entry(s.tech).reduce((n,[k,l])=>n+(k.startsWith(b+':'+id+':')?l*C.tech.bonus:0),0);
 const boost=(s,k)=>1+bonus(s,'economy',k);
 const rate=(s,b,l)=>curve(C.output,l)*boost(s,prod[b]);
-const store=(s,b,l)=>round(curve(C.storage,l)/100)*100*boost(s,b==='tank'?'tanks':'storage');
-const maxSlots=(kind,l)=>round(curve(C.slots[kind].slice(1),l));
+const store=(s,b,l)=>round(curve(b==='tank'?C.tankStorage:C.storage,l)/100)*100*boost(s,b==='tank'?'tanks':'storage');
+const maxSlots=(kind,l)=>Math.max(round(curve(C.slots[kind].slice(1),l)),C.slots[kind][1]+l-1);
 const hidden=(l,i)=>round(curve(C.hide[i],l)/(i?1:10))*(i?1:10);
 const beds=(s,l)=>round(curve(C.beds,l)*(1+bonus(s,'troops','beds')));
 function metrics(s){
@@ -188,7 +188,8 @@ function complete(s,j){
   s.sites[j.k].l=j.target;
   event(s,'upgrade');event(s,b);
   if(b==='pump'&&sum(s,b,()=>1)>=2)event(s,'pump2');
-  gift(s,{food:C.progressGift,...(j.target%C.bonusEvery===0?{tokens:1}:{})});
+  const g=round(C.progressGift*C.progressGrowth**(s.sites.hq.l-1)/10)*10,long=(j.end-j.start)/1000;
+  gift(s,{...stock(g),...(long>=C.longJob[1]?{'build:28800':1}:long>=C.longJob[0]?{'build:3600':1}:{}),...(j.target%C.bonusEvery===0?{tokens:1}:{})});
  }else if(j.op==='hire'){
   count(s.army,j.id,j.n);event(s,'recruit',j.n);
   if(j.id==='rifle')event(s,'rifles',j.n);
@@ -235,7 +236,7 @@ function plan(s,k){
  const cost=round(base*C.growth[production?'production':'building']**(l-1)/10)*10;
  const price=stock(cost);if(production)delete price[prod[b]];
  if(C.STEEL_ENABLED&&target>=C.steelStart)price.steel=Math.ceil(cost*C.steelBuilding);
- const seconds=time(s,b==='hq'?C.hqTime[l]||0:l?C.hqTime[l]*C.constructionFactor||0:C.timeNew,'build');
+ const seconds=time(s,b==='hq'?C.hqTime[l]||0:l?Math.max(C.minBuild,C.hqTime[l]*C.constructionFactor||0):C.timeNew,'build');
  function effect(v){
   if(!v)return [];
   if(production)return [round(rate(s,b,v))];
@@ -252,16 +253,19 @@ function node(s,id){
  const [b,name,i]=id.split(':'),l=s.tech[id]||0,tier=Number(i);
  const required=tier*C.tech.levels+Math.min(C.tech.levels,l+1);
  const previous=tier?b+':'+name+':'+(tier-1):null;
- const lock=l>=C.tech.levels?'max':s.demo?'':b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0]?'hq':highest(s,'research')<required?'research':previous&&s.tech[previous]!==C.tech.levels?'previous':'';
+ // Узлы идут рядами: следующий в ряду открывается на половине предыдущего, следующий ряд — когда весь верхний вкачан полностью.
+ const row=branches[b].indexOf(name),above=row>0?branches[b][row-1]:null;
+ const order=(previous&&(s.tech[previous]||0)<C.tech.levels/2)||(above&&Array.from({length:C.tech.tiers},(_,t)=>s.tech[b+':'+above+':'+t]||0).some(v=>v<C.tech.levels));
+ const lock=l>=C.tech.levels?'max':order?'previous':s.demo?'':b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0]?'hq':highest(s,'research')<required?'research':'';
  const current=bonus(s,b,name);
  return {id,l,required,lock,current,after:current+(lock==='max'?0:C.tech.bonus),price:stock(round(C.tech.price*C.techCostGrowth**(required-1))),seconds:time(s,C.tech.seconds*C.techTimeGrowth**(required-1),'research')};
 }
 function recruit(s,k,u){
  const available=s.demo||s.sites[k].l>=u.vk;
- const price={...u.cost};if(C.STEEL_ENABLED&&u.steel)price.steel=u.steel;
+ const price=Object.fromEntries(entry(u.cost).map(([r,v])=>[r,v*C.unitScale]));if(C.STEEL_ENABLED&&u.steel)price.steel=u.steel;
  return {...u,available,price,seconds:time(s,u.seconds*C.recruitGrowth**(u.vk-1),u.kind)};
 }
-const treatment=u=>({price:{food:Math.ceil(u.cost.food/C.healDivisor[0])},seconds:Math.ceil(u.seconds*C.recruitGrowth**(u.vk-1)/C.healDivisor[1])});
+const treatment=u=>({price:{food:Math.ceil(u.cost.food*C.unitScale/C.healDivisor[0])},seconds:Math.ceil(u.seconds*C.recruitGrowth**(u.vk-1)/C.healDivisor[1])});
 function charges(j,t){
  let minutes=Math.ceil((j.end-t)/(C.boostMinute*1000)),cost=0;
  for(let i=C.durations.length-1;i>=0;i--){
@@ -287,7 +291,7 @@ function reserve(s,input){
   check(Number.isSafeInteger(v)&&v>=0&&v<=total&&v<=Math.max(cap.res,s.safe.res[r]),'limit');
   safe.res[r]=v;
  }
- for(const {id} of infantry){
+ for(const {id} of [...infantry,...vehicles]){
   const v=input?.army?.[id]??0;
   check(Number.isSafeInteger(v)&&v>=0&&v<=(s.army[id]||0)+(s.safe.army[id]||0),'limit');
   safe.army[id]=v;
@@ -312,7 +316,7 @@ function tasks(s){
   steps.push({id:k,i,coming:C.tutorial.slice(i+1,i+3),done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan:k==='pump2'?sum(s,'pump',()=>1)>=2:k==='research'?!!s.sites.research?.l:k==='kitchen'||k==='warehouse'?highest(s,k)>=2:!!s.progress[k],reward:C.beginnerGift});
  }
  const goal=(s.goal||1)+1;
- if(goal<=C.max)steps.push({id:'hq'+goal,goal,done:s.sites.hq.l>=goal,reward:{energy:goal*C.goalGift,tokens:C.goalTokens,...(goal===C.builderGoal?{builder:1}:{})}});
+ if(goal<=C.max)steps.push({id:'hq'+goal,goal,done:s.sites.hq.l>=goal,reward:{...stock(round(goal*C.goalGift*C.progressGrowth**(goal-1)/10)*10),tokens:C.goalTokens,...(goal===C.builderGoal?{builder:1}:{})}});
  for(const k of s.daily.tasks)steps.push({id:'daily:'+k,key:k,n:s.daily.count[k]||0,need:C.daily[k],done:(s.daily.count[k]||0)>=C.daily[k],claimed:s.daily.claimed.includes(k),reward:C.dailyReward});
  return steps;
 }
