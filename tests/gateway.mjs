@@ -58,5 +58,24 @@ assert(rating.rank>=1&&rating.top.length>=2);assert(!JSON.stringify(rating).incl
 assert.deepEqual(objects.get('g:'+a).ctx.storage.get('s'),legacy);
 for(let i=0;i<5;i++)assert((await request(c,'state',{},'/v2',0)).ok);
 assert.equal((await request(c,'state',{},'/v2',0)).error,'rate');
+// Exercise the actual Worker webhook and registry with no external calls.
+const botEnv={...env,BOT_TOKEN:'stub',WEBHOOK_SECRET:'local',ADMIN_TELEGRAM_ID:'9'};
+const bulletin=(seq,text,sender=9,secret='local')=>worker.fetch(new Request('https://game/telegram',{
+ method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':secret},
+ body:JSON.stringify({update_id:seq,message:{from:{id:sender},chat:{type:'private'},text:'/news '+text}})
+}),botEnv);
+assert.equal((await bulletin(1,'x',9,'bad')).status,403);
+await bulletin(2,'test');await bulletin(1,'stale');await bulletin(3,'other',5);
+assert.equal((await request(a,'state')).state.news,'test');
+assert.equal((await request(a,'invoice',{index:0})).error,'payment');
+assert.equal((await request(a,'payment',{qty:900})).ok,false);
+const reg=env.PLAYER.get('registry:show2');
+const invoke=async value=>(await reg.fetch('https://internal/world',{method:'POST',body:JSON.stringify(value)})).json();
+const row={op:'sync',list:'rank',id:'tg:123',pid:'uuid',name:'Tester',might:10,builds:[],notify:true,chat:'12345',meta:{title:'Chat',photo:''}};
+assert.equal((await invoke(row)).chats[0].title,'Chat');
+assert.equal((await invoke({op:'recipients',cursor:''})).length,1);
+await invoke({...row,notify:false});
+assert.equal((await invoke({op:'recipients',cursor:''})).length,0);
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');
+

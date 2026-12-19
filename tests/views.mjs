@@ -10,7 +10,7 @@ import {migrate,view,settle} from '../domain/engine.mjs';
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('audible','tr','lang','languages','s','page','tab','picture',
- section('const names=', 'let guest=')+
+ section('const plain=', 'let guest=')+
  section('const group=', 'const channel=')+
  section('function details(', 'function render(')+
  'return content();');

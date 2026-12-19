@@ -1,5 +1,14 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'Стройка завершена':['Будівництво завершено','Construction complete'],
+ 'Войска наняты':['Війська найнято','Recruitment complete'],
+ 'Склад заполнен':['Склад заповнений','Warehouse full'],
+ 'Резервуары заполнены':['Резервуари заповнені','Fuel tanks full'],
+ 'До сброса серии осталось 3 часа':['До скидання серії залишилося 3 години','Your streak resets in 3 hours'],
+ 'Исследование завершено':['Дослідження завершено','Research complete'],
+ 'Лечение завершено':['Лікування завершено','Treatment complete'],
+ 'Ошибка оплаты':['Помилка оплати','Payment error'],
+ 'Открыть счёт':['Відкрити рахунок','Open invoice'],
  "Сводка":["Зведення", "Summary"],
  "Штаб":["Штаб", "HQ"],
  "Военкомат":["Військкомат", "Recruitment"],
@@ -259,7 +268,9 @@ try{
  telegram=app?.initDataUnsafe?.user?.language_code||JSON.parse(new URLSearchParams(launch).get('user'))?.language_code;
 }catch{}
 export let lang=choose(preferred,telegram);
-export function tr(key){
+export function tr(key){return translate(key,lang)}
+export function translate(key,lang='ru'){
+ lang=choose(lang);
  return lang==='ru'||!Object.hasOwn(dictionary,key)?key:dictionary[key][lang==='uk'?0:1];
 }
 export function selectLanguage(code){

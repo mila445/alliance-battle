@@ -8,12 +8,13 @@ const root=document.createElement('div');root.id='ops';
 root.innerHTML='<header></header><button id="nav">☰</button><div id="sheet"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
+const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names=()=>({report:tr('Сводка'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Койки'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
 const desc=()=>({hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Готовит санитарную авиацию. Боевые самолёты появятся позже.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
-const errors=()=>({rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
+const errors=()=>({payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
@@ -34,7 +35,7 @@ async function send(action){
  pending=true;
  let data;
  try{
-  const response=await fetch('https://alliance-battle.mi-la.workers.dev/v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,initData,arrival:!s,...action}),signal:AbortSignal.timeout(12000)});
+  const response=await fetch('https://alliance-battle.mi-la.workers.dev/v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,initData,lang,arrival:!s,...action}),signal:AbortSignal.timeout(12000)});
   data=await response.json();
   if(response.status>=500)throw Error();
  }catch{
@@ -58,6 +59,17 @@ async function send(action){
  drawBar();
  status(first);
  render();
+ if(data.link){
+  const tg=window.Telegram?.WebApp;
+  let opened=false;
+  if(tg?.openInvoice)try{
+   tg.openInvoice(data.link,()=>send({op:'state'}));opened=true;
+  }catch{}
+  if(!opened){
+   const a=document.createElement('a');a.href=data.link;a.textContent=tr('Открыть счёт');
+   a.target='_blank';a.rel='noopener';a.style.cssText='display:block;color:#ffe199;padding:14px';sheet.querySelector('.cap').after(a);sheet.scrollTop=0;
+  }
+ }
  for(const [id,n] of inputs){const row=Array.from(sheet.querySelectorAll('.qty')).find(r=>r.dataset.id===id);if(row)set(row,n)}
  return true;
 }
@@ -97,7 +109,7 @@ function status(first){
  }
  const task=s.steps.find(x=>x.i!=null);
  unread=!!s.news&&localStorage.getItem('news-'+s.pid)!==s.news;
- channel.innerHTML=(unread?btn(s.news+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'')+
+ channel.innerHTML=(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'')+
  (task?btn('◆ '+(task.i+1)+' · '+(task.done?tr('Забрать награду'):story()[task.id][1]),task.done?'claim '+task.id:'guide '+story()[task.id][0]):'');
  $('#nav').textContent=s.login||s.steps.some(x=>x.done&&!x.claimed)||unread?'☰ 🔴':'☰';
 }
@@ -170,11 +182,11 @@ function content(){
  case 'bag':return Object.entries(s.bag).filter(([,n])=>n>0).map(([id,n])=>panel(item(id)+' × '+fmt(n),id.includes(':')?'<p>'+tr('Выберите таймер здания')+'</p>':qty(id,n)+btn(tr('Открыть'),'open '+id))).join('')||tr('Пусто');
  case 'login':return s.dailyGifts.map((g,i)=>panel(tr('День')+' '+(i+1),'<p>'+entries(g)+'</p>'+(s.login&&i===s.streak%7?btn(tr('Забрать'),'login'):i<s.streak?'✓':''))).join('')+'<p>'+tr('Редкий командир')+' · '+tr('в разработке')+'</p>';
  case 'tasks':return s.steps.map(x=>panel(x.goal?tr('Штаб')+' '+x.goal:name(x.key||x.id),'<p>'+(x.need?x.n+' / '+x.need+' · ':'')+entries(x.reward)+'</p>'+btn(x.claimed?tr('Получено'):tr('Забрать'),'claim '+x.id,!x.done||x.claimed))).join('');
- case 'shop':return '<p>'+tr('Жетоны')+' · '+s.tokens+' · '+tr('потрачено')+' '+s.spent+'</p>'+['fuel','energy','food'].map(id=>btn(name(id)+' × '+s.shop.resource+' · ◈ '+s.shop.price,'buy '+id)).join('')+s.shop.types.map(t=>panel(name(t),'<div class="tiles">'+s.shop.durations.map((d,i)=>btn(duration(d)+' · ◈ '+s.shop.fees[i],'buy '+t+':'+d)).join('')+'</div>')).join('')+'<h3>Telegram Stars · '+tr('скоро')+'</h3><p>'+(s.shop.first?tr('Первая покупка')+' ×2':'')+'</p><div class="tiles">'+s.shop.packs.map((v,i)=>btn('◈ '+v+' +'+s.shop.bonus[i]+'%','',true)).join('')+'</div>';
- case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+m.name,' · ⚔ '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel(tr('Чат')+' '+c.tag,' · '+c.players)).join('')||tr('Пусто'));
+ case 'shop':return '<p>'+tr('Жетоны')+' · '+s.tokens+' · '+tr('потрачено')+' '+s.spent+'</p>'+['fuel','energy','food'].map(id=>btn(name(id)+' × '+s.shop.resource+' · ◈ '+s.shop.price,'buy '+id)).join('')+s.shop.types.map(t=>panel(name(t),'<div class="tiles">'+s.shop.durations.map((d,i)=>btn(duration(d)+' · ◈ '+s.shop.fees[i],'buy '+t+':'+d)).join('')+'</div>')).join('')+'<h3>Telegram Stars'+(s.shop.prices?'':' · '+tr('скоро'))+'</h3><p>'+(s.shop.first?tr('Первая покупка')+' ×2':'')+'</p><div class="tiles">'+s.shop.packs.map((v,i)=>btn('◈ '+v+' +'+s.shop.bonus[i]+'%'+(s.shop.prices?' · ⭐ '+s.shop.prices[i]:''),'invoice '+i,!s.shop.prices)).join('')+'</div>';
+ case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+m.name,' · ⚔ '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return btn(tr('Звук')+' · '+tr(audible?'Вкл':'Выкл'),'sound')+'<h3>'+tr('Язык')+'</h3><div>'+Object.entries(languages).map(([code,title])=>btn(title,'lang '+code,lang===code)).join('')+'</div><hr>'+'<input id="title" maxlength="22" value="'+s.name+'">'+btn(tr('Сохранить'),'profile')+btn(tr('Уведомления')+' · '+(s.notify?tr('Вкл'):tr('Выкл')),'notify')+'<p>VIP '+s.vip+' · ⚔ '+fmt(s.might)+'</p>';
- case 'news':return s.news||tr('Новых сообщений нет');
+ case 'news':return plain(s.news)||tr('Новых сообщений нет');
  }
  return '';
 }
@@ -213,7 +225,10 @@ root.addEventListener('click',async e=>{
  }
  if(op==='lang'){
   const draft=$('#title').value;
-  selectLanguage(id);drawBar();status(true);render();$('#title').value=draft;return;
+  selectLanguage(id);drawBar();status(true);render();$('#title').value=draft;
+  if(initData)await send({op:'state'});
+  if($('#title'))$('#title').value=draft;
+  return;
  }
  if(op==='read'){localStorage.setItem('news-'+s.pid,s.news);status(false);return}
  if(op==='guide'){
@@ -241,6 +256,7 @@ root.addEventListener('click',async e=>{
  if(op==='help')Object.assign(a,{target:id,uid:+value});
  if(op==='boost')a.uid=+value;
  if(op==='create'||op==='profile')a.name=$('#title').value;
+ if(op==='invoice')a.index=Number(id);
  if(op==='notify')a.enabled=!s.notify;
  if(['hire','heal','open'].includes(op))a.n=+el.closest('article').querySelector('input[type=number]').value;
  if(op==='reserve'){
@@ -250,7 +266,7 @@ root.addEventListener('click',async e=>{
  if(await send(a)){
   if(['join','create','help'].includes(op))await send({op:'alliances'});
   if(['hire','heal','study'].includes(op)){tab='';render(false)}
-  if(op!=='alliances')toast(tr('Готово'));
+  if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
 });
 addEventListener('building',e=>{if(s?.sites[e.detail.key])go(e.detail.key)});
@@ -259,6 +275,11 @@ setInterval(()=>{
  times();
  if((Date.now()>=next&&(!page||offline))||(!offline&&s?.jobs.some(j=>j.end<=clock())))send({op:page==='rank'||page==='alliances'?page:'state'});
 },1000);
+function refreshShop(){
+ if(page==='shop'&&!document.hidden&&!pending)send({op:'state'});
+}
+addEventListener('focus',refreshShop);
+document.addEventListener('visibilitychange',refreshShop);
 send({op:'state'});
 
 
