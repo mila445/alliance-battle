@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T12:28:08.368Z",
+  "startedAt": "2026-12-19T12:33:32.130Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -64,7 +64,7 @@
       "ok": true
     },
     {
-      "name": "production per second and tracking",
+      "name": "floating resource icons and tracking",
       "ok": true
     },
     {
@@ -92,6 +92,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T12:30:07.963Z",
+  "finishedAt": "2026-12-19T12:37:00.421Z",
   "ok": true
 }
