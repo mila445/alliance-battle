@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T10:42:48.330Z",
+  "startedAt": "2026-12-19T11:08:54.031Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -33,6 +33,10 @@
       "name": "25 mobile panels and tabs",
       "ok": true,
       "value": []
+    },
+    {
+      "name": "vehicle catalog",
+      "ok": true
     },
     {
       "name": "one finger swipe",
@@ -76,6 +80,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T10:45:35.629Z",
+  "finishedAt": "2026-12-19T11:11:12.434Z",
   "ok": true
 }
