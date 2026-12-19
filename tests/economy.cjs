@@ -55,5 +55,24 @@ assert((await act('build',{unit:'10459',n:1})).ok);
 assert((await act('createClan',{name:'Север'})).ok);
 assert(!(await act('createClan',{name:'Второй'})).ok);
 assert.equal((await act('state')).state.clan.name,'Север');
-console.log('OK 21 buildings, 30 quotas, capacity and clan');
+db.clear();
+await act('state');
+raw=db.get('s');
+let transitions=0;
+for(let level=1;level<30;level++)for(const b in raw.lv){
+ const multiple=Array.isArray(raw.lv[b]);
+ for(let i=0;i<(multiple?3:1);i++){
+  const {state:t}=await act('state');
+  for(const k in raw.res)raw.res[k]=t.cap;
+  const price=multiple?t.costs[b][i]:t.costs[b];
+  const result=await act('upgrade',{b,i});
+  assert(result.ok,b+' '+level);
+  assert.equal(multiple?raw.lv[b][i]:raw.lv[b],level+1);
+  assert.equal(result.state.res[b==='pump'?'food':'fuel'],t.cap-price);
+  transitions++;
+  if(level===29)assert(!(await act('upgrade',{b,i})).ok);
+ }
+}
+assert.equal(transitions,609);
+console.log('OK 609 upgrades, 30 quotas, capacity and clan');
 })()

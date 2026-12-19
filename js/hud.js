@@ -298,7 +298,7 @@ function basePanel(b,i) {
     ${b==='barracks'?'':`<div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
     <button data-a="stats" aria-pressed="${tab==='stats'}">${production?'Выработка':warehouse||b==='tank'?'Запасы':({hq:'Армия',bunker:'Укрытие',clan:'Ваш клан',research:'Технологии',intel:'Наблюдение',hospital:'Лечение',hangar:'Авиация'})[b]||'Сводка'}</button>
     ${b==='clan'?'<button data-a="clans" aria-pressed="'+(tab==='clans')+'">Кланы</button>':''}</div>`}`;
-  const buy=purchase(fmt,now,RES,busy);
+  const buy=purchase(fmt,now,RES,busy,S);
   if(!info&&b==='bunker')return html+shelterPanel(S,RES);
   if(!info&&b==='clan'){
     if(tab==='clans')return html+'<div class="summary"><p>Поиск кланов и вступление появятся позже.</p></div>';
@@ -419,9 +419,12 @@ sheet.addEventListener('click', e => {
   if (a === 'up') return act('upgrade', { b, i: Number(iStr) || 0 });
   const u = t.dataset.u;
   if (a === 'n+' || a === 'n-') {
-    const steps = [1, 5, 10, 25, 50, 100];
-    const k = steps.indexOf(hireN[u] || 1);
-    hireN[u] = steps[Math.max(0, Math.min(steps.length - 1, k + (a === 'n+' ? 1 : -1)))];
+    const kind=b==='factory'?'vehicles':'troops';
+    const free=Math.max(1,S.space.max[kind]-S.space.used[kind]);
+    const steps=[1,5,10,25,50,100].filter(n=>n<free);
+    steps.push(Math.min(100,free));
+    const n=hireN[u]||1;
+    hireN[u]=a==='n+'?(steps.find(v=>v>n)??steps.at(-1)):(steps.reverse().find(v=>v<n)??1);
     return openPanel(openKey);
   }
   if (a === 'hire'||a==='build') return act(a, { unit: u, n: hireN[u] || 1 });

@@ -13,7 +13,7 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy, vehicle=false) 
   const total = troops.reduce((sum,u) => sum + S.army[u.id], 0);
   if (!units.some(u => u.id === selected)) selected = (troops[0] || units[0])?.id;
   const info = tab === 'info';
-  const buy = purchase(fmt,now,RES,busy);
+  const buy = purchase(fmt,now,RES,busy,S);
   let html = `<div class="vkHead"><h3>${vehicle?'Танковый завод':'Военкомат'}</h3><span>Ур. ${level} / 30</span>
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
@@ -36,7 +36,7 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy, vehicle=false) 
       <div>${vehicle?'<small>'+roles[list.indexOf(u)]+'</small>':''}<b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${stats(u.stats)}</div></div>
       ${locked ? `<p>Нужен ${vehicle?'завод':'военкомат'} уровня ${u.vk}</p>` :
       `<div class="amount">Мест · ${fmt(free)}<button data-a="n-" data-u="${u.id}" aria-label="Меньше" ${n===1?'disabled':''}>−</button>
-        <strong>${n}</strong><button data-a="n+" data-u="${u.id}" aria-label="Больше" ${n===100?'disabled':''}>+</button></div>`+
+        <strong>${n}</strong><button data-a="n+" data-u="${u.id}" aria-label="Больше" ${n>=Math.min(100,free)?'disabled':''}>+</button></div>`+
       (n>free?'<div class="links"><button data-a="jump" data-key="barracks">Мало мест · Улучшить казарму</button></div>':buy(vehicle?'build':'hire',(vehicle?'Произвести':'Нанять')+' × '+n,costs,u.id))}
     </article>`;
   }
@@ -69,15 +69,19 @@ export function bindDeck(sheet) {
 }
 export function filterRoster(value) { owned=value; selected=null; }
 
-export function purchase(fmt,now,RES,busy) {
+export function purchase(fmt,now,RES,busy,S) {
   function price(costs) {
     return '<div class="prices">' + Object.entries(costs).map(([r,c]) =>
       `<div><small>${RES[r].icon} ${RES[r].name}</small><strong class="${now(r)<c?'no':''}">${fmt(c)}</strong></div>`).join('') + '</div>';
   }
   function buy(action,caption,costs,id='') {
     const missing = Object.entries(costs).filter(([r,v])=>now(r)<v);
+    const storage=missing.some(([,v])=>v>S.cap);
+    const reserve=missing.some(([r,v])=>v>S.cap-S.safe.res[r]);
+    const hint=storage?'<div class="links"><button data-a="jump" data-key="warehouse">Цена выше лимита · К складу</button></div>':
+      reserve?'<div class="links"><button data-a="jump" data-key="bunker">Верните запасы из бункера</button></div>':'';
     return `${price(costs)}<button class="btn" data-a="${action}" data-u="${id}" ${busy||missing.length?'disabled':''}>${caption}</button>` +
-      (missing.length ? '<div class="lack">Не хватает ' + missing.map(([r,v]) => fmt(Math.ceil(v-now(r)))+' '+RES[r].gen).join(', ')+'</div>' : '');
+      (missing.length ? '<div class="lack">Не хватает ' + missing.map(([r,v]) => fmt(Math.ceil(v-now(r)))+' '+RES[r].gen).join(', ')+'</div>' : '')+hint;
   }
   return buy;
 }
