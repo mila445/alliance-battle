@@ -1,9 +1,6 @@
 {
-  "startedAt": "2026-12-16T08:07:52.229Z",
-  "consoleErrors": [
-    "[warning] arrange: здание не найдено -30 30",
-    "[warning] arrange: здание не найдено 36 -36"
-  ],
+  "startedAt": "2026-12-19T09:56:40.056Z",
+  "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
   "checks": [
@@ -22,19 +19,23 @@
       "value": "1"
     },
     {
+      "name": "buildings placed",
+      "ok": true
+    },
+    {
       "name": "window opens",
       "ok": true
     },
     {
       "name": "hire cards",
       "ok": true,
-      "value": "6, закрыто 3"
+      "value": "6, закрыто 5"
     },
     {
       "name": "window closes",
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-16T08:09:19.564Z",
+  "finishedAt": "2026-12-19T09:58:51.055Z",
   "ok": true
 }
