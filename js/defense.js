@@ -1,38 +1,9 @@
-// Оборона: пушки у штаба, проволока, ёжи, разбитая техника, огонь и дым, дрон над штабом.
+// Оборона: проволока, ёжи, разбитая техника, огонь и дым, дрон над штабом.
 //
 // ВАЖНО: у пожаров НЕТ настоящих ламп (PointLight). Каждая такая лампа заставляет
 // телефон пересчитывать освещение всех зданий. Огонь светится сам — цветом.
 import { THREE, scene, M, shadowed, updaters, SIZE, edge } from './core.js';
 import { loadGLB } from './models.js';
-
-// ---------- пушки у штаба ----------
-const turrets = [];
-function turretGun() {
-  const g = new THREE.Group();
-  const base = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 0.8, 10), M.concrete));
-  base.position.y = 0.4; g.add(base);
-  const head = new THREE.Group();
-  const body = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.6), M.darkSteel));
-  body.position.y = 1.3; head.add(body);
-  for (const z of [-0.35, 0.35]) {
-    const barrel = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8), M.steel));
-    barrel.rotation.z = Math.PI / 2;
-    barrel.position.set(1.7, 1.35, z);
-    head.add(barrel);
-  }
-  g.add(head);
-  g.userData.head = head;
-  return g;
-}
-for (const [x, z] of [[-12, 10], [12, 10], [-12, -10], [12, -10]]) {
-  const tg = turretGun();
-  tg.position.set(x, 0, z);
-  tg.userData.head.rotation.y = Math.atan2(-x, -z) + Math.PI / 2;
-  tg.userData.baseAngle = tg.userData.head.rotation.y;
-  tg.userData.phase = Math.random() * 6;
-  scene.add(tg);
-  turrets.push(tg);
-}
 
 // ---------- проволока ----------
 function wireSegment(length) {
@@ -205,11 +176,8 @@ loadGLB('military_surveillance_drone').then(m => {
 }).catch(err => console.warn('дрон: модель не загрузилась, остаётся простой', err));
 
 updaters.push(t => {
-  for (const tg of turrets) {
-    tg.userData.head.rotation.y = tg.userData.baseAngle + Math.sin(t * 0.6 + tg.userData.phase) * 0.5;
-  }
   const da = t * 0.6;
-  drone.position.set(Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.4, Math.sin(da) * DRONE_R);
+  drone.position.set((scene.userData.home?.x||0)+Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.4, (scene.userData.home?.z||0)+Math.sin(da) * DRONE_R);
   drone.rotation.y = -da;          // нос в сторону движения по кругу
   drone.rotation.z = -0.18;        // крен в вираже
   for (const r of rotors) r.rotation.y += 1.4;

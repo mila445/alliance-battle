@@ -66,9 +66,9 @@ try {
 }
 
 const ctrlCount = await page.evaluate(() =>
-  ['rotL', 'rotR', 'tiltU', 'tiltD', 'zIn', 'zOut', 'home'].filter(id => document.getElementById(id)).length
+  ['build','home'].filter(id => document.getElementById(id)).length
 );
-report.checks.push({ name: 'camera buttons present', ok: ctrlCount === 7, value: ctrlCount });
+report.checks.push({ name: 'camera buttons present', ok: ctrlCount === 2, value: ctrlCount });
 
 await page.waitForTimeout(4500);
 
@@ -108,14 +108,14 @@ const failures=await page.evaluate(async()=>{
     s.querySelector('.x')?.click();
     const p=new THREE.Vector3(b.x,0,b.z).project(camera);
     tryPickBuilding((1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2);
-    if(!s.classList.contains('open')||s.dataset.key!==b.key||!s.querySelector('h3')||s.scrollWidth>s.clientWidth+1) bad.push(b.key);
+    if(!s.classList.contains('open')||s.dataset.key!==b.key||!s.querySelector('h3')||!s.querySelector('.buildingArt')||s.scrollWidth>s.clientWidth+1) bad.push(b.key);
     const other=s.querySelector('[data-a=stats],[data-a=hireTab]');
     other?.click();
     if(!other||!s.querySelector('.summary,.deck')||s.scrollWidth>s.clientWidth+1)bad.push(b.key+' tab');
   }
   return bad;
 });
-report.checks.push({name:'25 mobile panels and tabs',ok:!failures.length,value:failures});
+report.checks.push({name:'21 mobile panels and tabs',ok:!failures.length,value:failures});
 for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['factory','win-factory'],['hangar','win-hangar'],['voenkomat','']]){
   await page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
   if(key==='warehouse')await page.click('[data-a=stats]');
@@ -124,7 +124,7 @@ for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['f
     const ids=await page.locator('.fleet article').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
     await page.click('.pager [data-a=prev]');
     await page.waitForFunction(()=>document.querySelector('.fleet article:last-child img')?.naturalWidth>0,null,{timeout:8000}).catch(()=>{});
-    report.checks.push({name:'vehicle catalog',ok:ids.join(',')==='10460,10459,10468,10467,10466,10465,10469,10470,10471,10473,10474' && await page.evaluate(()=>document.querySelector('.fleet').scrollLeft>0 && document.querySelector('.fleet article:last-child img').naturalWidth>0)});
+    report.checks.push({name:'vehicle catalog',ok:ids.join(',')==='10459,10460,10468,10467,10466,10465,10469,10470,10471,10473,10474' && await page.evaluate(()=>document.querySelector('.fleet').scrollLeft>0 && document.querySelector('.fleet article:last-child img').naturalWidth>0)});
   }
   if(file)await shot(file);
 }
@@ -168,6 +168,20 @@ try {
   report.checks.push({ name: 'window closes', ok: false, error: String(e) });
 }
 
+report.checks.push({name:'placement and collision',ok:await page.evaluate(async()=>{
+ const {scene}=await import('/js/core.js');
+ const {BUILDINGS}=await import('/js/labels.js');
+ const b=BUILDINGS.find(o=>o.key==='barracks');
+ const button=document.querySelector('#build');
+ button.click();
+ const tap=(x,z)=>scene.userData.edit({x,z});
+ tap(12.5,2.5);tap(-12.5,2.5);
+ const blocked=b.x===12.5;
+ tap(17.5,17.5);
+ const moved=b.x===17.5&&b.z===17.5;
+ tap(17.5,17.5);tap(12.5,2.5);button.click();
+ return blocked&&moved&&b.x===12.5&&b.z===2.5;
+})});
 await page.setViewportSize({width:1280,height:800});
 // скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой
 const views = ['overview', 'right', 'back', 'left'];

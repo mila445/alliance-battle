@@ -23,6 +23,11 @@ import { THREE, scene, CELL, shadowed } from './core.js';
 import { hq } from './hq.js';
 import { warehouseReady } from './warehouse.js';
 
+import { BUILDINGS } from './labels.js';
+function register(cx,cz,holder){
+ const b=BUILDINGS.find(b=>b.x===cx&&b.z===cz);
+ if(b) {b.holder=holder; b.origin=[cx,cz];}
+}
 const FIT = 0.9;   // доля клеток, которую занимает здание по габариту
 const PAD_H = 0.2; // высота бетонной подставки
 
@@ -165,7 +170,7 @@ function arrange(x, z, cells, o = {}) {
   const holder = new THREE.Group();
   scene.add(holder);
   const { cx, cz, W, D } = fitInto(g, holder, cells, o);
-  cellPad(cx, cz, W, D);
+  register(cx,cz,holder);
   return { g, holder, cells, o };
 }
 
@@ -183,7 +188,7 @@ function arrange(x, z, cells, o = {}) {
   holder.position.set(-((b.min.x + b.max.x) / 2) * k, PAD_H, -((b.min.z + b.max.z) / 2) * k);
   holder.add(hq);
   scene.add(holder);
-  cellPad(0, 0, size, size);
+  register(0,0,holder);
 }
 
 // ---------- крупные здания ----------
@@ -199,7 +204,11 @@ arrange(-30, 30,   [[-3, 4]], { strip: 0.3 });                             // в
 arrange(36, -36,   [[0, -4]]);                                             // военный бункер (своей плиты нет)
 
 // склад: когда все модели загрузились — перемеряем и вписываем по настоящему размеру
-if (wh) warehouseReady.then(() => fitInto(wh.g, wh.holder, wh.cells, {}));
+if (wh) warehouseReady.then(() => {
+ const b=BUILDINGS.find(b=>b.holder===wh.holder);
+ fitInto(wh.g, wh.holder, wh.cells, {});
+ wh.holder.position.x+=b.x-b.origin[0];wh.holder.position.z+=b.z-b.origin[1];
+});
 
 // ---------- ресурсы ----------
 arrange(-14, 20,   [[-1, 2]]);                                             // топливная качалка
@@ -216,24 +225,16 @@ arrange(-22, 22,   [[-5, 2]], WIND);                                       // в
 arrange(24, 18,    [[-5, 0]], WIND);                                       // ветрогенератор
 arrange(-24, -14,  [[-5, -2]], WIND);                                      // ветрогенератор
 
-// ---------- оборона: орудия по углам (башня поворачивается — стволы описывают круг ~3) ----------
-const GUN = { rot: 0, grow: [-3.1, 3.1, -3.1, 3.1] };
-arrange(-12, 10,   [[-4, 3]], GUN);
-arrange(12, 10,    [[3, 3]], GUN);
-arrange(-12, -10,  [[-4, -4]], GUN);
-arrange(12, -10,   [[3, -4]], GUN);
-
-// ---------- все подставки — четырьмя деталями на всю базу ----------
-{
-  const conc = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.95, metalness: 0.05 });
-  const concD = new THREE.MeshStandardMaterial({ color: 0x807b72, roughness: 0.95, metalness: 0.05 });
-  const warn = new THREE.MeshStandardMaterial({ color: 0xe6b724, roughness: 0.6, metalness: 0.2 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x3a4047, roughness: 0.65, metalness: 0.5 });
-  const top = new THREE.Mesh(merge(pads.top), conc);
-  top.receiveShadow = true;
-  const rim = new THREE.Mesh(merge(pads.rim), concD);
-  rim.receiveShadow = true;
-  scene.add(top, rim);
-  scene.add(shadowed(new THREE.Mesh(merge(pads.post), warn)));
-  scene.add(shadowed(new THREE.Mesh(merge(pads.cap), dark)));
+const basePads=new THREE.Group();
+scene.add(basePads);
+const mats=[0x9a948a,0x807b72,0xe6b724,0x3a4047].map(color=>new THREE.MeshStandardMaterial({color}));
+export function rebuild(){
+ for(const mesh of [...basePads.children]){mesh.geometry.dispose();basePads.remove(mesh);}
+ for(const list of Object.values(pads)) list.length=0;
+ for(const b of BUILDINGS){
+   const side=b.key==='hq'?10:5;
+   cellPad(b.x,b.z,side,side);
+ }
+ Object.values(pads).forEach((list,i)=>basePads.add(shadowed(new THREE.Mesh(merge(list),mats[i]))));
 }
+rebuild();

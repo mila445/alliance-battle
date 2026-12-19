@@ -18,37 +18,15 @@
     color: #f0d98a; font: bold 16px sans-serif; letter-spacing: 1px;
     opacity: 0; transition: opacity 0.3s; pointer-events: none;
   }
-  #ctrl {
-    position: fixed; right: 12px; bottom: 46px;
-    display: grid; grid-template-columns: repeat(3, 46px); gap: 8px;
-    user-select: none; -webkit-user-select: none;
-  }
-  #ctrl button {
-    width: 46px; height: 46px; border-radius: 12px;
-    background: rgba(24, 27, 32, 0.78); border: 1px solid #5d6168;
-    color: #e2d9b8; font: 20px/1 sans-serif; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    touch-action: none; padding: 0;
-  }
-  #ctrl button:active { background: rgba(201, 162, 74, 0.35); border-color: #c9a24a; }
-  #ctrl .wide { grid-column: span 3; width: auto; font-size: 14px; }
-
 </style>
+<link rel="stylesheet" href="base.css">
 </head>
 <body>
 <div id="label">КОМАНДНЫЙ ЦЕНТР</div>
 
-<div id="ctrl">
-  <button id="rotL" title="Повернуть влево">&#8634;</button>
-  <button id="tiltU" title="Взгляд сверху">&#9650;</button>
-  <button id="rotR" title="Повернуть вправо">&#8635;</button>
-  <button id="zOut" title="Отдалить">&minus;</button>
-  <button id="tiltD" title="Взгляд сбоку">&#9660;</button>
-  <button id="zIn" title="Приблизить">+</button>
-  <button id="home" class="wide" title="К штабу">К штабу</button>
-</div>
+<nav id="ctrl"><button id="home">⌂ К штабу</button><button id="build" aria-label="Перенос зданий">⚒</button></nav>
 
-<div id="hint">Палец — двигать базу. Два пальца — приблизить. Нажми на здание, чтобы открыть его.</div>
+<div id="hint">Смахните для движения · Два пальца для масштаба</div>
 
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }

@@ -1,4 +1,5 @@
-import { catalog } from './vehicles.js';
+import {preview,production as updateRates} from './base-tools.js';
+import { catalog, stats } from './vehicles.js';
 // Интерфейс экономики: полоска ресурсов вверху, панели зданий, найм в военкомате.
 // Всё считает сервер (server/worker.js), здесь только показ и кнопки.
 // Между обращениями к серверу числа плавно растут по скорости производства —
@@ -18,8 +19,8 @@ const BUILD = {
   kitchen: { name: 'Полевая кухня',     res: 'food' }
 };
 const PAY = { pump: ['energy', 'food'], wind: ['fuel', 'food'], kitchen: ['fuel', 'energy'] };
-const rate = l => 60 * 1.1 ** (l - 1);
-const capOf = l => Math.round(2000 * 1.2 ** (l - 1) / 100) * 100;
+const rate = l => 100 * 1.1 ** (l - 1);
+const capOf = l => Math.round(3000 * 1.2 ** (l - 1) / 100) * 100;
 const fmt = n => Math.floor(n).toLocaleString('ru-RU');
 
 // ---------- кто играет ----------
@@ -202,7 +203,7 @@ async function call(op, extra = {}) {
   if (!r.ok || !j.state) throw new Error(j.error || 'Нет ответа сервера');
   offline = false;
   hud.classList.remove('off');
-  if (j.state) { S = j.state; got = Date.now(); }
+  if (j.state) { S = j.state; updateRates(S); got = Date.now(); }
   return j;
 }
 async function sync() {
@@ -229,7 +230,7 @@ async function act(op, extra) {
   try {
     const j = await call(op, extra);
     if (!j.ok) toast(j.error || 'Не получилось');
-    else toast(op === 'hire' ? 'Воины наняты' : 'Улучшено');
+    else toast(({hire:'Бойцы наняты',build:'Техника готова',store:'Резерв обновлён',release:'Резерв возвращён'})[op]||'Улучшено');
   } catch { offline = true; hud.classList.add('off'); toast('Проверьте связь и обновите данные'); }
   busy = false;
   previousPanel = '';
@@ -241,8 +242,9 @@ async function act(op, extra) {
 function now(r) {
   if (!S) return 0;
   const v = S.res[r];
-  if (v >= S.cap) return v;
-  return Math.min(S.cap, v + S.perHour[r] * (Date.now() - got) / 3600000);
+  const free=S.cap-(S.safe?.res[r]||0);
+  if (v >= free) return v;
+  return Math.min(free, v + S.perHour[r] * (Date.now() - got) / 3600000);
 }
 
 // ---------- полоска ресурсов ----------
@@ -263,14 +265,14 @@ let openKey = null, previousPanel = '';
 const sites = {
   hq:['Командный центр','Отсюда можно следить за снабжением базы и численностью армии.','Управление','Центр базы'],
   clan:['Штаб клана','Место сбора союзников. Создание клана и вступление в альянс пока недоступны.','Координация','Связь с союзниками'],
-  bunker:['Военный бункер','Укрытие для личного состава и запасов. Размещение войск и защита ресурсов пока недоступны.','Оборона','Бронированные ворота'],
+  bunker:['Военный бункер','Перенесите часть запасов и бойцов в резерв. Для трат и службы их нужно вернуть из укрытия.','Оборона','Бронированные ворота'],
   research:['Исследовательский центр','Лаборатория для разработки технологий базы. Исследования пока недоступны.','Наука','Голографический глобус'],
   intel:['Разведка','Радиолокационный пост для наблюдения за территорией. Отправка разведчиков пока недоступна.','Наблюдение','Вращающийся радар'],
-  factory:['Танковый завод','Здесь показана сборка и выезд танка. Заказать технику для армии пока нельзя.','Бронетехника','Сборочный цех'],
+  factory:['Танковый завод','Выпускает машины и танки. Повышайте уровень, чтобы открыть новые модели.','Бронетехника','Сборочный цех'],
   hangar:['Ангар авиации','Роботы собирают самолёт и готовят его к взлёту. Пополнение армии авиацией пока недоступно.','Авиация','4 робота-сборщика'],
   hospital:['Госпиталь','Медицинский комплекс с вертолётной площадкой. Лечение бойцов пока недоступно.','Медицина','Эвакуационный вертолёт'],
   tank:['Топливный резервуар','Здесь можно проверить запас топлива. Общий лимит хранения повышается при улучшении склада.','Снабжение','Топливо'],
-  gun:['Орудие обороны','Одна из четырёх огневых точек по периметру базы. Боевой режим пока недоступен.','Оборона','Охрана периметра'],
+  barracks:['Казарма','Здесь размещаются бойцы. Набор и открытие новых подразделений проходят в военкомате.','Личный состав','Беговая площадка'],
   pump:['Топливная качалка','Добывает топливо для улучшения зданий и найма бойцов.'],
   wind:['Ветрогенератор','Вырабатывает энергию для развития базы и найма бойцов.'],
   kitchen:['Полевая кухня','Готовит еду для бойцов. Еда также нужна для улучшения зданий.'],
@@ -279,26 +281,43 @@ const sites = {
 function basePanel(b,i) {
   const [name,description,role,equipment]=sites[b];
   const production=BUILD[b], warehouse=b==='warehouse';
-  const lv=production?S.lv[b][i]:warehouse?S.lv.warehouse:null;
-  const count=production?3:b==='gun'?4:0;
+  const lv=production?S.lv[b][i]:S.lv[b];
+  const count=production?3:0;
   const info=tab==='info';
   const row=(k,v)=>`<div class="row"><span>${k}</span><strong>${v}</strong></div>`;
   const group=body=>`<div class="summary">${body}</div>`;
   const link=(key,title)=>`<button data-a="jump" data-key="${key}" aria-current="${openKey===key}">${title}</button>`;
-  const army=Object.values(S.army).reduce((a,n)=>a+n,0);
-  const reserves=keys=>group(keys.map(k=>row(RES[k].icon+' '+RES[k].name,fmt(now(k))+' / '+fmt(S.cap))+
-    `<div class="meter"><i style="width:${Math.min(100,now(k)*100/S.cap)}%"></i></div>`).join(''));
+  const army=S.units.reduce((a,u)=>a+(S.army[u.id]||0),0);
+  const reserves=keys=>group(keys.map(k=>row(RES[k].icon+' '+RES[k].name,fmt(now(k)+(S.safe?.res[k]||0))+' / '+fmt(S.cap))+
+    `<div class="meter"><i style="width:${Math.min(100,(now(k)+(S.safe?.res[k]||0))*100/S.cap)}%"></i></div>`).join(''));
   let html=`<div class="vkHead"><h3>${name}${count?' №'+(i+1):''}</h3>${lv?'<span>Ур. '+lv+' / 30</span>':''}
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
-    <button data-a="stats" aria-pressed="${!info}">${b==='factory'?'Техника':production?'Выработка':warehouse||b==='tank'?'Запасы':'Сводка базы'}</button></div>`;
-  if(!info && b==='factory') return html+catalog();
+    <button data-a="stats" aria-pressed="${!info}">${b==='factory'?'Техника':production?'Выработка':warehouse||b==='tank'?'Запасы':({hq:'Армия',barracks:'Бойцы',bunker:'Укрытие',clan:'Альянс',research:'Технологии',intel:'Наблюдение',hospital:'Лечение',hangar:'Авиация'})[b]||'Сводка'}</button></div>`;
+  const buy=purchase(fmt,now,RES,busy);
+  if(!info && b==='factory') return html+catalog(S,buy);
+  if(!info && b==='bunker'){
+    const safe=S.safe;
+    html+='<p>До '+S.limits.res+'% каждого ресурса и '+S.limits.army+'% бойцов. Сначала укрываются старшие подразделения. Техника остаётся на базе.</p>';
+    html+=group(Object.keys(RES).map(k=>row(RES[k].name,fmt(safe.res[k])+' из '+fmt(safe.res[k]+now(k)))).join('')+
+      row('В укрытии',fmt(Object.values(safe.army).reduce((a,n)=>a+n,0))+' бойцов')+
+      S.units.filter(u=>safe.army[u.id]).map(u=>row(u.name,safe.army[u.id])).join(''));
+    return html+'<button class="btn" data-a="store">Заполнить до лимита</button><button class="btn" data-a="release">Вернуть всё на базу</button>';
+  }
+  if(!info && !production && !warehouse && b!=='tank'){
+    const notes={hq:'Сумма характеристик доступных войск и техники. Бонус марша ограничен 60%.',clan:'Вкладка предназначена для состава альянса и совместных заданий.',research:'Здесь будут исследования для экономики и армии.',intel:'Здесь будут отчёты разведки и сведения о регионах.',hospital:'Здесь будет очередь на лечение раненых бойцов.',hangar:'Здесь будет доступно производство самолётов.',barracks:'Бойцы на базе без резерва бункера.'};
+    html+='<p>'+notes[b]+'</p>';
+    if(b==='hq') html+=group(row('Урон',fmt(S.power[0]))+row('Защита базы и марша',fmt(S.power[1]))+row('Грузоподъёмность',fmt(S.power[2]))+row('Скорость марша','+'+S.power[3]+'%'));
+    else if(b==='barracks')html+=group(S.units.map(u=>row(u.name,fmt(S.army[u.id]||0))).join(''));
+    else html+=group(row('Назначение',role)+row('Оснащение',equipment)+row('Статус','В разработке'));
+    return html+'<div class="links">'+link('voenkomat','Военкомат')+link('factory','Завод')+'</div>';
+  }
   if(info){
     html+='<p>'+description+'</p>';
-    if(lv){
-      const cost=production?S.costs[b][i]:S.costs.warehouse;
-      const value=l=>production?fmt(rate(l))+' / ч':fmt(capOf(l));
-      html+=group(row(production?RES[production.res].name:'Лимит на ресурс',value(lv))+
+    if(production||warehouse||b==="factory"||b==="bunker"){
+      const cost=production?S.costs[b][i]:S.costs[b];
+      const value=l=>production?fmt(rate(l))+' / ч':warehouse?fmt(capOf(l)):b==='factory'?S.fleet.filter(u=>u.vk<=l).length+' / 11':(10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%';
+      html+=group(row(production?RES[production.res].name:warehouse?'Лимит на ресурс':b==='factory'?'Доступно моделей':'Запасы · бойцы',value(lv))+
         (cost===null?'':row('После улучшения',value(lv+1))));
       if(cost===null) html+='<p>Максимальный уровень</p>';
       else {
@@ -312,13 +331,13 @@ function basePanel(b,i) {
     const r=production.res;
     html+=group(row('За час',fmt(rate(lv)))+row('За сутки',fmt(rate(lv)*24))+row('Все три здания',fmt(S.perHour[r])+' / ч'));
     html+='<h4>На складе</h4>'+reserves([r]);
-    if(now(r)>=S.cap) html+='<p>Склад заполнен. Потратьте ресурс или улучшите склад.</p>';
+    if(now(r)+(S.safe?.res[r]||0)>=S.cap) html+='<p>Склад заполнен. Потратьте ресурс или улучшите склад.</p>';
   }else {
     html+=reserves(b==='tank'?['fuel']:Object.keys(RES));
     html+=group(b==='tank'?row('Добыча в час',fmt(S.perHour.fuel)):row('Бойцов в строю',fmt(army))+row('Уровень склада',S.lv.warehouse));
   }
   if(count) html+='<div class="links">'+Array.from({length:count},(_,k)=>link(b+':'+k,'№ '+(k+1))).join('')+'</div>';
-  if(!info || (!lv && !count)) html+='<div class="links">'+(warehouse?link('hq','Штаб'):link('warehouse','Склад'))+link('voenkomat','Военкомат')+'</div>';
+  if(!info) html+='<div class="links">'+(warehouse?link('hq','Штаб'):link('warehouse','Склад'))+link('voenkomat','Военкомат')+'</div>';
   return html;
 }
 
@@ -328,7 +347,7 @@ function openPanel(key) {
   if (key !== openKey) {
     resetRoster();
     sheet.scrollTop = 0;
-    tab = key === 'barracks' ? 'hire' : 'info';
+    tab = 'info';
   }
   openKey = key;
   if (!S || offline) {
@@ -338,7 +357,7 @@ function openPanel(key) {
     sheet.classList.add('open');
     return;
   }
-  if (key === 'barracks') key = 'voenkomat';
+
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
   const markup = b==='voenkomat'
@@ -348,6 +367,10 @@ function openPanel(key) {
   if (markup === previousPanel && sheet.classList.contains('open')) return;
   previousPanel = markup;
   sheet.innerHTML = markup;
+  if(tab==='info'){
+    const art=preview(key);
+    if(art) sheet.querySelector('.tabs').after(art);
+  }
   sheet.classList.add('open');
   if (b === 'voenkomat' || b === 'factory') bindDeck(sheet);
   const hint = document.getElementById('hint');
@@ -364,6 +387,8 @@ sheet.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a;
   const [b, iStr] = (openKey === 'barracks' ? 'voenkomat' : openKey || '').split(':');
+  if(a==='store'||a==='release')return act(a,{});
+  if(a==='build')return act('build',{unit:t.dataset.u,n:1});
   if (a === 'jump') return openPanel(t.dataset.key);
   if (a === 'stats') { tab='stats'; sheet.scrollTop=0; return openPanel(openKey); }
   if (a === 'all' || a === 'owned') {

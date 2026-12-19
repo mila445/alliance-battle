@@ -1,3 +1,4 @@
+import { stats } from './vehicles.js';
 // Данные от Worker. Выбранный боец сохраняется при обновлении баланса.
 let selected = null, owned = false;
 export function resetRoster() { selected = null; owned = false; }
@@ -17,7 +18,7 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy, barracks=false)
     <button data-a="hireTab" aria-pressed="${!info}">Бойцы · ${fmt(total)}</button></div>`;
   if (info) {
     const next = S.units.filter(u=>u.vk>level).sort((a,b)=>a.vk-b.vk)[0];
-    html += `<p>Здесь вы нанимаете бойцов за еду, топливо и энергию. Повышайте уровень военкомата, чтобы открывать новые подразделения.</p>
+    html += `<p>Нанимайте бойцов для защиты базы и походов. С каждым новым типом бойцов меняется состав доступных отрядов.</p>
       <div class="unlock">${next ? `<img alt="" src="img/units/${next.id}.jpg"><div><small>Откроется на уровне ${next.vk}</small><b>${next.name}</b></div>` : 'Все подразделения открыты'}</div>`;
     return html + (cost === null ? '<p>Достигнут максимальный уровень</p>' :
       '<h4>Стоимость улучшения</h4>'+buy('up','Улучшить до уровня '+(level+1),{fuel:cost,energy:cost,food:cost}));
@@ -30,7 +31,7 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy, barracks=false)
     const costs=Object.fromEntries(Object.entries(u.cost).map(([r,v])=>[r,v*n]));
     html += `<article data-id="${u.id}" class="unit${locked?' lock':''}">
       <div class="portrait"><img draggable="false" alt="" src="img/units/${u.id}.jpg">
-      <div><b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span></div></div>
+      <div><b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${stats(u.stats)}</div></div>
       ${locked ? `<p>Для найма нужен военкомат уровня ${u.vk}</p>` :
       `<div class="amount">Количество<button data-a="n-" data-u="${u.id}" aria-label="Меньше" ${n===1?'disabled':''}>−</button>
         <strong>${n}</strong><button data-a="n+" data-u="${u.id}" aria-label="Больше" ${n===100?'disabled':''}>+</button></div>`+

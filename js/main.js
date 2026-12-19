@@ -20,13 +20,14 @@ import './clan.js';
 import './voenkomat.js';
 import './bunker.js';
 import './arrange.js';   // раскладывает все здания по клеткам
+import './base-tools.js';
 import './hud.js';
 import './depthfix.js';  // всегда последним: убирает мелькание поверхностей
 
 // ==========================================================
 // СВОБОДНАЯ КАМЕРА
 // Палец — двигать базу. Два пальца — приближение.
-// Кнопки справа — поворот, наклон, зум и возврат к штабу.
+// Возврат к штабу и режим перемещения зданий.
 // Мышь: левая — двигать, правая или Shift — поворот и наклон, колёсо — зум.
 // ==========================================================
 const DIST_MIN = 12, DIST_MAX = 140;
@@ -39,7 +40,7 @@ let homing = false;
 
 let lastX = 0, lastY = 0, dragging = false, rotating = false;
 let lastPinch = 0, lastMid = null, lastTwist = null;
-let moved = false, downX = 0, downY = 0, lastTap = 0;
+let moved = false, downX = 0, downY = 0, lastTap = -Infinity;
 const pointers = new Map();
 
 const el = renderer.domElement;
@@ -92,13 +93,13 @@ addEventListener('pointerup', e => {
     dragging = false; rotating = false;
     if (wasOne && !moved && !winOpen()) {
       const now = performance.now();
-      if (now - lastTap < 350) {
+      if(scene.userData.edit) tryPickBuilding(e.clientX,e.clientY);
+      else if (now - lastTap < 350) {
         homing = true;
       } else {
-        tryPickHQ(e.clientX, e.clientY);
-        tryPickBuilding(e.clientX, e.clientY);
+        if(!tryPickHQ(e.clientX, e.clientY)) tryPickBuilding(e.clientX, e.clientY);
       }
-      lastTap = now;
+      lastTap = winOpen() ? -Infinity : now;
     }
   }
 });
@@ -164,29 +165,6 @@ addEventListener('keydown', e => {
 });
 
 // ---------- кнопки на экране ----------
-function hold(id, fn) {
-  const b = document.getElementById(id);
-  if (!b) return;
-  let iv = null;
-  const stop = () => { if (iv) { clearInterval(iv); iv = null; } };
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    homing = false;
-    fn();
-    stop();
-    iv = setInterval(fn, 40);
-  });
-  addEventListener('pointerup', stop);
-  addEventListener('pointercancel', stop);
-  b.addEventListener('pointerleave', stop);
-}
-hold('rotL', () => { angle += 0.035; });
-hold('rotR', () => { angle -= 0.035; });
-hold('tiltU', () => { pitch = clampPitch(pitch + 0.02); });
-hold('tiltD', () => { pitch = clampPitch(pitch - 0.02); });
-hold('zIn', () => { dist = clampDist(dist * 0.975); });
-hold('zOut', () => { dist = clampDist(dist * 1.025); });
 const homeBtn = document.getElementById('home');
 if (homeBtn) homeBtn.addEventListener('pointerdown', e => { e.preventDefault(); homing = true; });
 
@@ -202,15 +180,11 @@ function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
 
-  if (homing) {
-    target.x += (0 - target.x) * 0.12;
-    target.z += (0 - target.z) * 0.12;
-    if (Math.abs(target.x) < 0.05 && Math.abs(target.z) < 0.05) {
-      target.set(0, 0, 0);
-      homing = false;
-    }
+  if(homing){
+    const {x,z}=scene.userData.home;
+    target.x+=(x-target.x)*.18;target.z+=(z-target.z)*.18;
+    if(Math.hypot(x-target.x,z-target.z)<.05){target.set(x,0,z);homing=false;}
   }
-
   const camY = Math.max(1.5, target.y + Math.sin(pitch) * dist);
   camera.position.set(
     target.x + Math.cos(angle) * Math.cos(pitch) * dist,

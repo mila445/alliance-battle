@@ -27,10 +27,6 @@ export const BUILDINGS = [
   { name: 'ВЕТРОГЕНЕРАТОР',           x: -22.5, z: 12.5,  r: 2.8, key: 'wind:0' },
   { name: 'ВЕТРОГЕНЕРАТОР',           x: -22.5, z: 2.5,   r: 2.8, key: 'wind:1' },
   { name: 'ВЕТРОГЕНЕРАТОР',           x: -22.5, z: -7.5,  r: 2.8, key: 'wind:2' },
-  { name: 'ОРУДИЕ ОБОРОНЫ',           x: -17.5, z: 17.5,  r: 2.5, key: 'gun:0' },
-  { name: 'ОРУДИЕ ОБОРОНЫ',           x: 17.5,  z: 17.5,  r: 2.5, key: 'gun:1' },
-  { name: 'ОРУДИЕ ОБОРОНЫ',           x: -17.5, z: -17.5, r: 2.5, key: 'gun:2' },
-  { name: 'ОРУДИЕ ОБОРОНЫ',           x: 17.5,  z: -17.5, r: 2.5, key: 'gun:3' }
 ];
 
 const ray = new THREE.Raycaster();
@@ -44,6 +40,7 @@ export function tryPickBuilding(clientX, clientY) {
   ray.setFromCamera(ndc, camera);
   if (!ray.ray.intersectPlane(ground, hit)) return false;
 
+  if(scene.userData.edit) {scene.userData.edit(hit);return true;}
   let best = null, bestD = Infinity;
   for (const b of BUILDINGS) {
     const d = Math.hypot(hit.x - b.x, hit.z - b.z);
