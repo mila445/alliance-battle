@@ -386,7 +386,7 @@ try {
   document.querySelector('[data-c="quality low"]').click();
   const cheap=scene.userData.lowPower&&!renderer.shadowMap.enabled&&renderer.getPixelRatio()<=1;
   document.querySelector('[data-c="quality auto"]').click();
-  return cheap&&localStorage.ab_graphics==='auto';
+  return cheap&&localStorage.ab_gfx==='auto';
  });
  report.checks.push({name:'v2 graphics presets',ok:graphicsOK});
  const audioOK=await page.evaluate(async()=>{

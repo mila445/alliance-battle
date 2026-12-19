@@ -156,12 +156,12 @@ function tree(){
 function techDetails(n){
  const [b,key]=n.id.split(':'),rules=s.techRules;
  const value=tr('Уровень')+' '+n.l+(rules?' / '+rules.levels:'');
- const reason=({previous:tr('Завершите предыдущий узел'),hq:tr('Штаб')+' '+(rules?.vehicleHQ||''),max:tr('Максимальный уровень'),research:tr('Исследования')+' '+n.required})[n.lock];
+ const reason=({previous:tr('Откроется, когда предыдущий узел изучен наполовину, а весь ряд выше — полностью'),hq:tr('Штаб')+' '+(rules?.vehicleHQ||''),max:tr('Максимальный уровень'),research:tr('Исследования')+' '+n.required})[n.lock];
  const sign=key==='speed'||key==='construction'?'−':'+';
  const label=tr(({fuel:'Добыча всех качалок',energy:'Выработка всех ветряков',food:'Производство всех кухонь',storage:'Запас еды и энергии',tanks:'Запас топлива',construction:'Время строительства',damage:'Урон отряда',armor:'Защита отряда',march:'Скорость марша',cargo:'Грузоподъёмность отряда',speed:'Время найма',beds:'Вместимость госпиталя'})[key]);
  const step='</p><p>'+label+' · <b>'+sign+Math.round(n.current*100)+'%'+(n.lock==='max'?'':' → '+sign+Math.round(n.after*100)+'%')+'</b>';
  const action=reason?'<p>🔒 '+reason+'</p>':btn(tr('Изучить'),'study '+n.id);
- return '<article id="node"><b>'+name(b)+' · '+name(key)+'</b><p>'+value+step+'</p>'+
+ return '<article id="node"><b>'+name(b)+' · '+name(key)+'</b><p class="techHint">'+tr(({fuel:'Все качалки добывают больше топлива. Топливо идёт на технику, улучшения и найм.',energy:'Все ветряки дают больше энергии. Энергия нужна для улучшений, найма и исследований.',food:'Все кухни готовят больше еды. Еда нужна для найма и лечения бойцов.',storage:'Склад вмещает больше еды и энергии — добыча не останавливается, пока вас нет в игре.',tanks:'Резервуары вмещают больше топлива.',construction:'Все здания строятся и улучшаются быстрее.',damage:'Отряд наносит больше урона в бою.',armor:'Отряд получает меньше урона и теряет меньше бойцов.',march:'Отряд быстрее доходит до цели на карте.',cargo:'Отряд уносит больше ресурсов после победы.',speed:'Бойцы и техника этой ветки нанимаются быстрее.',beds:'В госпитале больше коек — меньше бойцов гибнет навсегда.'})[key]||'')+'</p><p>'+value+step+'</p>'+
  (n.lock==='max'?'':'<p>'+tr('центр')+' '+n.required+' · '+duration(n.seconds)+'</p><p>'+entries(n.price)+'</p>')+action+'</article>';
 }
 function requirements(plan,p){
@@ -173,7 +173,7 @@ function requirements(plan,p){
  }).join('');
 }
 function social(){
- if(s.clan)return '<h3>'+s.clan.name+'</h3>'+btn(tr('Обновить'),'alliances')+(s.members||[]).map(m=>panel(m.name+' · ⚔ '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join(''))).join('');
+ if(s.clan)return '<h3>'+s.clan.name+'</h3>'+btn(tr('Обновить'),'alliances')+(s.members||[]).map(m=>panel(m.name+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join(''))).join('');
  return '<input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+btn(tr('Создать'),'create')+btn(tr('Обновить'),'alliances')+(s.alliances||[]).map(a=>panel(a.name+' · '+a.n,btn(tr('Вступить'),'join '+a.id))).join('');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
@@ -269,7 +269,7 @@ function content(){
  return panel(guide?guide[1]:x.goal?tr('Штаб')+' '+x.goal:name(x.key||x.id),'<p>'+(x.need?x.n+' / '+x.need+' · ':'')+entries(x.reward)+'</p>'+(guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(x.claimed?tr('Получено'):tr('Забрать'),'claim '+x.id,!x.done||x.claimed))+(x.coming||[]).map(id=>'<p>'+tr('Далее')+' · '+story()[id][1]+'</p>').join(''));
  }).join('');
  case 'shop':return shop();
- case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+m.name,' · ⚔ '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
+ case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+m.name,' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
  case 'news':return plain(s.news)||tr('Новых сообщений нет');
@@ -455,6 +455,6 @@ function refreshCounters(){
  }
 }
 function drawBar(){
- header.innerHTML=btn('<i class="portrait" style="--vip:'+['#bdcad1','#cbd5d9','#cbd5d9','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b><strong style="color:'+['#aaa','#ccc','#ccc','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">VIP '+s.vip+'</strong><span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span>⚔ '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ header.innerHTML=btn('<i class="portrait" style="--vip:'+['#bdcad1','#cbd5d9','#cbd5d9','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b><strong style="color:'+['#aaa','#ccc','#ccc','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">VIP '+s.vip+'</strong><span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
 }

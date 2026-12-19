@@ -19,14 +19,14 @@ const staging=new URLSearchParams(location.search).get('base')==='2';
 const weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
 export const modes=['auto','low','high'];
 export let quality='auto';
-try{const q=localStorage.getItem('ab_graphics');if(staging&&modes.includes(q))quality=q}catch{}
+try{const q=localStorage.getItem('ab_gfx');if(staging&&modes.includes(q))quality=q}catch{}
 const low=q=>staging&&(q==='low'||q==='auto'&&weak);
 export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
 renderer.setSize(innerWidth, innerHeight);
 export function setGraphics(q,save=true){
  if(!modes.includes(q))return;
  quality=q;
- if(save)try{localStorage.setItem('ab_graphics',q)}catch{}
+ if(save)try{localStorage.setItem('ab_gfx',q)}catch{}
  const reduced=low(q);
  renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:staging&&q==='auto'?1.5:2));
  renderer.shadowMap.enabled=!reduced;

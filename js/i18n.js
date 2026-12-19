@@ -1,5 +1,18 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'Все качалки добывают больше топлива. Топливо идёт на технику, улучшения и найм.':['Усі качалки видобувають більше пального. Пальне йде на техніку, покращення та найм.','All pumps produce more fuel. Fuel goes to vehicles, upgrades and recruiting.'],
+ 'Все ветряки дают больше энергии. Энергия нужна для улучшений, найма и исследований.':['Усі вітряки дають більше енергії. Енергія потрібна для покращень, найму та досліджень.','All wind turbines produce more energy. Energy pays for upgrades, recruiting and research.'],
+ 'Все кухни готовят больше еды. Еда нужна для найма и лечения бойцов.':['Усі кухні готують більше їжі. Їжа потрібна для найму й лікування бійців.','All kitchens cook more food. Food pays for recruiting and healing.'],
+ 'Склад вмещает больше еды и энергии — добыча не останавливается, пока вас нет в игре.':['Склад вміщує більше їжі та енергії — видобуток не зупиняється, поки вас немає в грі.','The warehouse holds more food and energy, so production keeps going while you are away.'],
+ 'Резервуары вмещают больше топлива.':['Резервуари вміщують більше пального.','Fuel tanks hold more fuel.'],
+ 'Все здания строятся и улучшаются быстрее.':['Усі будівлі будуються й покращуються швидше.','All buildings are built and upgraded faster.'],
+ 'Отряд наносит больше урона в бою.':['Загін завдає більше шкоди в бою.','Your squad deals more damage in battle.'],
+ 'Отряд получает меньше урона и теряет меньше бойцов.':['Загін отримує менше шкоди й втрачає менше бійців.','Your squad takes less damage and loses fewer troops.'],
+ 'Отряд быстрее доходит до цели на карте.':['Загін швидше дістається цілі на мапі.','Your squad reaches map targets faster.'],
+ 'Отряд уносит больше ресурсов после победы.':['Загін виносить більше ресурсів після перемоги.','Your squad carries more resources after a victory.'],
+ 'Бойцы и техника этой ветки нанимаются быстрее.':['Бійці й техніка цієї гілки наймаються швидше.','Troops and vehicles of this branch are recruited faster.'],
+ 'В госпитале больше коек — меньше бойцов гибнет навсегда.':['У шпиталі більше ліжок — менше бійців гине назавжди.','More hospital beds, so fewer troops are lost for good.'],
+ 'Откроется, когда предыдущий узел изучен наполовину, а весь ряд выше — полностью':['Відкриється, коли попередній вузол вивчено наполовину, а весь ряд вище — повністю','Unlocks when the previous node is half done and the whole row above is complete'],
  'Вместимость госпиталя':['Місткість шпиталю', 'Hospital capacity'],
  'Время найма':['Час найму', 'Recruitment time'],
  'Грузоподъёмность отряда':['Вантажність загону', 'Squad carrying capacity'],

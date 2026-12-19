@@ -226,59 +226,8 @@ for (let k = 0; k < 8; k++) {
   hospital.add(rl);
 }
 
-// ---------- вертолёт на площадке ----------
-// Просто стоит: винт не крутится, крестов нет.
-//
-// ВАЖНО: в этой модели ВСЁ слеплено в одну деталь с именем «mesh» (проверено через автотест).
-// Поэтому красим не детали, а вершины: всё, что выше корпуса, — это винт, его в чёрный,
-// остальное в синий. Окна так не выделить — они по высоте не отличаются от обшивки.
-loadGLB('low_poly_military_helicopter').then(o => {
-  const holder = new THREE.Group();
-  holder.position.set(0, padTop + 0.1, 0);
-  holder.rotation.y = -0.55;
-  hospital.add(holder);
+// Вертолёт на площадке убран по просьбе Куна (не нравился и был тяжёлой моделью). Площадка с буквой H осталась.
 
-  let box = new THREE.Box3().setFromObject(o);
-  const size = box.getSize(new THREE.Vector3());
-  o.scale.setScalar(4.7 / Math.max(size.x, size.y, size.z));
-
-  box = new THREE.Box3().setFromObject(o);
-  const c = box.getCenter(new THREE.Vector3());
-  o.position.set(-c.x, -box.min.y, -c.z);
-  holder.add(o);
-  o.updateMatrixWorld(true);
-
-  const whole = new THREE.Box3().setFromObject(o);
-  const THR = whole.min.y + (whole.max.y - whole.min.y) * 0.84;   // выше этого — винт
-
-  const BLUE = new THREE.Color(0x2a5bb0);
-  const BLACK = new THREE.Color(0x14171c);
-  const v = new THREE.Vector3();
-
-  o.traverse(m => {
-    if (!m.isMesh) return;
-    const geo = m.geometry;
-    const pos = geo.attributes.position;
-    const col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-      const cc = v.y > THR ? BLACK : BLUE;
-      col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-
-    m.castShadow = true; m.receiveShadow = true;
-    m.material = m.material.clone();
-    m.material.map = null;
-    m.material.transparent = false;
-    m.material.opacity = 1;
-    m.material.vertexColors = true;
-    m.material.color = new THREE.Color(0xffffff);   // цвет берётся из вершин
-    m.material.metalness = 0.22;
-    m.material.roughness = 0.7;
-    m.material.needsUpdate = true;
-  });
-}).catch(e => console.warn('вертолёт не загрузился', e));
 
 // ---------- двор: ящики и кашпо ----------
 for (const [bx, bz, s] of [[-4.6, 4.6, 1], [-3.5, 4.9, 0.85], [4.3, 4.7, 1], [5.4, 4.4, 0.8]]) {

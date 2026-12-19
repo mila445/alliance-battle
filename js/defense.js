@@ -1,138 +1,92 @@
-// Оборона: проволока, ёжи, разбитая техника, огонь и дым, дрон над штабом.
+// Окрестности базы: свалка разбитых танков без башен за периметром и дрон над штабом.
+// Заборы, ежи и горящая техника убраны; полоса вокруг базы оставлена под будущие стены.
 //
 // ВАЖНО: у пожаров НЕТ настоящих ламп (PointLight). Каждая такая лампа заставляет
 // телефон пересчитывать освещение всех зданий. Огонь светится сам — цветом.
-import { THREE, scene, M, shadowed, updaters, SIZE, edge } from './core.js';
+import { THREE, scene, M, shadowed, updaters, SIZE } from './core.js';
 import { loadGLB } from './models.js';
 
-// ---------- проволока ----------
-function wireSegment(length) {
-  const g = new THREE.Group();
-  const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 1.4, 6);
-  const n = Math.max(2, Math.round(length / 2.5));
-  for (let i = 0; i <= n; i++) {
-    const p = shadowed(new THREE.Mesh(postGeo, M.rust));
-    p.position.set(-length / 2 + (length / n) * i, 0.7, 0);
-    g.add(p);
-  }
-  for (const y of [0.4, 0.8, 1.2]) {
-    const line = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, length, 4), M.wire);
-    line.rotation.z = Math.PI / 2;
-    line.position.y = y;
-    g.add(line);
-  }
-  const spikes = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 10), M.wire);
-  for (let i = 0; i < n * 2; i++) {
-    const s = spikes.clone();
-    s.position.set(-length / 2 + (length / (n * 2)) * i, 0.8, 0);
-    s.rotation.y = Math.PI / 2;
-    g.add(s);
-  }
+// ---------- свалка разбитых танков за периметром ----------
+// Полоса вокруг базы (до ~5 м за краем клеток) оставлена пустой под будущие стены.
+// Все корпуса склеены в три меша по материалу — для телефона это три вызова отрисовки.
+const junkMat = {
+  steel: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.75 }),
+  rust: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.95 }),
+  dark: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.9 })
+};
+const junk = { steel: [], rust: [], dark: [] };
+const tint = (g, base, spread) => {
+  const n = g.attributes.position.count, c = new Float32Array(n * 3), col = new THREE.Color(base);
+  const k = 1 - spread / 2 + Math.random() * spread;
+  for (let i = 0; i < n; i++) { c[i * 3] = col.r * k; c[i * 3 + 1] = col.g * k; c[i * 3 + 2] = col.b * k; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   return g;
+};
+function put(kind, g, m, color, spread = 0.25) {
+  g = g.index ? g.toNonIndexed() : g;
+  g.applyMatrix4(m);
+  junk[kind].push(tint(g, color, spread));
 }
-for (const [x, z, ry] of [[0, -edge, 0], [0, edge, 0], [-edge, 0, Math.PI / 2], [edge, 0, Math.PI / 2]]) {
-  const w = wireSegment(SIZE * 2 - 8);
-  w.position.set(x, 0, z);
-  w.rotation.y = ry;
-  scene.add(w);
-}
-
-// ---------- противотанковые ёжи ----------
-function hedgehog() {
-  const g = new THREE.Group();
-  const bar = new THREE.BoxGeometry(0.25, 2.4, 0.25);
-  for (const [rx, ry, rz] of [[0.6, 0, 0.3], [0, 0.8, 0.9], [0.9, 0.5, 0]]) {
-    const b = shadowed(new THREE.Mesh(bar, M.steel));
-    b.rotation.set(rx, ry, rz);
-    g.add(b);
+const mat = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+function hull(world, palette) {
+  const W = (local) => new THREE.Matrix4().multiplyMatrices(world, local);
+  // корпус со скошенным лбом
+  const body = new THREE.BoxGeometry(5.2, 0.9, 2.6);
+  const p = body.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getX(i) > 0 && p.getY(i) > 0) p.setX(i, p.getX(i) - 0.9);
+  body.computeVertexNormals();
+  put('steel', body, W(mat(0, 1.05, 0)), palette);
+  // крыша моторного отсека и пустой погон башни
+  put('dark', new THREE.BoxGeometry(1.8, 0.12, 2.0), W(mat(-1.5, 1.56, 0)), 0x2b2e30);
+  put('dark', new THREE.TorusGeometry(0.75, 0.12, 6, 18), W(mat(0.3, 1.52, 0, Math.PI / 2)), 0x1d1f20);
+  put('rust', new THREE.CylinderGeometry(0.62, 0.62, 0.05, 16), W(mat(0.3, 1.5, 0)), 0x6b4a33);
+  // надгусеничные полки, гусеницы и катки
+  for (const z of [-1.5, 1.5]) {
+    put('steel', new THREE.BoxGeometry(5.4, 0.08, 0.6), W(mat(0, 1.08, z)), palette);
+    put('dark', new THREE.BoxGeometry(5.0, 0.75, 0.55), W(mat(0, 0.45, z)), 0x232526);
+    for (let i = 0; i < 6; i++) put('rust', new THREE.CylinderGeometry(0.33, 0.33, 0.6, 10), W(mat(-2 + i * 0.8, 0.42, z, Math.PI / 2)), 0x5d4a3a, 0.35);
   }
-  g.position.y = 1.0;
-  return g;
+  // люки, ящики, ржавые пятна
+  put('dark', new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10), W(mat(-0.7, 1.55, 0.6)), 0x2a2c2d);
+  put('rust', new THREE.BoxGeometry(0.9, 0.35, 0.5), W(mat(-2.2, 1.35, -0.9)), 0x6a4630);
+  for (let i = 0; i < 3; i++) put('rust', new THREE.BoxGeometry(0.6 + Math.random(), 0.04, 0.5 + Math.random() * 0.6), W(mat(-1.6 + Math.random() * 2.6, 1.51, -0.8 + Math.random() * 1.6, 0, Math.random() * 3)), 0x7a4b2c, 0.4);
 }
-const hedgePos = [];
-for (let i = -24; i <= 24; i += 8) {
-  hedgePos.push([i, -edge - 2.5], [i + 4, edge + 2.5], [-edge - 2.5, i + 4], [edge + 2.5, i]);
+function looseParts(x, z) {
+  // отвалившийся ствол и куски гусеницы рядом
+  put('dark', new THREE.CylinderGeometry(0.11, 0.14, 3.4, 8), mat(x + 2.6, 0.14, z - 1.2, 0, Math.random() * 3, Math.PI / 2), 0x2e3133);
+  for (let i = 0; i < 4; i++) put('dark', new THREE.BoxGeometry(0.5, 0.08, 0.55), mat(x - 2.8 + i * 0.52, 0.05, z + 2.1, 0, 0.15 * i, 0), 0x252728);
+  put('rust', new THREE.CylinderGeometry(0.33, 0.33, 0.25, 10), mat(x - 3.2, 0.33, z - 1.6, Math.PI / 2 - 0.2, 0, 0.3), 0x5d4a3a);
 }
-for (const [x, z] of hedgePos) {
-  const h = hedgehog();
-  h.position.x = x; h.position.z = z;
-  h.rotation.y = Math.random() * 3;
-  scene.add(h);
+const palettes = [0x4f5a3e, 0x5b5f4c, 0x3f4a3a, 0x6a6650];
+const R0 = SIZE + 4;                       // ближе — полоса под стены
+const spots = [];
+for (const side of [0, 1, 2, 3]) for (let i = 0; i < 4; i++) {
+  const along = -24 + i * 16 + (Math.random() - 0.5) * 6, out = R0 + 1 + Math.random() * 9;
+  const [x, z] = side === 0 ? [along, -out] : side === 1 ? [along, out] : side === 2 ? [-out, along] : [out, along];
+  spots.push([x, z]);
 }
-
-// ---------- разбитая техника ----------
-function wreckCar() {
-  const g = new THREE.Group();
-  const body = shadowed(new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.9, 1.8), M.rust));
-  body.position.y = 0.7; g.add(body);
-  const cab = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 1.6), M.burnt));
-  cab.position.set(-0.2, 1.5, 0); cab.rotation.z = 0.08; g.add(cab);
-  for (const [x, z] of [[-1.2, 0.95], [1.2, 0.95], [-1.2, -0.95], [1.2, -0.95]]) {
-    const w = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10), M.burnt));
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.4, z); g.add(w);
+spots.forEach(([x, z], i) => {
+  const tilt = (Math.random() - 0.5) * 0.12;
+  hull(mat(x, -0.15, z, tilt, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.1), palettes[i % palettes.length]);
+  if (i % 3 === 0) looseParts(x, z);
+});
+for (const kind of Object.keys(junk)) {
+  const list = junk[kind];
+  let n = 0; for (const g of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of list) {
+    if (!g.attributes.normal) g.computeVertexNormals();
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count; g.dispose();
   }
-  g.rotation.z = 0.06;
-  return g;
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(shadowed(new THREE.Mesh(out, junkMat[kind])));
 }
-function wreckTank() {
-  const g = new THREE.Group();
-  const hull = shadowed(new THREE.Mesh(new THREE.BoxGeometry(5, 1.2, 2.8), M.olive));
-  hull.position.y = 1; g.add(hull);
-  for (const z of [-1.55, 1.55]) {
-    const track = shadowed(new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.9, 0.7), M.burnt));
-    track.position.set(0, 0.55, z); g.add(track);
-  }
-  const turret = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.8, 10), M.olive));
-  turret.position.set(0, 1.95, 0); turret.rotation.z = 0.12; g.add(turret);
-  const gun = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.2, 8), M.burnt));
-  gun.rotation.z = Math.PI / 2 - 0.35; gun.position.set(2.2, 2.2, 0); g.add(gun);
-  return g;
-}
-for (const [x, z, ry] of [[-22, -edge + 4, 0.4], [18, edge - 4, 2.6], [-edge + 4, 16, 1.2], [edge - 4, -18, -0.5]]) {
-  const c = wreckCar();
-  c.position.set(x, 0, z); c.rotation.y = ry;
-  scene.add(c);
-}
-for (const [x, z, ry] of [[edge - 6, edge - 6, -2.4], [-edge + 6, -edge + 6, 0.8], [8, -edge + 5, 1.9]]) {
-  const t = wreckTank();
-  t.position.set(x, 0, z); t.rotation.y = ry;
-  scene.add(t);
-}
-
-// ---------- огонь и дым (без настоящих ламп) ----------
-const fires = [];
-function makeFire(x, y, z) {
-  const group = new THREE.Group();
-  group.position.set(x, y, z);
-  const flames = [];
-  for (let i = 0; i < 6; i++) {
-    const f = new THREE.Mesh(
-      new THREE.ConeGeometry(0.35, 1.1, 6),
-      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb030 : 0xff5a10, transparent: true, opacity: 0.85 })
-    );
-    f.position.set((Math.random() - 0.5) * 0.8, 0.5, (Math.random() - 0.5) * 0.8);
-    f.userData.phase = Math.random() * 6.28;
-    group.add(f);
-    flames.push(f);
-  }
-  const smoke = [];
-  for (let i = 0; i < 8; i++) {
-    const s = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.5 })
-    );
-    s.userData.t = i / 8;
-    group.add(s);
-    smoke.push(s);
-  }
-  scene.add(group);
-  fires.push({ flames, smoke });
-}
-makeFire(edge - 6, 2.6, edge - 6);
-makeFire(-edge + 6, 2.6, -edge + 6);
-makeFire(-22, 1.8, -edge + 4);
-makeFire(18, 1.8, edge - 4);
-makeFire(edge - 4, 1.8, -18);
 
 // ---------- дрон: кружит только над крышей штаба ----------
 // Центр базы (0, 0) — там стоит штаб. Мачта штаба выше ~7.7, поэтому летим на 9.5.
@@ -181,18 +135,4 @@ updaters.push(t => {
   drone.rotation.y = -da;          // нос в сторону движения по кругу
   drone.rotation.z = -0.18;        // крен в вираже
   for (const r of rotors) r.rotation.y += 1.4;
-  for (const f of fires) {
-    for (const fl of f.flames) {
-      const s = 0.8 + Math.sin(t * 9 + fl.userData.phase) * 0.3;
-      fl.scale.set(s, 0.8 + s * 0.5, s);
-    }
-    for (const s of f.smoke) {
-      s.userData.t = (s.userData.t + 0.004) % 1;
-      const k = s.userData.t;
-      s.position.set(Math.sin(k * 6 + s.id) * 0.5 + k * 1.2, 1.2 + k * 5, Math.cos(k * 5 + s.id) * 0.5);
-      const sc = 0.6 + k * 2;
-      s.scale.set(sc, sc, sc);
-      s.material.opacity = 0.5 * (1 - k);
-    }
-  }
 });

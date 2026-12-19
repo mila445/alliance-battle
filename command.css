@@ -160,3 +160,7 @@
 #ops #sheet .branches button:first-child{flex:1.28}
 #ops #sheet .branches button[data-c="branch vehicles"]{flex:1.12}
 #ops #sheet .switchTabs button{font-size:clamp(10px,3vw,13px)}
+
+/* Боевая мощь: золотые буквы вместо клинков */
+.bm{font-weight:800;letter-spacing:.04em;background:linear-gradient(180deg,#fff1b8,#e0b14a 55%,#a8761e);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:2px}
+#node .techHint{opacity:.85;font-size:.92em;line-height:1.35;margin:4px 0 6px}
