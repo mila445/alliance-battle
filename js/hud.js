@@ -181,6 +181,7 @@ async function sync() {
 }
 async function act(op, extra) {
   if (busy) return;
+  previousPanel = "";
   busy = true;
   revision++;
   sheet.querySelectorAll('.btn,.hire').forEach(b => b.disabled = true);
@@ -190,6 +191,7 @@ async function act(op, extra) {
     else toast(op === 'hire' ? 'Воины наняты' : 'Улучшено');
   } catch { offline = true; hud.classList.add('off'); toast('Проверьте связь и обновите данные'); }
   busy = false;
+  previousPanel = '';
   draw();
   if (openKey) openPanel(openKey);
 }
@@ -225,7 +227,7 @@ hud.addEventListener('click', e => {
 });
 
 // ---------- панели зданий ----------
-let openKey = null;
+let openKey = null, previousPanel = '';
 const sites = {
   hq:['Командный центр','Отсюда можно следить за снабжением базы и численностью армии.','Управление','Центр базы'],
   clan:['Штаб клана','Место сбора союзников. Создание клана и вступление в альянс пока недоступны.','Координация','Связь с союзниками'],
@@ -297,6 +299,7 @@ function openPanel(key) {
   }
   openKey = key;
   if (!S || offline) {
+    previousPanel = "";
     sheet.innerHTML = '<button class="x" data-a="close">×</button>' +
       (offline ? '<button class="btn" data-a="retry">Повторить загрузку</button>' : 'Загрузка…');
     sheet.classList.add('open');
@@ -305,9 +308,13 @@ function openPanel(key) {
   if (key === 'barracks') key = 'voenkomat';
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
-  sheet.innerHTML = b==='voenkomat'
+  const markup = b==='voenkomat'
     ? recruitment(S,tab,hireN,fmt,now,RES,busy,openKey==='barracks')
     : basePanel(b,i);
+  // Фоновая синхронизация не должна прерывать прокрутку или сбрасывать фокус.
+  if (markup === previousPanel && sheet.classList.contains('open')) return;
+  previousPanel = markup;
+  sheet.innerHTML = markup;
   sheet.classList.add('open');
   if (b === 'voenkomat') bindDeck(sheet);
   const hint = document.getElementById('hint');

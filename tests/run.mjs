@@ -132,7 +132,10 @@ try {
   await page.waitForFunction(()=>document.querySelector('.deck').scrollLeft<2,null,{timeout:5000});
   const session=await page.context().newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
-  const box=await page.locator('#sheet .deck').boundingBox();
+  const box=await page.evaluate(()=>{
+    const {x,y,width}=document.querySelector('#sheet .deck').getBoundingClientRect();
+    return {x,y,width};
+  });
   const touch=(type,x)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x:box.x+box.width*x,y:box.y+65}]});
   await touch('touchStart',0.9);
   for(const x of [0.76,0.62,0.48,0.34,0.2,0.1]) await touch('touchMove',x);
