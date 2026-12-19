@@ -3,8 +3,8 @@
 //
 // Запрос: POST /api  { initData | guest, op, ... }
 //   op: 'state'                      — состояние (с начислением за прошедшее время)
-//       'upgrade' { b, i }           — b: pump|wind|kitchen (i: 0..2) | warehouse | voenkomat | factory | bunker
-//   build { unit, n } — производство техники, store/release — резерв
+//       'upgrade' { b, i }           — b: pump|wind|kitchen (i: 0..2) | warehouse | voenkomat | extra
+//   build { unit, n } — производство техники, reserve/release — резерв
 //       'hire'    { unit, n }        — нанять n воинов
 // Пока нет бота (секрет BOT_TOKEN не задан) — вход гостем по id из браузера.
 // Как появится бот — задать BOT_TOKEN, и вход будет только через подпись Telegram.
@@ -19,7 +19,6 @@ const RES = ['fuel', 'energy', 'food'];
 const rate = l => 100 * 1.1 ** (l - 1);                                   // в час
 const upCost = l => Math.round(180 * 1.23 ** (l - 1) / 10) * 10;          // здание
 const cap = l => Math.round(3000 * 1.2 ** (l - 1) / 100) * 100;           // склад
-const bigCost = l => Math.round(360 * 1.25 ** (l - 1) / 10) * 10;         // склад, военкомат
 
 export const UNITS = [
   { id: 'rifle',  name: 'Стрелок',        vk: 1,  cost: { food: 40,  fuel: 10,  energy: 10 } },
@@ -51,21 +50,44 @@ function limits(s){
  const k=(s.lv.bunker-1)/29;
  return {res:Math.round(100+350*k)/10,army:Math.round(50+300*k)/10};
 }
-function shelter(s,store){
- const pct=limits(s);
- for(const r of RES){
-   const total=s.res[r]+s.safe.res[r];
-   const n=store?Math.floor(Math.floor(total)*pct.res/100):0;
-   s.safe.res[r]=n; s.res[r]=total-n;
- }
- const total=UNITS.reduce((n,u)=>n+(s.army[u.id]||0)+(s.safe.army[u.id]||0),0);
- let left=store?Math.floor(total*pct.army/100):0;
- for(const {id} of [...UNITS].reverse()){
-   const count=(s.army[id]||0)+(s.safe.army[id]||0);
-   const n=Math.min(count,left);
-   s.safe.army[id]=n;s.army[id]=count-n;left-=n;
- }
+const infrastructure={hq:2,tank:1,clan:1,research:1,intel:1,hospital:1,hangar:1};
+function capacity(s){
+ const bonus=Object.entries(infrastructure).reduce((sum,[k,p])=>sum+p*(s.lv[k]-1),0);
+ return Math.round(cap(s.lv.warehouse)*(100+bonus)/100);
 }
+function price(b,l){
+ const base=b==='hq'?480:b==='barracks'?240:Object.hasOwn(infrastructure,b)?270:360;
+ return Math.round(base*1.25**(l-1)/10)*10;
+}
+function slots(l){
+ return {troops:Math.round(50*1.15**(l-1)),vehicles:Math.round(5*1.16**(l-1))};
+}
+function owned(s,id){return (s.army[id]||0)+(s.safe.army[id]||0);}
+function space(s){
+ const count=list=>list.reduce((n,u)=>n+owned(s,u.id),0);
+ return {used:{troops:count(UNITS),vehicles:count(fleet)},max:slots(s.lv.barracks),next:slots(s.lv.barracks+1)};
+}
+function quota(s){
+ const pct=limits(s);
+ return {army:Math.floor(space(s).used.troops*Math.round(pct.army*10)/1000),
+ res:Object.fromEntries(RES.map(r=>[r,Math.floor(Math.floor(s.res[r]+s.safe.res[r])*Math.round(pct.res*10)/1000)]))};
+}
+// Абсолютные количества. Сначала проверяем весь запрос, затем меняем обе части запаса.
+function reserve(s,choice){
+ const limit=quota(s),ids=UNITS.map(u=>u.id);
+ const valid=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
+   Object.keys(obj).length===keys.length&&keys.every(k=>Number.isSafeInteger(obj[k])&&obj[k]>=0);
+ if(!valid(choice?.res,RES)||!valid(choice?.army,ids))return 'Проверьте количество';
+ const {res,army}=choice;
+ // Ранее спрятанные запасы можно сохранить или уменьшить после трат.
+ if(RES.some(k=>res[k]>Math.max(limit.res[k],s.safe.res[k])))return 'Превышен лимит ресурсов';
+ if(ids.some(k=>army[k]>owned(s,k))||ids.reduce((n,k)=>n+army[k],0)>limit.army)return 'Превышен лимит бойцов';
+ for(const k of RES)s.res[k]+=s.safe.res[k]-res[k];
+ for(const k of ids)s.army[k]=owned(s,k)-army[k];
+ s.safe={res,army};
+ return null;
+}
+const emptyReserve=()=>({res:{fuel:0,energy:0,food:0},army:Object.fromEntries(UNITS.map(u=>[u.id,0]))});
 const fresh = now => ({
   res: { fuel: START, energy: START, food: START },
   stars: 0,
@@ -77,7 +99,7 @@ const fresh = now => ({
 // начисление за прошедшее время, не выше вместимости склада
 function tick(s, now) {
   const h = Math.max(0, (now - s.t) / 3600000);
-  const c = cap(s.lv.warehouse);
+  const c = capacity(s);
   for (const b in PROD) {
     const r = PROD[b];
     if (s.res[r] >= c-s.safe.res[r]) continue;
@@ -94,16 +116,19 @@ function view(s) {
   for (const r of RES) res[r] = Math.floor(s.res[r]);
   const costs = {};
   for (const b in PROD) costs[b] = s.lv[b].map(l => (l >= MAX ? null : upCost(l)));
-  costs.warehouse = s.lv.warehouse >= MAX ? null : bigCost(s.lv.warehouse);
-  costs.voenkomat = s.lv.voenkomat >= MAX ? null : bigCost(s.lv.voenkomat);
-  for(const b of ['factory','bunker']) costs[b]=s.lv[b]>=MAX?null:bigCost(s.lv[b]);
+  const after={};
+  for(const b of ['warehouse','voenkomat',...extra]){
+    costs[b]=s.lv[b]>=MAX?null:price(b,s.lv[b]);
+    if(b==='warehouse'||Object.hasOwn(infrastructure,b))
+      after[b]=capacity({lv:{...s.lv,[b]:s.lv[b]+1}});
+  }
   const power=[0,0,0,0];
   for(const u of [...UNITS,...fleet]) u.stats.forEach((v,i)=>power[i]+=v*(s.army[u.id]||0));
   power[3]=Math.round(60*power[3]/(100+power[3]));
   // Эффект защиты относительно численности активного отряда.
   const count=Object.values(s.army).reduce((sum,n)=>sum+n,0);
   const mitigation=count?Math.round(60*power[1]/(power[1]+30*count)):0;
-  return { fleet, power, mitigation, safe:s.safe, limits:limits(s), res, cap: cap(s.lv.warehouse), perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units: UNITS };
+  return { fleet, power, mitigation, safe:s.safe, limits:limits(s), res, cap:capacity(s),after,space:space(s),quota:quota(s),clan:s.clan||null, perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units: UNITS };
 }
 
 function pay(s, need) {
@@ -124,7 +149,7 @@ export class Player extends DurableObject {
 
     if (body.op === 'upgrade') {
       const b = body.b;
-      if (Object.hasOwn(PROD,b)) {
+      if (typeof b==='string'&&Object.hasOwn(PROD,b)) {
         const i = body.i | 0;
         const l = s.lv[b][i];
         if (l === undefined) error = 'Нет такого здания';
@@ -135,24 +160,33 @@ export class Player extends DurableObject {
           error = pay(s, need);
           if (!error) s.lv[b][i] = l + 1;
         }
-      } else if (b === 'warehouse' || b === 'voenkomat' || b === 'factory' || b === 'bunker') {
+      } else if (b === 'warehouse' || b === 'voenkomat' || extra.includes(b)) {
         const l = s.lv[b];
         if (l >= MAX) error = 'Максимальный уровень';
         else {
-          const c = bigCost(l);
+          const c = price(b,l);
           error = pay(s, { fuel: c, energy: c, food: c });
           if (!error) s.lv[b] = l + 1;
         }
       } else error = 'Нет такого здания';
-    } else if(body.op==='store'||body.op==='release'){
-      shelter(s,body.op==='store');
+    } else if(body.op==='reserve'||body.op==='release'){
+      error=reserve(s,body.op==='release'?emptyReserve():body.choice);
+    } else if(body.op==='store'){
+      error='Обновите игру для ручного выбора резерва';
+    } else if(body.op==='createClan'){
+      const name=typeof body.name==='string'?body.name.trim():'';
+      if(s.clan)error='У вас уже есть клан';
+      else if(!/^[\p{L}\p{N}][\p{L}\p{N} _-]{2,19}$/u.test(name))error='Название от 3 до 20 символов';
+      else s.clan={name};
+
     } else if (body.op === 'hire'||body.op==='build') {
       const vehicle=body.op==='build';
       const u = (vehicle?fleet:UNITS).find(x => x.id === body.unit);
-      const n = Math.floor(Number(body.n));
+      const n=body.n,room=space(s),kind=vehicle?'vehicles':'troops';
       if (!u) error = 'Нет такого воина';
-      else if (!(n >= 1 && n <= 1000)) error = 'Неверное количество';
+      else if (!(Number.isSafeInteger(n)&&n >= 1 && n <= 1000)) error = 'Неверное количество';
       else if (s.lv[vehicle?'factory':'voenkomat'] < u.vk) error = (vehicle?'Нужен завод ':'Нужен военкомат ') + u.vk + ' уровня';
+      else if(room.used[kind]+n>room.max[kind])error='Недостаточно мест. Улучшите казарму';
       else {
         const need = {};
         for (const r in u.cost) need[r] = u.cost[r] * n;

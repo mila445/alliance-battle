@@ -9,11 +9,16 @@ assert(!(await act('build',{unit:'10474',n:1})).ok);
 assert((await act('build',{unit:'10459',n:1})).ok);
 assert((await act('hire',{unit:'rifle',n:10})).ok);
 assert((await act('upgrade',{b:'factory'})).ok);
-assert(!(await act('upgrade',{b:'intel'})).ok);
+assert(!(await act('upgrade',{b:'unknown'})).ok);
 assert((await act('state')).state.mitigation>0);
-let raw=db.get('s');raw.army.rifle=100;raw.res.food=1000;
+let raw=db.get('s');
+const store=async()=>{
+ const v=(await act('state')).state;
+ return act('reserve',{choice:{res:v.quota.res,army:{...Object.fromEntries(v.units.map(u=>[u.id,0])),rifle:v.quota.army}}});
+};
+raw.army.rifle=100;raw.res.food=1000;
 for(let i=1;i<=30;i++){
- raw.lv.bunker=i; s=(await act('store')).state;
+ raw.lv.bunker=i; s=(await store()).state;
  assert.equal(s.safe.army.rifle,Math.floor(s.limits.army));
  assert.equal(s.safe.res.food,Math.floor(1000*s.limits.res/100));
  assert.equal(s.army.rifle+s.safe.army.rifle,100);
@@ -22,9 +27,33 @@ for(let i=1;i<=30;i++){
 raw.t-=24*3600000;
 s=(await act('state')).state;
 assert.equal(s.res.food,s.cap);
-s=(await act('store')).state;
+s=(await store()).state;
 raw.t-=24*3600000;
 s=(await act('state')).state;
 assert.equal(s.res.food+s.safe.res.food,s.cap);
-assert.deepEqual(s.limits,{res:45,army:35});console.log('OK',s.power);
+assert.deepEqual(s.limits,{res:45,army:35});assert(!(await act('reserve',{choice:{res:s.safe.res,army:{...s.safe.army,rifle:36}}})).ok);
+assert(!(await act('reserve',{choice:{res:{...s.safe.res,food:-1},army:s.safe.army}})).ok);
+assert.equal(raw.safe.army.rifle,35);
+raw.res.food=1;
+assert((await act('reserve',{choice:{res:s.safe.res,army:{...s.safe.army,rifle:12}}})).ok);
+assert.equal(raw.army.rifle,88);
+await act('release');
+raw.lv.warehouse=30;
+for(const r of ['fuel','food','energy'])raw.res[r]=400000;
+assert(!(await act('hire',{unit:'rifle',n:1})).ok);
+assert((await act('build',{unit:'10459',n:4})).ok);
+assert(!(await act('build',{unit:'10459',n:1})).ok);
+raw.lv.warehouse=1;raw.lv.bunker=1;
+for(const b of Object.keys(raw.lv)){
+ for(let i=0;i<(Array.isArray(raw.lv[b])?3:1);i++){
+ const before=(await act('state')).state;
+ const result=await act('upgrade',{b,i});
+ assert(result.ok,b);assert.equal(result.state.lv[b][i]??result.state.lv[b],(before.lv[b][i]??before.lv[b])+1);
+ if(before.after[b])assert.equal(result.state.cap,before.after[b]);
+ }}
+assert((await act('build',{unit:'10459',n:1})).ok);
+assert((await act('createClan',{name:'Север'})).ok);
+assert(!(await act('createClan',{name:'Второй'})).ok);
+assert.equal((await act('state')).state.clan.name,'Север');
+console.log('OK 21 buildings, 30 quotas, capacity and clan');
 })()
