@@ -38,3 +38,19 @@ body #sheet.vk .btn:not(:disabled){background:linear-gradient(#ffdb8c,#e9ab42);b
 #unitZoom::backdrop{background:#050a10df}
 #unitZoom img{display:block;max-width:86vw;max-height:76dvh;border-radius:8px}
 #unitZoom button{position:absolute;top:10px;right:10px;width:44px;height:44px;border:1px solid #87938c;background:#111b22e8;color:white;border-radius:50%;font-size:26px}
+
+#sheet.vk .squad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sheet.vk .mini{border:1px solid #65766e;background:#223337;border-radius:8px;padding:3px;position:relative;color:white;overflow:hidden;align-self:start}
+#sheet.vk .mini img{width:100%;height:clamp(70px,23vw,110px);object-fit:contain;background:#101b20;border-radius:5px}
+#sheet.vk .mini b,#sheet.vk .mini small{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+#sheet.vk .mini span{display:block;color:#ffda94;font-size:13px}
+#sheet.vk .allocation{display:flex;align-items:center;gap:7px;padding:9px 0;border-top:1px solid #485754;font-size:13px}
+#sheet.vk .allocation img{width:45px;height:68px;border-radius:5px;object-fit:contain}
+#sheet.vk .allocation div{flex:1;min-width:0}
+#sheet.vk .allocation input[type=range]{width:100%;height:26px;margin:0;display:block;accent-color:#ffce7d}
+#sheet.vk input[type=number],#sheet.vk #clanName{font:16px system-ui;background:#0d1b20;border:1px solid #657e78;border-radius:7px;color:white;padding:6px;width:100%;height:44px}
+#sheet.vk input[type=number]{width:94px;text-align:center}
+#sheet.vk #usedReserve{float:right;color:#ffd68b}
+#sheet.vk .fleet article.lock .portrait{filter:grayscale(1)}
+#sheet.vk .unlock img{object-fit:contain;cursor:zoom-in}
+@media(max-width:380px){#sheet.vk .squad{grid-template-columns:repeat(3,minmax(0,1fr))}#sheet.vk .reserve{padding:5px 8px}}

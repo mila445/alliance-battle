@@ -1,45 +1,47 @@
-import { stats } from './vehicles.js';
+import { stats, roles, picture } from './vehicles.js';
 // Данные от Worker. Выбранный боец сохраняется при обновлении баланса.
 let selected = null, owned = false;
 export function resetRoster() { selected = null; owned = false; }
 
-export function recruitment(S, tab, counts, fmt, now, RES, busy, barracks=false) {
-  const level = S.lv.voenkomat, cost = S.costs.voenkomat;
-  const troops = S.units.filter(u => S.army[u.id] > 0);
+export function recruitment(S, tab, counts, fmt, now, RES, busy, vehicle=false) {
+  const key=vehicle?'factory':'voenkomat',kind=vehicle?'vehicles':'troops';
+  const level=S.lv[key],cost=S.costs[key],list=vehicle?S.fleet:S.units;
+  const free=Math.max(0,S.space.max[kind]-S.space.used[kind]);
+  const troops = list.filter(u => S.army[u.id] > 0);
   if (!troops.length) owned = false;
-  const units = owned ? troops : S.units;
+  const units = owned ? troops : list;
   const total = troops.reduce((sum,u) => sum + S.army[u.id], 0);
   if (!units.some(u => u.id === selected)) selected = (troops[0] || units[0])?.id;
   const info = tab === 'info';
   const buy = purchase(fmt,now,RES,busy);
-  let html = `<div class="vkHead"><h3>${barracks?'Казарма':'Военкомат'}</h3><span>${barracks?'Военкомат · ':''}Ур. ${level} / 30</span>
+  let html = `<div class="vkHead"><h3>${vehicle?'Танковый завод':'Военкомат'}</h3><span>Ур. ${level} / 30</span>
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
-    <div class="tabs"><button data-a="info" aria-pressed="${info}">${barracks?'Военкомат':'Здание'}</button>
-    <button data-a="hireTab" aria-pressed="${!info}">Бойцы · ${fmt(total)}</button></div>`;
+    <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
+    <button data-a="${vehicle?'stats':'hireTab'}" aria-pressed="${!info}">${vehicle?'Техника':'Бойцы'} · ${fmt(total)}</button></div>`;
   if (info) {
-    const next = S.units.filter(u=>u.vk>level).sort((a,b)=>a.vk-b.vk)[0];
-    html += `<p>Нанимайте бойцов для защиты базы и походов. С каждым новым типом бойцов меняется состав доступных отрядов.</p>
-      <div class="unlock">${next ? `<img alt="" src="img/units/${next.id}.jpg"><div><small>Откроется на уровне ${next.vk}</small><b>${next.name}</b></div>` : 'Все подразделения открыты'}</div>`;
+    const next = list.filter(u=>u.vk>level).sort((a,b)=>a.vk-b.vk)[0];
+    html += `<p>${vehicle?'Производите транспорт и танки. Новые модели открываются с уровнем завода.':'Нанимайте бойцов для защиты базы и походов.'} Свободных мест в казарме — ${fmt(free)}.</p>
+      <div class="unlock">${next ? `<img alt="" src="${picture(next)}"><div><small>Откроется на уровне ${next.vk}</small><b>${next.name}</b></div>` : 'Всё открыто'}</div>`;
     return html + (cost === null ? '<p>Достигнут максимальный уровень</p>' :
       '<h4>Стоимость улучшения</h4>'+buy('up','Улучшить до уровня '+(level+1),{fuel:cost,energy:cost,food:cost}));
   }
-  html += `<div class="filters"><button data-a="all" aria-pressed="${!owned}">Все · ${S.units.length}</button>
+  html += `<div class="filters"><button data-a="all" aria-pressed="${!owned}">Все · ${list.length}</button>
     <button data-a="owned" aria-pressed="${owned}" ${troops.length?'':'disabled'}>В армии · ${troops.length}</button></div>
-    <div class="deck">`;
+    <div class="deck${vehicle?' fleet':''}">`;
   for (const u of units) {
     const locked=level<u.vk, n=counts[u.id]||1;
     const costs=Object.fromEntries(Object.entries(u.cost).map(([r,v])=>[r,v*n]));
     html += `<article data-id="${u.id}" class="unit${locked?' lock':''}">
-      <div class="portrait"><img draggable="false" alt="" src="img/units/${u.id}.jpg">
-      <div><b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${stats(u.stats)}</div></div>
-      ${locked ? `<p>Для найма нужен военкомат уровня ${u.vk}</p>` :
-      `<div class="amount">Количество<button data-a="n-" data-u="${u.id}" aria-label="Меньше" ${n===1?'disabled':''}>−</button>
+      <div class="portrait"><img draggable="false" alt="${u.name}" src="${picture(u)}" decoding="async" loading="lazy">
+      <div>${vehicle?'<small>'+roles[list.indexOf(u)]+'</small>':''}<b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${stats(u.stats)}</div></div>
+      ${locked ? `<p>Нужен ${vehicle?'завод':'военкомат'} уровня ${u.vk}</p>` :
+      `<div class="amount">Мест · ${fmt(free)}<button data-a="n-" data-u="${u.id}" aria-label="Меньше" ${n===1?'disabled':''}>−</button>
         <strong>${n}</strong><button data-a="n+" data-u="${u.id}" aria-label="Больше" ${n===100?'disabled':''}>+</button></div>`+
-      buy('hire','Нанять × '+n,costs,u.id)}
+      (n>free?'<div class="links"><button data-a="jump" data-key="barracks">Мало мест · Улучшить казарму</button></div>':buy(vehicle?'build':'hire',(vehicle?'Произвести':'Нанять')+' × '+n,costs,u.id))}
     </article>`;
   }
-  return html+`</div><div class="pager"><button data-a="prev" aria-label="Предыдущий боец">‹</button>
-    <span aria-live="polite"></span><button data-a="next" aria-label="Следующий боец">›</button></div>`;
+  return html+`</div><div class="pager"><button data-a="prev" aria-label="Назад">‹</button>
+    <span aria-live="polite"></span><button data-a="next" aria-label="Далее">›</button></div>`;
 }
 
 export function bindDeck(sheet) {

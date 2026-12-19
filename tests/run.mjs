@@ -109,8 +109,18 @@ const failures=await page.evaluate(async()=>{
     const p=new THREE.Vector3(b.x,0,b.z).project(camera);
     tryPickBuilding((1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2);
     if(!s.classList.contains('open')||s.dataset.key!==b.key||!s.querySelector('h3')||!s.querySelector('.buildingArt')||s.scrollWidth>s.clientWidth+1) bad.push(b.key);
+    if(!s.querySelector('[data-a=up]')||!s.querySelector('.prices'))bad.push(b.key+' upgrade');
+    if(b.key==='barracks'){
+      if(s.querySelector('.tabs')||s.querySelectorAll('.meter').length!==2)bad.push('barracks capacity');
+      continue;
+    }
+    if(b.key==='factory'&&!s.querySelector('.unlock img'))bad.push('next vehicle');
     const other=s.querySelector('[data-a=stats],[data-a=hireTab]');
     other?.click();
+    if(b.key==='clan'&&(!s.querySelector('#clanName')||!s.querySelector('[data-a=clans]')))bad.push('clan');
+    if(b.key==='factory'&&s.querySelectorAll('.fleet .lock').length!==10)bad.push('factory locks');
+    if(b.key==='bunker'&&s.querySelectorAll('.allocation').length!==3)bad.push('reserve');
+    if(b.key==='hq'&&!s.textContent.includes('Авиация'))bad.push('army');
     if(!other||!s.querySelector('.summary,.deck')||s.scrollWidth>s.clientWidth+1)bad.push(b.key+' tab');
   }
   return bad;
@@ -204,6 +214,17 @@ await page.mouse.move(640 - 220, 470, { steps: 10 });
 await page.mouse.up();
 await page.waitForTimeout(900);
 await shot('panned');
+report.checks.push({name:'army cards and manual reserve',ok:await page.evaluate(async()=>{
+ const {armyCards,bindReserve,readReserve,shelterPanel}=await import('/js/army.js');
+ const s={units:[{id:'rifle',name:'Стрелок'},{id:'mg',name:'Пулемётчик'}],army:{rifle:30,mg:10,10459:1},fleet:[{id:'10459',name:'БП-4'}],res:{fuel:90},safe:{army:{rifle:2},res:{fuel:10}},quota:{army:5,res:{fuel:20}},limits:{res:20,army:12}};
+ const box=document.createElement('div');
+ box.innerHTML=armyCards(s)+shelterPanel(s,{fuel:{name:'Топливо',icon:'⛽'}});
+ bindReserve(box,s);
+ const change=(k,n)=>{const input=box.querySelector('#qty-'+k);input.value=n;input.dispatchEvent(new Event('input'))};
+ change('mg',10);change('fuel',13);
+ const choice=readReserve(box,s);
+ return box.querySelectorAll('.mini').length===3&&choice.army.rifle===2&&choice.army.mg===3&&choice.res.fuel===13;
+})});
 report.checks.push({name:'floating resource icons and tracking',ok:await page.evaluate(async()=>{
  const {BUILDINGS}=await import('/js/labels.js');
  const {THREE,camera}=await import('/js/core.js');

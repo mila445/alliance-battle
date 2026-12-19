@@ -1,5 +1,5 @@
 import {preview,rate,perSecond,production as updateRates} from './base-tools.js';
-import { catalog } from './vehicles.js';
+import { armyCards, shelterPanel, readReserve, bindReserve } from './army.js';
 // Интерфейс экономики: полоска ресурсов вверху, панели зданий, найм в военкомате.
 // Всё считает сервер (server/worker.js), здесь только показ и кнопки.
 // Между обращениями к серверу числа плавно растут по скорости производства —
@@ -20,7 +20,6 @@ const BUILD = {
 };
 const PAY = { pump: ['energy', 'food'], wind: ['fuel', 'food'], kitchen: ['fuel', 'energy'] };
 
-const capOf = l => Math.round(3000 * 1.2 ** (l - 1) / 100) * 100;
 const fmt = n => Math.floor(n).toLocaleString('ru-RU');
 
 // ---------- кто играет ----------
@@ -219,7 +218,7 @@ async function sync() {
     }
   } finally { syncing = false; }
   draw();
-  if (openKey && !busy) openPanel(openKey);
+  if (openKey && !busy && !sheet.dataset.dirty) openPanel(openKey);
 }
 async function act(op, extra) {
   if (busy) return;
@@ -230,7 +229,7 @@ async function act(op, extra) {
   try {
     const j = await call(op, extra);
     if (!j.ok) toast(j.error || 'Не получилось');
-    else toast(({hire:'Бойцы наняты',build:'Техника готова',store:'Резерв обновлён',release:'Резерв возвращён'})[op]||'Улучшено');
+    else toast(({hire:'Бойцы наняты',build:'Техника готова',reserve:'Резерв обновлён',createClan:'Клан создан',release:'Резерв возвращён'})[op]||'Улучшено');
   } catch { offline = true; hud.classList.add('off'); toast('Проверьте связь и обновите данные'); }
   busy = false;
   previousPanel = '';
@@ -264,7 +263,7 @@ hud.addEventListener('click', e => {
 let openKey = null, previousPanel = '';
 const sites = {
   hq:['Командный центр','Отсюда можно следить за снабжением базы и численностью армии.','Управление','Центр базы'],
-  clan:['Штаб клана','Место сбора союзников. Создание клана и вступление в альянс пока недоступны.','Координация','Связь с союзниками'],
+  clan:['Штаб клана','Место сбора союзников. Создайте свой клан во вкладке «Ваш клан». Приглашения появятся позже.','Координация','Связь с союзниками'],
   bunker:['Военный бункер','Перенесите часть запасов и бойцов в резерв. Для трат и службы их нужно вернуть из укрытия.','Оборона','Бронированные ворота'],
   research:['Исследовательский центр','Лаборатория для разработки технологий базы. Исследования пока недоступны.','Наука','Голографический глобус'],
   intel:['Разведка','Радиолокационный пост для наблюдения за территорией. Отправка разведчиков пока недоступна.','Наблюдение','Вращающийся радар'],
@@ -272,7 +271,7 @@ const sites = {
   hangar:['Ангар авиации','Роботы собирают самолёт и готовят его к взлёту. Пополнение армии авиацией пока недоступно.','Авиация','4 робота-сборщика'],
   hospital:['Госпиталь','Медицинский комплекс с вертолётной площадкой. Лечение бойцов пока недоступно.','Медицина','Эвакуационный вертолёт'],
   tank:['Топливный резервуар','Здесь можно проверить запас топлива. Общий лимит хранения повышается при улучшении склада.','Снабжение','Топливо'],
-  barracks:['Казарма','Здесь размещаются бойцы. Набор и открытие новых подразделений проходят в военкомате.','Личный состав','Беговая площадка'],
+  barracks:['Казарма','Улучшайте казарму, чтобы нанять больше бойцов и выпустить больше техники. Бойцы в бункере тоже занимают места.','Личный состав','Беговая площадка'],
   pump:['Топливная качалка','Добывает топливо для улучшения зданий и найма бойцов.'],
   wind:['Ветрогенератор','Вырабатывает энергию для развития базы и найма бойцов.'],
   kitchen:['Полевая кухня','Готовит еду для бойцов. Еда также нужна для улучшения зданий.'],
@@ -296,40 +295,41 @@ function basePanel(b,i) {
     `<div class="meter"><i style="width:${Math.min(100,(now(k)+(S.safe?.res[k]||0))*100/S.cap)}%"></i></div><small>До заполнения · ${untilFull(k)}</small>`).join(''));
   let html=`<div class="vkHead"><h3>${name}${count?' №'+(i+1):''}</h3>${lv?'<span>Ур. '+lv+' / 30</span>':''}
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
-    <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
-    <button data-a="stats" aria-pressed="${!info}">${b==='factory'?'Техника':production?'Выработка':warehouse||b==='tank'?'Запасы':({hq:'Армия',barracks:'Бойцы',bunker:'Укрытие',clan:'Альянс',research:'Технологии',intel:'Наблюдение',hospital:'Лечение',hangar:'Авиация'})[b]||'Сводка'}</button></div>`;
+    ${b==='barracks'?'':`<div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
+    <button data-a="stats" aria-pressed="${tab==='stats'}">${production?'Выработка':warehouse||b==='tank'?'Запасы':({hq:'Армия',bunker:'Укрытие',clan:'Ваш клан',research:'Технологии',intel:'Наблюдение',hospital:'Лечение',hangar:'Авиация'})[b]||'Сводка'}</button>
+    ${b==='clan'?'<button data-a="clans" aria-pressed="'+(tab==='clans')+'">Кланы</button>':''}</div>`}`;
   const buy=purchase(fmt,now,RES,busy);
-  if(!info && b==='factory') return html+catalog(S,buy);
-  if(!info && b==='bunker'){
-    const safe=S.safe;
-    html+='<p>До '+S.limits.res+'% каждого ресурса и '+S.limits.army+'% бойцов. Сначала укрываются старшие подразделения. Техника остаётся на базе.</p>';
-    html+=group(Object.keys(RES).map(k=>row(RES[k].name,fmt(safe.res[k])+' из '+fmt(safe.res[k]+now(k)))).join('')+
-      row('В укрытии',fmt(Object.values(safe.army).reduce((a,n)=>a+n,0))+' бойцов')+
-      S.units.filter(u=>safe.army[u.id]).map(u=>row(u.name,safe.army[u.id])).join(''));
-    return html+'<button class="btn" data-a="store">Заполнить до лимита</button><button class="btn" data-a="release">Вернуть всё на базу</button>';
+  if(!info&&b==='bunker')return html+shelterPanel(S,RES);
+  if(!info&&b==='clan'){
+    if(tab==='clans')return html+'<div class="summary"><p>Поиск кланов и вступление появятся позже.</p></div>';
+    if(S.clan)return html+group(row('Ваш клан',S.clan.name)+row('Ваша роль','Основатель')+row('Участники','1'))+'<p>Приглашения появятся позже.</p>';
+    return html+'<div class="summary"><h4>Создайте свой клан</h4><input id="clanName" aria-label="Название клана" maxlength="20" placeholder="Название клана"><p>От 3 до 20 символов. Буквы, цифры, пробел, дефис и подчёркивание. Изменить название пока нельзя.</p></div><button class="btn" data-a="createClan">Создать клан бесплатно</button>';
   }
   if(!info && !production && !warehouse && b!=='tank'){
-    const notes={hq:'Сумма характеристик доступных войск и техники. Марш и снижение потерь ограничены 60%. Защита распределяется между всеми участниками отряда.',clan:'Вкладка предназначена для состава альянса и совместных заданий.',research:'Здесь будут исследования для экономики и армии.',intel:'Здесь будут отчёты разведки и сведения о регионах.',hospital:'Здесь будет очередь на лечение раненых бойцов.',hangar:'Здесь будет доступно производство самолётов.',barracks:'Бойцы на базе без резерва бункера.'};
-    html+='<p>'+notes[b]+'</p>';
-    if(b==='hq') html+=group(row('Урон',fmt(S.power[0]))+row('Защита базы и марша',fmt(S.power[1]))+row('Расчётное снижение потерь',(S.mitigation||0)+'%')+row('Грузоподъёмность',fmt(S.power[2]))+row('Скорость марша','+'+S.power[3]+'%'));
-    else if(b==='barracks')html+=group(S.units.map(u=>row(u.name,fmt(S.army[u.id]||0))).join(''));
-    else html+=group(row('Назначение',role)+row('Оснащение',equipment)+row('Статус','В разработке'));
+    const notes={research:'Здесь будут исследования для экономики и армии.',intel:'Здесь будут отчёты разведки и сведения о регионах.',hospital:'Здесь будет очередь на лечение раненых бойцов.',hangar:'Здесь будет доступно производство самолётов.'};
+    if(b==='hq'){
+      html+=armyCards(S);
+      html+='<h4>В строю · без резерва</h4>'+group(row('Урон',fmt(S.power[0]))+row('Защита базы и марша',fmt(S.power[1]))+row('Расчётное снижение потерь',S.mitigation+'%')+row('Грузоподъёмность',fmt(S.power[2]))+row('Скорость марша','+'+S.power[3]+'%'));
+    }else html+='<p>'+notes[b]+'</p>'+group(row('Назначение',role)+row('Оснащение',equipment)+row('Статус','В разработке'));
     return html+'<div class="links">'+link('voenkomat','Военкомат')+link('factory','Завод')+'</div>';
   }
   if(info){
     html+='<p>'+description+'</p>';
-    if(production||warehouse||b==="factory"||b==="bunker"){
-      const cost=production?S.costs[b][i]:S.costs[b];
-      const value=l=>production?perSecond(rate(l))+' / с':warehouse?fmt(capOf(l)):b==='factory'?S.fleet.filter(u=>u.vk<=l).length+' / 11':(10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%';
-      html+=group(row(production?RES[production.res].name:warehouse?'Лимит на ресурс':b==='factory'?'Доступно моделей':'Запасы · бойцы',value(lv))+
-        (cost===null?'':row('После улучшения',value(lv+1))));
-      if(cost===null) html+='<p>Максимальный уровень</p>';
-      else {
-        const costs=Object.fromEntries((production?PAY[b]:Object.keys(RES)).map(k=>[k,cost]));
-        html+='<h4>Стоимость улучшения</h4>'+purchase(fmt,now,RES,busy)('up','Улучшить до уровня '+(lv+1),costs);
-      }
+    const cost=production?S.costs[b][i]:S.costs[b];
+    if(b==='barracks'){
+      const {used,max,next}=S.space;
+      html+=group(['troops','vehicles'].map((k,j)=>row(j?'Техника':'Бойцы',fmt(used[k])+' / '+fmt(max[k])+(cost===null?'':' → '+fmt(next[k])))+
+        '<div class="meter"><i style="width:'+Math.min(100,used[k]*100/max[k])+'%"></i></div>').join(''));
     }else{
-      html+=group(row('Назначение',role)+row('Объект',equipment)+(b==='hq'?row('В строю',fmt(army)):'')); 
+      const value=l=>production?perSecond(rate(l))+' / с':b==='bunker'?
+        (10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%':fmt(l===lv?S.cap:S.after[b]);
+      html+=group(row(production?RES[production.res].name:b==='bunker'?'Запасы · бойцы':'Склад на каждый ресурс',value(lv))+
+        (cost===null?'':row('После улучшения',value(lv+1))));
+    }
+    if(cost===null) html+='<p>Максимальный уровень</p>';
+    else {
+      const costs=Object.fromEntries((production?PAY[b]:Object.keys(RES)).map(k=>[k,cost]));
+      html+='<h4>Стоимость улучшения</h4>'+buy('up','Улучшить до уровня '+(lv+1),costs);
     }
   }else if(production){
     const r=production.res;
@@ -364,16 +364,20 @@ function openPanel(key) {
 
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
-  const markup = b==='voenkomat'
-    ? recruitment(S,tab,hireN,fmt,now,RES,busy,openKey==='barracks')
+  const markup = b==='voenkomat'||b==='factory'
+    ? recruitment(S,tab,hireN,fmt,now,RES,busy,b==='factory')
     : basePanel(b,i);
   // Фоновая синхронизация не должна прерывать прокрутку или сбрасывать фокус.
   if (markup === previousPanel && sheet.classList.contains('open')) return;
   previousPanel = markup;
+  delete sheet.dataset.dirty;
   sheet.innerHTML = markup;
+  if(b==='bunker'&&tab==='stats')bindReserve(sheet,S);
+  const clanName=sheet.querySelector('#clanName');
+  if(clanName)clanName.oninput=()=>sheet.dataset.dirty='1';
   if(tab==='info'){
     const art=preview(key);
-    if(art) sheet.querySelector('.tabs').after(art);
+    if(art) (sheet.querySelector('.tabs')||sheet.querySelector('.vkHead')).after(art);
   }
   sheet.classList.add('open');
   if (b === 'voenkomat' || b === 'factory') bindDeck(sheet);
@@ -390,9 +394,15 @@ sheet.addEventListener('click', e => {
   const t = e.target.closest('[data-a]');
   if (!t) return;
   const a = t.dataset.a;
-  const [b, iStr] = (openKey === 'barracks' ? 'voenkomat' : openKey || '').split(':');
-  if(a==='store'||a==='release')return act(a,{});
-  if(a==='build')return act('build',{unit:t.dataset.u,n:1});
+  const [b, iStr] = (openKey || '').split(':');
+  if(a==='reserve')return act(a,{choice:readReserve(sheet,S)});
+  if(a==='release')return act(a,{});
+  if(a==='createClan'){
+    const name=sheet.querySelector('#clanName').value.trim();
+    if(!/^[\p{L}\p{N}][\p{L}\p{N} _-]{2,19}$/u.test(name))return toast('Проверьте название клана');
+    return act(a,{name});
+  }
+  if(a==='clans'){tab=a;sheet.scrollTop=0;return openPanel(openKey);}
   if (a === 'jump') return openPanel(t.dataset.key);
   if (a === 'stats') { tab='stats'; sheet.scrollTop=0; return openPanel(openKey); }
   if (a === 'all' || a === 'owned') {
@@ -414,7 +424,7 @@ sheet.addEventListener('click', e => {
     hireN[u] = steps[Math.max(0, Math.min(steps.length - 1, k + (a === 'n+' ? 1 : -1)))];
     return openPanel(openKey);
   }
-  if (a === 'hire') return act('hire', { unit: u, n: hireN[u] || 1 });
+  if (a === 'hire'||a==='build') return act(a, { unit: u, n: hireN[u] || 1 });
 });
 
 // нажатие на здание (labels.js шлёт событие с ключом здания)
@@ -438,7 +448,7 @@ zoom.innerHTML='<button aria-label="Закрыть">×</button><img alt=""><div>
 document.body.append(zoom);
 zoom.onclick=()=>zoom.close();
 sheet.addEventListener('click',e=>{
- const img=e.target.closest('.portrait img');
+ const img=e.target.closest('.mini')?.querySelector('img')||e.target.closest('.portrait img,.unlock img');
  if(!img)return;
  zoom.querySelector('img').src=img.src;
  zoom.querySelector('div').textContent=img.parentElement.querySelector('b').textContent;
