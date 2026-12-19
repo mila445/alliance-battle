@@ -122,10 +122,10 @@
 #ops #tools svg{display:block;width:36px;margin:auto}
 #ops aside{left:max(2vw + 55px,50% - 235px);width:min(78vw,340px);text-align:left;z-index:6;pointer-events:none}
 #ops aside button{padding:5px 10px;min-height:37px;margin:0 0 2px;background:linear-gradient(105deg,#14232eef,#1c3037b8);text-shadow:0 1px 2px black;pointer-events:auto}
-#ops .signal{font:bold 16px system-ui;color:#ffc24c;margin:0 4px;opacity:.27}
-#ops #tools .signal{position:absolute;right:1px;top:2px}
-#ops .signal.lit{opacity:1;text-shadow:0 0 6px #ffa100;animation:signal 1.8s ease-in-out infinite}
-@keyframes signal{50%{opacity:.55}}
+#ops .opsAlert{pointer-events:none;font:bold 16px system-ui;color:#ffc24c;margin:0 4px;opacity:.27}
+#ops #tools .opsAlert{position:absolute;right:1px;top:2px}
+#ops .opsAlert.lit{opacity:1;text-shadow:0 0 6px #ffa100;animation:opsPulse 1.8s ease-in-out infinite}
+@keyframes opsPulse{50%{opacity:.55}}
 #ops #planet{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:10px;z-index:6;padding:0;width:56px;height:56px;border-radius:50%;background:#14232d;border:2px solid var(--brass);box-shadow:0 0 0 2px #12191f,0 3px 10px #0008}
 #ops #planet svg{width:51px}
 #ops #planet small{position:absolute;bottom:-5px;left:0;width:100%;background:#202f34;border:1px solid var(--edge);border-radius:4px;font-size:10px}
@@ -155,4 +155,8 @@
 #ops .toggle[aria-checked=true] i:before{transform:translateX(14px)}
 #ops .blueprint .line .crest{width:31px;height:31px;background:radial-gradient(#35576b,#10232e);border:1px solid #b89860;padding:2px;border-radius:7px;box-shadow:0 0 7px #8dd8ff40}
 #ops .blueprint .line button[aria-pressed=true]{border-color:var(--gold)!important}
-@media(prefers-reduced-motion:reduce){#ops .signal.lit,#ops header [data-c="res tokens"]:after{animation:none;content:none}#ops #tools{transition:none}}
+@media(prefers-reduced-motion:reduce){#ops .opsAlert.lit,#ops header [data-c="res tokens"]:after{animation:none;content:none}#ops #tools{transition:none}}
+#ops #sheet .branches button{font-size:clamp(10px,2.8vw,13px);padding-inline:1px}
+#ops #sheet .branches button:first-child{flex:1.28}
+#ops #sheet .branches button[data-c="branch vehicles"]{flex:1.12}
+#ops #sheet .switchTabs button{font-size:clamp(10px,3vw,13px)}

@@ -221,7 +221,7 @@ function building(){
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'')+(b==='hangar'?'<p>🔒 '+tr('Боевая авиация')+' · '+tr('скоро')+'</p>':'');
 }
 
-const mark=active=>'<i class="signal '+(active?'lit':'')+'">!</i>';
+const mark=active=>'<i class="opsAlert '+(active?'lit':'')+'">!</i>';
 const tabsFor=(items,active)=>'<div class="switchTabs">'+items.map(([id,label])=>btn(tr(label),'tab '+id,id===active)).join('')+'</div>';
 function explain(id){
  const [k,seconds]=id.split(':');

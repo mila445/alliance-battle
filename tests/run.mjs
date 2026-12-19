@@ -297,6 +297,12 @@ try {
   });
   report.checks.push({name:'v2 counter widths '+width,ok:fit});
  }
+ const freeField=await page.evaluate(()=>{
+  const marks=[...document.querySelectorAll('#ops .opsAlert')];
+  return marks.length>=2&&marks.every(el=>el.getBoundingClientRect().width<25&&getComputedStyle(el).pointerEvents==='none')&&
+   !document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('#ops');
+ });
+ report.checks.push({name:'v2 notification badges leave base tappable',ok:freeField});
  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
  const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
  const settleUI=()=>page.waitForTimeout(260);
@@ -396,8 +402,10 @@ try {
   }finally{await context.close()}
  });
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
- await press('go menu');await capture('menu');
- await press('go shop');await capture('shop');
+ await press('close');await settleUI();
+ await page.locator('#nav').click();await capture('menu');
+ await page.locator('#tools [data-c="go shop"]').click();await capture('shop');
+
  const packs=await page.locator('.products article').count();
  await press('tab speedups');await capture('speedups');
  const speeds=await page.locator('.products article').count();

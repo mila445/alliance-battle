@@ -190,3 +190,4 @@ js/sector.js — подписи и цель рендера превью. js/repl
 - js/command.js — status, drawBar, shop, inventory, settings, techDetails. js/insignia.js — SVG, command.css — панель, меню, витрина, ячейки. js/i18n.js — подписи.
 - domain/engine.mjs — node.current/after, steps[].coming и builderDays для интерфейса. Тарифы, операции магазина и списания остаются серверными.
 - js/sound.js — отдельные шины ab_music и ab_fx, запуск через первое доступное взаимодействие. audio/LICENSE.txt — источники. tests/views.mjs и tests/run.mjs — проверки и снимки sector-*.jpg.
+Индикаторы уведомлений имеют отдельный класс .opsAlert. Класс .signal занят загрузкой в index.html.
