@@ -1,8 +1,8 @@
-commit: adbbcfeaff3c2414854941133272f760b6dfa103
+commit: 34f2e5ebd487e93b208df51c2a40dbb4206d78b1
 maintenance: enabled
 api self-check: 200
 v2 self-check: 200
 maintenance: disabled
 phase: complete
-GET: 503
-outcome: failure
+GET: 200
+outcome: success
