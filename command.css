@@ -34,3 +34,10 @@
 #ops #model canvas{width:216px;max-width:100%;margin:auto;border-radius:12px}
 #ops output{z-index:22;bottom:13%;left:50%;transform:translateX(-50%);padding:12px;width:max-content;max-width:95vw;pointer-events:none}
 #ops button:is([data-c^="build "],[data-c^="hire "],[data-c^="study "],[data-c="reserve"]){color:#192122;background:linear-gradient(#ffe1a2,#d9a04e);width:100%}
+
+#ops aside{position:fixed;z-index:5;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,460px);text-align:center}
+#ops aside button{font-size:12px;min-height:32px;border-color:#a68b5e;background:#10232cec;color:#ffe3a6}
+.editing #ops aside,#ops:has(.open) aside{display:none}
+#ops .line svg{width:23px;height:23px}
+#ops .line .lit{color:#a1ffe7;box-shadow:0 0 10px #71ffce50;border-color:#69dfa9}
+#ops .line .lock{color:#a7a8a8}

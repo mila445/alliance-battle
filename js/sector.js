@@ -4,6 +4,7 @@ import { BUILDINGS as sites } from './labels.js';
 import { rebuild } from './arrange.js';
 const home=scene.userData.home=sites.find(b=>b.key==='hq');
 
+import {copyModel,detail} from './replicas.js';
 const models=[...sites], originals=new Map();
 for(const b of models)originals.set(b.key,{...b,pos:b.holder.position.clone()});
 const type=k=>k.split(':')[0];
@@ -37,7 +38,7 @@ function model(kind){
   for(const x of [-2,2])for(const z of [-2,2])box(x,.5,z,.23,.38,.23,0xff5533);
   box(-1.6,1,-1.5,.65,1.45,.65,steel);box(-1.6,1.9,-1.5,1,.5,1,0x528ba5);box(-1.6,2.2,-1.5,1.1,.14,1.1,gold);
  }
- return g;
+ return detail(g,kind);
 }
 export function sync(s,submit){
  state=s;send=submit;
@@ -49,8 +50,8 @@ export function sync(s,submit){
   const k=p.k,kind=type(k);
   let b=models.find(b=>b.key===k);
   if(!b){
-   const proto=originals.get(kind)||originals.get(kind+':0');
-   const holder=proto?proto.holder.clone():model(kind);
+   const proto=[originals.get(kind),originals.get(kind+':0')].find(p=>p?.holder);
+   const holder=proto?copyModel(proto.holder):model(kind);
    b={holder,key:k,r:2.8};
    originals.set(k,proto||{pos:new THREE.Vector3(),x:0,z:0});
    models.push(b);scene.add(holder);
@@ -117,6 +118,7 @@ export function annotate(name,clock,duration){
   if(scene.userData.edit)return;
   camera.updateMatrixWorld();ctx.font='bold 11px system-ui';ctx.textAlign='center';
   const used=[];
+  const task=state.steps.find(t=>t.i!=null&&!t.done);
   for(const b of sites){
    const p=state.sites[b.key],j=state.jobs.find(a=>a.k===b.key),kind=type(b.key);
    v.set(b.x,kind==='wind'?5:b===home?6:3.2,b.z).project(camera);
@@ -124,6 +126,8 @@ export function annotate(name,clock,duration){
    if(Math.abs(v.z)>1||y<80||y>h||x<0||x>w)continue;
    const far=camera.position.distanceTo(new THREE.Vector3(b.x,0,b.z))>55;
    const label=(far?'':name(kind)+' ')+p.l;
+   const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===b.key.split(':0')[0];
+   if(arrow){ctx.fillStyle='#ffdf84';ctx.font='bold 22px system-ui';ctx.fillText('▼',x,y-19+3*Math.sin(now*.005));ctx.font='bold 11px system-ui'}
    const width=Math.max(j?59:20,ctx.measureText(label).width+10);
    if(!j&&used.some(a=>Math.abs(x-a.x)<(width+a.width)/2&&Math.abs(y-a.y)<22))continue;
    used.push({x,y,width});

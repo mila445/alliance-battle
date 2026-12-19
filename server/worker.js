@@ -2,6 +2,7 @@
 import { Player as Legacy } from './legacy.js';
 import { CONFIG as C, migrate, settle, act, view, help, assisted } from '../domain/engine.mjs';
 import { registry } from './world.mjs';
+// Keep the engine deploy in sync with changes in /server.
 const slot=C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
 const fail=(error,status=400)=>reply({ok:false,error},status);
@@ -42,6 +43,7 @@ export class Player extends Legacy {
     const saved=await db.get(slot);
     if(saved&&saved.schemaVersion!==C.schema)return fail('schema',409);
     const previous=saved||await db.get('s');
+    const before=previous&&{res:{...previous.res},seq:previous.log?.at(-1)?.t||0};
     const now=Date.now();
     const s=migrate(previous,now);
     s.pid??=crypto.randomUUID();
@@ -69,6 +71,9 @@ export class Player extends Legacy {
       }
     }
     const state=view(s);
+    if(before&&body.arrival&&saved){
+      state.away={gain:Object.fromEntries(Object.keys(state.income).map(r=>[r,Math.max(0,Math.floor(s.res[r]-before.res[r]))])),completed:s.log.filter(j=>j.t>before.seq)};
+    }
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
     await db.put(slot,s);
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
