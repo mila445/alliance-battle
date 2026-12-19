@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T10:31:08.787Z",
+  "startedAt": "2026-12-19T10:39:45.540Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -50,8 +50,32 @@
     {
       "name": "window closes",
       "ok": true
+    },
+    {
+      "name": "nickname saved",
+      "ok": true
+    },
+    {
+      "name": "resource details",
+      "ok": true
+    },
+    {
+      "name": "resource bar 320",
+      "ok": false
+    },
+    {
+      "name": "resource bar 375",
+      "ok": true
+    },
+    {
+      "name": "resource bar 768",
+      "ok": true
+    },
+    {
+      "name": "resource bar 1280",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T10:33:36.098Z",
-  "ok": true
+  "finishedAt": "2026-12-19T10:41:31.463Z",
+  "ok": false
 }
