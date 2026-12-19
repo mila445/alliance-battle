@@ -350,7 +350,14 @@ document.addEventListener('visibilitychange',refreshShop);
 send({op:'state'});
 
 
-const compact=n=>new Intl.NumberFormat(lang,{notation:'compact',maximumFractionDigits:1}).format(n);
+// Keep narrow counters within five glyphs. The resource sheet shows exact amounts.
+function compact(n){
+ if(n<10000)return String(Math.floor(n));
+ const level=n>=1e9?3:n>=1e6?2:1;
+ const scaled=n/1000**level;
+ const value=scaled<10?Math.floor(scaled*10)/10:Math.floor(scaled);
+ return String(value).replace('.',lang==='en'?'.':',')+['','K','M','B'][level];
+}
 function shown(r){
  if(r==='tokens')return s.tokens;
  if(!s.income[r])return s.res[r];
@@ -359,7 +366,7 @@ function shown(r){
 }
 function counter(r){
  const n=shown(r);
- return n>=100000?compact(n):fmt(n);
+ return compact(n);
 }
 function refreshCounters(){
  for(const el of header.querySelectorAll('[data-stock]')){

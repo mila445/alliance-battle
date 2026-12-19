@@ -72,3 +72,8 @@
 #ops .portraitZoom::backdrop{background:#050c12db}
 #ops .portraitZoom img{width:min(91vw,54dvh);max-height:88dvh;object-fit:contain;cursor:zoom-out}
 #ops .portraitZoom button{position:absolute;right:9px;top:9px;width:42px}
+
+@media(max-width:360px){
+ #ops header section button{font-size:10px;gap:1px}
+ #ops header section svg{width:14px;flex-shrink:0}
+}

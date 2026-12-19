@@ -288,6 +288,15 @@ try {
  await page.setViewportSize({width:375,height:740});
  await page.goto('http://localhost:8080/?base=2',{timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});
+ for(const width of [320,375]){
+  await page.setViewportSize({width,height:740});
+  const fit=await page.evaluate(async()=>{
+   await document.fonts.ready;
+   const fields=[...document.querySelectorAll('#ops [data-stock]')];
+   return fields.length===5&&fields.every(el=>el.scrollWidth<=el.clientWidth+1 && el.parentElement.scrollWidth<=el.parentElement.clientWidth+1);
+  });
+  report.checks.push({name:'v2 counter widths '+width,ok:fit});
+ }
  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
  const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
  await show('voenkomat');
