@@ -1,0 +1,37 @@
+// Bevels share the palette, each inline badge owns its paint server.
+const shapes={
+ bag:'M14 19Q14 8 22 8H26Q34 8 34 19L40 23V42H8V23ZM18 13V20H30V13ZM14 28V37H34V28Z',
+ shop:'M5 22L10 8H38L43 22Q39 29 34 23Q29 29 24 23Q19 29 14 23Q9 29 5 22M9 27H15V36H24V27H39V42H9Z',
+ army:'M4 39V32L14 27Q6 12 15 10Q22 10 20 20H28Q26 10 33 10Q42 12 34 27L44 32V39ZM10 43V36L20 30Q10 14 24 13Q38 14 28 30L38 36V43Z',
+ rank:'M14 6H34V10H43Q43 24 32 24L27 30V35L36 38V42H12V38L21 35V30L16 24Q5 24 5 10H14ZM14 14H10L14 20ZM34 14V20L38 14Z',
+ alliances:'M6 6L14 9L39 36L43 35L41 43L33 41L35 38L8 14ZM42 6L34 9L9 36L5 35L7 43L15 41L13 38L40 14ZM12 13H36V26L24 37L12 26Z',
+ news:'M6 19H15L37 7V36L15 26L20 41H12L9 28H6ZM40 16Q49 22 40 28Z',
+ profile:'M19 4H29L30 11L36 8L42 15L38 20L45 22V29L38 30L41 36L34 41L29 37L27 44H20L18 37L12 41L6 34L10 29L3 27V20L10 18L7 12L14 7L19 11ZM16 24A8 8 0 1 0 32 24A8 8 0 1 0 16 24',
+ sites:'M5 23L24 7L43 23V41H30V29H18V41H5ZM20 19H28V24H20Z',
+ login:'M6 22H21V42H6ZM27 22H42V42H27ZM3 12H45V20H3ZM24 12Q11 -4 10 9ZM24 12Q37 -4 38 9Z',
+ avatar:'M4 43L6 35L18 29V26Q12 23 13 14H10Q10 7 24 5L39 8L35 14Q36 23 30 26V29L42 35L44 43Z',
+ troops:'M5 25Q6 7 24 7Q42 7 43 25L46 30H5ZM15 31L34 32L28 41H19Z',
+ build:'M5 39L26 17L19 10L25 4L44 23L37 29L31 22L11 44Z',
+ research:'M16 5H32V10H29V20L43 39L40 43H8L5 39L19 20V10H16ZM23 10V21L19 27H29L25 21V10Z',
+ vehicles:'M6 28H42L45 33L40 41H8L3 33ZM12 22L17 12H29L33 18H46V22H32V26H12Z',
+ air:'M22 6L26 6L29 20L45 30V34L28 29L27 37L33 42L24 40L15 42L21 37L20 29L3 34V30L19 20Z',
+ heal:'M18 5H30V18H43V30H30V43H18V30H5V18H18Z',
+ any:'M5 10L22 24L5 38V29L12 24L5 19ZM22 10L41 24L22 38V29L30 24L22 19Z',
+ fuel:'M24 3Q-5 39 24 44Q53 39 24 3ZM12 28Q18 38 22 37Q13 42 12 28',
+ energy:'M27 2L6 28H21L16 46L42 17H28Z',
+ food:'M5 17L16 9H32L43 17V39H5ZM20 17V24H13V31H20V37H28V31H35V24H28V17Z'
+};
+let serial=0;
+export function art(key,line=''){
+ const [k,t]=key.split(':'),id='metal'+serial++,metal='url(#'+id+')';
+ const gold=['tokens','rank','login','energy'].includes(k)||!!t;
+ const [light,mid,low]=gold?['#fff8c2','#f8c159','#945116']:['#f4ffff',({fuel:'#f88951',food:'#a0ce79',heal:'#ff7772',research:'#64ceff'})[k]||'#a9c4d3','#465665'];
+ const paint='<linearGradient id="'+id+'" x2="30%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".32" stop-color="'+light+'"/><stop offset=".53" stop-color="'+mid+'"/><stop offset=".55" stop-color="'+low+'"/><stop offset="1" stop-color="'+mid+'"/></linearGradient>';
+ const face='<path fill-rule="evenodd" stroke="#182029" stroke-width="1.3" d="'+(shapes[k]||shapes.any)+'"/>';
+ const body=k==='tokens'?'<path d="M23 16C-6 -2 44 0 26 15" fill="none" stroke="#fed57e" stroke-width="3.3" stroke-dasharray=".6 3.4" stroke-linecap="round"/><g transform="rotate(21 23 26)"><rect x="11" y="10" width="25" height="34" rx="8" stroke="#fcda78" stroke-width="1.6"/><rect x="14" y="13" width="19" height="28" rx="6" fill="none" stroke="#9c5d1e"/><circle cx="23" cy="16" r="2" fill="#362917"/><path fill="#7e400d" stroke="#ffea90" d="M23 20L26 26L33 27L28 31L29 38L23 34L17 38L18 31L13 27L20 26Z"/></g>':
+ k==='steel'?'<path d="M2 30L8 16L32 8L43 11L47 26L19 40Z" stroke="#c6d1da"/><path fill="#fff" d="M8 16L32 8L43 11L18 21Z"/><path fill="#344351" d="M2 30L8 16L18 21L19 40Z"/><path fill="#879ead" d="M5 29L9 19L16 22L17 35Z"/><path fill="#fff9" d="M23 20L29 18L27 35L21 38Z"/>':
+ k==='map'?'<circle cx="24" cy="24" r="21" fill="#275570" stroke="#c8dce2" stroke-width="2"/><path d="M6 15L19 5L27 11L22 18L12 19L18 24L25 25L15 40L13 28L6 23ZM30 10L43 18L39 29L29 28L26 18Z" fill="#94b581"/><path d="M5 24H43M24 3Q3 24 24 45Q45 24 24 3" fill="none" stroke="#fff5"/><path d="M27 29H45V43H27ZM31 29V26A5 5 0 0 1 41 26V29" stroke="#1d2326" stroke-width="2"/>':
+ t?'<circle cx="19" cy="20" r="16" fill="#142934" stroke="'+metal+'" stroke-width="4"/><path d="M19 9V20L12 25M13 3H25" fill="none" stroke="white" stroke-width="3"/><g transform="translate(15 16) scale(.73)">'+face+'</g>':
+ line?'<g transform="scale(2)" stroke="'+metal+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="'+line+'"/></g>':face;
+ return '<svg aria-hidden="true" class="crest '+k+'" viewBox="0 0 48 48"><defs>'+paint+'</defs><g fill="'+metal+'">'+body+'</g></svg>';
+}

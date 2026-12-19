@@ -367,6 +367,14 @@ try {
   report.checks.push({name:'language '+code,ok});
  }
  await capture('settings');
+ const volumes=await page.evaluate(()=>{
+  for(const [k,v] of [['music',36],['fx',62]]){
+   const el=document.querySelector('[data-volume="'+k+'"]');
+   el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  return localStorage.ab_fx==='62'&&localStorage.ab_music==='36';
+ });
+ report.checks.push({name:'v2 independent audio levels',ok:volumes});
  const graphicsOK=await page.evaluate(async()=>{
   const {renderer,scene}=await import('/js/core.js');
   document.querySelector('[data-c="quality low"]').click();
@@ -382,12 +390,22 @@ try {
   toggle.click();
   const context=new AudioContext();
   try{
-   const files=['intro','click','range','airfield','voenkomat'];
+   const files=['intro','click','range','airfield','voenkomat','tick','menu','finish','reward','hire','build'];
    const clips=await Promise.all(files.map(async key=>context.decodeAudioData(await (await fetch('/audio/'+key+'.mp3')).arrayBuffer())));
-   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0)&&clips[0].duration>=2&&clips[0].duration<3;
+   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0)&&clips[0].duration>=3&&clips[0].duration<4;
   }finally{await context.close()}
  });
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
+ await press('go menu');await capture('menu');
+ await press('go shop');await capture('shop');
+ const packs=await page.locator('.products article').count();
+ await press('tab speedups');await capture('speedups');
+ const speeds=await page.locator('.products article').count();
+ await press('tab goods');await capture('resources');
+ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===28&&await page.locator('.products article').count()===3});
+ await press('go bag');await capture('bag');
+ report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
+ await press('go tasks');await capture('tasks');
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();

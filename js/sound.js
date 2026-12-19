@@ -1,4 +1,13 @@
 // One context, lazy decoded buffers. A short voice limit keeps rapid taps cheap.
+export const volume={music:72,fx:80};
+const buses={};
+for(const k in volume)try{const v=localStorage.getItem('ab_'+k);if(v!==null&&+v>=0&&+v<=100)volume[k]=+v}catch{}
+export function setVolume(k,v){
+ if(!Object.hasOwn(volume,k))return;
+ volume[k]=Math.max(0,Math.min(100,+v));
+ try{localStorage.setItem('ab_'+k,volume[k])}catch{}
+ if(buses[k])buses[k].gain.setTargetAtTime(volume[k]/100,context.currentTime,.01);
+}
 let context,master,welcomed=false,ready=false;
 export let audible=true;
 try{audible=localStorage.getItem('ab_sound')!=='off'}catch{}
@@ -19,8 +28,8 @@ export async function sound(key){
  if(!clip||!audible||document.hidden||context.state!=='running')return;
  if(playing.size>=5)playing.values().next().value.stop();
  const player=context.createBufferSource(),gain=context.createGain();
- player.buffer=clip;gain.gain.value=key==='click'?.23:key==='intro'?.48:.72;
- player.connect(gain).connect(master);
+ player.buffer=clip;gain.gain.value=key==='tick'?.13:key==='click'?.23:key==='intro'?.48:.72;
+ player.connect(gain).connect(buses[key==='intro'?'music':'fx']);
  playing.add(player);
  player.onended=()=>{playing.delete(player);player.disconnect();gain.disconnect()};
  player.start();
@@ -31,6 +40,7 @@ function wake(){
   if(!context){
    context=new (window.AudioContext||window.webkitAudioContext)();
    master=context.createGain();master.gain.value=.32;master.connect(context.destination);
+   for(const k in volume){const bus=buses[k]=context.createGain();bus.gain.value=volume[k]/100;bus.connect(master)}
    prepare('click');prepare('intro');
   }
   if(context.state==='running'){

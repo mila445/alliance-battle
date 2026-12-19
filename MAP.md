@@ -185,3 +185,8 @@ GAME.md — дизайн и 30 требований. domain/engine.mjs — CONFI
 
 ### Правки 2 · Сцена и окна
 js/sector.js — подписи и цель рендера превью. js/replicas.js — facility, статическая геометрия и анимация. В domain/engine.mjs турели исключены из активных зданий с сохранением данных. tests/run.mjs сохраняет sector-*.jpg и проверяет камеру, буфер, подписи и медицину.
+
+### Правки 2 · Панель командования
+- js/command.js — status, drawBar, shop, inventory, settings, techDetails. js/insignia.js — SVG, command.css — панель, меню, витрина, ячейки. js/i18n.js — подписи.
+- domain/engine.mjs — node.current/after, steps[].coming и builderDays для интерфейса. Тарифы, операции магазина и списания остаются серверными.
+- js/sound.js — отдельные шины ab_music и ab_fx, запуск через первое доступное взаимодействие. audio/LICENSE.txt — источники. tests/views.mjs и tests/run.mjs — проверки и снимки sector-*.jpg.

@@ -1,3 +1,4 @@
+import {art} from '../js/insignia.js';
 import {tr,lang,languages,selectLanguage,choose,dictionary} from '../js/i18n.js';
 assert.equal(choose(null,'uk-UA'),'uk');
 assert.equal(choose('en','uk-UA'),'en');
@@ -9,7 +10,7 @@ import {migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
-const run=new Function('quality','audible','tr','lang','languages','s','page','tab','picture',
+const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture',
  section('const plain=', 'let guest=')+
  section('const group=', 'const channel=')+
  section('function details(', 'let closing')+
@@ -20,7 +21,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  settle(state,state.t);
  const s={...view(state),pid:'test',name:'test'};
  function test(page,tab=''){
-  const html=run("auto",true,tr,lang,languages,s,page,tab,u=>u.id);
+  const html=run(art,{music:80,fx:70},"auto",true,tr,lang,languages,s,page,tab,u=>u.id);
   if(lang==='en')assert.doesNotMatch(html.replace(/Русский|Українська/g,''),/[а-яё]/i,page+' '+tab);
   assert(html.length>0&&!/NaN|undefined|\[object Object\]/.test(html),page+' '+tab);
   return html;
@@ -31,7 +32,10 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   s.plans.hq.need=['warehouse'];assert.match(test('hq'),/data-c="go warehouse"/);
   s.plans.hq.need=['max'];assert(test('hq').includes(tr('Максимальный уровень')));
  }
- for(const k of ['menu','sites','login','tasks','bag','profile','news','shop','army','rank','alliances'])test(k);
+ for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances'])test(k);
+ assert.match(test('shop','speedups'),/buy troops:300/);
+ assert.match(test('shop','goods'),/buy fuel/);
+ s.bag.food=3;assert.match(test('bag','food'),/open food/);
  for(const k of Object.keys(s.catalog))test(k,'hire');
  if(demo){
   assert(test('intel','marches').includes(tr('Маршей нет')));

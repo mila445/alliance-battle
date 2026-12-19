@@ -253,7 +253,8 @@ function node(s,id){
  const required=tier*C.tech.levels+Math.min(C.tech.levels,l+1);
  const previous=tier?b+':'+name+':'+(tier-1):null;
  const lock=l>=C.tech.levels?'max':s.demo?'':b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0]?'hq':highest(s,'research')<required?'research':previous&&s.tech[previous]!==C.tech.levels?'previous':'';
- return {id,l,required,lock,price:stock(round(C.tech.price*C.techCostGrowth**(required-1))),seconds:time(s,C.tech.seconds*C.techTimeGrowth**(required-1),'research')};
+ const current=bonus(s,b,name);
+ return {id,l,required,lock,current,after:current+(lock==='max'?0:C.tech.bonus),price:stock(round(C.tech.price*C.techCostGrowth**(required-1))),seconds:time(s,C.tech.seconds*C.techTimeGrowth**(required-1),'research')};
 }
 function recruit(s,k,u){
  const available=s.demo||s.sites[k].l>=u.vk;
@@ -308,7 +309,7 @@ function tasks(s){
  const i=C.tutorial.findIndex(k=>!s.claims[k]),steps=[];
  if(i>=0){
   const k=C.tutorial[i];
-  steps.push({id:k,i,done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan:k==='pump2'?sum(s,'pump',()=>1)>=2:k==='research'?!!s.sites.research?.l:k==='kitchen'||k==='warehouse'?highest(s,k)>=2:!!s.progress[k],reward:C.beginnerGift});
+  steps.push({id:k,i,coming:C.tutorial.slice(i+1,i+3),done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan:k==='pump2'?sum(s,'pump',()=>1)>=2:k==='research'?!!s.sites.research?.l:k==='kitchen'||k==='warehouse'?highest(s,k)>=2:!!s.progress[k],reward:C.beginnerGift});
  }
  const goal=(s.goal||1)+1;
  if(goal<=C.max)steps.push({id:'hq'+goal,goal,done:s.sites.hq.l>=goal,reward:{energy:goal*C.goalGift,tokens:C.goalTokens,...(goal===C.builderGoal?{builder:1}:{})}});
@@ -426,7 +427,7 @@ export function view(s){
  })),
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length,cost:charges(j,s.t)})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,
  marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
- dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
+ builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
  shop:{types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip,resource:C.resourcePack,price:C.resourceFee},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }
