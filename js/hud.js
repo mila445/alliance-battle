@@ -70,7 +70,9 @@ box-shadow:0 3px 8px #0006,inset 1px 0 #a9b2b7,inset -1px 0 #7a8389;user-select:
 body:has(#sheet.open) #hud{pointer-events:none}
 @media(max-width:760px){
  #hud{width:calc(100% - 8px);gap:3px;padding:5px 7px}
- #hud .supplies{width:66%;gap:2px;padding:2px}
+ #hud .supplies{width:66%;gap:2px;padding:2px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ #hint{display:none}
+ #hud .chip b{letter-spacing:-.15px}
  #hud .identity{gap:6px;padding:2px}
  #hud .avatar{width:clamp(28px,9vw,40px);height:clamp(28px,9vw,40px)}
  #hud .chip{flex-direction:column;gap:0;padding:1px 0 6px;line-height:1.2}
@@ -81,7 +83,7 @@ body:has(#sheet.open) #hud{pointer-events:none}
  #hud .callsign b{font-size:clamp(12px,3.5vw,16px)}
  #hud .chip i{height:2px}
 }
-@media(max-width:365px){#hud .identity{gap:4px}#hud .callsign small{display:none}}
+@media(max-width:365px){#hud .supplies{width:69%}#hud .chip b{font-size:11px;letter-spacing:-.35px}#hud .identity{gap:4px}#hud .callsign small{display:none}}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;overflow:auto;z-index:6;box-sizing:border-box;width:min(100%,520px);margin:auto;overscroll-behavior:contain;touch-action:pan-y;
   background:rgba(18,20,24,.96);border-top:2px solid #c9a24a;border-radius:16px 16px 0 0;
   color:#e8e0c4;font:14px sans-serif;padding:14px 16px 18px;transform:translateY(105%);transition:transform .25s}
