@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T10:18:57.192Z",
+  "startedAt": "2026-12-19T10:26:58.935Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -14,9 +14,8 @@
       "value": 7
     },
     {
-      "name": "HQ click shows label",
-      "ok": true,
-      "value": "1"
+      "name": "HQ panel",
+      "ok": true
     },
     {
       "name": "buildings placed",
@@ -31,23 +30,20 @@
       "ok": true
     },
     {
-      "name": "one finger swipe",
-      "ok": true
-    },
-    {
-      "name": "mobile carousel",
-      "ok": true
+      "name": "25 mobile panels and tabs",
+      "ok": true,
+      "value": []
     },
     {
       "name": "hire cards",
-      "ok": true,
-      "value": "6, закрыто 5"
+      "ok": false,
+      "error": "TypeError: Cannot read properties of null (reading 'x')"
     },
     {
       "name": "window closes",
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T10:20:55.619Z",
-  "ok": true
+  "finishedAt": "2026-12-19T10:29:34.425Z",
+  "ok": false
 }
