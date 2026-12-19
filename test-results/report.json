@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T17:42:55.019Z",
+  "startedAt": "2026-12-19T17:48:24.826Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -108,6 +108,14 @@
       "ok": true
     },
     {
+      "name": "v2 portrait",
+      "ok": true
+    },
+    {
+      "name": "v2 research details",
+      "ok": true
+    },
+    {
       "name": "v2 research",
       "ok": true
     },
@@ -136,10 +144,14 @@
       "ok": true
     },
     {
+      "name": "v2 graphics presets",
+      "ok": true
+    },
+    {
       "name": "v2 sound settings and decoding",
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T17:46:47.998Z",
+  "finishedAt": "2026-12-19T17:50:32.091Z",
   "ok": true
 }
