@@ -1,3 +1,4 @@
+import {startAudio,sound,audible,toggleSound} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {sync,preview,annotate,place} from './sector.js';
 import {picture} from './vehicles.js';
@@ -37,15 +38,20 @@ async function send(action){
   data=await response.json();
   if(response.status>=500)throw Error();
  }catch{
-  ++failures;offline=true;next=Date.now()+(failures>=3?30000:4000);
+  if(!failures)sound('error');++failures;offline=true;next=Date.now()+(failures>=3?30000:4000);
   if(data?.error==='maintenance'||failures>=3){
    failures=3;next=Date.now()+30000;
    sheet.classList.add('open');sheet.innerHTML='<h2>'+tr('БАЗА НА ОБСЛУЖИВАНИИ')+'</h2><p>'+tr('Штаб проводит работы. Скоро вернёмся')+'</p>'+btn(tr('Повторить'),'refresh');
   }else toast(tr('Нет связи с сервером'));
   return false;
  }finally{pending=false}
- if(!data.ok){offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;return false}
+ if(!data.ok){sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;return false}
  const first=!s;
+ if(first)startAudio();
+ else if(action.op==='boost')sound('maximize');
+ else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)sound('confirmation');
+ else if(['build','hire','study','heal'].includes(action.op))sound(kind(action.k));
+ else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;
  sync(s,send);
@@ -167,7 +173,7 @@ function content(){
  case 'shop':return '<p>'+tr('Жетоны')+' · '+s.tokens+' · '+tr('потрачено')+' '+s.spent+'</p>'+['fuel','energy','food'].map(id=>btn(name(id)+' × '+s.shop.resource+' · ◈ '+s.shop.price,'buy '+id)).join('')+s.shop.types.map(t=>panel(name(t),'<div class="tiles">'+s.shop.durations.map((d,i)=>btn(duration(d)+' · ◈ '+s.shop.fees[i],'buy '+t+':'+d)).join('')+'</div>')).join('')+'<h3>Telegram Stars · '+tr('скоро')+'</h3><p>'+(s.shop.first?tr('Первая покупка')+' ×2':'')+'</p><div class="tiles">'+s.shop.packs.map((v,i)=>btn('◈ '+v+' +'+s.shop.bonus[i]+'%','',true)).join('')+'</div>';
  case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+m.name,' · ⚔ '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel(tr('Чат')+' '+c.tag,' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
- case 'profile':return '<h3>'+tr('Язык')+'</h3><div>'+Object.entries(languages).map(([code,title])=>btn(title,'lang '+code,lang===code)).join('')+'</div><hr>'+'<input id="title" maxlength="22" value="'+s.name+'">'+btn(tr('Сохранить'),'profile')+btn(tr('Уведомления')+' · '+(s.notify?tr('Вкл'):tr('Выкл')),'notify')+'<p>VIP '+s.vip+' · ⚔ '+fmt(s.might)+'</p>';
+ case 'profile':return btn(tr('Звук')+' · '+tr(audible?'Вкл':'Выкл'),'sound')+'<h3>'+tr('Язык')+'</h3><div>'+Object.entries(languages).map(([code,title])=>btn(title,'lang '+code,lang===code)).join('')+'</div><hr>'+'<input id="title" maxlength="22" value="'+s.name+'">'+btn(tr('Сохранить'),'profile')+btn(tr('Уведомления')+' · '+(s.notify?tr('Вкл'):tr('Выкл')),'notify')+'<p>VIP '+s.vip+' · ⚔ '+fmt(s.might)+'</p>';
  case 'news':return s.news||tr('Новых сообщений нет');
  }
  return '';
@@ -179,7 +185,7 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);sheet.scrollTop=top;times();
 }
-function go(k){if(page==='report'){summary='';status(false)}page=k;tab='';render(false);if(k==='alliances'||k==='rank')send({op:k})}
+function go(k){sound(!k?'close':s.sites[k]?kind(k):'open');if(page==='report'){summary='';status(false)}page=k;tab='';render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
 function total(row){
  if(tab!=='hire'&&tab!=='wounded')return;
@@ -202,6 +208,9 @@ root.addEventListener('click',async e=>{
  const [op,id,value]=el.dataset.c.split(' ');
  if(op==='refresh')return send({op:'state'});
  if(!s)return;
+ if(op==='sound'){
+  toggleSound();el.textContent=tr('Звук')+' · '+tr(audible?'Вкл':'Выкл');return;
+ }
  if(op==='lang'){
   const draft=$('#title').value;
   selectLanguage(id);drawBar();status(true);render();$('#title').value=draft;return;
@@ -220,7 +229,7 @@ root.addEventListener('click',async e=>{
  if(op==='close')return go('');
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(s.res[id]??s.tokens)+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
- if(op==='tab'){if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
+ if(op==='tab'){sound('open');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);

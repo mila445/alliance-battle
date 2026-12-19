@@ -19,6 +19,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.mp3':'audio/mpeg',
   '.webp':'image/webp',
   '.jpg': 'image/jpeg',
   '.json': 'application/json',
@@ -307,6 +308,19 @@ try {
   const ok=await page.evaluate(([code,title])=>document.documentElement.lang===code&&localStorage.ab_language===code&&document.querySelector('#sheet .cap b').textContent===title,[code,title]);
   report.checks.push({name:'language '+code,ok});
  }
+ const audioOK=await page.evaluate(async()=>{
+  const toggle=document.querySelector('[data-c="sound"]');
+  toggle.click();
+  const disabled=localStorage.ab_sound==='off';
+  toggle.click();
+  const context=new AudioContext();
+  try{
+   const files=['intro','click','range','airfield','voenkomat'];
+   const clips=await Promise.all(files.map(async key=>context.decodeAudioData(await (await fetch('/audio/'+key+'.mp3')).arrayBuffer())));
+   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0)&&clips[0].duration>=2&&clips[0].duration<3;
+  }finally{await context.close()}
+ });
+ report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();

@@ -162,3 +162,8 @@ GAME.md — дизайн и 30 требований. domain/engine.mjs — CONFI
 - js/i18n.js — общий словарь интерфейса RU, UK, EN, язык Telegram и ручной выбор ab_language. js/command.js и js/sector.js используют tr. Имена игроков и альянсов не переводятся.
 - radar() отображает безопасное представление из view(): marches с end, enemy, from, name, approx или army и reports с t, title, text, army. null в составе означает скрытое количество. Данных о боях до карты нет.
 - node tests/views.mjs проверяет обе базы на трёх языках и отображение скрытого состава. tests/run.mjs проверяет смену языка в браузере.
+
+### Этап 5 · Звук
+- js/sound.js — один AudioContext, первая активация по жесту, не более пяти голосов, ab_sound в localStorage. js/command.js привязывает события интерфейса, стройки и найма.
+- audio/*.mp3 — 25 монофайлов, общий вес 105260 байт. Отдельные звуки для 18 типов зданий. Исходный набор Kenney и лицензия в audio/LICENSE.txt.
+- tests/run.mjs — смена настройки, расшифровка MP3 браузером и длина вступления.
