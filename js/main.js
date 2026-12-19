@@ -39,7 +39,7 @@ let homing = false;
 
 let lastX = 0, lastY = 0, dragging = false, rotating = false;
 let lastPinch = 0, lastMid = null, lastTwist = null;
-let moved = false, downX = 0, downY = 0, lastTap = -Infinity;
+let moved = false, downX = 0, downY = 0, lastTap = 0;
 const pointers = new Map();
 
 const el = renderer.domElement;
@@ -52,7 +52,7 @@ const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
 // пока открыто окно здания, камера не должна реагировать на касания
 const winOpen = () => {
   const w = document.getElementById('sheet');
-  return !!w && w.classList.contains('open');
+  return document.getElementById('profile')?.open || (!!w && w.classList.contains('open'));
 };
 
 function panBy(dxPix, dyPix) {
@@ -95,9 +95,10 @@ addEventListener('pointerup', e => {
       if (now - lastTap < 350) {
         homing = true;
       } else {
-        if (!tryPickHQ(e.clientX, e.clientY)) tryPickBuilding(e.clientX, e.clientY);
+        tryPickHQ(e.clientX, e.clientY);
+        tryPickBuilding(e.clientX, e.clientY);
       }
-      lastTap = winOpen() ? -Infinity : now;
+      lastTap = now;
     }
   }
 });

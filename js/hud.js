@@ -30,20 +30,58 @@ function guestId() {
   } catch { return 'nostorage' + Math.floor(Math.random() * 1e9); }
 }
 const guest = guestId();
-const initData = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '';
+import { mountBar, initData } from './topbar.js';
 
 // ---------- стили ----------
 const css = document.createElement('style');
 css.textContent = `
-#hud{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;padding:8px 8px 0;justify-content:center;
-  font:600 13px sans-serif;color:#efe6c8;user-select:none;-webkit-user-select:none;z-index:5;pointer-events:none}
-.chip{pointer-events:auto;position:relative;display:flex;align-items:center;gap:5px;padding:5px 9px 7px;
-  background:rgba(20,22,26,.82);border:1px solid #5d6168;border-radius:10px;min-width:0}
-.chip .bar{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:2px;background:#3a3e45;overflow:hidden}
-.chip .bar i{display:block;height:100%;background:#c9a24a}
-.chip.full .bar i{background:#d9534f}
-.chip small{color:#9a9480;font-weight:400}
-#hud.off .chip{opacity:.5}
+#hud,#hud *,#profile,#profile *{box-sizing:border-box}
+#hud{position:fixed;z-index:5;top:max(7px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(1050px,calc(100% - 16px));display:flex;align-items:stretch;justify-content:space-between;gap:6px;padding:5px 9px;border:1px solid #181d21;border-radius:13px;
+background:linear-gradient(180deg,#ccd0cc 0,#7d878d 3%,#4c565e 7%,#242b32 10%,#141a20 89%,#525b60 94%,#2b3238 98%,#11161a);
+box-shadow:0 3px 8px #0006,inset 1px 0 #a9b2b7,inset -1px 0 #7a8389;user-select:none;font:600 14px system-ui;color:#f9f5e9}
+#hud:before,#hud:after{content:"";width:4px;height:4px;border-radius:50%;position:absolute;top:47%;background:#0d1115;box-shadow:0 1px #70777e}
+#hud:before{left:3px}#hud:after{right:3px}
+#hud button,#profile button{font:inherit;color:inherit;cursor:pointer;border:0}
+#hud button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;background:transparent;padding:4px;position:relative;border-radius:7px}
+#hud button:active{background:#485158}
+#hud .identity{justify-content:flex-start;flex:1;max-width:270px}
+#hud .avatar{width:42px;height:42px;flex:none;background:linear-gradient(145deg,#556559,#182826);border:2px solid #dcb473;box-shadow:0 0 0 2px #101519,inset 0 0 0 2px #202824;border-radius:9px;display:grid;place-items:center;overflow:hidden}
+#hud .avatar svg{width:83%}
+#hud .avatar img{width:100%;height:100%;object-fit:cover}
+#hud .callsign{min-width:0;text-align:left}
+#hud small,#hud b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hud small{font-size:11px;letter-spacing:.35px;color:#c0c8ca;font-weight:500}
+#hud b{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+#hud .callsign small,#hud [data-r=stars] b{color:#f8cb7f}
+#hud .supplies{display:grid;grid-template-columns:repeat(3,1fr) .82fr;gap:4px;width:min(69%,620px);background:#10151a;padding:3px;border-radius:9px;box-shadow:0 1px #505961,inset 0 2px 4px #060a0e}
+#hud .chip{background:linear-gradient(#303b44,#202830);box-shadow:inset 0 1px #48525a;text-align:left;padding:4px 3px 6px}
+#hud .chip svg{width:32px;flex:none;filter:drop-shadow(0 2px 1px #1119)}
+#hud .chip i{position:absolute;bottom:3px;left:8%;width:84%;height:3px;border-radius:3px;background:linear-gradient(to right,var(--tone) var(--fill,0%),#0e161a var(--fill,0%))}
+#hud [hidden]{display:none!important}
+#profile{background:linear-gradient(145deg,#29332f,#161e22);border:1px solid #757665;border-radius:18px;padding:20px;color:#eee;width:min(92vw,365px);font:15px system-ui}
+#profile::backdrop{background:#05090dbb}
+#profile h3{margin:0;font-size:21px}
+#profile p{color:#f3c574;overflow-wrap:anywhere}
+#profile input{width:100%;padding:12px;border:1px solid #687773;background:#121a1d;color:white;border-radius:9px;margin:7px 0;font:16px system-ui}
+#profile small{color:#bdcac7}
+#profile form div{display:flex;gap:10px;margin-top:18px}
+#profile button{flex:1;background:#354145;border-radius:10px;padding:12px 5px}
+#profile button:last-child{background:#efc374;color:#181f21;font-weight:700}
+body:has(#sheet.open) #hud{pointer-events:none}
+@media(max-width:760px){
+ #hud{width:calc(100% - 8px);gap:3px;padding:5px 7px}
+ #hud .supplies{width:66%;gap:2px;padding:2px}
+ #hud .identity{gap:6px;padding:2px}
+ #hud .avatar{width:clamp(28px,9vw,40px);height:clamp(28px,9vw,40px)}
+ #hud .chip{flex-direction:column;gap:0;padding:1px 0 6px;line-height:1.2}
+ #hud .chip svg{width:24px}
+ #hud .chip small{display:none}
+ #hud b{font-size:clamp(11px,3.1vw,14px)}
+ #hud .callsign small{font-size:10px}
+ #hud .callsign b{font-size:clamp(12px,3.5vw,16px)}
+ #hud .chip i{height:2px}
+}
+@media(max-width:365px){#hud .identity{gap:4px}#hud .callsign small{display:none}}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;overflow:auto;z-index:6;box-sizing:border-box;width:min(100%,520px);margin:auto;overscroll-behavior:contain;touch-action:pan-y;
   background:rgba(18,20,24,.96);border-top:2px solid #c9a24a;border-radius:16px 16px 0 0;
   color:#e8e0c4;font:14px sans-serif;padding:14px 16px 18px;transform:translateY(105%);transition:transform .25s}
@@ -55,9 +93,6 @@ css.textContent = `
 #sheet .tabs button{flex:1;padding:10px;background:#292d33;border:1px solid #454e59;color:#dad5c6;border-radius:9px;font-weight:bold}
 #sheet .tabs [aria-pressed=true]{color:#f0d98a;border-color:#c9a24a}
 @media(max-width:540px){
- #hud{font-size:11px;gap:3px;padding:6px 3px}
- #hud .chip{padding:6px 4px 8px;gap:2px;white-space:nowrap}
- #hud small{display:none}
  #sheet .unit{flex-wrap:wrap}
  #sheet .step{width:100%;justify-content:flex-end}
  #sheet .step button{min-height:40px;min-width:40px}
@@ -70,7 +105,7 @@ css.textContent = `
 #sheet .btn{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:0;background:#c9a24a;color:#1a1a1a;font:bold 15px sans-serif}
 #sheet .btn:disabled{background:#4a4d53;color:#8d8a80}
 #sheet .no{color:#e07a72}
-#toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
+#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));width:max-content;max-width:92vw;text-align:center;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
   background:rgba(20,22,26,.92);border:1px solid #c9a24a;color:#f0d98a;font:14px sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
 #sheet.vk{inset:0;margin:auto;height:fit-content;max-height:88vh;max-height:88dvh;width:min(430px,94vw);padding:16px;border:1px solid #636353;border-radius:20px;background:linear-gradient(145deg,#29332f,#161e22 55%);box-shadow:0 0 0 100vmax #070d13aa,0 12px 36px #0007;font:15px system-ui;color:#f1f0e6;touch-action:auto;transition:none;font-variant-numeric:tabular-nums}
 #sheet.vk *{box-sizing:border-box}
@@ -205,25 +240,16 @@ function now(r) {
 }
 
 // ---------- полоска ресурсов ----------
-function draw() {
-  if (offline) { hud.innerHTML = '<button class="chip" style="color:inherit">Нет связи · Повторить</button>'; return; }
-  if (!S) { hud.innerHTML = '<div class="chip">Загрузка…</div>'; return; }
-  let h = '';
-  for (const r in RES) {
-    const v = now(r), p = Math.min(100, v / S.cap * 100);
-    h += `<div class="chip${v >= S.cap ? ' full' : ''}" data-r="${r}">${RES[r].icon} ${fmt(v)}<small>/${fmt(S.cap)}</small><span class="bar"><i style="width:${p}%"></i></span></div>`;
-  }
-  h += `<div class="chip" data-r="stars">⭐ ${S.stars}</div>`;
-  hud.innerHTML = h;
-}
+const renderBar = mountBar(hud, RES, fmt);
+function draw() { renderBar(S, offline, now); }
 hud.addEventListener('click', e => {
   const c = e.target.closest('.chip');
-  if (offline) return sync();
+  if (offline && e.target.closest('.reconnect')) return sync();
   if (!c || !S) return;
   const r = c.dataset.r;
   if (r === 'stars') return toast('Звёзды Telegram — покупка появится вместе с ботом');
   const R = RES[r];
-  toast(`${R.name}: ${R.src}, +${fmt(S.perHour[r])} в час. Тратится на улучшения и найм.`);
+  toast(`${R.name} · ${fmt(now(r))} / ${fmt(S.cap)} · +${fmt(S.perHour[r])} в час`);
 });
 
 // ---------- панели зданий ----------

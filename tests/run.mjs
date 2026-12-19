@@ -188,6 +188,30 @@ await page.mouse.wheel(0, -500);
 await page.waitForTimeout(1500);
 await shot('zoomed-in');
 
+// Проверяем профиль в изолированном браузере теста.
+await page.setViewportSize({width:390,height:780});
+await page.click('#hud .identity');
+await page.fill('#profile input','Северный командир 2026');
+await page.click('#profile button:last-child');
+report.checks.push({name:'nickname saved',ok:await page.evaluate(()=>localStorage.getItem('ab_nick_guest')===document.querySelector('.callsign b').textContent && !document.querySelector('#profile').open)});
+await shot('hud-mobile');
+await page.click('#hud [data-r=fuel]');
+report.checks.push({name:'resource details',ok:await page.evaluate(()=>document.querySelector('#toast').textContent.includes('Топливо'))});
+for(const width of [320,375,768,1280]){
+  await page.setViewportSize({width,height:760});
+  const ok=await page.evaluate(()=>{
+    const root=document.querySelector('#hud');
+    const chips=[...root.querySelectorAll('.chip')];
+    return chips.length===4 && root.scrollWidth<=root.clientWidth+1 && chips.every(c=>{
+      const b=c.querySelector('b'),old=b.textContent;
+      b.textContent='395.6К';
+      const fits=b.getBoundingClientRect().width<=c.clientWidth+1 && c.scrollWidth<=c.clientWidth+1 && b.scrollWidth<=b.clientWidth+1;
+      b.textContent=old;
+      return fits;
+    });
+  });
+  report.checks.push({name:'resource bar '+width,ok});
+}
 await browser.close();
 server.close();
 
