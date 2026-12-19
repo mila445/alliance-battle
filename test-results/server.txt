@@ -1,6 +1,8 @@
-commit: 5cab7955d6d40f0995dd955b85365daa9a567dd4
-self-check or final deployment failed; rolling back
-rollback: success
-phase: gated
-GET: 503
-outcome: failure
+commit: 1d2f615821648182b9ac0adee6c3dc7215f819b8
+maintenance: enabled
+api self-check: 200
+v2 self-check: 200
+maintenance: disabled
+phase: complete
+GET: 200
+outcome: success
