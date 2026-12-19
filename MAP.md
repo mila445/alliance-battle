@@ -138,3 +138,8 @@ js/base-tools.js экспортирует rate и perSecond. Worker считае
 - Госпиталь использует medical. Картинки img/medical/10446.webp, 10451.webp, 10453.webp идут на уровнях 1, 3 и 6. Покупки попадают в army и видны в штабе. Третья вкладка читает wounded. Создание раненых и лечение ожидают боевой системы.
 - Бункер теперь имеет фиксированную вместимость limits и прогноз nextLimits. quota учитывает доступное количество и старый резерв. Цены и формулы в ECONOMY.md.
 - index.html показывает радар до первого кадра main.js. Ошибка импорта и WebGL дают повтор загрузки. В 404.html автономная страница с возвратом на /alliance-battle/.
+
+
+## Модель развития
+
+GAME.md — дизайн и 30 требований. domain/engine.mjs — CONFIG, migrate, settle, act, view, help, casualties. tests/base.mjs проверяет сценарии без сети.

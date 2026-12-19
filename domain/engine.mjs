@@ -1,0 +1,403 @@
+// Модель базы. Время и внешние события передаёт только Worker.
+const UNITS = [
+  { id: 'rifle',  name: 'Стрелок',        vk: 1,  cost: { food: 40,  fuel: 10,  energy: 10 } },
+  { id: 'shield', name: 'Щитовик',        vk: 3,  cost: { food: 70,  fuel: 25,  energy: 15 } },
+  { id: 'mg',     name: 'Пулемётчик',     vk: 6,  cost: { food: 100, fuel: 40,  energy: 25 } },
+  { id: 'sniper', name: 'Снайпер',        vk: 10, cost: { food: 140, fuel: 40,  energy: 60 } },
+  { id: 'mortar', name: 'Миномётчик',     vk: 15, cost: { food: 180, fuel: 120, energy: 60 } },
+  { id: 'night',  name: 'Ночной спецназ', vk: 20, cost: { food: 250, fuel: 120, energy: 150 } }
+];
+
+// Урон, защита, груз, вклад в скорость марша
+const stats=[[12,0,18,2],[4,32,12,0],[38,0,23,0],[62,0,14,0],[130,0,0,0],[178,0,65,0]];
+UNITS.forEach((u,i)=>u.stats=stats[i]);
+const fleet=[
+ [10459,'БП-4',1,0,110,0,0,160],
+ [10460,'ГС-6',2,0,0,300,12,220],
+ [10468,'БТ-8',4,55,0,420,8,380],
+ [10467,'Т-12',5,125,65,80,0,480],
+ [10466,'Т-18Р',7,165,90,105,0,620],
+ [10465,'Т-32',9,225,140,120,0,840],
+ [10469,'Т-44П',12,310,190,165,0,1100],
+ [10470,'Т-58Ш',15,440,250,195,0,1480],
+ [10471,'Т-72Т',18,540,420,240,0,1980],
+ [10473,'Т-86Н',22,825,500,310,0,2650],
+ [10474,'Т-98Н',26,1100,780,400,0,3500]
+].map(([id,name,vk,d,a,c,m,p])=>({id:String(id),name,vk,stats:[d,a,c,m],cost:{fuel:p,energy:Math.round(p*.75),food:Math.round(p*.25)}}));
+const medical=[
+ {id:'10446',name:'Полевой медик',vk:1,kind:'troops',role:'Первая помощь',cost:{food:60,fuel:15,energy:25}},
+ {id:'10451',name:'Бронеэвакуация',vk:3,kind:'vehicles',role:'Санитарный броневик',cost:{food:90,fuel:180,energy:120}},
+ {id:'10453',name:'Санавиация',vk:6,kind:'vehicles',role:'Медицинский вертолёт',cost:{food:180,fuel:480,energy:320}}
+];
+
+const infantry=[UNITS[0],UNITS[1],medical[0],...UNITS.slice(2)];
+const vehicles=[...fleet,medical[1]],air=[medical[2]];
+const goods=['fuel','energy','food'],prod={pump:'fuel',wind:'energy',kitchen:'food'};
+const start={"hq":[0,0],"barracks":[2.5,0.5],"voenkomat":[-2.5,4.5],"bunker":[0.5,-3.5],"warehouse":[-2.5,2.5],"clan":[-0.5,-2.5],"research":[1.5,-2.5],"intel":[2.5,-1.5],"factory":[-2.5,0.5],"hangar":[2.5,2.5],"hospital":[-2.5,-1.5],"pump:0":[-0.5,2.5],"pump:1":[1.5,2.5],"pump:2":[-0.5,4.5],"tank":[1.5,4.5],"kitchen:0":[4.5,0.5],"kitchen:1":[4.5,-1.5],"kitchen:2":[4.5,2.5],"wind:0":[-4.5,2.5],"wind:1":[-4.5,0.5],"wind:2":[-4.5,-1.5]};
+const kinds=['hq','warehouse','tank','pump','wind','kitchen','voenkomat','barracks','clan','bunker','gun','intel','hospital','research','factory','range','hangar','airfield'];
+const cycle=['barracks','voenkomat','intel','clan','hospital','warehouse','factory','bunker'];
+const sources={voenkomat:infantry,factory:vehicles,hangar:air};
+const branches={economy:['fuel','energy','food','storage','tanks','construction'],troops:['damage','armor','march','cargo','speed','beds'],vehicles:['damage','armor','march','cargo','speed']};
+const dayMs=86400000;
+export const CONFIG={
+ SHOWCASE:true,STEEL_ENABLED:false,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
+ start,goods,prod,kinds,cycle,branches,sources,
+ unlock:{hq:[1],warehouse:[1],tank:[1,5,15,25],pump:[1,1,1,5,15,25],wind:[1,1,1,5,15,25],kitchen:[1,1,1,5,15,25],voenkomat:[1,5,15],barracks:[1,5,15],clan:[2],bunker:[3,15],gun:[4,4,10,15],intel:[5],hospital:[5],research:[7],factory:[10,15,25],range:[10,15,25],hangar:[20,25],airfield:[20,25]},
+ starter:['hq','pump:0','wind:0','kitchen:0','warehouse','tank','voenkomat','barracks'],
+ // Время в секундах до целевого уровня штаба.
+ hqTime:[0,30,90,240,600,1800,3600,7200,14400,21600,28800,36000,43200,54000,64800,79200,93600,115200,144000,172800,216000,259200,302400,345600,388800,432000,518400,604800,691200,864000],
+ hqNeeds:Array.from({length:30},(_,i)=>i===0?[]:i<7?['warehouse']:['research',cycle[(i-7)%cycle.length]]),
+ slots:{troops:['barracks',50,1.15],vehicles:['range',5,1.16],air:['airfield',3,1.16]},
+ levels:{voenkomat:[1,3,4,5,7,9,10],factory:[10,11,12,13,14,15,16,17,18,19,20,12],hangar:[20]},
+ price:{hq:480,barracks:240,warehouse:360,voenkomat:360,bunker:360,factory:360,default:270,production:180},
+ growth:{production:1.23,building:1.25},storage:[3000,1.2],output:[100,1.1],beds:[15,1.17],hide:[[300,1.26],[5,1.20]],
+ initial:850,demoStock:500000,demoTokens:5000,demoTime:12,
+ vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
+ packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800],fees:[1,5,50,350],types:['any','build','research','troops','vehicles','air','heal'],
+ daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
+ tutorial:['pump2','rifles','hq','kitchen','warehouse','clan','research','studyStart','study'],
+ power:[10,0.5,50],rate:[2,10,10],maxHelp:10,helpPart:.01,minHelp:60,
+ tech:{tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
+ blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],steelBuilding:.05,
+ dailyGifts:[{food:200},{'any:60':1},{tokens:3},{energy:500},{'build:300':1},{fuel:800},{'any:28800':1,tokens:20}]
+};
+const C=CONFIG,entry=Object.entries,vals=Object.values,round=Math.round,floor=Math.floor;
+for(const [b,list] of entry(sources))list.forEach((u,i)=>{
+ u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
+ u.seconds=C.rate[Object.keys(sources).indexOf(b)]*(i+1);
+ u.stats??=[0,0,0,0];u.med=medical.includes(u);
+ u.steel=b==='voenkomat'?0:Math.min(40,10+i*3);
+});
+const units=Object.values(sources).flat(),byId=Object.fromEntries(units.map(u=>[u.id,u]));
+const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
+const type=k=>k.split(':')[0];
+const all=kinds.flatMap(b=>C.unlock[b].map((level,i)=>({k:key(b,i),b,level})));
+const rect=(k,r)=>k==='hq'?[2,2]:[1,1];
+export function cells(site,dimensions=rect(site.k)){
+ let [w,h]=dimensions;if(site.r%2)[w,h]=[h,w];
+ return Array.from({length:w*h},(_,i)=>[site.x-w/2+i%w,site.z-h/2+floor(i/w)]);
+}
+const radius=s=>s.demo||s.legacy?5:!s.sites.hq?3:s.sites.hq.l>=10?5:s.sites.hq.l>=5?4:3;
+export function fits(s,p){
+ if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isInteger(p.r)||p.r<0||p.r>3)return false;
+ const used=new Set(C.blocked),n=radius(s);
+ for(const b of vals(s.sites))if(b.k!==p.k)for(const c of cells(b))used.add(String(c));
+ return cells(p).every(c=>c.every(x=>Number.isInteger(x)&&x>=-n&&x<n)&&!used.has(String(c)));
+}
+function place(s,k,l,xy){
+ const p={k,l,r:0,x:xy?.[0],z:xy?.[1]};
+ if(!fits(s,p)){
+  let ok=false;
+  outer:for(let z=-5;z<5;z++)for(let x=-5;x<5;x++){p.x=x+.5;p.z=z+.5;if(fits(s,p)){ok=true;break outer}}
+  if(!ok)throw Error('grid');
+ }
+ s.sites[k]=p;
+}
+const kyiv=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'});
+const date=t=>{const m=Object.fromEntries(kyiv.formatToParts(t).map(p=>[p.type,p.value]));return Date.UTC(+m.year,+m.month-1,+m.day)/dayMs};
+const stock=n=>Object.fromEntries(goods.map(r=>[r,n]));
+export function migrate(old,t,demo=C.SHOWCASE){
+ if(old?.schemaVersion===C.schema)return old;
+ const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{'any:60':2},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
+ const small={warehouse:[-1.5,-1.5],'pump:0':[-1.5,1.5],'wind:0':[-2.5,-.5],'kitchen:0':[2.5,-1.5],tank:[1.5,2.5],voenkomat:[-2.5,2.5]};
+ for(const {k,b} of all){
+  const ix=Number(k.split(':')[1]||0);
+  const l=Array.isArray(old?.lv[b])?old.lv[b][ix]:!ix&&old?.lv[b];
+  if(demo||l||C.starter.includes(k))place(s,k,l||1,(demo||old?start:small)[k]||start[k]);
+ }
+ if(old&&!demo){
+  for(const [b,other] of [['range','barracks'],['airfield','hangar']])if(s.sites[other])place(s,b,s.sites[other].l);
+  s.sites.hq.l=Math.max(...vals(s.sites).map(p=>p.l),...all.filter(o=>s.sites[o.k]).map(o=>o.level));
+ }
+ if(demo){s.t=t;for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock)}
+ return s;
+}
+const sum=(s,b,fn)=>vals(s.sites).reduce((n,p)=>n+(p.l&&type(p.k)===b?fn(p.l):0),0);
+const highest=(s,b)=>Math.max(0,...vals(s.sites).filter(p=>type(p.k)===b).map(p=>p.l));
+const curve=([a,g],l)=>a*g**(l-1);
+const vip=s=>C.vip.filter(v=>s.spent>=v).length;
+const bonus=(s,b,id)=>entry(s.tech).reduce((n,[k,l])=>n+(k.startsWith(b+':'+id+':')?l*C.tech.bonus:0),0);
+const boost=(s,k)=>1+bonus(s,'economy',k);
+const rate=(s,b,l)=>curve(C.output,l)*boost(s,prod[b]);
+const store=(s,b,l)=>round(curve(C.storage,l)/100)*100*boost(s,b==='tank'?'tanks':'storage');
+const maxSlots=(kind,l)=>round(curve(C.slots[kind].slice(1),l));
+const hidden=(l,i)=>round(curve(C.hide[i],l)/(i?1:10))*(i?1:10);
+const beds=(s,l)=>round(curve(C.beds,l)*(1+bonus(s,'troops','beds')));
+function metrics(s){
+ const caps={},income={},space={},stats=[0,0,0,0];
+ let might=vals(s.sites).reduce((n,p)=>n+p.l*p.l*C.power[0],0)+vals(s.tech).reduce((n,l)=>n+l*C.power[2],0);
+ for(const [b,r] of entry(prod)){
+  const k=r==='fuel'?'tank':'warehouse';
+  caps[r]=Math.max(s.demo?C.demoStock:0,round(sum(s,k,l=>store(s,k,l))));
+  income[r]=sum(s,b,l=>rate(s,b,l));
+ }
+ for(const [k,[b]] of entry(C.slots))space[k]={used:0,max:sum(s,b,l=>maxSlots(k,l))};
+ for(const u of units){
+  const active=s.army[u.id]||0,total=active+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(!m.enemy?m.army[u.id]||0:0),0);
+  space[u.kind].used+=total;
+  const values=u.stats.map((v,i)=>v*(1+bonus(s,u.kind,['damage','armor','cargo','march'][i])));
+  values.forEach((v,i)=>stats[i]+=v*active);
+  might+=total*(values[0]+values[1])*C.power[1];
+ }
+ for(const j of s.jobs)if(j.op==='hire')space[j.type].used+=j.n;
+ stats[3]=60*stats[3]/(100+stats[3]);
+ return {income,caps,space,stats:stats.map(round),might:round(might),beds:sum(s,'hospital',l=>beds(s,l)),hide:{army:sum(s,'bunker',l=>hidden(l,1)),res:sum(s,'bunker',l=>hidden(l,0))}};
+}
+
+const count=(obj,k,n=1)=>obj[k]=(obj[k]||0)+n;
+const gift=(s,items)=>{for(const [k,n] of entry(items))count(s.bag,k,n)};
+const event=(s,k,n=1)=>{count(s.progress,k,n);count(s.daily.count,k,n)};
+function reset(s,t){
+ const d=date(t);if(s.day===d)return;
+ const available=Object.keys(C.daily),tasks=[];
+ while(tasks.length<3)tasks.push(available.splice(floor(Math.random()*available.length),1)[0]);
+ s.day=d;s.daily={tasks,count:{},claimed:[]};
+ if(s.lastDay!==d-1)s.streak=0;
+}
+function notify(s,kind,t){
+ if(s.notify&&!s.notices.some(n=>n.kind===kind&&n.t>t-600000))
+ s.notices=[...s.notices.slice(-15),{kind,t}];
+}
+function accrue(s,t){
+ if(t<=s.t)return;
+ const {income,caps}=metrics(s);
+ for(const r of goods){
+  const limit=caps[r]-s.safe.res[r];
+  if(s.res[r]>=limit)continue;
+  s.res[r]=Math.min(limit,s.res[r]+income[r]*(t-s.t)/3600000);
+  if(s.res[r]>=limit)notify(s,r==='fuel'?'tank':'warehouse',t);
+ }
+ s.t=t;
+}
+function complete(s,j){
+ const b=type(j.k);
+ if(j.op==='build'){
+  s.sites[j.k].l=j.target;
+  event(s,'upgrade');event(s,b);
+  if(b==='pump'&&sum(s,b,()=>1)>=2)event(s,'pump2');
+  gift(s,{food:50,...(j.target%5===0?{tokens:1}:{})});
+ }else if(j.op==='hire'){
+  count(s.army,j.id,j.n);event(s,'recruit',j.n);
+  if(j.id==='rifle')event(s,'rifles',j.n);
+ }else if(j.op==='heal'){
+  s.wounded[j.id]-=j.n;count(s.army,j.id,j.n);
+ }else{
+  count(s.tech,j.id);event(s,'study');gift(s,{energy:100,...(s.tech[j.id]===10?{'research:60':1}:{})});
+ }
+ s.log=[...s.log.slice(-39),{k:j.k,id:j.id,op:j.op,n:j.n||j.target||1,t:s.t}];
+ notify(s,j.op,s.t);
+}
+export function settle(s,t){
+ s.jobs.sort((a,b)=>a.end-b.end);
+ while(s.jobs.length&&s.jobs[0].end<=t){
+  const j=s.jobs.shift();reset(s,j.end);accrue(s,j.end);complete(s,j);
+ }
+ reset(s,t);accrue(s,t);
+}
+export function casualties(s,id,n){
+ const u=byId[id];if(!u||!Number.isSafeInteger(n)||n<1||n>(s.army[id]||0))return 0;
+ const free=metrics(s).beds-vals(s.wounded).reduce((a,b)=>a+b,0);
+ const admitted=u.kind==='troops'?Math.max(0,Math.min(n,free)):0;
+ s.army[id]-=n;count(s.wounded,id,admitted);return admitted;
+}
+function requirements(s,k){
+ const b=type(k),level=s.sites[k]?.l||0,h=s.sites.hq.l;
+ if(level>=C.max)return ['max'];
+ if(s.demo)return [];
+ if(!level)return all.find(o=>o.k===k).level>h?['hq']:[];
+ if(b!=='hq')return level>=h?['hq']:[];
+ return C.hqNeeds[level].filter(id=>highest(s,id)<level);
+}
+function time(s,sec,category){
+ let factor=1;
+ if(category==='build'||C.slots[category]){
+  factor=(1-(category==='build'?bonus(s,'economy','construction'):bonus(s,category,'speed')))/(1+vip(s)*C.vipBoost);
+ }
+ return Math.max(1,Math.ceil(Math.min(s.demo?C.demoTime:Infinity,sec*factor)));
+}
+function plan(s,k){
+ const b=type(k),l=s.sites[k]?.l||0,target=l+1;
+ const production=Object.hasOwn(prod,b);
+ const base=production?C.price.production:b==='voenkomat'&&l<3?320:C.price[b]||C.price.default;
+ const cost=round(base*C.growth[production?'production':'building']**(l-1)/10)*10;
+ const price=stock(cost);if(production)delete price[prod[b]];
+ if(C.STEEL_ENABLED&&target>=15)price.steel=Math.ceil(cost*C.steelBuilding);
+ const seconds=time(s,b==='hq'?C.hqTime[l]||0:l?C.hqTime[l]/2||0:15,'build');
+ function effect(v){
+  if(!v)return [];
+  if(production)return [round(rate(s,b,v))];
+  if(b==='warehouse'||b==='tank')return [round(store(s,b,v))];
+  if(b==='hospital')return [beds(s,v)];
+  if(b==='bunker')return [hidden(v,0),hidden(v,1)];
+  const kind=Object.keys(C.slots).find(kind=>C.slots[kind][0]===b);
+  return [kind?maxSlots(kind,v):v*v*C.power[0]];
+ }
+ return {k,target,price,seconds,need:requirements(s,k),effect:effect(l),after:effect(target)};
+}
+const trees=Object.entries(branches).flatMap(([b,ids])=>ids.flatMap(id=>Array.from({length:C.tech.tiers},(_,tier)=>b+':'+id+':'+tier)));
+function node(s,id){
+ const [b,name,i]=id.split(':'),l=s.tech[id]||0,tier=Number(i);
+ const required=tier*C.tech.levels+Math.min(C.tech.levels,l+1);
+ const previous=tier?b+':'+name+':'+(tier-1):null;
+ const lock=l>=C.tech.levels?'max':s.demo?'':b==='vehicles'&&s.sites.hq.l<10?'hq':highest(s,'research')<required?'research':previous&&s.tech[previous]!==C.tech.levels?'previous':'';
+ return {id,l,required,lock,price:stock(round(C.tech.price*1.24**(required-1))),seconds:time(s,C.tech.seconds*1.4**(required-1),'research')};
+}
+function recruit(s,k,u){
+ const available=s.demo||s.sites[k].l>=u.vk;
+ const price={...u.cost};if(C.STEEL_ENABLED&&u.steel)price.steel=u.steel;
+ return {...u,available,price,seconds:time(s,u.seconds*1.1**(u.vk-1),u.kind)};
+}
+const treatment=u=>({price:{food:Math.ceil(u.cost.food/4)},seconds:Math.ceil(u.seconds*1.1**(u.vk-1)/3)});
+const charges=(j,t)=>{const minutes=Math.ceil((j.end-t)/60000);return floor(minutes/480)*350+floor(minutes%480/60)*50+minutes%60};
+const builders=s=>vip(s)>=C.second||s.builderUntil>s.t?2:1;
+const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
+const check=(ok,error='invalid')=>{if(!ok)throw new Error(error)};
+const positive=n=>Number.isSafeInteger(n)&&n>0;
+function pay(s,price,n=1){
+ for(const [r,c] of entry(price))check(s.res[r]>=c*n,'funds');
+ for(const [r,c] of entry(price))s.res[r]-=c*n;
+}
+function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
+function reserve(s,input){
+ const cap=metrics(s).hide;
+ const safe={army:{},res:{}};
+ for(const r of goods){
+  const v=input?.res?.[r],total=s.res[r]+s.safe.res[r];
+  check(Number.isSafeInteger(v)&&v>=0&&v<=total&&v<=Math.max(cap.res,s.safe.res[r]),'limit');
+  safe.res[r]=v;
+ }
+ for(const {id} of infantry){
+  const v=input?.army?.[id]??0;
+  check(Number.isSafeInteger(v)&&v>=0&&v<=(s.army[id]||0)+(s.safe.army[id]||0),'limit');
+  safe.army[id]=v;
+ }
+ const total=o=>vals(o).reduce((a,b)=>a+b,0);
+ check(total(safe.army)<=Math.max(cap.army,total(s.safe.army)),'limit');
+ for(const r of goods)s.res[r]+=s.safe.res[r]-safe.res[r];
+ for(const [id,n] of entry(safe.army))count(s.army,id,(s.safe.army[id]||0)-n);
+ s.safe=safe;
+}
+export function help(s,job,ally,t){
+ const j=s.jobs.find(j=>j.uid===job&&j.type==='build');
+ if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=C.maxHelp)return false;
+ j.helpers.push(ally);j.end=Math.max(t,j.end-Math.max(C.minHelp*1000,round((j.end-j.start)*C.helpPart)));
+ settle(s,t);return true;
+}
+function tasks(s){
+ const i=C.tutorial.findIndex(k=>!s.claims[k]),steps=[];
+ if(i>=0){
+  const k=C.tutorial[i];
+  steps.push({id:k,i,done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan:!!s.progress[k],reward:{food:150,'any:60':1}});
+ }
+ const goal=(s.goal||1)+1;
+ if(goal<=C.max)steps.push({id:'hq'+goal,goal,done:s.sites.hq.l>=goal,reward:{energy:goal*100,tokens:2,...(goal===10?{builder:1}:{})}});
+ for(const k of s.daily.tasks)steps.push({id:'daily:'+k,key:k,n:s.daily.count[k]||0,need:C.daily[k],done:(s.daily.count[k]||0)>=C.daily[k],claimed:s.daily.claimed.includes(k),reward:{fuel:200,'any:60':1,tokens:2}});
+ return steps;
+}
+export function act(s,a,t){
+ const {op,k,id,n}=a;const site=own(s.sites,k)?s.sites[k]:null;
+ if(op==='state')return;
+ if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
+  const spec=all.find(o=>o.k===k);check(spec);
+  const b=spec.b;
+  const p={k,x:a.x,z:a.z,r:a.r};
+  if(op==='move'){
+   check(site&&fits(s,p),'occupied');Object.assign(site,p);return;
+  }
+  check(!s.jobs.some(j=>j.k===k),'busy');
+  let job={op,k,type:op},offer,amount=1;
+  if(op==='build'){
+   offer=plan(s,k);check(!offer.need.length,'locked');
+   check(s.jobs.filter(j=>j.type==='build').length<builders(s),'builders');
+   if(!site)check(fits(s,p),'occupied');
+   job.target=offer.target;job.helpers=[];
+  }else{
+   check(site?.l);
+   if(op==='study'){
+    check(b==='research'&&trees.includes(id));offer=node(s,id);check(!offer.lock,'locked');
+    job.type='research';job.id=id;
+   }else{
+    check(positive(n)&&own(byId,id));
+    const u=byId[id];amount=n;job.id=id;job.n=n;
+    if(op==='hire'){
+     check(sources[b]?.includes(u));offer=recruit(s,k,u);check(offer.available,'locked');
+     job.type=u.kind;const space=metrics(s).space[u.kind];check(space.used+n<=space.max,'limit');
+    }else{
+     check(b==='hospital'&&n<=s.wounded[id],'limit');offer=treatment(u);
+    }
+   }
+  }
+  pay(s,offer.price,amount);
+  if(!site)s.sites[k]={...p,l:0};
+  if(op==='study')event(s,'studyStart');
+  s.jobs.push({...job,start:t,end:t+1000*offer.seconds*amount,uid:++s.seq});return;
+ }
+ if(op==='reserve'){reserve(s,a.choice);return}
+ if(op==='release'){reserve(s,{res:stock(0)});return}
+ if(op==='collect'){check(t>=(s.collectAt||0),'busy');event(s,'collect');s.collectAt=t+60000;return}
+ if(op==='claim'){
+  const task=tasks(s).find(x=>x.id===id);check(task?.done&&!task.claimed,'locked');
+  if(task.key)s.daily.claimed.push(task.key);else if(task.goal)s.goal=task.goal;else s.claims[id]=true;
+  gift(s,task.reward);return;
+ }
+ if(op==='login'){
+  check(s.lastDay!==s.day,'claimed');
+  s.streak=s.streak%7+1;s.lastDay=s.day;gift(s,C.dailyGifts[s.streak-1]);return;
+ }
+ if(op==='open'){
+  check(own(s.bag,id)&&positive(n)&&s.bag[id]>=n);
+  let used=n;
+  if(goods.includes(id)){
+   used=Math.min(n,Math.max(0,metrics(s).caps[id]-s.safe.res[id]-Math.ceil(s.res[id])));
+   check(used>0,'full');s.res[id]+=used;
+  }else if(id==='tokens')s.tokens+=n;
+  else if(id==='builder')s.builderUntil=Math.max(t,s.builderUntil||0)+2*dayMs*n;
+  else check(false);
+  s.bag[id]-=used;return;
+ }
+ if(op==='buy'){
+  if(goods.includes(id)){spend(s,10);count(s.bag,id,1000);return}
+  check(typeof id==='string');const [kind,d]=id.split(':');const index=C.durations.indexOf(+d);
+  check(C.types.includes(kind)&&index>=0&&id===kind+':'+Number(d));
+  spend(s,C.fees[index]);count(s.bag,id);return;
+ }
+ if(op==='boost'){
+  const j=s.jobs.find(x=>x.uid===a.uid);check(j&&j.end>t);
+  if(id==='tokens'){spend(s,charges(j,t));j.end=t}
+  else{
+   check(own(s.bag,id)&&s.bag[id]>0);const [kind,d]=id.split(':');
+   check((kind==='any'||kind===j.type)&&C.durations.includes(+d));
+   s.bag[id]--;j.end=Math.max(t,j.end-Number(d)*1000);
+  }
+  event(s,'boost');settle(s,t);return;
+ }
+ if(op==='notify'){s.notify=!!a.enabled;if(!s.notify)s.notices=[];return}
+ check(false);
+}
+function detect(s,m){
+ if(!m.enemy)return m;
+ const l=highest(s,'intel'),data={enemy:true,end:m.end};
+ const total=vals(m.army).reduce((a,b)=>a+b,0);
+ if(l>=10)data.approx=Math.ceil(total/10)*10;
+ if(l>=20)data.army=Object.fromEntries(entry(m.army).map(([k,n])=>[k,l>=C.max?n:null]));
+ if(l>=20)Object.assign(data,{from:m.from,name:m.name});
+ return data;
+}
+export function view(s){
+ const m=metrics(s);
+ const offers={},plans={},catalog={};
+ for(const p of vals(s.sites)){
+  plans[p.k]=plan(s,p.k);
+  const b=type(p.k);
+  if(prod[b])plans[p.k].output=rate(s,b,p.l);
+  if(sources[b])catalog[p.k]=sources[b].map(u=>recruit(s,p.k,u));
+ }
+ for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
+ return {...m,now:s.t,sites:s.sites,demo:s.demo,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(infantry.map(u=>[u.id,treatment(u)])),
+ jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length,cost:charges(j,s.t)})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,
+ marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
+ dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
+ shop:{types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip,resource:1000,price:10},
+ roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
+}
