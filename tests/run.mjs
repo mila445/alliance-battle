@@ -99,12 +99,31 @@ const winOn = await page.evaluate(() => {
   return !!w && w.classList.contains('open');
 });
 report.checks.push({ name: 'window opens', ok: winOn });
+await page.setViewportSize({width:375,height:740});
+await page.waitForTimeout(450);
+report.checks.push({name:'upgrade price',ok:await page.locator('#sheet .prices strong').count()===3 && await page.locator('#sheet [data-a=up]').isVisible()});
 await shot('win-info');
 
 try {
   await page.click('#sheet [data-a="hireTab"]');
   await page.waitForTimeout(500);
   await shot('win-hire');
+  await page.click('#sheet [data-a=next]');
+  await page.waitForFunction(()=>document.querySelector('.deck').scrollLeft>100,null,{timeout:5000});
+  await page.click('#sheet [data-a=prev]');
+  await page.waitForFunction(()=>document.querySelector('.deck').scrollLeft<2,null,{timeout:5000});
+  const session=await page.context().newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  const box=await page.locator('#sheet .deck').boundingBox();
+  const touch=(type,x)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x:box.x+box.width*x,y:box.y+65}]});
+  await touch('touchStart',0.9);
+  for(const x of [0.76,0.62,0.48,0.34,0.2,0.1]) await touch('touchMove',x);
+  await touch('touchEnd');
+  await page.waitForTimeout(1100);
+  report.checks.push({name:'one finger swipe',ok:await page.locator('.deck').evaluate(el=>el.scrollLeft>el.clientWidth*0.6)});
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  const fits=await page.evaluate(()=>{const s=document.querySelector('#sheet');return s.scrollWidth<=s.clientWidth+1 && s.scrollHeight<=s.clientHeight+1});
+  report.checks.push({name:'mobile carousel',ok:fits});
   const cards = await page.evaluate(() => document.querySelectorAll('#sheet .unit').length);
   const locked = await page.evaluate(() => document.querySelectorAll('#sheet .unit.lock').length);
   report.checks.push({ name: 'hire cards', ok: cards === 6, value: `${cards}, закрыто ${locked}` });
@@ -121,6 +140,7 @@ try {
   report.checks.push({ name: 'window closes', ok: false, error: String(e) });
 }
 
+await page.setViewportSize({width:1280,height:800});
 // скриншоты с четырёх ракурсов: крутим камеру ПРАВОЙ кнопкой
 const views = ['overview', 'right', 'back', 'left'];
 for (let i = 0; i < views.length; i++) {

@@ -4,6 +4,7 @@
 // так же, как в других стратегиях, без постоянных запросов.
 // Вход: пока нет бота — гостем по id из браузера; в Телеграме дополнительно шлём initData.
 
+import { recruitment, bindDeck, resetRoster, filterRoster } from './recruitment.js';
 const API = 'https://alliance-battle.mi-la.workers.dev/api';
 const RES = {
   fuel:   { icon: '⛽', name: 'Топливо', gen: 'топлива', src: '3 нефтяные качалки' },
@@ -16,7 +17,6 @@ const BUILD = {
   kitchen: { name: 'Полевая кухня',     res: 'food' }
 };
 const PAY = { pump: ['energy', 'food'], wind: ['fuel', 'food'], kitchen: ['fuel', 'energy'] };
-const UNIT_ICON = { rifle: '🎯', shield: '🛡️', mg: '🔫', sniper: '🔭', mortar: '💣', night: '🌙' };
 const rate = l => 60 * 1.1 ** (l - 1);
 const capOf = l => Math.round(2000 * 1.2 ** (l - 1) / 100) * 100;
 const fmt = n => Math.floor(n).toLocaleString('ru-RU');
@@ -70,20 +70,46 @@ css.textContent = `
 #sheet .btn{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:0;background:#c9a24a;color:#1a1a1a;font:bold 15px sans-serif}
 #sheet .btn:disabled{background:#4a4d53;color:#8d8a80}
 #sheet .no{color:#e07a72}
-.unit{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2c3036}
-.unit .ic{width:52px;height:78px;border-radius:8px;background:#2a2e34;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none;overflow:hidden;box-shadow:0 0 0 1px #4a4536}
-.unit .ic img{width:100%;height:100%;object-fit:cover;display:block}
-.unit.lock .ic img{filter:grayscale(1)}
-.unit .tx{flex:1;min-width:0}
-.unit .tx b{color:#f0d98a}
-.unit .tx div{color:#9a9480;font-size:12px}
-.unit.lock{opacity:.45}
-.step{display:flex;align-items:center;gap:6px;flex:none}
-.step button{width:30px;height:30px;border-radius:8px;border:1px solid #5d6168;background:#23262b;color:#e8e0c4;font-size:16px}
-.step .hire{width:auto;padding:0 10px;background:#c9a24a;color:#1a1a1a;border:0;font-weight:bold}
-.step .hire:disabled{background:#4a4d53;color:#8d8a80}
 #toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
   background:rgba(20,22,26,.92);border:1px solid #c9a24a;color:#f0d98a;font:14px sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
+#sheet.vk{inset:0;margin:auto;height:fit-content;max-height:88vh;max-height:88dvh;width:min(430px,94vw);padding:16px;border:1px solid #636353;border-radius:20px;background:linear-gradient(145deg,#29332f,#161e22 55%);box-shadow:0 0 0 100vmax #070d13aa,0 12px 36px #0007;font:15px system-ui;color:#f1f0e6;touch-action:auto;transition:none;font-variant-numeric:tabular-nums}
+#sheet.vk *{box-sizing:border-box}
+#sheet.vk h3{font-size:21px;padding:0;color:#fff}
+#sheet.vk .vkHead{display:flex;align-items:center;gap:10px;min-height:40px}
+#sheet.vk .vkHead span{color:#ffd27e;font-size:13px;font-weight:700}
+#sheet.vk button{min-height:42px;font:inherit;font-weight:650}
+#sheet.vk button:disabled{opacity:.6;cursor:default}
+#sheet.vk .x{font-size:26px;width:42px;top:14px;color:#eee}
+#sheet.vk p{line-height:1.5;color:#cbd5d2;margin:14px 0}
+#sheet.vk h4{margin:18px 0 9px;font-size:14px}
+#sheet.vk .unlock,#sheet.vk .portrait{display:flex;gap:16px;align-items:center;background:linear-gradient(115deg,#404f49,#263431);border-radius:13px;overflow:hidden}
+#sheet.vk img{width:62px;height:82px;object-fit:cover;display:block}
+#sheet.vk b{display:block;font-size:18px;margin:3px 0}
+#sheet.vk small{color:#c4ccc8;font-size:12px}
+#sheet.vk .prices{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#sheet.vk .prices div{padding:9px 0;background:#10181ba8;border-radius:9px;text-align:center}
+#sheet.vk strong{display:block;margin-top:3px}
+#sheet.vk .btn{background:#f4c56b;color:#20251e;min-height:48px}
+#sheet.vk .btn:disabled{background:#535c59;color:#fff}
+#sheet.vk .lack{font-size:13px;color:#ffaca0;margin-top:8px}
+#sheet.vk .deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+#sheet.vk .deck::-webkit-scrollbar{display:none}
+#sheet.vk .unit{flex:0 0 100%;min-width:0;display:block;scroll-snap-align:start;scroll-snap-stop:always;border:none;padding:0;opacity:1}
+#sheet.vk .portrait img{width:34%;height:clamp(104px,19vh,168px);object-position:center 20%}
+#sheet.vk .portrait b{font-size:20px}
+#sheet.vk .portrait span{color:#f4cd83}
+#sheet.vk .lock img{filter:grayscale(1)}
+#sheet.vk .filters,#sheet.vk .amount,#sheet.vk .pager:not([hidden]){display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}
+#sheet.vk .pager{margin-bottom:0}
+#sheet.vk .amount button,#sheet.vk .pager button,#sheet.vk .filters button{background:#303c40;border:1px solid #485656;border-radius:10px;color:#fff;font-size:21px;min-width:46px}
+#sheet.vk .amount button:first-child{margin-left:auto}
+#sheet.vk .amount strong{min-width:30px;text-align:center}
+#sheet.vk .filters button{font-size:13px;flex:1;background:transparent;border:none;color:#b5c3c2}
+#sheet.vk .filters [aria-pressed=true]{background:#35463e;color:#b9e7bf}
+#sheet.vk .pager button{width:30%;font-size:27px}
+#sheet.vk .pager span{color:#c3cfc9}
+#sheet.vk.open~#toast{top:4px}
+@media(max-height:680px){#sheet.vk{padding:10px;max-height:94dvh}#sheet.vk .tabs,#sheet.vk .filters{margin:4px 0}#sheet.vk .x{top:8px}}
 `;
 document.head.appendChild(css);
 
@@ -193,7 +219,9 @@ function need(costs) {
 const enough = costs => Object.entries(costs).every(([r, c]) => now(r) >= c);
 
 function openPanel(key) {
+  sheet.classList.toggle('vk', key === 'voenkomat' || key === 'barracks');
   if (key !== openKey) {
+    resetRoster();
     sheet.scrollTop = 0;
     tab = key === 'barracks' ? 'hire' : 'info';
   }
@@ -231,34 +259,12 @@ function openPanel(key) {
       h += `<button class="btn" data-a="up" ${enough(costs) ? '' : 'disabled'}>Улучшить до ${l + 1} ур.</button>`;
     }
   } else if (b === 'voenkomat') {
-    const l = S.lv.voenkomat, c = S.costs.voenkomat;
-    const total = Object.values(S.army).reduce((a, n) => a + n, 0);
-    h += `<h3>ВОЕНКОМАТ</h3><div class="lv">Уровень ${l} из 30 · армия: ${fmt(total)} бойцов</div>`;
-    h += `<div class="tabs"><button data-a="info" aria-pressed="${tab === 'info'}">Военкомат</button><button data-a="hireTab" aria-pressed="${tab === 'hire'}">Найм</button></div>`;
-    if (tab === 'info') {
-      const next = S.units.filter(u => u.vk > l).sort((a,b) => a.vk - b.vk)[0];
-      h += '<p>Улучшайте военкомат, чтобы открывать новые подразделения.</p>';
-      h += next ? `<p>${next.name} — с ${next.vk} уровня</p>` : '<p>Все подразделения открыты</p>';
-      if (c === null) h += '<p>Максимальный уровень</p>';
-    }
-    if (tab === 'hire') for (const u of S.units) {
-      const lock = l < u.vk, have = S.army[u.id] || 0, n = hireN[u.id] || 1;
-      const costs = {}; for (const r in u.cost) costs[r] = u.cost[r] * n;
-      h += `<div class="unit${lock ? ' lock' : ''}"><div class="ic"><img src="img/units/${u.id}.jpg" alt="" loading="lazy" onerror="this.replaceWith('${UNIT_ICON[u.id] || '🪖'}')"></div><div class="tx"><b>${u.name}</b> <small>×${have}</small>`;
-      h += lock ? `<div>Откроется на ${u.vk} уровне военкомата</div>` : `<div>${need(costs)}</div>`;
-      h += '</div>';
-      if (!lock) h += `<div class="step"><button data-a="n-" data-u="${u.id}">−</button><span>${n}</span><button data-a="n+" data-u="${u.id}">+</button><button class="hire" data-a="hire" data-u="${u.id}" ${enough(costs) ? '' : 'disabled'}>Нанять</button></div>`;
-      h += '</div>';
-    }
-    if (tab === 'info' && c !== null) {
-      const costs = { fuel: c, energy: c, food: c };
-      h += `<div class="row"><span>Улучшить военкомат</span><span>${need(costs)}</span></div>`;
-      h += `<button class="btn" data-a="up" ${enough(costs) ? '' : 'disabled'}>Улучшить до ${l + 1} ур.</button>`;
-    }
+    h = recruitment(S,tab,hireN,fmt,now,RES,busy);
   } else return;
 
   sheet.innerHTML = h;
   sheet.classList.add('open');
+  if (b === 'voenkomat') bindDeck(sheet);
   const hint = document.getElementById('hint');
   if (hint) hint.style.display = 'none';
 }
@@ -273,6 +279,10 @@ sheet.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a;
   const [b, iStr] = (openKey === 'barracks' ? 'voenkomat' : openKey || '').split(':');
+  if (a === 'all' || a === 'owned') {
+    filterRoster(a === 'owned');
+    return openPanel(openKey);
+  }
   if (a === 'retry') return sync();
   if (a === 'info' || a === 'hireTab') {
     tab = a === 'info' ? 'info' : 'hire';
