@@ -46,9 +46,20 @@ const fleet=[
  [10474,'Т-98Н',26,1100,780,400,0,3500]
 ].map(([id,name,vk,d,a,c,m,p])=>({id:String(id),name,vk,stats:[d,a,c,m],cost:{fuel:p,energy:Math.round(p*.75),food:Math.round(p*.25)}}));
 const extra=['factory','bunker','hq','clan','research','intel','hospital','tank','hangar','barracks'];
-function limits(s){
- const k=(s.lv.bunker-1)/29;
- return {res:Math.round(100+350*k)/10,army:Math.round(50+300*k)/10};
+const medical=[
+ {id:'10446',name:'Полевой медик',vk:1,kind:'troops',role:'Первая помощь',cost:{food:60,fuel:15,energy:25}},
+ {id:'10451',name:'Бронеэвакуация',vk:3,kind:'vehicles',role:'Санитарный броневик',cost:{food:90,fuel:180,energy:120}},
+ {id:'10453',name:'Санавиация',vk:6,kind:'vehicles',role:'Медицинский вертолёт',cost:{food:180,fuel:480,energy:320}}
+];
+const shops={
+ hire:{building:'voenkomat',list:UNITS,kind:'troops'},
+ build:{building:'factory',list:fleet,kind:'vehicles'},
+ medical:{building:'hospital',list:medical}
+};
+const infantry=[...UNITS,medical[0]];
+const equipment=[...fleet,...medical.slice(1)];
+function limits(level){
+ return {res:Math.round(30*1.26**(level-1))*10,army:Math.round(5*1.2**(level-1))};
 }
 const infrastructure={hq:2,tank:1,clan:1,research:1,intel:1,hospital:1,hangar:1};
 function capacity(s){
@@ -56,7 +67,7 @@ function capacity(s){
  return Math.round(cap(s.lv.warehouse)*(100+bonus)/100);
 }
 function price(b,l){
- const base=b==='hq'?480:b==='barracks'?240:Object.hasOwn(infrastructure,b)?270:360;
+ const base=b==='voenkomat'&&l<=2?320:b==='hq'?480:b==='barracks'?240:Object.hasOwn(infrastructure,b)?270:360;
  return Math.round(base*1.25**(l-1)/10)*10;
 }
 function slots(l){
@@ -65,16 +76,18 @@ function slots(l){
 function owned(s,id){return (s.army[id]||0)+(s.safe.army[id]||0);}
 function space(s){
  const count=list=>list.reduce((n,u)=>n+owned(s,u.id),0);
- return {used:{troops:count(UNITS),vehicles:count(fleet)},max:slots(s.lv.barracks),next:slots(s.lv.barracks+1)};
+ return {used:{troops:count(infantry),vehicles:count(equipment)},max:slots(s.lv.barracks),next:slots(s.lv.barracks+1)};
 }
 function quota(s){
- const pct=limits(s);
- return {army:Math.floor(space(s).used.troops*Math.round(pct.army*10)/1000),
- res:Object.fromEntries(RES.map(r=>[r,Math.floor(Math.floor(s.res[r]+s.safe.res[r])*Math.round(pct.res*10)/1000)]))};
+ const cap=limits(s.lv.bunker);
+ const saved=Object.values(s.safe.army).reduce((sum,n)=>sum+n,0);
+ return {army:Math.max(cap.army,saved),
+ res:Object.fromEntries(RES.map(r=>[r,Math.min(Math.floor(s.res[r]+s.safe.res[r]),Math.max(cap.res,s.safe.res[r]))]))};
 }
 // Абсолютные количества. Сначала проверяем весь запрос, затем меняем обе части запаса.
 function reserve(s,choice){
- const limit=quota(s),ids=UNITS.map(u=>u.id);
+ const limit=quota(s),ids=infantry.map(u=>u.id);
+ if(choice?.army&&typeof choice.army==='object'&&!Array.isArray(choice.army)&&!Object.hasOwn(choice.army,'10446'))choice.army['10446']=s.safe.army['10446']||0;
  const valid=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
    Object.keys(obj).length===keys.length&&keys.every(k=>Number.isSafeInteger(obj[k])&&obj[k]>=0);
  if(!valid(choice?.res,RES)||!valid(choice?.army,ids))return 'Проверьте количество';
@@ -87,7 +100,7 @@ function reserve(s,choice){
  s.safe={res,army};
  return null;
 }
-const emptyReserve=()=>({res:{fuel:0,energy:0,food:0},army:Object.fromEntries(UNITS.map(u=>[u.id,0]))});
+const emptyReserve=()=>({res:{fuel:0,energy:0,food:0},army:Object.fromEntries(infantry.map(u=>[u.id,0]))});
 const fresh = now => ({
   res: { fuel: START, energy: START, food: START },
   stars: 0,
@@ -126,9 +139,10 @@ function view(s) {
   for(const u of [...UNITS,...fleet]) u.stats.forEach((v,i)=>power[i]+=v*(s.army[u.id]||0));
   power[3]=Math.round(60*power[3]/(100+power[3]));
   // Эффект защиты относительно численности активного отряда.
-  const count=Object.values(s.army).reduce((sum,n)=>sum+n,0);
+  const count=[...UNITS,...fleet].reduce((sum,u)=>sum+(s.army[u.id]||0),0);
   const mitigation=count?Math.round(60*power[1]/(power[1]+30*count)):0;
-  return { fleet, power, mitigation, safe:s.safe, limits:limits(s), res, cap:capacity(s),after,space:space(s),quota:quota(s),clan:s.clan||null, perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units: UNITS };
+  const catalog=shop=>shop.list.map(u=>({...u,kind:u.kind||shop.kind,available:s.lv[shop.building]>=u.vk}));
+  return { fleet:catalog(shops.build),medical:catalog(shops.medical),wounded:s.wounded||{},power, mitigation, safe:s.safe, limits:limits(s.lv.bunker),nextLimits:limits(s.lv.bunker+1), res, cap:capacity(s),after,space:space(s),quota:quota(s),clan:s.clan||null, perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units:catalog(shops.hire) };
 }
 
 function pay(s, need) {
@@ -179,13 +193,12 @@ export class Player extends DurableObject {
       else if(!/^[\p{L}\p{N}][\p{L}\p{N} _-]{2,19}$/u.test(name))error='Название от 3 до 20 символов';
       else s.clan={name};
 
-    } else if (body.op === 'hire'||body.op==='build') {
-      const vehicle=body.op==='build';
-      const u = (vehicle?fleet:UNITS).find(x => x.id === body.unit);
-      const n=body.n,room=space(s),kind=vehicle?'vehicles':'troops';
+    } else if (typeof body.op==='string'&&Object.hasOwn(shops,body.op)) {
+      const shop=shops[body.op],u=shop.list.find(x=>x.id===body.unit);
+      const n=body.n,room=space(s),kind=u?.kind||shop.kind;
       if (!u) error = 'Нет такого воина';
       else if (!(Number.isSafeInteger(n)&&n >= 1 && n <= 1000)) error = 'Неверное количество';
-      else if (s.lv[vehicle?'factory':'voenkomat'] < u.vk) error = (vehicle?'Нужен завод ':'Нужен военкомат ') + u.vk + ' уровня';
+      else if(s.lv[shop.building]<u.vk)error='Нужен уровень здания '+u.vk;
       else if(room.used[kind]+n>room.max[kind])error='Недостаточно мест. Улучшите казарму';
       else {
         const need = {};

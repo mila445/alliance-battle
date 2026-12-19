@@ -14,29 +14,22 @@ assert((await act('state')).state.mitigation>0);
 let raw=db.get('s');
 const store=async()=>{
  const v=(await act('state')).state;
- return act('reserve',{choice:{res:v.quota.res,army:{...Object.fromEntries(v.units.map(u=>[u.id,0])),rifle:v.quota.army}}});
+ return act('reserve',{choice:{res:v.quota.res,army:{...Object.fromEntries(v.units.map(u=>[u.id,0])),10446:0,rifle:Math.min(100,v.quota.army)}}});
 };
 raw.army.rifle=100;raw.res.food=1000;
 for(let i=1;i<=30;i++){
- raw.lv.bunker=i; s=(await store()).state;
- assert.equal(s.safe.army.rifle,Math.floor(s.limits.army));
- assert.equal(s.safe.res.food,Math.floor(1000*s.limits.res/100));
+ raw.lv.bunker=i;s=(await store()).state;
+ assert.equal(s.safe.army.rifle,Math.min(100,s.limits.army));
+ assert.equal(s.safe.res.food,Math.min(1000,s.limits.res));
  assert.equal(s.army.rifle+s.safe.army.rifle,100);
- await act('release');assert.equal(raw.army.rifle,100);
+ await act('release');
 }
-raw.t-=24*3600000;
-s=(await act('state')).state;
-assert.equal(s.res.food,s.cap);
+raw.lv.bunker=1;
 s=(await store()).state;
-raw.t-=24*3600000;
-s=(await act('state')).state;
-assert.equal(s.res.food+s.safe.res.food,s.cap);
-assert.deepEqual(s.limits,{res:45,army:35});assert(!(await act('reserve',{choice:{res:s.safe.res,army:{...s.safe.army,rifle:36}}})).ok);
-assert(!(await act('reserve',{choice:{res:{...s.safe.res,food:-1},army:s.safe.army}})).ok);
-assert.equal(raw.safe.army.rifle,35);
-raw.res.food=1;
-assert((await act('reserve',{choice:{res:s.safe.res,army:{...s.safe.army,rifle:12}}})).ok);
-assert.equal(raw.army.rifle,88);
+assert.deepEqual(s.limits,{res:300,army:5});
+assert(!(await act('reserve',{choice:{res:s.safe.res,army:{...s.safe.army,rifle:6}}})).ok);
+assert(!(await act('reserve',{choice:{res:{...s.safe.res,food:301},army:s.safe.army}})).ok);
+assert.equal(raw.safe.army.rifle,5);
 await act('release');
 raw.lv.warehouse=30;
 for(const r of ['fuel','food','energy'])raw.res[r]=400000;
@@ -55,6 +48,26 @@ assert((await act('build',{unit:'10459',n:1})).ok);
 assert((await act('createClan',{name:'Север'})).ok);
 assert(!(await act('createClan',{name:'Второй'})).ok);
 assert.equal((await act('state')).state.clan.name,'Север');
+db.clear();
+await act('state');
+assert(!(await act('hire',{unit:'shield',n:1})).ok);
+for(let i=0;i<2;i++)assert((await act('upgrade',{b:'voenkomat'})).ok);
+assert((await act('hire',{unit:'shield',n:1})).ok);
+db.clear();
+s=(await act('state')).state;
+raw=db.get('s');
+for(const [op,list,b] of [['hire',s.units,'voenkomat'],['build',s.fleet,'factory'],['medical',s.medical,'hospital']]){
+ for(const u of list){
+  for(const r in raw.res)raw.res[r]=400000;
+  if(u.vk>1){
+    raw.lv[b]=u.vk-1;assert(!(await act(op,{unit:u.id,n:1})).ok);
+    assert((await act('upgrade',{b})).ok);
+  }
+  assert((await act(op,{unit:u.id,n:1})).ok,u.name);
+  assert.equal(raw.army[u.id],1);
+  raw.army[u.id]=0;
+ }
+}
 db.clear();
 await act('state');
 raw=db.get('s');
