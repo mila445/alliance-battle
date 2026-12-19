@@ -1,0 +1,29 @@
+name: Apply patch
+on:
+  push:
+    paths: ['patches/*.patch']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply and commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for p in patches/*.patch; do
+            git apply --whitespace=nowarn "$p"
+            git rm -q "$p"
+          done
+          git add -A
+          git commit -m "Apply patches from patches/"
+          git push
+      - name: Run deploy and browser test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy-server.yml --ref main || true
+          gh workflow run test.yml --ref main || true
