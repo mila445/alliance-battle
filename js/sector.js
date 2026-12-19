@@ -1,3 +1,4 @@
+import {tr} from './i18n.js';
 import { icon } from './topbar.js';
 import { THREE,scene,camera,renderer,updaters } from './core.js';
 import { BUILDINGS as sites } from './labels.js';
@@ -78,7 +79,7 @@ function clear(){
 }
 export function place(k){
  clear();chosen=k;
- scene.userData.edit=edit;document.body.classList.add('editing');tool.textContent='Готово';
+ scene.userData.edit=edit;document.body.classList.add('editing');tool.textContent=tr('Готово');
  rotate.hidden=!state.sites[k];
  const w=size(k),r=state.radius;
  grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.27,depthWrite:false}),(2*r-w+1)**2);
@@ -87,7 +88,7 @@ export function place(k){
   grid.setMatrixAt(i,new THREE.Matrix4().makeTranslation(5*x,.32,5*z));
   grid.setColorAt(i++,new THREE.Color(free(k,x,z)?0x8affb7:0xff6655));
  }
- scene.add(grid);tip.textContent='Нажмите на зелёную клетку';
+ scene.add(grid);tip.textContent=tr('Нажмите на зелёную клетку');
 }
 function edit(p){
  if(!chosen){
@@ -95,15 +96,15 @@ function edit(p){
   if(b)place(b.key);return;
  }
  const k=chosen,w=size(k),snap=v=>Math.round(v/5-w/2)+w/2,x=snap(p.x),z=snap(p.z);
- if(!free(k,x,z)){tip.textContent='Занято или за границей базы';return}
+ if(!free(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
  send({op:state.sites[k]?'move':'build',k,x,z,r:state.sites[k]?.r||0}).then(ok=>{if(ok)stop()});
 }
 rotate.onclick=()=>{const p=state.sites[chosen];send({op:'move',k:p.k,x:p.x,z:p.z,r:(p.r+1)%4})};
-function stop(){clear();scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent='Смахните для движения · Два пальца для масштаба'}
+function stop(){clear();scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent=tr('Смахните для движения')+' · '+tr('Два пальца для масштаба')}
 tool.onclick=()=>{
  if(!state)return;
  if(scene.userData.edit)return stop();
- scene.userData.edit=edit;tool.textContent='Готово';document.body.classList.add('editing');tip.textContent='Выберите здание для переноса';
+ scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
 };
 const tags=document.createElement('canvas'),ctx=tags.getContext('2d'),v=new THREE.Vector3();
 tags.style.cssText='position:fixed;inset:0;pointer-events:none;width:100%;height:100%';
@@ -166,3 +167,4 @@ export function preview(key){
  }finally{renderer.setClearColor(old,alpha);}
  return canvas;
 }
+

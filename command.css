@@ -41,3 +41,5 @@
 #ops .line svg{width:23px;height:23px}
 #ops .line .lit{color:#a1ffe7;box-shadow:0 0 10px #71ffce50;border-color:#69dfa9}
 #ops .line .lock{color:#a7a8a8}
+
+#ops details{background:#0f1f29;border:1px solid var(--rim);padding:12px;margin:8px 0;border-radius:10px}#ops summary{cursor:pointer;color:var(--gold)}#ops [data-c^="lang "]:disabled{opacity:1;color:var(--gold);border-color:currentColor}

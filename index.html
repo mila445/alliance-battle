@@ -44,10 +44,14 @@
  <noscript>Для запуска включите JavaScript.</noscript>
 </section></div>
 <script>
+let bootTranslate=x=>x;
+if(new URLSearchParams(location.search).get('base')==='2'){
+ import('./js/i18n.js').then(({tr,localizeShell})=>{bootTranslate=tr;localizeShell()});
+}
 function bootMessage(message){
  const box=document.getElementById('boot');
  if(!box)return;
- box.querySelector('p').textContent=message;
+ box.querySelector('p').textContent=message.endsWith(' WebGL.')?bootTranslate(message.slice(0,-7))+' WebGL.':bootTranslate(message);
  box.querySelector('button').hidden=false;
 }
 setTimeout(()=>bootMessage('Загрузка занимает больше времени. Можно подождать или попробовать снова.'),20000);
@@ -71,3 +75,4 @@ import('./js/main.js').then(()=>{
 </script>
 </body>
 </html>
+

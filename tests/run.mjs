@@ -301,6 +301,12 @@ try {
    report.checks.push({name:'v2 '+k,ok:await page.locator('#sheet '+selector).count()>0});
   }
  }
+ for(const [code,title] of [['uk','Налаштування'],['en','Settings'],['ru','Настройки']]){
+  await page.locator('#ops header [data-c="go profile"]').evaluate(el=>el.click());
+  await page.locator('[data-c="lang '+code+'"]').evaluate(el=>el.click());
+  const ok=await page.evaluate(([code,title])=>document.documentElement.lang===code&&localStorage.ab_language===code&&document.querySelector('#sheet .cap b').textContent===title,[code,title]);
+  report.checks.push({name:'language '+code,ok});
+ }
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();
@@ -311,3 +317,4 @@ fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2))
 
 console.log(JSON.stringify(report, null, 2));
 process.exitCode = report.ok ? 0 : 1;
+
