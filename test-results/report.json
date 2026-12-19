@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T17:48:24.826Z",
+  "startedAt": "2026-12-19T17:52:27.672Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -104,6 +104,14 @@
       "ok": true
     },
     {
+      "name": "v2 counter widths 320",
+      "ok": true
+    },
+    {
+      "name": "v2 counter widths 375",
+      "ok": true
+    },
+    {
       "name": "v2 infantry",
       "ok": true
     },
@@ -152,6 +160,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T17:50:32.091Z",
+  "finishedAt": "2026-12-19T17:56:19.499Z",
   "ok": true
 }
