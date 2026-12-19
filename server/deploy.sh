@@ -47,11 +47,13 @@ stage=deploy
 stage=gated
 git restore -- server/worker.js
 # Wait for an actual maintenance response before probing the candidate.
+# Cloudflare switches versions gradually: require three maintenance answers in a row.
+hits=0
 for i in {1..40}; do
-  if curl -sS -m 5 "$URL/" | grep -q '"maintenance"'; then break; fi
+  if curl -sS -m 5 "$URL/" | grep -q '"maintenance"'; then hits=$((hits+1)); [[ $hits -ge 3 ]] && break; else hits=0; fi
   sleep 3
 done
-curl -sS -m 8 "$URL/" | grep -q '"maintenance"'
+[[ $hits -ge 3 ]]
 echo 'maintenance: enabled' >> "$report"
 curl -fsS -m 12 -H "X-Deploy-Probe: $probe" "$URL/" | grep -q 'сервер работает'
 # With Telegram authentication the expected response to an unsigned guest is 401.
@@ -62,6 +64,6 @@ for path in api v2; do
 done
 "$wrangler" deploy --keep-vars
 stage=verify
-curl --retry 6 --retry-delay 2 -fsS -m 10 "$URL/" | grep -q 'сервер работает'
+curl --retry 30 --retry-delay 4 --retry-all-errors -fsS -m 10 "$URL/" | grep -q 'сервер работает'
 echo 'maintenance: disabled' >> "$report"
 stage=complete
