@@ -6,7 +6,7 @@ import { armyCards, shelterPanel, readReserve, bindReserve } from './army.js';
 // так же, как в других стратегиях, без постоянных запросов.
 // Вход: пока нет бота — гостем по id из браузера; в Телеграме дополнительно шлём initData.
 
-import { recruitment, bindDeck, purchase, resetRoster, filterRoster } from './recruitment.js';
+import { shops, selectUnit, recruitment, bindDeck, purchase, resetRoster, filterRoster } from './recruitment.js';
 const API = 'https://alliance-battle.mi-la.workers.dev/api';
 const RES = {
   fuel:   { icon: '⛽', name: 'Топливо', gen: 'топлива', src: '3 нефтяные качалки' },
@@ -228,8 +228,14 @@ async function act(op, extra) {
   sheet.querySelectorAll('.btn,.hire').forEach(b => b.disabled = true);
   try {
     const j = await call(op, extra);
+    if(j.ok&&op==='upgrade'&&openKey===extra.b&&shops[extra.b]){
+      const fresh=S[shops[extra.b].field].find(u=>u.vk===S.lv[extra.b]);
+      if(fresh){
+        selectUnit(fresh.id);hireN[fresh.id]=1;tab=extra.b==='factory'?'stats':'hire';sheet.scrollTop=0;
+      }
+    }
     if (!j.ok) toast(j.error || 'Не получилось');
-    else toast(({hire:'Бойцы наняты',build:'Техника готова',reserve:'Резерв обновлён',createClan:'Клан создан',release:'Резерв возвращён'})[op]||'Улучшено');
+    else toast(({medical:'Медслужба пополнена',hire:'Бойцы наняты',build:'Техника готова',reserve:'Резерв обновлён',createClan:'Клан создан',release:'Резерв возвращён'})[op]||'Улучшено');
   } catch { offline = true; hud.classList.add('off'); toast('Проверьте связь и обновите данные'); }
   busy = false;
   previousPanel = '';
@@ -264,7 +270,7 @@ let openKey = null, previousPanel = '';
 const sites = {
   hq:['Командный центр','Отсюда можно следить за снабжением базы и численностью армии.','Управление','Центр базы'],
   clan:['Штаб клана','Место сбора союзников. Создайте свой клан во вкладке «Ваш клан». Приглашения появятся позже.','Координация','Связь с союзниками'],
-  bunker:['Военный бункер','Перенесите часть запасов и бойцов в резерв. Для трат и службы их нужно вернуть из укрытия.','Оборона','Бронированные ворота'],
+  bunker:['Военный бункер','Лимит действует отдельно на топливо, еду и энергию. Места для бойцов общие. Для трат и службы верните резерв на базу.','Оборона','Бронированные ворота'],
   research:['Исследовательский центр','Лаборатория для разработки технологий базы. Исследования пока недоступны.','Наука','Голографический глобус'],
   intel:['Разведка','Радиолокационный пост для наблюдения за территорией. Отправка разведчиков пока недоступна.','Наблюдение','Вращающийся радар'],
   factory:['Танковый завод','Выпускает машины и танки. Повышайте уровень, чтобы открыть новые модели.','Бронетехника','Сборочный цех'],
@@ -321,9 +327,10 @@ function basePanel(b,i) {
       html+=group(['troops','vehicles'].map((k,j)=>row(j?'Техника':'Бойцы',fmt(used[k])+' / '+fmt(max[k])+(cost===null?'':' → '+fmt(next[k])))+
         '<div class="meter"><i style="width:'+Math.min(100,used[k]*100/max[k])+'%"></i></div>').join(''));
     }else{
+      const shelterValue=q=>fmt(q.res)+' ед. · '+fmt(q.army)+' мест';
       const value=l=>production?perSecond(rate(l))+' / с':b==='bunker'?
-        (10+35*(l-1)/29).toFixed(1)+'% · '+(5+30*(l-1)/29).toFixed(1)+'%':fmt(l===lv?S.cap:S.after[b]);
-      html+=group(row(production?RES[production.res].name:b==='bunker'?'Запасы · бойцы':'Склад на каждый ресурс',value(lv))+
+        shelterValue(l===lv?S.limits:S.nextLimits):fmt(l===lv?S.cap:S.after[b]);
+      html+=group(row(production?RES[production.res].name:b==='bunker'?'Каждый ресурс · бойцы':'Склад на каждый ресурс',value(lv))+
         (cost===null?'':row('После улучшения',value(lv+1))));
     }
     if(cost===null) html+='<p>Максимальный уровень</p>';
@@ -364,8 +371,8 @@ function openPanel(key) {
 
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
-  const markup = b==='voenkomat'||b==='factory'
-    ? recruitment(S,tab,hireN,fmt,now,RES,busy,b==='factory')
+  const markup = shops[b]
+    ? recruitment(S,tab,hireN,fmt,now,RES,busy,b)
     : basePanel(b,i);
   // Фоновая синхронизация не должна прерывать прокрутку или сбрасывать фокус.
   if (markup === previousPanel && sheet.classList.contains('open')) return;
@@ -380,7 +387,7 @@ function openPanel(key) {
     if(art) (sheet.querySelector('.tabs')||sheet.querySelector('.vkHead')).after(art);
   }
   sheet.classList.add('open');
-  if (b === 'voenkomat' || b === 'factory') bindDeck(sheet);
+  if (shops[b]) bindDeck(sheet);
   const hint = document.getElementById('hint');
   if (hint) hint.style.display = 'none';
 }
@@ -395,6 +402,11 @@ sheet.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a;
   const [b, iStr] = (openKey || '').split(':');
+  if(a==='wounded'){tab='wounded';sheet.scrollTop=0;return openPanel(openKey);}
+  if(a==='choose'){
+    selectUnit(t.dataset.u);hireN[t.dataset.u]=1;tab=b==='factory'?'stats':'hire';sheet.scrollTop=0;
+    previousPanel='';return openPanel(openKey);
+  }
   if(a==='reserve')return act(a,{choice:readReserve(sheet,S)});
   if(a==='release')return act(a,{});
   if(a==='createClan'){
@@ -419,7 +431,7 @@ sheet.addEventListener('click', e => {
   if (a === 'up') return act('upgrade', { b, i: Number(iStr) || 0 });
   const u = t.dataset.u;
   if (a === 'n+' || a === 'n-') {
-    const kind=b==='factory'?'vehicles':'troops';
+    const kind=S[shops[b].field].find(item=>item.id===u).kind;
     const free=Math.max(1,S.space.max[kind]-S.space.used[kind]);
     const steps=[1,5,10,25,50,100].filter(n=>n<free);
     steps.push(Math.min(100,free));
@@ -427,7 +439,7 @@ sheet.addEventListener('click', e => {
     hireN[u]=a==='n+'?(steps.find(v=>v>n)??steps.at(-1)):(steps.reverse().find(v=>v<n)??1);
     return openPanel(openKey);
   }
-  if (a === 'hire'||a==='build') return act(a, { unit: u, n: hireN[u] || 1 });
+  if (a===shops[b]?.action) return act(a, { unit: u, n: hireN[u] || 1 });
 });
 
 // нажатие на здание (labels.js шлёт событие с ключом здания)
@@ -441,7 +453,17 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); 
 draw();
 sync();
 setInterval(sync, 60000);
-setInterval(() => { draw(); }, 1000);
+setInterval(()=>{
+  draw();
+  if(!openKey||busy||offline||!S||sheet.dataset.dirty)return;
+  for(const btn of sheet.querySelectorAll('[data-need]:disabled')){
+    const ready=btn.dataset.need.split(',').every(pair=>{
+      const [key,n]=pair.split('=');
+      return Math.floor(now(key))>=Number(n);
+    });
+    if(ready){openPanel(openKey);break;}
+  }
+},1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
 // Полноэкранная карточка открывается только по запросу.

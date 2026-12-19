@@ -3,25 +3,40 @@ import { stats, roles, picture } from './vehicles.js';
 let selected = null, owned = false;
 export function resetRoster() { selected = null; owned = false; }
 
-export function recruitment(S, tab, counts, fmt, now, RES, busy, vehicle=false) {
-  const key=vehicle?'factory':'voenkomat',kind=vehicle?'vehicles':'troops';
-  const level=S.lv[key],cost=S.costs[key],list=vehicle?S.fleet:S.units;
-  const free=Math.max(0,S.space.max[kind]-S.space.used[kind]);
+export const shops={
+ voenkomat:{title:'Военкомат',field:'units',action:'hire'},
+ factory:{title:'Танковый завод',field:'fleet',action:'build'},
+ hospital:{title:'Госпиталь',field:'medical',action:'medical'}
+};
+export function selectUnit(id){owned=false;selected=id;}
+export function recruitment(S, tab, counts, fmt, now, RES, busy, key='voenkomat') {
+  const vehicle=key==='factory',medical=key==='hospital';
+  const {title,field,action}=shops[key];
+  const level=S.lv[key],cost=S.costs[key],list=S[field];
+  const room=kind=>Math.max(0,S.space.max[kind]-S.space.used[kind]);
   const troops = list.filter(u => S.army[u.id] > 0);
   if (!troops.length) owned = false;
   const units = owned ? troops : list;
   const total = troops.reduce((sum,u) => sum + S.army[u.id], 0);
-  if (!units.some(u => u.id === selected)) selected = (troops[0] || units[0])?.id;
+  if (!units.some(u => u.id === selected)) selected = (units.filter(u=>u.available).at(-1)||units[0])?.id;
   const info = tab === 'info';
   const buy = purchase(fmt,now,RES,busy,S);
-  let html = `<div class="vkHead"><h3>${vehicle?'Танковый завод':'Военкомат'}</h3><span>Ур. ${level} / 30</span>
+  let html = `<div class="vkHead"><h3>${title}</h3><span>Ур. ${level} / 30</span>
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
-    <button data-a="${vehicle?'stats':'hireTab'}" aria-pressed="${!info}">${vehicle?'Техника':'Бойцы'} · ${fmt(total)}</button></div>`;
+    <button data-a="${vehicle?'stats':'hireTab'}" aria-pressed="${!info&&tab!=='wounded'}">${medical?'Найм':vehicle?'Техника':'Бойцы'} · ${fmt(total)}</button>
+    ${medical?'<button data-a="wounded" aria-pressed="'+(tab==='wounded')+'">Раненые</button>':''}</div>`;
+  if(medical&&tab==='wounded'){
+    const rows=[...S.units,...S.medical].filter(u=>S.wounded[u.id]>0).map(u=>'<div class="row"><span>'+u.name+'</span><strong>'+fmt(S.wounded[u.id])+'</strong></div>');
+    return html+'<div class="summary"><h4>Раненые войска</h4>'+(rows.join('')||'<p>Пусто</p>')+'</div>';
+  }
+  const latest=list.filter(u=>u.available).at(-1);
   if (info) {
     const next = list.filter(u=>u.vk>level).sort((a,b)=>a.vk-b.vk)[0];
-    html += `<p>${vehicle?'Производите транспорт и танки. Новые модели открываются с уровнем завода.':'Нанимайте бойцов для защиты базы и походов.'} Свободных мест в казарме — ${fmt(free)}.</p>
+    const free=room(vehicle?'vehicles':'troops');
+    html += `<p>${medical?'Нанимайте медиков и экипажи эвакуации. Медик занимает место бойца, машины и вертолёты — техники.':vehicle?'Производите транспорт и танки. Новые модели открываются с уровнем завода.':'Нанимайте бойцов для защиты базы и походов.'} ${medical?'':('Свободных мест в казарме — '+fmt(free)+'.')}</p>
       <div class="unlock">${next ? `<img alt="" src="${picture(next)}"><div><small>Откроется на уровне ${next.vk}</small><b>${next.name}</b></div>` : 'Всё открыто'}</div>`;
+    if(latest&&level>1)html+='<div class="links"><button data-a="choose" data-u="'+latest.id+'">Доступно · '+latest.name+' ›</button></div>';
     return html + (cost === null ? '<p>Достигнут максимальный уровень</p>' :
       '<h4>Стоимость улучшения</h4>'+buy('up','Улучшить до уровня '+(level+1),{fuel:cost,energy:cost,food:cost}));
   }
@@ -29,15 +44,15 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy, vehicle=false) 
     <button data-a="owned" aria-pressed="${owned}" ${troops.length?'':'disabled'}>В армии · ${troops.length}</button></div>
     <div class="deck${vehicle?' fleet':''}">`;
   for (const u of units) {
-    const locked=level<u.vk, n=counts[u.id]||1;
+    const locked=!u.available,free=room(u.kind),n=counts[u.id]||1;
     const costs=Object.fromEntries(Object.entries(u.cost).map(([r,v])=>[r,v*n]));
     html += `<article data-id="${u.id}" class="unit${locked?' lock':''}">
       <div class="portrait"><img draggable="false" alt="${u.name}" src="${picture(u)}" decoding="async" loading="lazy">
-      <div>${vehicle?'<small>'+roles[list.indexOf(u)]+'</small>':''}<b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${stats(u.stats)}</div></div>
-      ${locked ? `<p>Нужен ${vehicle?'завод':'военкомат'} уровня ${u.vk}</p>` :
+      <div>${vehicle?'<small>'+roles[list.indexOf(u)]+'</small>':medical?'<small>'+u.role+'</small>':''}<b>${u.name}</b><span>В строю · ${fmt(S.army[u.id]||0)}</span>${medical?'<p>'+ (u.kind==='troops'?'Место бойца':'Место техники')+'</p>':stats(u.stats)}</div></div>
+      ${locked ? `<p>Нужен ${medical?'госпиталь':vehicle?'завод':'военкомат'} уровня ${u.vk}</p>` :
       `<div class="amount">Мест · ${fmt(free)}<button data-a="n-" data-u="${u.id}" aria-label="Меньше" ${n===1?'disabled':''}>−</button>
         <strong>${n}</strong><button data-a="n+" data-u="${u.id}" aria-label="Больше" ${n>=Math.min(100,free)?'disabled':''}>+</button></div>`+
-      (n>free?'<div class="links"><button data-a="jump" data-key="barracks">Мало мест · Улучшить казарму</button></div>':buy(vehicle?'build':'hire',(vehicle?'Произвести':'Нанять')+' × '+n,costs,u.id))}
+      (n>free?'<div class="links"><button data-a="jump" data-key="barracks">Мало мест · Улучшить казарму</button></div>':buy(action,(vehicle?'Произвести':'Нанять')+' × '+n,costs,u.id))}
     </article>`;
   }
   return html+`</div><div class="pager"><button data-a="prev" aria-label="Назад">‹</button>
@@ -80,7 +95,7 @@ export function purchase(fmt,now,RES,busy,S) {
     const reserve=missing.some(([r,v])=>v>S.cap-S.safe.res[r]);
     const hint=storage?'<div class="links"><button data-a="jump" data-key="warehouse">Цена выше лимита · К складу</button></div>':
       reserve?'<div class="links"><button data-a="jump" data-key="bunker">Верните запасы из бункера</button></div>':'';
-    return `${price(costs)}<button class="btn" data-a="${action}" data-u="${id}" ${busy||missing.length?'disabled':''}>${caption}</button>` +
+    return `${price(costs)}<button data-need="${Object.entries(costs).map(([r,c])=>r+'='+c).join(',')}" class="btn" data-a="${action}" data-u="${id}" ${busy||missing.length?'disabled':''}>${caption}</button>` +
       (missing.length ? '<div class="lack">Не хватает ' + missing.map(([r,v]) => fmt(Math.ceil(v-now(r)))+' '+RES[r].gen).join(', ')+'</div>' : '')+hint;
   }
   return buy;

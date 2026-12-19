@@ -19,6 +19,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.webp':'image/webp',
   '.jpg': 'image/jpeg',
   '.json': 'application/json',
   '.glb': 'model/gltf-binary',
@@ -79,6 +80,7 @@ const shot = (name, clip) =>
 await page.mouse.click(640, 400);
 await page.waitForSelector('#sheet.open[data-key="hq"] h3',{timeout:15000}).catch(()=>{});
 report.checks.push({name:'HQ panel',ok:await page.locator('#sheet.open[data-key="hq"] h3').isVisible()});
+report.checks.push({name:'loading screen cleared',ok:await page.locator('#boot').count()===0});
 await shot('after-click');
 await page.evaluate(()=>document.querySelector('#sheet .x')?.click());
 
@@ -119,6 +121,11 @@ const failures=await page.evaluate(async()=>{
     other?.click();
     if(b.key==='clan'&&(!s.querySelector('#clanName')||!s.querySelector('[data-a=clans]')))bad.push('clan');
     if(b.key==='factory'&&s.querySelectorAll('.fleet .lock').length!==10)bad.push('factory locks');
+    if(b.key==='hospital'){
+      if(s.querySelectorAll('.deck .unit').length!==3||s.querySelectorAll('.unit.lock').length!==2||!s.querySelector('[data-a=medical]'))bad.push('medical catalog');
+      s.querySelector('[data-a=wounded]')?.click();
+      if(!s.textContent.includes('Пусто'))bad.push('wounded');
+    }
     if(b.key==='bunker'&&s.querySelectorAll('.allocation').length!==3)bad.push('reserve');
     if(b.key==='hq'&&!s.textContent.includes('Авиация'))bad.push('army');
     if(!other||!s.querySelector('.summary,.deck')||s.scrollWidth>s.clientWidth+1)bad.push(b.key+' tab');
@@ -126,8 +133,9 @@ const failures=await page.evaluate(async()=>{
   return bad;
 });
 report.checks.push({name:'21 mobile panels and tabs',ok:!failures.length,value:failures});
-for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['factory','win-factory'],['hangar','win-hangar'],['voenkomat','']]){
+for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['factory','win-factory'],['hospital','win-medical'],['hangar','win-hangar'],['voenkomat','']]){
   await page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
+  if(key==='hospital')await page.click('[data-a=hireTab]');
   if(key==='warehouse')await page.click('[data-a=stats]');
   if(key==='factory'){
     await page.click('[data-a=stats]');
@@ -272,6 +280,8 @@ for(const width of [320,375,768,1280]){
   });
   report.checks.push({name:'resource bar '+width,ok});
 }
+await page.goto('http://localhost:8080/404.html');
+report.checks.push({name:'404 base link',ok:await page.locator('a[href="/alliance-battle/"]').isVisible()});
 await browser.close();
 server.close();
 

@@ -1,3 +1,4 @@
+const foot=s=>[...s.units,...(s.medical||[]).filter(u=>u.kind==='troops')];
 import { picture } from './vehicles.js';
 const total=(s,u)=>(s.army[u.id]||0)+(s.safe.army[u.id]||0);
 export function armyCards(s){
@@ -8,9 +9,9 @@ export function armyCards(s){
   }).join('');
   return '<h4>'+title+'</h4>'+(cards?'<div class="squad">'+cards+'</div>':'<small>'+empty+'</small>');
  }
- return section('Наземные войска',s.units,'Наймите бойцов в военкомате')+
- section('Транспорт и танки',s.fleet,'Выпустите технику на заводе')+
- section('Авиация',[],'Самолётов пока нет');
+ return section('Наземные войска',foot(s),'Наймите бойцов в военкомате')+
+ section('Транспорт и танки',[...s.fleet,...(s.medical||[]).filter(u=>u.id==='10451')],'Выпустите технику на заводе')+
+ section('Авиация',(s.medical||[]).filter(u=>u.id==='10453'),'Самолётов пока нет');
 }
 
 export function shelterPanel(s,resources){
@@ -26,10 +27,10 @@ export function shelterPanel(s,resources){
    </div>`;
  }
  const stocks=Object.entries(resources).map(([k,r])=>field('res',k,r.icon+' '+r.name,s.res[k]+s.safe.res[k],Math.max(s.safe.res[k],s.quota.res[k]),s.safe.res[k])).join('');
- const units=s.units.filter(u=>total(s,u)).map(u=>field('army',u.id,u.name,total(s,u),Math.min(total(s,u),limit),s.safe.army[u.id]||0,picture(u))).join('');
- return `<div class="summary reserve"><h4>Ресурсы · ${s.limits.res}% каждого вида</h4>
+ const units=foot(s).filter(u=>total(s,u)).map(u=>field('army',u.id,u.name,total(s,u),Math.min(total(s,u),limit),s.safe.army[u.id]||0,picture(u))).join('');
+ return `<div class="summary reserve"><h4>Ресурсы · по ${s.limits.res} ед.</h4>
  <small>Укажите, сколько оставить в укрытии. Ноль вернёт весь запас этого вида на базу.</small>
- ${stocks}<h4>Бойцы · ${s.limits.army}% <span id="usedReserve"></span></h4>
+ ${stocks}<h4>Бойцы · ${s.limits.army} мест <span id="usedReserve"></span></h4>
  ${units||'<p>Бойцов пока нет. Наберите их в военкомате.</p>'}
  <small>Общий лимит на все отряды. Техника остаётся на базе.</small></div>
  <button class="btn" data-a="reserve">Сохранить резерв</button>
@@ -57,7 +58,7 @@ export function bindReserve(sheet,s){
  draw();
 }
 export function readReserve(sheet,s){
- const choice={res:{},army:Object.fromEntries(s.units.map(u=>[u.id,0]))};
+ const choice={res:{},army:Object.fromEntries(foot(s).map(u=>[u.id,0]))};
  for(const input of sheet.querySelectorAll('.allocation [data-type]'))choice[input.dataset.type][input.dataset.id]=+input.value;
  return choice;
 }

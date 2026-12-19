@@ -54,3 +54,7 @@ body #sheet.vk .btn:not(:disabled){background:linear-gradient(#ffdb8c,#e9ab42);b
 #sheet.vk .fleet article.lock .portrait{filter:grayscale(1)}
 #sheet.vk .unlock img{object-fit:contain;cursor:zoom-in}
 @media(max-width:380px){#sheet.vk .squad{grid-template-columns:repeat(3,minmax(0,1fr))}#sheet.vk .reserve{padding:5px 8px}}
+
+#sheet[data-key=hospital] .tabs button{font-size:14px;min-width:0}
+#sheet[data-key=hospital] .portrait p{font-size:12px}
+#sheet.vk .reserve h4{overflow:auto}
