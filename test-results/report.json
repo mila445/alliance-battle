@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T15:01:33.354Z",
+  "startedAt": "2026-12-19T15:22:18.967Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -122,8 +122,20 @@
     {
       "name": "v2 hospital",
       "ok": true
+    },
+    {
+      "name": "language uk",
+      "ok": true
+    },
+    {
+      "name": "language en",
+      "ok": true
+    },
+    {
+      "name": "language ru",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T15:04:59.453Z",
+  "finishedAt": "2026-12-19T15:26:27.001Z",
   "ok": true
 }
