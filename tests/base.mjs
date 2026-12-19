@@ -54,3 +54,15 @@ const old={lv:{hq:1,warehouse:3,voenkomat:5,barracks:2,pump:[2,3,1]},res:{fuel:4
 s=migrate(old,t,false);settle(s,t);assert.equal(s.army.shield,22);assert.equal(s.res.fuel,4000);assert.equal(s.sites['pump:1'].l,3);
 assert.equal(migrate(s,t,false),s);
 console.log('OK: migration, gates, queues, help, storage, casualties, reserve, research, daily and rewards');
+
+
+{
+ const base=fresh(false);
+ base.res.food=85;
+ assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='rifle').maxHire,2);
+ assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='shield').maxHire,0);
+ base.army.rifle=49;
+ assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='rifle').maxHire,1);
+ base.wounded.rifle=3;base.res.food=11;
+ assert.equal(view(base).healing.rifle.maxHeal,1);
+}

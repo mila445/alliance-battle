@@ -15,10 +15,24 @@ scene.fog = new THREE.Fog(SKY, 70, 185);
 // Ближняя плоскость намеренно далеко, а дальняя — близко: чем уже диапазон,
 // тем точнее буфер глубины и тем меньше поверхности мигают друг через друга.
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 260);
-export const renderer = new THREE.WebGLRenderer({ antialias: true });
+const staging=new URLSearchParams(location.search).get('base')==='2';
+const weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+export const modes=['auto','low','high'];
+export let quality='auto';
+try{const q=localStorage.getItem('ab_graphics');if(staging&&modes.includes(q))quality=q}catch{}
+const low=q=>staging&&(q==='low'||q==='auto'&&weak);
+export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+export function setGraphics(q,save=true){
+ if(!modes.includes(q))return;
+ quality=q;
+ if(save)try{localStorage.setItem('ab_graphics',q)}catch{}
+ const reduced=low(q);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:staging&&q==='auto'?1.5:2));
+ renderer.shadowMap.enabled=!reduced;
+ scene.userData.lowPower=reduced;
+}
+setGraphics(quality,false);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
@@ -137,3 +151,4 @@ export const M = {
 export function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 
 export const updaters = [];
+

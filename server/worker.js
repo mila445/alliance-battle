@@ -3,7 +3,7 @@ import { Player as Legacy } from './legacy.js';
 import { CONFIG as C, migrate, settle, act, view, help, assisted } from '../domain/engine.mjs';
 import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
-// Keep the engine deploy in sync with changes in /server.
+// Each client receives research levels, effect and HQ requirements from the engine.
 const slot=C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
 const fail=(error,status=400)=>reply({ok:false,error},status);

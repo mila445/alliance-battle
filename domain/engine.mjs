@@ -245,7 +245,7 @@ function node(s,id){
  const [b,name,i]=id.split(':'),l=s.tech[id]||0,tier=Number(i);
  const required=tier*C.tech.levels+Math.min(C.tech.levels,l+1);
  const previous=tier?b+':'+name+':'+(tier-1):null;
- const lock=l>=C.tech.levels?'max':s.demo?'':b==='vehicles'&&s.sites.hq.l<10?'hq':highest(s,'research')<required?'research':previous&&s.tech[previous]!==C.tech.levels?'previous':'';
+ const lock=l>=C.tech.levels?'max':s.demo?'':b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0]?'hq':highest(s,'research')<required?'research':previous&&s.tech[previous]!==C.tech.levels?'previous':'';
  return {id,l,required,lock,price:stock(round(C.tech.price*C.techCostGrowth**(required-1))),seconds:time(s,C.tech.seconds*C.techTimeGrowth**(required-1),'research')};
 }
 function recruit(s,k,u){
@@ -404,14 +404,23 @@ export function view(s){
   plans[p.k]=plan(s,p.k);
   const b=type(p.k);
   if(prod[b])plans[p.k].output=rate(s,b,p.l);
-  if(sources[b])catalog[p.k]=sources[b].map(u=>recruit(s,p.k,u));
+  if(sources[b])catalog[p.k]=sources[b].map(u=>{
+   const offer=recruit(s,p.k,u),space=m.space[u.kind];
+   const funds=Math.min(...entry(offer.price).filter(([,v])=>v>0).map(([r,v])=>floor(s.res[r]/v)));
+   offer.maxHire=offer.available?Math.max(0,Math.min(space.max-space.used,funds)):0;
+   return offer;
+  });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
  return {...m,now:s.t,sites:s.sites,demo:s.demo,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
- res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(infantry.map(u=>[u.id,treatment(u)])),
+ res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(infantry.map(u=>{
+  const offer=treatment(u);
+  return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
+ })),
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length,cost:charges(j,s.t)})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,
  marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
  shop:{types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip,resource:C.resourcePack,price:C.resourceFee},
- roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
+ techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }
+

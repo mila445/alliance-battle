@@ -74,15 +74,18 @@ function free(k,x,z){
  return !sites.some(b=>b.key!==k&&Math.max(Math.abs(b.x/5-x),Math.abs(b.z/5-z))<(w+size(b.key))/2);
 }
 function clear(){
- if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose();grid.dispose();grid=null}
+ if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.map.dispose();grid.material.dispose();grid.dispose();grid=null}
  chosen=null;rotate.hidden=true;
 }
 export function place(k){
  clear();chosen=k;
  scene.userData.edit=edit;document.body.classList.add('editing');tool.textContent=tr('Готово');
- rotate.hidden=!state.sites[k];
+ rotate.hidden=!state.sites[k];rotate.setAttribute('aria-label',tr('Повернуть'));
  const w=size(k),r=state.radius;
- grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.27,depthWrite:false}),(2*r-w+1)**2);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const brush=canvas.getContext('2d');brush.fillStyle='#fff';brush.globalAlpha=.53;brush.fillRect(0,0,64,64);brush.globalAlpha=1;brush.strokeStyle='#fff';brush.lineWidth=3;brush.strokeRect(0,0,64,64);
+ const tile=new THREE.CanvasTexture(canvas);
+ grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:tile,transparent:true,opacity:.50,depthWrite:false}),(2*r-w+1)**2);
  let i=0;
  for(let x=-r+w/2;x<=r-w/2;x++)for(let z=-r+w/2;z<=r-w/2;z++){
   grid.setMatrixAt(i,new THREE.Matrix4().makeTranslation(5*x,.32,5*z));
@@ -106,32 +109,41 @@ tool.onclick=()=>{
  if(scene.userData.edit)return stop();
  scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
 };
+export function panelOpen(active){
+ scene.userData.panelOpen=active;
+ tags.hidden=active;
+ tags.style.display=active?'none':'block';
+}
 const tags=document.createElement('canvas'),ctx=tags.getContext('2d'),v=new THREE.Vector3();
 tags.style.cssText='position:fixed;inset:0;pointer-events:none;width:100%;height:100%';
 document.body.append(tags);
 let last=0;
 export function annotate(name,clock,duration){
  updaters.push(()=>{
-  const now=performance.now();if(!state||now-last<64)return;last=now;
-  const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio,2);
+  const now=performance.now();if(!state||scene.userData.panelOpen||now-last<(scene.userData.lowPower?96:48))return;last=now;
+  const w=innerWidth,h=innerHeight,d=renderer.getPixelRatio();
   if(tags.width!==Math.floor(w*d)||tags.height!==Math.floor(h*d)){tags.width=w*d;tags.height=h*d}
   ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
   if(scene.userData.edit)return;
   camera.updateMatrixWorld();ctx.font='bold 11px system-ui';ctx.textAlign='center';
   const used=[];
+  const active=new Map(state.jobs.map(j=>[j.k,j]));
+  const ordered=active.size?[...sites].sort((a,b)=>Number(active.has(b.key))-Number(active.has(a.key))):sites;
   const task=state.steps.find(t=>t.i!=null&&!t.done);
-  for(const b of sites){
-   const p=state.sites[b.key],j=state.jobs.find(a=>a.k===b.key),kind=type(b.key);
+  for(const b of ordered){
+   const p=state.sites[b.key],j=active.get(b.key),kind=type(b.key);
    v.set(b.x,kind==='wind'?5:b===home?6:3.2,b.z).project(camera);
-   const x=(1+v.x)*w/2,y=(1-v.y)*h/2;
+   const x=(1+v.x)*w/2;let y=(1-v.y)*h/2;
    if(Math.abs(v.z)>1||y<80||y>h||x<0||x>w)continue;
-   const far=camera.position.distanceTo(new THREE.Vector3(b.x,0,b.z))>55;
+   const far=(camera.position.x-b.x)**2+camera.position.y**2+(camera.position.z-b.z)**2>55**2;
    const label=(far?'':name(kind)+' ')+p.l;
    const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===b.key.split(':0')[0];
    if(arrow){ctx.fillStyle='#ffdf84';ctx.font='bold 22px system-ui';ctx.fillText('▼',x,y-19+3*Math.sin(now*.005));ctx.font='bold 11px system-ui'}
    const width=Math.max(j?59:20,ctx.measureText(label).width+10);
-   if(!j&&used.some(a=>Math.abs(x-a.x)<(width+a.width)/2&&Math.abs(y-a.y)<22))continue;
-   used.push({x,y,width});
+   const collides=()=>used.some(a=>Math.abs(x-a.x)<(width+a.width)/2+2&&Math.abs(y-a.y)<(a.busy||j?38:22));
+   if(j)for(let n=0;n<3&&collides();n++)y+=38;
+   if(collides())continue;
+   used.push({x,y,width,busy:!!j});
    ctx.fillStyle='#091820d9';ctx.fillRect(x-width/2,y-13,width,j?34:18);ctx.fillStyle='#ffe5ae';ctx.fillText(label,x,y);
    if(j){
     ctx.fillStyle=({build:'#4c9df6b0',hire:'#4abc76b0',study:'#b38deab0',heal:'#ee775fb0'})[j.op];

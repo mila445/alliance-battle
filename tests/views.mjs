@@ -9,7 +9,7 @@ import {migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
-const run=new Function('audible','tr','lang','languages','s','page','tab','picture',
+const run=new Function('quality','audible','tr','lang','languages','s','page','tab','picture',
  section('const plain=', 'let guest=')+
  section('const group=', 'const channel=')+
  section('function details(', 'function render(')+
@@ -20,12 +20,17 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  settle(state,state.t);
  const s={...view(state),pid:'test',name:'test'};
  function test(page,tab=''){
-  const html=run(true,tr,lang,languages,s,page,tab,u=>u.id);
+  const html=run("auto",true,tr,lang,languages,s,page,tab,u=>u.id);
   if(lang==='en')assert.doesNotMatch(html.replace(/Русский|Українська/g,''),/[а-яё]/i,page+' '+tab);
   assert(html.length>0&&!/NaN|undefined|\[object Object\]/.test(html),page+' '+tab);
   return html;
  }
  for(const k of Object.keys(s.sites))test(k);
+ if(!demo){
+  assert.match(test('barracks'),/data-c="go hq"/);
+  s.plans.hq.need=['warehouse'];assert.match(test('hq'),/data-c="go warehouse"/);
+  s.plans.hq.need=['max'];assert(test('hq').includes(tr('Максимальный уровень')));
+ }
  for(const k of ['menu','sites','login','tasks','bag','profile','news','shop','army','rank','alliances'])test(k);
  for(const k of Object.keys(s.catalog))test(k,'hire');
  if(demo){
@@ -38,6 +43,8 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert(test('hospital','wounded').includes(tr('Пусто')));
   assert.match(test('bunker','reserve'),/type="range"/);
   assert.match(test('voenkomat','hire'),/hire shield/);
+  assert.match(test('bunker','reserve'),/capacity/);
+  assert.match(test('research','research'),/data-c="branch vehicles"/);
  }
 }
 console.log('OK: panels for normal and showcase bases');

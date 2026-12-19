@@ -187,7 +187,12 @@ function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
 
-  const dt=t-previous;previous=t;
+  if(document.hidden)return;
+  const dt=t-previous;
+  // Overlays still allow timers to advance independently on the server.
+  const step=scene.userData.panelOpen ? .10:scene.userData.lowPower ? .032:0;
+  if(dt<step)return;
+  previous=t;
   const ease=reduced.matches?1:1-Math.exp(-dt/.042);
   if(homing){
     const {x,z}=scene.userData.home;
@@ -212,3 +217,4 @@ function animate() {
   renderer.render(scene, camera);
 }
 animate();
+

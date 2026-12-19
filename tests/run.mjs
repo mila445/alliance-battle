@@ -295,10 +295,18 @@ try {
  await page.waitForSelector('#sheet .unit');
  report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===7});
  await page.screenshot({path:path.join(OUT,'sector-recruit.jpg'),quality:78});
+ await page.locator('#sheet .unit img').first().evaluate(el=>el.click());
+ report.checks.push({name:'v2 portrait',ok:await page.locator('dialog.portraitZoom[open]').count()===1});
+ await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
   for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
    await show(k);
    await page.locator('[data-c="tab '+tab+'"]').evaluate(e=>e.click());
+   if(k==='research'){
+    await page.locator('[data-c="node economy:fuel:0"]').evaluate(el=>el.click());
+    report.checks.push({name:'v2 research details',ok:await page.locator('#node [data-c="study economy:fuel:0"]').count()===1});
+    await page.screenshot({path:path.join(OUT,'sector-tech.jpg'),quality:78});
+   }
    report.checks.push({name:'v2 '+k,ok:await page.locator('#sheet '+selector).count()>0});
   }
  }
@@ -308,6 +316,14 @@ try {
   const ok=await page.evaluate(([code,title])=>document.documentElement.lang===code&&localStorage.ab_language===code&&document.querySelector('#sheet .cap b').textContent===title,[code,title]);
   report.checks.push({name:'language '+code,ok});
  }
+ const graphicsOK=await page.evaluate(async()=>{
+  const {renderer,scene}=await import('/js/core.js');
+  document.querySelector('[data-c="quality low"]').click();
+  const cheap=scene.userData.lowPower&&!renderer.shadowMap.enabled&&renderer.getPixelRatio()<=1;
+  document.querySelector('[data-c="quality auto"]').click();
+  return cheap&&localStorage.ab_graphics==='auto';
+ });
+ report.checks.push({name:'v2 graphics presets',ok:graphicsOK});
  const audioOK=await page.evaluate(async()=>{
   const toggle=document.querySelector('[data-c="sound"]');
   toggle.click();
