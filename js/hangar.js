@@ -1,4 +1,4 @@
-// Авиационный ангар без крыши: видно всё, что внутри.
+// Авиационный ангар с арочной кровлей и открытым монтажным проёмом: видно всё, что внутри.
 // Стены с панелями и окнами, арочные фермы со светильниками, тяжёлые железные
 // ворота на петлях и четыре робота-сборщика. Самолёт собирается, выкатывается и взлетает.
 import { THREE, scene, shadowed, updaters } from './core.js';
@@ -6,10 +6,10 @@ import { THREE, scene, shadowed, updaters } from './core.js';
 // ---------- материалы ----------
 const olive = new THREE.MeshStandardMaterial({ color: 0x79835e, roughness: 0.8, metalness: 0.2 });
 const oliveD = new THREE.MeshStandardMaterial({ color: 0x5f6948, roughness: 0.85, metalness: 0.2 });
-const iron = new THREE.MeshStandardMaterial({ color: 0x697079, roughness: 0.5, metalness: 0.6 });
-const ironD = new THREE.MeshStandardMaterial({ color: 0x4c535b, roughness: 0.55, metalness: 0.55 });
-const ribMat = new THREE.MeshStandardMaterial({ color: 0x565d64, roughness: 0.6, metalness: 0.5 });
-const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.6 });
+const iron = new THREE.MeshStandardMaterial({ color: 0x969fa4, roughness: 0.5, metalness: 0.19 });
+const ironD = new THREE.MeshStandardMaterial({ color: 0x586470, roughness: 0.55, metalness: 0.19 });
+const ribMat = new THREE.MeshStandardMaterial({ color: 0x717f8c, roughness: 0.6, metalness: 0.19 });
+const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.19 });
 const floorMat = new THREE.MeshStandardMaterial({ color: 0xa5a49c, roughness: 0.95 });
 const warn = new THREE.MeshStandardMaterial({ color: 0xe0b225, roughness: 0.6, metalness: 0.2 });
 const dark = new THREE.MeshStandardMaterial({ color: 0x2f3337, roughness: 0.8 });
@@ -19,12 +19,12 @@ const winMat = new THREE.MeshStandardMaterial({ color: 0xaddcee, emissive: 0x366
 const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
 const emblemA = new THREE.MeshStandardMaterial({ color: 0xe2ddcc, roughness: 0.8 });
 const emblemB = new THREE.MeshStandardMaterial({ color: 0x8e9a5e, roughness: 0.8 });
-const robotMat = new THREE.MeshStandardMaterial({ color: 0xe09422, roughness: 0.5, metalness: 0.45 });
-const robotD = new THREE.MeshStandardMaterial({ color: 0x484e55, roughness: 0.5, metalness: 0.6 });
+const robotMat = new THREE.MeshStandardMaterial({ color: 0xe09422, roughness: 0.5, metalness: 0.19 });
+const robotD = new THREE.MeshStandardMaterial({ color: 0x484e55, roughness: 0.5, metalness: 0.19 });
 const torchGlow = new THREE.MeshBasicMaterial({ color: 0xbfe8ff });
-const planeBody = new THREE.MeshStandardMaterial({ color: 0x7b836f, roughness: 0.55, metalness: 0.45 });
-const planeBody2 = new THREE.MeshStandardMaterial({ color: 0x646c5b, roughness: 0.6, metalness: 0.4 });
-const canopyMat = new THREE.MeshStandardMaterial({ color: 0x24353f, roughness: 0.1, metalness: 0.7 });
+const planeBody = new THREE.MeshStandardMaterial({ color: 0xbfc7c9, roughness: 0.55, metalness: 0.19 });
+const planeBody2 = new THREE.MeshStandardMaterial({ color: 0x98aab4, roughness: 0.6, metalness: 0.4 });
+const canopyMat = new THREE.MeshStandardMaterial({ color: 0x31688a, emissive: 0x10334b, roughness: 0.1, metalness: 0.7 });
 const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3c4145, roughness: 0.5, metalness: 0.7 });
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.85 });
 const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd060 });
@@ -89,6 +89,59 @@ for (const z of [-3.3, -1.1, 1.1, 3.3]) {
     B(1.4, 0.12, 0.5, x, ARCH_Y + 1.78, z, ironD);
   }
 }
+
+// Две обшитые секции свода с открытым центральным пролётом.
+const roof = new THREE.MeshStandardMaterial({color:0xb1bec4,roughness:0.68,metalness:0.18});
+const signal = new THREE.MeshBasicMaterial({color:0xffb334});
+const cyan = new THREE.MeshBasicMaterial({color:0x79cce6});
+for (const s of [-1,1]) {
+  function panel(i,z,d,m,offset=0) {
+    const a=i*Math.PI/18, b=(i+1)*Math.PI/18;
+    const x1=s*8.15*Math.cos(a), x2=s*8.15*Math.cos(b);
+    const y1=4.18*Math.sin(a), y2=4.18*Math.sin(b);
+    const angle=Math.atan2(y2-y1,x2-x1);
+    const o=B(Math.hypot(x2-x1,y2-y1)+0.035,0.16,d,(x1+x2)/2+s*offset*Math.cos(a+0.087),
+      ARCH_Y+(y1+y2)/2+offset*Math.sin(a+0.087),z,m);
+    o.rotation.z=angle;
+  }
+  for(let i=0;i<9;i++) {
+    if(i<5) panel(i,0,11.45,i===1?olive:roof);
+    else for(const z of [-4.97,4.97]) panel(i,z,1.5,roof);
+    for(const z of [-5.72,-4.23,4.23,5.72]) panel(i,z,0.19,ironD,0.1);
+    if(i<5) {
+      for(const z of [-2.15,0,2.15]) panel(i,z,0.12,steel,0.08);
+      panel(i,3.7,0.56,warn,0.09);
+    }
+  }
+  B(0.28,0.24,8.6,s*5.25,6.93,0,ironD);
+  B(0.1,0.05,7.95,s*5.25,7.08,0,cyan);
+  B(0.78,4.02,0.76,s*8.16,2.32,5.58,ironD);
+  B(0.23,2.9,0.13,s*8.16,2.47,6.01,signal);
+  for(const z of [-4.9,0,4.9]) B(0.4,3.54,0.36,s*8.22,2.08,z,steel);
+}
+// Остеклённые фронтоны с радиальными стойками
+for(const s of [-1,1]) {
+  for(let i=-8;i<=8;i++) {
+    const x=i*0.91, height=4*Math.sqrt(1-(x/8)**2)-0.39;
+    B(0.93,height,0.13,x,4.05+height/2,s*5.59,winMat);
+    B(0.085,height+0.08,0.23,x,4.04+height/2,s*5.59,ironD);
+  }
+  B(15.9,0.34,0.49,0,4.2,s*5.66,ironD);
+  B(6.4,1.93,0.34,0,5.48,s*5.75,oliveD);
+  emblem(0,5.5,s*5.95,0.87,hangar).rotation.y=s<0?Math.PI:0;
+  for(const k of [-1,1]) B(3.3,0.11,0.12,k*5.44,4.23,s*5.96,lampMat);
+}
+// Боковая диспетчерская со стеклянной кабиной и маяком
+const tx=-9.96, tz=-2.65;
+for(const [r,y,height,m] of [[2.13,0.62,0.6,ironD],[1.73,3.05,4.36,olive],[2.16,5.34,0.39,ironD],[2,6.13,1.22,winMat],[2.28,6.89,0.35,roof],[1.91,7.16,0.22,ironD]]) {
+  C(r,height,tx,y,tz,m,8).rotation.y=Math.PI/8;
+}
+for(let k=0;k<8;k++) {
+  const a=(k+0.5)*Math.PI/4;
+  B(0.14,1.35,0.14,tx+1.98*Math.sin(a),6.12,tz+1.98*Math.cos(a),ironD);
+}
+C(0.1,1.72,tx,8.07,tz,steel,8);
+C(0.17,0.25,tx,8.99,tz,signal,8);
 
 // ---------- железные ворота ----------
 for (const sx of [-1, 1]) B(0.4, WALL_H + 0.4, 0.4, sx * W, (WALL_H + 0.4) / 2 + 0.3, D, ironD);
@@ -155,23 +208,27 @@ for (const sx of [-1, 1]) {
 }
 
 // ---------- взлётная полоса ----------
-const runway = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 20),
+const runway = shadowed(new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.1, 10),
   new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: 0.95 })));
-runway.position.set(0, 0.06, D + 10);
+runway.position.set(0, 0.315, D + 5);
 hangar.add(runway);
-for (let z = D + 1.5; z < D + 19; z += 2.2) {
+for (let z = D + 1.5; z < D + 10; z += 2.2) {
   const dash = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 1.0), new THREE.MeshBasicMaterial({ color: 0xe8e4d0 }));
-  dash.position.set(0, 0.13, z);
+  dash.position.set(0, 0.39, z);
   hangar.add(dash);
 }
 for (const sx of [-1, 1]) {
-  for (let z = D + 2; z < D + 19; z += 4) {
+  for (let z = D + 2; z < D + 10; z += 4) {
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), lampMat);
-    l.position.set(sx * 3.7, 0.18, z);
+    l.position.set(sx * 4.36, 0.42, z);
     hangar.add(l);
   }
 }
 
+for(const s of [-1,1]) {
+  B(0.1,0.035,9.35,s*4.03,0.39,D+5.1,emblemA);
+  for(let i=0;i<4;i++) B(0.41,0.045,1.72,s*(1.1+i*0.78),0.4,D+8.8,emblemA);
+}
 // ---------- обстановка внутри ----------
 for (const z of [-2.6, 0.4, 2.8]) B(2.2, 0.75, 0.4, 0, 0.72, z, warn);   // стапель
 
@@ -354,7 +411,7 @@ wingGeo.rotateX(-Math.PI / 2);
 for (const sx of [-1, 1]) {
   const w = P(wingGeo, planeBody2);
   w.scale.x = sx;
-  part(w, [sx * 9, 1.6, -0.4], [sx * 0.45, 1.6, -0.4]);
+  part(w, [sx * 5, 3.2, -0.4], [sx * 0.45, 1.6, -0.4]);
 }
 
 const nozzles = [];
@@ -386,7 +443,7 @@ for (const sx of [-1, 1]) {
 for (const sx of [-1, 1]) {
   const s = P(new THREE.BoxGeometry(1.5, 0.09, 0.8), planeBody2);
   s.rotation.y = sx * 0.18;
-  part(s, [sx * 6, 4.2, -3.6], [sx * 1.0, 1.72, -2.3]);
+  part(s, [sx * 4, 4.2, -3.6], [sx * 1.0, 1.72, -2.3]);
 }
 for (const sx of [-1, 1]) emblem(sx * 2.0, 1.69, -0.5, 0.34, plane).rotation.x = -Math.PI / 2;
 
@@ -410,6 +467,10 @@ function burst(x, y, z) {
     return;
   }
 }
+
+import { batchStatic } from './batch-static.js';
+batchStatic(hangar, [...beacons,...sparks.map(s=>s.mesh)]);
+for (const g of gates) batchStatic(g.pivot.children[0]);
 
 // ---------- анимация ----------
 const ASSEMBLE = 11, TAKEOFF = 7, TOTAL = ASSEMBLE + TAKEOFF;
@@ -470,7 +531,7 @@ updaters.push(t => {
     plane.rotation.set(0, 0, 0);
     for (const fl of nozzles) fl.visible = false;
     planeParts.forEach((m, i) => {
-      const start = i * 0.08, end = start + 0.18;
+      const start = i * 0.078, end = start + 0.18;
       const p = ease(Math.max(0, Math.min(1, (k - start) / (end - start))));
       m.visible = k >= start;
       m.position.lerpVectors(m.userData.from, m.userData.to, p);
@@ -479,8 +540,8 @@ updaters.push(t => {
     const k = (phase - ASSEMBLE) / TAKEOFF;
     planeParts.forEach(m => { m.visible = true; m.position.copy(m.userData.to); });
     const roll = ease(Math.min(1, k * 1.5));
-    plane.position.z = roll * 24;
-    const lift = Math.max(0, k - 0.5) / 0.5;
+    plane.position.z = roll * 17;
+    const lift = Math.max(0, k - 0.41) / 0.59;
     plane.position.y = ease(lift) * 9;
     plane.rotation.x = -ease(lift) * 0.38;
     const sc = 0.6 + Math.random() * 0.8;
