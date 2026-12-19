@@ -77,7 +77,7 @@ for(const [b,list] of entry(sources))list.forEach((u,i)=>{
 const units=Object.values(sources).flat(),byId=Object.fromEntries(units.map(u=>[u.id,u]));
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
 const type=k=>k.split(':')[0];
-const all=kinds.flatMap(b=>C.unlock[b].map((level,i)=>({k:key(b,i),b,level})));
+const all=kinds.filter(b=>b!=="gun").flatMap(b=>C.unlock[b].map((level,i)=>({k:key(b,i),b,level})));
 const rect=(k,r)=>k==='hq'?[2,2]:[1,1];
 export function cells(site,dimensions=rect(site.k)){
  let [w,h]=dimensions;if(site.r%2)[w,h]=[h,w];
@@ -103,7 +103,14 @@ const kyiv=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric
 const date=t=>{const m=Object.fromEntries(kyiv.formatToParts(t).map(p=>[p.type,p.value]));return Date.UTC(+m.year,+m.month-1,+m.day)/dayMs};
 const stock=n=>Object.fromEntries(goods.map(r=>[r,n]));
 export function migrate(old,t,demo=C.SHOWCASE){
- if(old?.schemaVersion===C.schema)return old;
+ if(old?.schemaVersion===C.schema){
+  // Park turrets and their pending jobs without consuming cells or losing their levels.
+  for(const k of Object.keys(old.sites))if(type(k)==='gun'){
+   old.parked??={};old.parked[k]={...old.sites[k],job:old.jobs.find(j=>j.k===k)||null};
+   delete old.sites[k];old.jobs=old.jobs.filter(j=>j.k!==k);
+  }
+  return old;
+ }
  const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
  const small={warehouse:[-1.5,-1.5],'pump:0':[-1.5,1.5],'wind:0':[-2.5,-.5],'kitchen:0':[2.5,-1.5],tank:[1.5,2.5],voenkomat:[-2.5,2.5]};
  for(const {k,b} of [...all].sort((a,b)=>Number(!!start[b.k])-Number(!!start[a.k]))){

@@ -12,7 +12,7 @@ const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,sou
 const run=new Function('quality','audible','tr','lang','languages','s','page','tab','picture',
  section('const plain=', 'let guest=')+
  section('const group=', 'const channel=')+
- section('function details(', 'function render(')+
+ section('function details(', 'let closing')+
  'return content();');
 for(const code of Object.keys(languages))for(const demo of [true,false]){
  selectLanguage(code);

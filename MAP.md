@@ -182,3 +182,6 @@ GAME.md — дизайн и 30 требований. domain/engine.mjs — CONFI
 - domain/engine.mjs — поля maxHire, maxHeal и techRules в view(). tests/base.mjs, tests/views.mjs, tests/run.mjs — тесты лимитов, переходов, графики, исследований, портретов.
 - Верхние счётчики в js/command.js используют compact(), полное значение открывается по нажатию. Проверка переполнения в tests/run.mjs.
 - server/deploy.sh — временное обслуживание при выкладке, проверка обеих версий и снятие ограничения. Запуск через .github/workflows/deploy-server.yml.
+
+### Правки 2 · Сцена и окна
+js/sector.js — подписи и цель рендера превью. js/replicas.js — facility, статическая геометрия и анимация. В domain/engine.mjs турели исключены из активных зданий с сохранением данных. tests/run.mjs сохраняет sector-*.jpg и проверяет камеру, буфер, подписи и медицину.

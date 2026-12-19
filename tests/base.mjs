@@ -66,3 +66,12 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  base.wounded.rifle=3;base.res.food=11;
  assert.equal(view(base).healing.rifle.maxHeal,1);
 }
+
+{
+ const d=fresh(true);
+ assert(!Object.keys(d.sites).some(k=>k.startsWith('gun')));
+ d.sites.gun={k:'gun',l:4,x:.5,z:1.5,r:0};
+ migrate(d,t,true);
+ assert.equal(d.parked.gun.l,4);assert(!d.sites.gun);
+ assert(!view(d).offers.gun);
+}

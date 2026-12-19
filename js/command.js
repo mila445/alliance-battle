@@ -6,7 +6,7 @@ import {picture} from './vehicles.js';
 import {initData,icon} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
 const root=document.createElement('div');root.id='ops';
-root.innerHTML='<header></header><button id="nav">☰</button><div id="sheet"></div><output hidden></output>';
+root.innerHTML='<header></header><button id="nav">☰</button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -78,9 +78,9 @@ const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+units.map(u=>
 function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k))).join('')}
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 function hiring(k){
- return [...s.catalog[k]].sort((a,b)=>Number(a.med)-Number(b.med)).map(u=>{
+ return s.catalog[k].filter(u=>Boolean(u.med)===(tab==='medical')).map(u=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return (u.med?'<h3>'+tr('Медицина')+'</h3>':'')+'<article class="unit '+(u.available?'':'lock')+'"><img loading="lazy" src="'+picture(u)+'" alt=""><div><b>'+tr(u.name)+'</b><p>'+(tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ')+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><img loading="lazy" src="'+picture(u)+'" alt=""><div><b>'+tr(u.name)+'</b><p>'+(tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ')+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Ур.')+' '+u.vk)+'</div></article>';
  }).join('');
 }
@@ -186,10 +186,16 @@ function radar(){
 function building(){
  const b=kind(page),p=s.sites[page],plan=s.plans[page],job=s.jobs.find(j=>j.k===page);
  const second=s.catalog[page]?'hire':({hq:'army',bunker:'reserve',research:'research',hospital:'wounded',clan:'invite',intel:'marches'})[b];
- const tabs=second?'<div class="switchTabs">'+btn(tr('Обзор'),'tab info',!tab||tab==='info')+btn(name(second),'tab '+second,tab===second)+'</div>':'';
+ const list=s.catalog[page];
+ const options=[['info',tr('Обзор')]];
+ if(list){
+  if(list.some(u=>!u.med))options.push(['hire',tr(b==='factory'?'Боевая техника':'Бойцы')]);
+  if(list.some(u=>u.med))options.push(['medical',tr('Медицина')]);
+ }else if(second)options.push([second,name(second)]);
+ const tabs=options.length>1?'<div class="switchTabs">'+options.map(([k,text])=>btn(text,'tab '+k,(tab||'info')===k)).join('')+'</div>':'';
  let out='';
  if(job)out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',Object.keys(s.bag).filter(k=>s.bag[k]&&k.includes(':')&&['any',job.type].includes(kind(k))).map(k=>btn(item(k),'boost '+k+' '+job.uid)).join('')+btn(tr('Завершить')+' · ◈ '+job.cost,'boost tokens '+job.uid));
- if(tab==='hire')return tabs+out+hiring(page);
+ if(tab==='hire'||tab==='medical')return tabs+out+hiring(page);
  if(tab==='army')return tabs+out+army();
  if(tab==='reserve')return tabs+out+bunker();
  if(tab==='research')return tabs+out+tree();
@@ -198,7 +204,10 @@ function building(){
  if(tab==='wounded')return tabs+out+'<p>'+tr('Коек')+' '+s.beds+'</p>'+(s.roster.filter(u=>s.wounded[u.id]).map(u=>panel(tr(u.name),'<p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal??s.wounded[u.id])+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||tr('Пусто'));
  const locked=plan.need.length>0;
  const upcoming=s.catalog[page]?.find(u=>!u.available);
- return tabs+out+'<div id="model"></div><p>'+desc()[b]+'</p>'+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
+ const buildingJob=job?.op==='build'?job:null;
+ const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
+ const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
+ return tabs+out+plate+'<p>'+desc()[b]+'</p>'+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'')+(b==='hangar'?'<p>🔒 '+tr('Боевая авиация')+' · '+tr('скоро')+'</p>':'');
 }
 
@@ -220,18 +229,30 @@ function content(){
  }
  return '';
 }
+let closing;
+$('#shade').onclick=()=>go('');
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!root.querySelector('dialog[open]'))go('')});
 function render(keep=true){
+ clearTimeout(closing);
+ if(!page){
+  sheet.classList.remove('open');
+  closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(false)}},180);
+  return;
+ }
  const top=keep?sheet.scrollTop:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
- sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b>'+name(kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+name(kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();
 }
 function go(k){if(!s||failures>=3)return;sound(!k?'close':s.sites[k]?kind(k):'open');if(page==='report'){summary='';status(false)}page=k;tab='';render(false);if(k==='alliances'||k==='rank')send({op:k})}
-function times(){if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
+function times(){
+ const bar=sheet.querySelector('progress[data-start]');
+ if(bar)bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
+ if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
 function total(row){
- if(tab!=='hire'&&tab!=='wounded')return;
- const id=row.dataset.id,unit=tab==='hire'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];
+ if(tab!=='hire'&&tab!=='medical'&&tab!=='wounded')return;
+ const id=row.dataset.id,unit=tab!=='wounded'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];
  if(!unit)return;
  const n=+row.firstChild.value;
  let el=row.previousElementSibling;

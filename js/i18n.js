@@ -1,5 +1,7 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'Бойцы':['Бійці','Troops'],'Боевая техника':['Бойова техніка','Vehicles'],
+ 'Предел':['Межа','Limit'],'До завершения':['До завершення','Remaining'],
  'Графика':['Графіка','Graphics'],
  'Экономия':['Економія','Low power'],
  'Высокая':['Висока','High'],

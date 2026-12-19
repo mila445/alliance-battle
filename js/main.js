@@ -98,10 +98,10 @@ addEventListener('pointerup', e => {
     if (wasOne && !moved && !winOpen()) {
       const now = performance.now();
       if(scene.userData.edit) tryPickBuilding(e.clientX,e.clientY);
-      else if (now - lastTap < 350) {
+      else if (!scene.userData.sectorV2 && now - lastTap < 350) {
         homing = true;
       } else {
-        if(!tryPickHQ(e.clientX, e.clientY)) tryPickBuilding(e.clientX, e.clientY);
+        if(scene.userData.sectorV2||!tryPickHQ(e.clientX, e.clientY)) tryPickBuilding(e.clientX, e.clientY);
       }
       lastTap = winOpen() ? -Infinity : now;
     }
@@ -188,6 +188,15 @@ function animate() {
   const t = clock.getElapsedTime();
 
   if(document.hidden)return;
+  if(scene.userData.panelOpen){
+    // A preview has its own target. Hold the exact camera pose during the modal.
+    previous=t;homing=false;target.copy(focus);angle=yaw;pitch=tilt;dist=distance;
+    if(renderer.domElement.width!==scene.userData.modalWidth){
+      scene.userData.modalWidth=renderer.domElement.width;renderer.render(scene,camera);
+    }
+    return;
+  }
+  scene.userData.modalWidth=0;
   const dt=t-previous;
   // Overlays still allow timers to advance independently on the server.
   const step=scene.userData.panelOpen ? .10:scene.userData.lowPower ? .032:0;

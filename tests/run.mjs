@@ -299,15 +299,56 @@ try {
  }
  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
  const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
- await show('voenkomat');
+ const settleUI=()=>page.waitForTimeout(260);
+ const capture=async key=>{
+  await settleUI();
+  await page.screenshot({path:path.join(OUT,'sector-'+key+'.jpg'),quality:85});
+ };
+ const markers=await page.evaluate(async()=>{
+  const {scene}=await import('/js/core.js');
+  const sample=()=>scene.userData.markers.map(({x,y,width})=>[x,y,width]);
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const a=sample();
+  for(let i=0;i<4;i++)await new Promise(r=>requestAnimationFrame(r));
+  const b=sample();
+  return a.length>1&&JSON.stringify(a)===JSON.stringify(b)&&a.flat().every(Number.isInteger)&&!a.some(([x,y,w],i)=>a.slice(i+1).some(([xx,yy,ww])=>Math.abs(x-xx)<(w+ww)/2&&Math.abs(y-yy)<16));
+ });
+ report.checks.push({name:'v2 stable integer markers without overlap',ok:markers});
+ const stable=await page.evaluate(async()=>{
+  const {camera,renderer,scene}=await import('/js/core.js');
+  const original=renderer.render,pose=camera.matrixWorld.clone();
+  let bad=0,preview=0;
+  renderer.render=function(model,cam){
+   if(model!==scene){if(!this.getRenderTarget())bad++;else preview++}
+   return original.call(this,model,cam);
+  };
+  try{
+   dispatchEvent(new CustomEvent('building',{detail:{key:'voenkomat'}}));
+   for(let i=0;i<5;i++)await new Promise(r=>requestAnimationFrame(r));
+   const canvas=document.querySelector('#model canvas');
+   const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+   return pose.equals(camera.matrixWorld)&&!bad&&preview>0&&pixels.some((v,i)=>i%4===3&&v>16);
+  }finally{renderer.render=original}
+ });
+ report.checks.push({name:'v2 no camera jump or preview on main framebuffer',ok:stable});
+ await capture('voenkomat');
+ const press=cmd=>page.locator('[data-c="'+cmd+'"]').first().evaluate(el=>el.click());
+ await press('tab medical');
+ report.checks.push({name:'v2 medic tab',ok:await page.locator('#sheet .unit').count()===1});
+ await capture('medicine');
  await page.locator('[data-c="tab hire"]').evaluate(e=>e.click());
  await page.waitForSelector('#sheet .unit');
- report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===7});
+ report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===6});
  await page.screenshot({path:path.join(OUT,'sector-recruit.jpg'),quality:78});
  await page.locator('#sheet .unit img').first().evaluate(el=>el.click());
  report.checks.push({name:'v2 portrait',ok:await page.locator('dialog.portraitZoom[open]').count()===1});
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+  for(const k of ['range','airfield','factory']){
+   await show(k);await capture(k);
+  }
+  await press('tab hire');await capture('vehicles');
+  await press('tab medical');await capture('ambulance');
   for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
    await show(k);
    await page.locator('[data-c="tab '+tab+'"]').evaluate(e=>e.click());
@@ -325,6 +366,7 @@ try {
   const ok=await page.evaluate(([code,title])=>document.documentElement.lang===code&&localStorage.ab_language===code&&document.querySelector('#sheet .cap b').textContent===title,[code,title]);
   report.checks.push({name:'language '+code,ok});
  }
+ await capture('settings');
  const graphicsOK=await page.evaluate(async()=>{
   const {renderer,scene}=await import('/js/core.js');
   document.querySelector('[data-c="quality low"]').click();
