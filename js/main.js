@@ -39,7 +39,7 @@ let homing = false;
 
 let lastX = 0, lastY = 0, dragging = false, rotating = false;
 let lastPinch = 0, lastMid = null, lastTwist = null;
-let moved = false, downX = 0, downY = 0, lastTap = 0;
+let moved = false, downX = 0, downY = 0, lastTap = -Infinity;
 const pointers = new Map();
 
 const el = renderer.domElement;
@@ -95,10 +95,9 @@ addEventListener('pointerup', e => {
       if (now - lastTap < 350) {
         homing = true;
       } else {
-        tryPickHQ(e.clientX, e.clientY);
-        tryPickBuilding(e.clientX, e.clientY);
+        if (!tryPickHQ(e.clientX, e.clientY)) tryPickBuilding(e.clientX, e.clientY);
       }
-      lastTap = now;
+      lastTap = winOpen() ? -Infinity : now;
     }
   }
 });

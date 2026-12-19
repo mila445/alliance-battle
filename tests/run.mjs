@@ -77,13 +77,10 @@ const shot = (name, clip) =>
 
 // клик по штабу: камера ещё смотрит ровно в центр базы
 await page.mouse.click(640, 400);
-await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#label')).opacity) > .3, null, { timeout: 8000 }).catch(() => {});
-const labelOpacity = await page.evaluate(() => {
-  const el = document.getElementById('label');
-  return el ? getComputedStyle(el).opacity : null;
-});
-report.checks.push({ name: 'HQ click shows label', ok: labelOpacity !== null && Number(labelOpacity) > 0.3, value: labelOpacity });
+await page.waitForSelector('#sheet.open[data-key="hq"] h3',{timeout:15000}).catch(()=>{});
+report.checks.push({name:'HQ panel',ok:await page.locator('#sheet.open[data-key="hq"] h3').isVisible()});
 await shot('after-click');
+await page.evaluate(()=>document.querySelector('#sheet .x')?.click());
 
 // ---------- окно военкомата ----------
 report.checks.push({ name: 'buildings placed', ok: !report.consoleErrors.some(e => e.includes('arrange:')) });
@@ -103,6 +100,27 @@ await page.setViewportSize({width:375,height:740});
 await page.waitForTimeout(450);
 report.checks.push({name:'upgrade price',ok:await page.locator('#sheet .prices strong').count()===3 && await page.locator('#sheet [data-a=up]').isVisible()});
 await shot('win-info');
+const failures=await page.evaluate(async()=>{
+  const {THREE,camera}=await import('/js/core.js');
+  const {BUILDINGS,tryPickBuilding}=await import('/js/labels.js');
+  const s=document.querySelector('#sheet'), bad=[];
+  for(const b of BUILDINGS){
+    s.querySelector('.x')?.click();
+    const p=new THREE.Vector3(b.x,0,b.z).project(camera);
+    tryPickBuilding((1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2);
+    if(!s.classList.contains('open')||s.dataset.key!==b.key||!s.querySelector('h3')||s.scrollWidth>s.clientWidth+1) bad.push(b.key);
+    const other=s.querySelector('[data-a=stats],[data-a=hireTab]');
+    other?.click();
+    if(!other||!s.querySelector('.summary,.deck')||s.scrollWidth>s.clientWidth+1)bad.push(b.key+' tab');
+  }
+  return bad;
+});
+report.checks.push({name:'25 mobile panels and tabs',ok:!failures.length,value:failures});
+for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['hangar','win-hangar'],['voenkomat','']]){
+  await page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
+  if(key==='warehouse')await page.click('[data-a=stats]');
+  if(file)await shot(file);
+}
 
 try {
   await page.click('#sheet [data-a="hireTab"]');

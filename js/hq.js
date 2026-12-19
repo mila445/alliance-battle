@@ -287,7 +287,6 @@ batchStatic(hq, beacons);
 // ---------- нажатие на штаб ----------
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-const label = document.getElementById('label');
 let bounceT = -1;
 
 export function tryPickHQ(clientX, clientY) {
@@ -295,10 +294,9 @@ export function tryPickHQ(clientX, clientY) {
   pointer.y = -(clientY / innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   if (raycaster.intersectObject(hq, true).length) {
-    label.textContent = 'КОМАНДНЫЙ ЦЕНТР';
     bounceT = 0;
-    label.style.opacity = 1;
-    setTimeout(() => { label.style.opacity = 0; }, 2200);
+    dispatchEvent(new CustomEvent('building', {detail:{key:'hq'}}));
+    return true;
   }
 }
 

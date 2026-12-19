@@ -2,7 +2,7 @@
 let selected = null, owned = false;
 export function resetRoster() { selected = null; owned = false; }
 
-export function recruitment(S, tab, counts, fmt, now, RES, busy) {
+export function recruitment(S, tab, counts, fmt, now, RES, busy, barracks=false) {
   const level = S.lv.voenkomat, cost = S.costs.voenkomat;
   const troops = S.units.filter(u => S.army[u.id] > 0);
   if (!troops.length) owned = false;
@@ -10,18 +10,10 @@ export function recruitment(S, tab, counts, fmt, now, RES, busy) {
   const total = troops.reduce((sum,u) => sum + S.army[u.id], 0);
   if (!units.some(u => u.id === selected)) selected = (troops[0] || units[0])?.id;
   const info = tab === 'info';
-  function price(costs) {
-    return '<div class="prices">' + Object.entries(costs).map(([r,c]) =>
-      `<div><small>${RES[r].icon} ${RES[r].name}</small><strong class="${now(r)<c?'no':''}">${fmt(c)}</strong></div>`).join('') + '</div>';
-  }
-  function buy(action,caption,costs,id='') {
-    const missing = Object.entries(costs).filter(([r,v])=>now(r)<v);
-    return `${price(costs)}<button class="btn" data-a="${action}" data-u="${id}" ${busy||missing.length?'disabled':''}>${caption}</button>` +
-      (missing.length ? '<div class="lack">Не хватает ' + missing.map(([r,v]) => fmt(Math.ceil(v-now(r)))+' '+RES[r].gen).join(', ')+'</div>' : '');
-  }
-  let html = `<div class="vkHead"><h3>Военкомат</h3><span>Ур. ${level} / 30</span>
+  const buy = purchase(fmt,now,RES,busy);
+  let html = `<div class="vkHead"><h3>${barracks?'Казарма':'Военкомат'}</h3><span>${barracks?'Военкомат · ':''}Ур. ${level} / 30</span>
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
-    <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
+    <div class="tabs"><button data-a="info" aria-pressed="${info}">${barracks?'Военкомат':'Здание'}</button>
     <button data-a="hireTab" aria-pressed="${!info}">Бойцы · ${fmt(total)}</button></div>`;
   if (info) {
     const next = S.units.filter(u=>u.vk>level).sort((a,b)=>a.vk-b.vk)[0];
@@ -73,3 +65,16 @@ export function bindDeck(sheet) {
   sheet.querySelector('.pager').hidden=cards.length<2;
 }
 export function filterRoster(value) { owned=value; selected=null; }
+
+export function purchase(fmt,now,RES,busy) {
+  function price(costs) {
+    return '<div class="prices">' + Object.entries(costs).map(([r,c]) =>
+      `<div><small>${RES[r].icon} ${RES[r].name}</small><strong class="${now(r)<c?'no':''}">${fmt(c)}</strong></div>`).join('') + '</div>';
+  }
+  function buy(action,caption,costs,id='') {
+    const missing = Object.entries(costs).filter(([r,v])=>now(r)<v);
+    return `${price(costs)}<button class="btn" data-a="${action}" data-u="${id}" ${busy||missing.length?'disabled':''}>${caption}</button>` +
+      (missing.length ? '<div class="lack">Не хватает ' + missing.map(([r,v]) => fmt(Math.ceil(v-now(r)))+' '+RES[r].gen).join(', ')+'</div>' : '');
+  }
+  return buy;
+}

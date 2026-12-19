@@ -4,7 +4,7 @@
 // так же, как в других стратегиях, без постоянных запросов.
 // Вход: пока нет бота — гостем по id из браузера; в Телеграме дополнительно шлём initData.
 
-import { recruitment, bindDeck, resetRoster, filterRoster } from './recruitment.js';
+import { recruitment, bindDeck, purchase, resetRoster, filterRoster } from './recruitment.js';
 const API = 'https://alliance-battle.mi-la.workers.dev/api';
 const RES = {
   fuel:   { icon: '⛽', name: 'Топливо', gen: 'топлива', src: '3 нефтяные качалки' },
@@ -110,6 +110,20 @@ css.textContent = `
 #sheet.vk .pager span{color:#c3cfc9}
 #sheet.vk.open~#toast{top:4px}
 @media(max-height:680px){#sheet.vk{padding:10px;max-height:94dvh}#sheet.vk .tabs,#sheet.vk .filters{margin:4px 0}#sheet.vk .x{top:8px}}
+#sheet.vk .vkHead{padding-right:40px;flex-wrap:wrap;gap:4px 10px}
+#sheet.vk .vkHead h3{font-size:clamp(17px,5vw,21px)}
+#sheet.vk .prices{grid-template-columns:repeat(auto-fit,minmax(30%,1fr))}
+#sheet.vk .summary{border:1px solid #45554e;border-radius:12px;background:#1a2425;padding:6px 13px}
+#sheet.vk .summary .row{padding:10px 0;align-items:center;flex-wrap:wrap;border-color:#35413e;font-size:14px}
+#sheet.vk .summary .row:last-child{border:0}
+#sheet.vk .summary strong{color:#f6d18b;margin:0}
+#sheet.vk .meter{height:5px;background:#394846;border-radius:4px;overflow:hidden;margin-bottom:8px}
+#sheet.vk .meter i{display:block;background:#d9af61;height:100%}
+#sheet.vk .links{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
+#sheet.vk .links button{flex:1;background:#30403d;color:#f0d8a7;border:1px solid #57655e;border-radius:10px;padding:8px}
+#sheet.vk .links button[aria-current=true]{border-color:#efbe64;color:#ffda90}
+body:has(#sheet.open) #ctrl,body:has(#sheet.open) #label{visibility:hidden}
+#sheet.vk .tabs button{padding:9px 4px}
 `;
 document.head.appendChild(css);
 
@@ -212,14 +226,70 @@ hud.addEventListener('click', e => {
 
 // ---------- панели зданий ----------
 let openKey = null;
-function need(costs) {
-  return Object.entries(costs).map(([r, c]) =>
-    `<span class="${now(r) < c ? 'no' : ''}">${RES[r].icon} ${fmt(c)}</span>`).join(' &nbsp; ');
+const sites = {
+  hq:['Командный центр','Отсюда можно следить за снабжением базы и численностью армии.','Управление','Центр базы'],
+  clan:['Штаб клана','Место сбора союзников. Создание клана и вступление в альянс пока недоступны.','Координация','Связь с союзниками'],
+  bunker:['Военный бункер','Укрытие для личного состава и запасов. Размещение войск и защита ресурсов пока недоступны.','Оборона','Бронированные ворота'],
+  research:['Исследовательский центр','Лаборатория для разработки технологий базы. Исследования пока недоступны.','Наука','Голографический глобус'],
+  intel:['Разведка','Радиолокационный пост для наблюдения за территорией. Отправка разведчиков пока недоступна.','Наблюдение','Вращающийся радар'],
+  factory:['Танковый завод','Здесь показана сборка и выезд танка. Заказать технику для армии пока нельзя.','Бронетехника','Сборочный цех'],
+  hangar:['Ангар авиации','Роботы собирают самолёт и готовят его к взлёту. Пополнение армии авиацией пока недоступно.','Авиация','4 робота-сборщика'],
+  hospital:['Госпиталь','Медицинский комплекс с вертолётной площадкой. Лечение бойцов пока недоступно.','Медицина','Эвакуационный вертолёт'],
+  tank:['Топливный резервуар','Здесь можно проверить запас топлива. Общий лимит хранения повышается при улучшении склада.','Снабжение','Топливо'],
+  gun:['Орудие обороны','Одна из четырёх огневых точек по периметру базы. Боевой режим пока недоступен.','Оборона','Охрана периметра'],
+  pump:['Топливная качалка','Добывает топливо для улучшения зданий и найма бойцов.'],
+  wind:['Ветрогенератор','Вырабатывает энергию для развития базы и найма бойцов.'],
+  kitchen:['Полевая кухня','Готовит еду для бойцов. Еда также нужна для улучшения зданий.'],
+  warehouse:['Склад','Хранит топливо, энергию и еду. Если запас одного ресурса достигнет лимита, его производство остановится.']
+};
+function basePanel(b,i) {
+  const [name,description,role,equipment]=sites[b];
+  const production=BUILD[b], warehouse=b==='warehouse';
+  const lv=production?S.lv[b][i]:warehouse?S.lv.warehouse:null;
+  const count=production?3:b==='gun'?4:0;
+  const info=tab==='info';
+  const row=(k,v)=>`<div class="row"><span>${k}</span><strong>${v}</strong></div>`;
+  const group=body=>`<div class="summary">${body}</div>`;
+  const link=(key,title)=>`<button data-a="jump" data-key="${key}" aria-current="${openKey===key}">${title}</button>`;
+  const army=Object.values(S.army).reduce((a,n)=>a+n,0);
+  const reserves=keys=>group(keys.map(k=>row(RES[k].icon+' '+RES[k].name,fmt(now(k))+' / '+fmt(S.cap))+
+    `<div class="meter"><i style="width:${Math.min(100,now(k)*100/S.cap)}%"></i></div>`).join(''));
+  let html=`<div class="vkHead"><h3>${name}${count?' №'+(i+1):''}</h3>${lv?'<span>Ур. '+lv+' / 30</span>':''}
+    <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
+    <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
+    <button data-a="stats" aria-pressed="${!info}">${production?'Выработка':warehouse||b==='tank'?'Запасы':'Сводка базы'}</button></div>`;
+  if(info){
+    html+='<p>'+description+'</p>';
+    if(lv){
+      const cost=production?S.costs[b][i]:S.costs.warehouse;
+      const value=l=>production?fmt(rate(l))+' / ч':fmt(capOf(l));
+      html+=group(row(production?RES[production.res].name:'Лимит на ресурс',value(lv))+
+        (cost===null?'':row('После улучшения',value(lv+1))));
+      if(cost===null) html+='<p>Максимальный уровень</p>';
+      else {
+        const costs=Object.fromEntries((production?PAY[b]:Object.keys(RES)).map(k=>[k,cost]));
+        html+='<h4>Стоимость улучшения</h4>'+purchase(fmt,now,RES,busy)('up','Улучшить до уровня '+(lv+1),costs);
+      }
+    }else{
+      html+=group(row('Назначение',role)+row('Объект',equipment)+(b==='hq'?row('В строю',fmt(army)):'')); 
+    }
+  }else if(production){
+    const r=production.res;
+    html+=group(row('За час',fmt(rate(lv)))+row('За сутки',fmt(rate(lv)*24))+row('Все три здания',fmt(S.perHour[r])+' / ч'));
+    html+='<h4>На складе</h4>'+reserves([r]);
+    if(now(r)>=S.cap) html+='<p>Склад заполнен. Потратьте ресурс или улучшите склад.</p>';
+  }else {
+    html+=reserves(b==='tank'?['fuel']:Object.keys(RES));
+    html+=group(b==='tank'?row('Добыча в час',fmt(S.perHour.fuel)):row('Бойцов в строю',fmt(army))+row('Уровень склада',S.lv.warehouse));
+  }
+  if(count) html+='<div class="links">'+Array.from({length:count},(_,k)=>link(b+':'+k,'№ '+(k+1))).join('')+'</div>';
+  if(!info || (!lv && !count)) html+='<div class="links">'+(warehouse?link('hq','Штаб'):link('warehouse','Склад'))+link('voenkomat','Военкомат')+'</div>';
+  return html;
 }
-const enough = costs => Object.entries(costs).every(([r, c]) => now(r) >= c);
 
 function openPanel(key) {
-  sheet.classList.toggle('vk', key === 'voenkomat' || key === 'barracks');
+  sheet.classList.add('vk');
+  sheet.dataset.key = key;
   if (key !== openKey) {
     resetRoster();
     sheet.scrollTop = 0;
@@ -235,34 +305,9 @@ function openPanel(key) {
   if (key === 'barracks') key = 'voenkomat';
   const [b, iStr] = key.split(':');
   const i = Number(iStr) || 0;
-  let h = '<button class="x" data-a="close">×</button>';
-
-  if (BUILD[b]) {
-    const B = BUILD[b], l = S.lv[b][i], c = S.costs[b][i], R = RES[B.res];
-    h += `<h3>${B.name.toUpperCase()} №${i + 1}</h3><div class="lv">Уровень ${l} из 30</div>`;
-    h += `<div class="row"><span>Производит</span><span>${R.icon} ${fmt(rate(l))} в час</span></div>`;
-    h += `<div class="row"><span>За сутки</span><span>${fmt(rate(l) * 24)}</span></div>`;
-    if (c !== null) {
-      const costs = {}; for (const r of PAY[b]) costs[r] = c;
-      h += `<div class="row"><span>После улучшения</span><span>${fmt(rate(l + 1))} в час (+10%)</span></div>`;
-      h += `<div class="row"><span>Цена</span><span>${need(costs)}</span></div>`;
-      h += `<button class="btn" data-a="up" ${enough(costs) ? '' : 'disabled'}>Улучшить до ${l + 1} ур.</button>`;
-    } else h += '<div class="lv">Максимальный уровень</div>';
-  } else if (b === 'warehouse') {
-    const l = S.lv.warehouse, c = S.costs.warehouse;
-    h += `<h3>СКЛАД</h3><div class="lv">Уровень ${l} из 30 · хранит каждый ресурс отдельно</div>`;
-    for (const r in RES) h += `<div class="row"><span>${RES[r].icon} ${RES[r].name}</span><span>${fmt(now(r))} / ${fmt(S.cap)}</span></div>`;
-    if (c !== null) {
-      const costs = { fuel: c, energy: c, food: c };
-      h += `<div class="row"><span>После улучшения</span><span>${fmt(capOf(l + 1))} каждого</span></div>`;
-      h += `<div class="row"><span>Цена</span><span>${need(costs)}</span></div>`;
-      h += `<button class="btn" data-a="up" ${enough(costs) ? '' : 'disabled'}>Улучшить до ${l + 1} ур.</button>`;
-    }
-  } else if (b === 'voenkomat') {
-    h = recruitment(S,tab,hireN,fmt,now,RES,busy);
-  } else return;
-
-  sheet.innerHTML = h;
+  sheet.innerHTML = b==='voenkomat'
+    ? recruitment(S,tab,hireN,fmt,now,RES,busy,openKey==='barracks')
+    : basePanel(b,i);
   sheet.classList.add('open');
   if (b === 'voenkomat') bindDeck(sheet);
   const hint = document.getElementById('hint');
@@ -279,6 +324,8 @@ sheet.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a;
   const [b, iStr] = (openKey === 'barracks' ? 'voenkomat' : openKey || '').split(':');
+  if (a === 'jump') return openPanel(t.dataset.key);
+  if (a === 'stats') { tab='stats'; sheet.scrollTop=0; return openPanel(openKey); }
   if (a === 'all' || a === 'owned') {
     filterRoster(a === 'owned');
     return openPanel(openKey);
