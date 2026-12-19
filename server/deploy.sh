@@ -22,7 +22,11 @@ finish(){
       echo 'rollback: failed; automatic maintenance expires in at most 5 minutes' >> "$report"
     fi
   fi
-  code=$(curl -sS -m 12 -o /dev/null -w '%{http_code}' "$URL/" || true)
+  for i in {1..20}; do
+    code=$(curl -sS -m 12 -o /dev/null -w '%{http_code}' "$URL/" || true)
+    [[ $code == 200 ]] && break
+    sleep 6
+  done
   printf 'phase: %s\nGET: %s\n' "$stage" "$code" >> "$report"
   [[ $code == 200 ]] || rc=1
   if [[ $rc == 0 ]]; then echo 'outcome: success' >> "$report"; else echo 'outcome: failure' >> "$report"; fi
