@@ -1,0 +1,44 @@
+// Only the Worker can address this object. Never return player storage keys to clients.
+export function registry(storage,d,t){
+ const sql=storage.sql;
+ const rows=(q,...args)=>sql.exec(q,...args).toArray();
+ const first=(...a)=>rows(...a)[0];
+ sql.exec(`CREATE TABLE IF NOT EXISTS alliances(id TEXT PRIMARY KEY,name TEXT,slug TEXT UNIQUE);
+ CREATE TABLE IF NOT EXISTS users(pid TEXT PRIMARY KEY,account TEXT UNIQUE,name TEXT,might INTEGER DEFAULT 0,clan TEXT,builds TEXT DEFAULT '[]',chat TEXT);
+ CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
+ CREATE INDEX IF NOT EXISTS members ON users(clan);`);
+ if(d.op==='help'){
+   if(!d.target)return {};
+   return first('SELECT account AS id FROM users WHERE pid=? AND clan=?',d.target,d.clan)||{};
+ }
+ if(d.op==='create'||d.op==='join')return storage.transactionSync(()=>{
+   const old=first('SELECT a.id,a.name FROM users u JOIN alliances a ON a.id=u.clan WHERE account=?',d.id);
+   if(old)return {clan:old};
+   let clan;
+   if(d.op==='create'){
+     const slug=d.name.normalize('NFKC').toLowerCase();
+     if(first('SELECT id FROM alliances WHERE slug=?',slug))return {error:'taken'};
+     clan={id:crypto.randomUUID(),name:d.name};
+     sql.exec('INSERT INTO alliances VALUES (?,?,?)',clan.id,clan.name,slug);
+   }else{
+     clan=first('SELECT id,name FROM alliances WHERE id=?',d.key||'');
+     if(!clan)return {error:'missing'};
+   }
+   sql.exec('INSERT INTO users(pid,account,clan) VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET clan=excluded.clan,pid=excluded.pid',d.pid,d.id,clan.id);
+   return {clan};
+ });
+ sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
+ ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
+ d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
+ if(d.list==='rank')return {
+   top:rows('SELECT pid,name,might FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
+   rank:first('SELECT 1+count(*) AS n FROM users WHERE name IS NOT NULL AND (might>? OR (might=? AND pid<?))',d.might,d.might,d.pid).n,
+   chats:rows('SELECT count(*) AS players,substr(chat,-5) AS tag FROM users WHERE chat IS NOT NULL GROUP BY chat ORDER BY players DESC LIMIT 100')
+ };
+ if(d.list==='alliances'){
+   if(!d.clan)return {alliances:rows('SELECT a.name,a.id,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
+   return {members:rows('SELECT pid,name,might,builds FROM users WHERE clan=? ORDER BY might DESC',d.clan)
+   .map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)}))};
+ }
+ return {};
+}

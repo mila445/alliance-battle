@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 (async()=>{
-const {Player}=await import('data:text/javascript;base64,'+Buffer.from(require('fs').readFileSync('server/worker.js','utf8').replace("import { DurableObject } from 'cloudflare:workers';","class DurableObject {}")).toString('base64'));
+const {Player}=await import('data:text/javascript;base64,'+Buffer.from(require('fs').readFileSync('server/legacy.js','utf8').replace("import { DurableObject } from 'cloudflare:workers';","class DurableObject {}")).toString('base64'));
 const p=new Player(),db=new Map();db.put=db.set;p.ctx={storage:db};
 const act=async(op,args={})=>(await p.fetch({json:async()=>({op,...args})})).json();
 let s=(await act('state')).state;

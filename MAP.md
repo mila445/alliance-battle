@@ -143,3 +143,8 @@ js/base-tools.js экспортирует rate и perSecond. Worker считае
 ## Модель развития
 
 GAME.md — дизайн и 30 требований. domain/engine.mjs — CONFIG, migrate, settle, act, view, help, casualties. tests/base.mjs проверяет сценарии без сети.
+
+### Этап 2 · Worker
+- server/worker.js — вход, идентификация, лимит запросов, POST /v2, хранение и проверка помощи. server/legacy.js — совместимый /api.
+- server/world.mjs — SQLite в отдельном объекте реестра. Операции profile (name), rank, alliances, create (name), join (key), help (target,uid). Публичный pid отличается от ключа сохранения.
+- tests/gateway.mjs — локальный тест Worker с SQLite, часами и хранилищами игроков. Реальные ключи и сеть не нужны.

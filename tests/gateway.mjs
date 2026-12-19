@@ -1,0 +1,55 @@
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(id,ctx,next){
+ if(id==='cloudflare:workers')return {shortCircuit:true,url:'data:text/javascript,export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}'};
+ return next(id,ctx);
+}});
+const {default:worker,Player}=await import('../server/worker.js');
+const {CONFIG}=await import('../domain/engine.mjs');
+const objects=new Map();
+const env={PLAYER:{idFromName:x=>x,get(id){
+ if(!objects.has(id)){
+  const db=new Map(),sqlite=new DatabaseSync(':memory:');
+  const storage={get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
+   sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
+  objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
+ }
+ const p=objects.get(id);
+ return {fetch:(url,opts)=>p.fetch(new Request(url,opts))};
+}}};
+let now=Date.now();
+Date.now=()=>now;
+async function request(guest,op,values={},path='/v2',advance=1001){
+ now+=advance;
+ const res=await worker.fetch(new Request('https://game'+path,{method:'POST',body:JSON.stringify({guest,op,...values})}),env);
+ return res.json();
+}
+const a='player001',b='player002',c='player003';
+assert.equal((await request('','state')).ok,false);
+assert((await request(a,'state',{},'/api')).ok);
+const legacy=objects.get('g:'+a).ctx.storage.get('s');
+const s=(await request(a,'state',{tokens:999999,now:0})).state;
+assert.equal(s.tokens,CONFIG.demoTokens);assert.equal(s.now,now);
+assert((await request(a,'hire',{k:'voenkomat',id:'shield',n:1})).ok);
+assert.equal((await request(a,'hire',{k:'voenkomat',id:'shield',n:-1})).ok,false);
+now+=30000;
+assert.equal((await request(a,'state')).state.army.shield,1);
+const {clan}= (await request(a,'create',{name:'Тест'})).state;
+assert.equal((await request(b,'create',{name:'тест'})).error,'taken');
+assert.equal((await request(b,'alliances')).state.alliances[0].id,clan.id);
+assert((await request(b,'join',{key:clan.id})).ok);
+const job=(await request(a,'build',{k:'hq'})).state.jobs[0];
+const args={target:s.pid,uid:job.uid};
+assert.equal((await request(c,'help',args)).ok,false);
+assert.equal((await request(b,'alliances')).state.members.find(u=>u.pid===s.pid).builds.length,1);
+assert((await request(b,'help',args)).ok);
+assert.equal((await request(b,'help',args)).ok,false);
+assert.equal((await request(a,'rank')).state.sites.hq.l,2);
+const rating=(await request(b,'rank')).state;
+assert(rating.rank>=1&&rating.top.length>=2);assert(!JSON.stringify(rating).includes(a));
+assert.deepEqual(objects.get('g:'+a).ctx.storage.get('s'),legacy);
+for(let i=0;i<5;i++)assert((await request(c,'state',{},'/v2',0)).ok);
+assert.equal((await request(c,'state',{},'/v2',0)).error,'rate');
+CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
+console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');

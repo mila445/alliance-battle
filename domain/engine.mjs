@@ -100,7 +100,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
  if(old?.schemaVersion===C.schema)return old;
  const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{'any:60':2},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
  const small={warehouse:[-1.5,-1.5],'pump:0':[-1.5,1.5],'wind:0':[-2.5,-.5],'kitchen:0':[2.5,-1.5],tank:[1.5,2.5],voenkomat:[-2.5,2.5]};
- for(const {k,b} of all){
+ for(const {k,b} of [...all].sort((a,b)=>Number(!!start[b.k])-Number(!!start[a.k]))){
   const ix=Number(k.split(':')[1]||0);
   const l=Array.isArray(old?.lv[b])?old.lv[b][ix]:!ix&&old?.lv[b];
   if(demo||l||C.starter.includes(k))place(s,k,l||1,(demo||old?start:small)[k]||start[k]);
@@ -109,7 +109,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
   for(const [b,other] of [['range','barracks'],['airfield','hangar']])if(s.sites[other])place(s,b,s.sites[other].l);
   s.sites.hq.l=Math.max(...vals(s.sites).map(p=>p.l),...all.filter(o=>s.sites[o.k]).map(o=>o.level));
  }
- if(demo){s.t=t;for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock)}
+ if(demo){s.t=t;s.progress.pump2=1;s.progress.research=1;for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock)}
  return s;
 }
 const sum=(s,b,fn)=>vals(s.sites).reduce((n,p)=>n+(p.l&&type(p.k)===b?fn(p.l):0),0);
@@ -277,6 +277,7 @@ function reserve(s,input){
  for(const [id,n] of entry(safe.army))count(s.army,id,(s.safe.army[id]||0)-n);
  s.safe=safe;
 }
+export function assisted(s){event(s,"assist")}
 export function help(s,job,ally,t){
  const j=s.jobs.find(j=>j.uid===job&&j.type==='build');
  if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=C.maxHelp)return false;
