@@ -1,7 +1,9 @@
 {
-  "startedAt": "2026-12-19T14:51:59.417Z",
+  "startedAt": "2026-12-19T14:56:29.441Z",
   "consoleErrors": [],
-  "pageErrors": [],
+  "pageErrors": [
+    "TypeError: Cannot read properties of undefined (reading 'clone')\n    at sync (http://localhost:8080/js/sector.js:53:36)\n    at send (http://localhost:8080/js/command.js:47:2)"
+  ],
   "failedRequests": [],
   "checks": [
     {
@@ -102,8 +104,13 @@
     {
       "name": "404 base link",
       "ok": true
+    },
+    {
+      "name": "v2 live",
+      "ok": false,
+      "error": "TimeoutError: page.waitForSelector: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('#ops header button') to be visible\n"
     }
   ],
-  "finishedAt": "2026-12-19T14:54:23.398Z",
-  "ok": true
+  "finishedAt": "2026-12-19T14:59:57.782Z",
+  "ok": false
 }
