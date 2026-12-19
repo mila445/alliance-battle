@@ -1,3 +1,4 @@
+import { catalog } from './vehicles.js';
 // Интерфейс экономики: полоска ресурсов вверху, панели зданий, найм в военкомате.
 // Всё считает сервер (server/worker.js), здесь только показ и кнопки.
 // Между обращениями к серверу числа плавно растут по скорости производства —
@@ -161,6 +162,9 @@ body:has(#sheet.open) #hud{pointer-events:none}
 #sheet.vk .links button[aria-current=true]{border-color:#efbe64;color:#ffda90}
 body:has(#sheet.open) #ctrl,body:has(#sheet.open) #label{visibility:hidden}
 #sheet.vk .tabs button{padding:9px 4px}
+#sheet .fleet article{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;text-align:center;min-width:0}
+#sheet .fleet img{display:block;margin:0 auto 8px;width:auto;height:clamp(125px,44vh,384px);max-width:100%;object-fit:contain;border-radius:9px}
+#sheet .fleet small{color:#f6cb7b}
 `;
 document.head.appendChild(css);
 
@@ -287,7 +291,8 @@ function basePanel(b,i) {
   let html=`<div class="vkHead"><h3>${name}${count?' №'+(i+1):''}</h3>${lv?'<span>Ур. '+lv+' / 30</span>':''}
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
-    <button data-a="stats" aria-pressed="${!info}">${production?'Выработка':warehouse||b==='tank'?'Запасы':'Сводка базы'}</button></div>`;
+    <button data-a="stats" aria-pressed="${!info}">${b==='factory'?'Техника':production?'Выработка':warehouse||b==='tank'?'Запасы':'Сводка базы'}</button></div>`;
+  if(!info && b==='factory') return html+catalog();
   if(info){
     html+='<p>'+description+'</p>';
     if(lv){
@@ -344,7 +349,7 @@ function openPanel(key) {
   previousPanel = markup;
   sheet.innerHTML = markup;
   sheet.classList.add('open');
-  if (b === 'voenkomat') bindDeck(sheet);
+  if (b === 'voenkomat' || b === 'factory') bindDeck(sheet);
   const hint = document.getElementById('hint');
   if (hint) hint.style.display = 'none';
 }

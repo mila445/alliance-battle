@@ -116,9 +116,16 @@ const failures=await page.evaluate(async()=>{
   return bad;
 });
 report.checks.push({name:'25 mobile panels and tabs',ok:!failures.length,value:failures});
-for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['hangar','win-hangar'],['voenkomat','']]){
+for(const [key,file] of [['pump:1','win-pump'],['warehouse','win-warehouse'],['factory','win-factory'],['hangar','win-hangar'],['voenkomat','']]){
   await page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
   if(key==='warehouse')await page.click('[data-a=stats]');
+  if(key==='factory'){
+    await page.click('[data-a=stats]');
+    const ids=await page.locator('.fleet article').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
+    await page.click('.pager [data-a=prev]');
+    await page.waitForFunction(()=>document.querySelector('.fleet article:last-child img')?.naturalWidth>0,null,{timeout:8000}).catch(()=>{});
+    report.checks.push({name:'vehicle catalog',ok:ids.join(',')==='10460,10459,10468,10467,10466,10465,10469,10470,10471,10473' && await page.evaluate(()=>document.querySelector('.fleet').scrollLeft>0 && document.querySelector('.fleet article:last-child img').naturalWidth>0)});
+  }
   if(file)await shot(file);
 }
 

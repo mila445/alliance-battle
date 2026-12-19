@@ -58,7 +58,7 @@ export function bindDeck(sheet) {
     update(index);
   }
   const index=()=>cards.findIndex(c=>c.dataset.id===selected);
-  show(index());
+  show(Math.max(0,index()));
   deck.onscroll=()=>update(Math.round(deck.scrollLeft/deck.clientWidth));
   sheet.querySelector('[data-a=prev]').onclick=()=>show(index()-1);
   sheet.querySelector('[data-a=next]').onclick=()=>show(index()+1);
