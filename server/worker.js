@@ -3,7 +3,8 @@
 //
 // Запрос: POST /api  { initData | guest, op, ... }
 //   op: 'state'                      — состояние (с начислением за прошедшее время)
-//       'upgrade' { b, i }           — b: pump|wind|kitchen (i: 0..2) | warehouse | voenkomat
+//       'upgrade' { b, i }           — b: pump|wind|kitchen (i: 0..2) | warehouse | voenkomat | factory | bunker
+//   build { unit, n } — производство техники, store/release — резерв
 //       'hire'    { unit, n }        — нанять n воинов
 // Пока нет бота (секрет BOT_TOKEN не задан) — вход гостем по id из браузера.
 // Как появится бот — задать BOT_TOKEN, и вход будет только через подпись Telegram.
@@ -95,11 +96,14 @@ function view(s) {
   for (const b in PROD) costs[b] = s.lv[b].map(l => (l >= MAX ? null : upCost(l)));
   costs.warehouse = s.lv.warehouse >= MAX ? null : bigCost(s.lv.warehouse);
   costs.voenkomat = s.lv.voenkomat >= MAX ? null : bigCost(s.lv.voenkomat);
-  for(const b of extra) costs[b]=s.lv[b]>=MAX?null:bigCost(s.lv[b]);
+  for(const b of ['factory','bunker']) costs[b]=s.lv[b]>=MAX?null:bigCost(s.lv[b]);
   const power=[0,0,0,0];
   for(const u of [...UNITS,...fleet]) u.stats.forEach((v,i)=>power[i]+=v*(s.army[u.id]||0));
   power[3]=Math.round(60*power[3]/(100+power[3]));
-  return { fleet, power, safe:s.safe, limits:limits(s), res, cap: cap(s.lv.warehouse), perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units: UNITS };
+  // Эффект защиты относительно численности активного отряда.
+  const count=Object.values(s.army).reduce((sum,n)=>sum+n,0);
+  const mitigation=count?Math.round(60*power[1]/(power[1]+30*count)):0;
+  return { fleet, power, mitigation, safe:s.safe, limits:limits(s), res, cap: cap(s.lv.warehouse), perHour, stars: s.stars, lv: s.lv, army: s.army, costs, units: UNITS };
 }
 
 function pay(s, need) {
@@ -131,7 +135,7 @@ export class Player extends DurableObject {
           error = pay(s, need);
           if (!error) s.lv[b][i] = l + 1;
         }
-      } else if (b === 'warehouse' || b === 'voenkomat' || extra.includes(b)) {
+      } else if (b === 'warehouse' || b === 'voenkomat' || b === 'factory' || b === 'bunker') {
         const l = s.lv[b];
         if (l >= MAX) error = 'Максимальный уровень';
         else {

@@ -113,6 +113,6 @@ export function preview(key){
   renderer.setClearColor(0x243436,1);
   renderer.render(root,cam);
   canvas.getContext('2d').drawImage(renderer.domElement,0,0,340,272);
- }finally{renderer.setClearColor(old,alpha);renderer.render(scene,camera);}
+ }finally{renderer.setClearColor(old,alpha);}
  return canvas;
 }

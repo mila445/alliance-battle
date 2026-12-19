@@ -1,5 +1,5 @@
 export function stats(values=[]){
- return '<div class="traits">'+values.map((v,i)=>v?'<div>'+['Урон','Защита','Груз','Марш'][i]+' <strong>+'+v+'</strong></div>':'').join('')+'</div>';
+ return '<div class="traits">'+values.map((v,i)=>v?'<div>'+['Урон','Защита','Груз','Очки марша'][i]+' <strong>+'+v+'</strong></div>':'').join('')+'</div>';
 }
 const roles=['Бронепикап','Снабжение','Броневик с прицепом','Лёгкий','Разведывательный','Средний','Пустынный','Штурмовой','Тяжёлый','Ночной','Ночной тяжёлый'];
 export function catalog(S,buy){

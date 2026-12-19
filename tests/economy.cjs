@@ -9,6 +9,8 @@ assert(!(await act('build',{unit:'10474',n:1})).ok);
 assert((await act('build',{unit:'10459',n:1})).ok);
 assert((await act('hire',{unit:'rifle',n:10})).ok);
 assert((await act('upgrade',{b:'factory'})).ok);
+assert(!(await act('upgrade',{b:'intel'})).ok);
+assert((await act('state')).state.mitigation>0);
 let raw=db.get('s');raw.army.rifle=100;raw.res.food=1000;
 for(let i=1;i<=30;i++){
  raw.lv.bunker=i; s=(await act('store')).state;
@@ -17,5 +19,12 @@ for(let i=1;i<=30;i++){
  assert.equal(s.army.rifle+s.safe.army.rifle,100);
  await act('release');assert.equal(raw.army.rifle,100);
 }
+raw.t-=24*3600000;
+s=(await act('state')).state;
+assert.equal(s.res.food,s.cap);
+s=(await act('store')).state;
+raw.t-=24*3600000;
+s=(await act('state')).state;
+assert.equal(s.res.food+s.safe.res.food,s.cap);
 assert.deepEqual(s.limits,{res:45,army:35});console.log('OK',s.power);
 })()

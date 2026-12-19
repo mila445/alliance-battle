@@ -133,6 +133,9 @@ try {
   await page.click('#sheet [data-a="hireTab"]');
   await page.waitForTimeout(500);
   await shot('win-hire');
+  await page.click('#sheet .unit:first-child img');
+  report.checks.push({name:'full portrait',ok:await page.locator('#unitZoom[open] img').isVisible()});
+  await page.click('#unitZoom button');
   await page.click('#sheet [data-a=next]');
   await page.waitForFunction(()=>document.querySelector('.deck').scrollLeft>100,null,{timeout:5000});
   await page.click('#sheet [data-a=prev]');

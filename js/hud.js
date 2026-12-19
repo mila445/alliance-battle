@@ -1,5 +1,5 @@
 import {preview,production as updateRates} from './base-tools.js';
-import { catalog, stats } from './vehicles.js';
+import { catalog } from './vehicles.js';
 // Интерфейс экономики: полоска ресурсов вверху, панели зданий, найм в военкомате.
 // Всё считает сервер (server/worker.js), здесь только показ и кнопки.
 // Между обращениями к серверу числа плавно растут по скорости производства —
@@ -257,7 +257,7 @@ hud.addEventListener('click', e => {
   const r = c.dataset.r;
   if (r === 'stars') return toast('Звёзды Telegram — покупка появится вместе с ботом');
   const R = RES[r];
-  toast(`${R.name} · ${fmt(now(r))} / ${fmt(S.cap)} · +${fmt(S.perHour[r])} в час`);
+  toast(`${R.name} · ${fmt(now(r))} / ${fmt(S.cap)} · в бункере ${fmt(S.safe.res[r])} · +${fmt(S.perHour[r])} в час`);
 });
 
 // ---------- панели зданий ----------
@@ -288,8 +288,12 @@ function basePanel(b,i) {
   const group=body=>`<div class="summary">${body}</div>`;
   const link=(key,title)=>`<button data-a="jump" data-key="${key}" aria-current="${openKey===key}">${title}</button>`;
   const army=S.units.reduce((a,u)=>a+(S.army[u.id]||0),0);
+  const untilFull=r=>{
+    const minutes=Math.ceil(Math.max(0,S.cap-now(r)-(S.safe?.res[r]||0))*60/S.perHour[r]);
+    return minutes?Math.floor(minutes/60)+' ч '+minutes%60+' мин':'Заполнено';
+  };
   const reserves=keys=>group(keys.map(k=>row(RES[k].icon+' '+RES[k].name,fmt(now(k)+(S.safe?.res[k]||0))+' / '+fmt(S.cap))+
-    `<div class="meter"><i style="width:${Math.min(100,(now(k)+(S.safe?.res[k]||0))*100/S.cap)}%"></i></div>`).join(''));
+    `<div class="meter"><i style="width:${Math.min(100,(now(k)+(S.safe?.res[k]||0))*100/S.cap)}%"></i></div><small>До заполнения · ${untilFull(k)}</small>`).join(''));
   let html=`<div class="vkHead"><h3>${name}${count?' №'+(i+1):''}</h3>${lv?'<span>Ур. '+lv+' / 30</span>':''}
     <button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div class="tabs"><button data-a="info" aria-pressed="${info}">Здание</button>
@@ -305,9 +309,9 @@ function basePanel(b,i) {
     return html+'<button class="btn" data-a="store">Заполнить до лимита</button><button class="btn" data-a="release">Вернуть всё на базу</button>';
   }
   if(!info && !production && !warehouse && b!=='tank'){
-    const notes={hq:'Сумма характеристик доступных войск и техники. Бонус марша ограничен 60%.',clan:'Вкладка предназначена для состава альянса и совместных заданий.',research:'Здесь будут исследования для экономики и армии.',intel:'Здесь будут отчёты разведки и сведения о регионах.',hospital:'Здесь будет очередь на лечение раненых бойцов.',hangar:'Здесь будет доступно производство самолётов.',barracks:'Бойцы на базе без резерва бункера.'};
+    const notes={hq:'Сумма характеристик доступных войск и техники. Марш и снижение потерь ограничены 60%. Защита распределяется между всеми участниками отряда.',clan:'Вкладка предназначена для состава альянса и совместных заданий.',research:'Здесь будут исследования для экономики и армии.',intel:'Здесь будут отчёты разведки и сведения о регионах.',hospital:'Здесь будет очередь на лечение раненых бойцов.',hangar:'Здесь будет доступно производство самолётов.',barracks:'Бойцы на базе без резерва бункера.'};
     html+='<p>'+notes[b]+'</p>';
-    if(b==='hq') html+=group(row('Урон',fmt(S.power[0]))+row('Защита базы и марша',fmt(S.power[1]))+row('Грузоподъёмность',fmt(S.power[2]))+row('Скорость марша','+'+S.power[3]+'%'));
+    if(b==='hq') html+=group(row('Урон',fmt(S.power[0]))+row('Защита базы и марша',fmt(S.power[1]))+row('Расчётное снижение потерь',(S.mitigation||0)+'%')+row('Грузоподъёмность',fmt(S.power[2]))+row('Скорость марша','+'+S.power[3]+'%'));
     else if(b==='barracks')html+=group(S.units.map(u=>row(u.name,fmt(S.army[u.id]||0))).join(''));
     else html+=group(row('Назначение',role)+row('Оснащение',equipment)+row('Статус','В разработке'));
     return html+'<div class="links">'+link('voenkomat','Военкомат')+link('factory','Завод')+'</div>';
@@ -426,3 +430,17 @@ sync();
 setInterval(sync, 60000);
 setInterval(() => { draw(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+// Полноэкранная карточка открывается только по запросу.
+const zoom=document.createElement('dialog');
+zoom.id='unitZoom';
+zoom.innerHTML='<button aria-label="Закрыть">×</button><img alt=""><div></div>';
+document.body.append(zoom);
+zoom.onclick=()=>zoom.close();
+sheet.addEventListener('click',e=>{
+ const img=e.target.closest('.portrait img');
+ if(!img)return;
+ zoom.querySelector('img').src=img.src;
+ zoom.querySelector('div').textContent=img.parentElement.querySelector('b').textContent;
+ zoom.showModal();
+});

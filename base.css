@@ -26,3 +26,9 @@ body #sheet.vk .portrait b{font-size:17px;line-height:1.15}
 #sheet.vk .traits strong{margin:0;color:#b3edbb}
 body #sheet.vk .btn:not(:disabled){background:linear-gradient(#ffdb8c,#e9ab42);box-shadow:inset 0 1px #fff8}
 @media(max-height:780px){body #sheet.vk .tabs,body #sheet.vk p{margin:8px 0}body #sheet.vk h4{margin:10px 0 6px}}
+
+#sheet .portrait img{cursor:zoom-in}
+#unitZoom{padding:6px;background:#142028;border:1px solid #87938c;border-radius:14px;color:white;text-align:center;font:700 18px/2 system-ui}
+#unitZoom::backdrop{background:#050a10df}
+#unitZoom img{display:block;max-width:86vw;max-height:76dvh;border-radius:8px}
+#unitZoom button{position:absolute;top:10px;right:10px;width:44px;height:44px;border:1px solid #87938c;background:#111b22e8;color:white;border-radius:50%;font-size:26px}
