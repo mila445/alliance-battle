@@ -1,9 +1,7 @@
 {
-  "startedAt": "2026-12-19T14:56:29.441Z",
+  "startedAt": "2026-12-19T15:01:33.354Z",
   "consoleErrors": [],
-  "pageErrors": [
-    "TypeError: Cannot read properties of undefined (reading 'clone')\n    at sync (http://localhost:8080/js/sector.js:53:36)\n    at send (http://localhost:8080/js/command.js:47:2)"
-  ],
+  "pageErrors": [],
   "failedRequests": [],
   "checks": [
     {
@@ -106,11 +104,26 @@
       "ok": true
     },
     {
-      "name": "v2 live",
-      "ok": false,
-      "error": "TimeoutError: page.waitForSelector: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('#ops header button') to be visible\n"
+      "name": "v2 infantry",
+      "ok": true
+    },
+    {
+      "name": "v2 research",
+      "ok": true
+    },
+    {
+      "name": "v2 bunker",
+      "ok": true
+    },
+    {
+      "name": "v2 hq",
+      "ok": true
+    },
+    {
+      "name": "v2 hospital",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T14:59:57.782Z",
-  "ok": false
+  "finishedAt": "2026-12-19T15:04:59.453Z",
+  "ok": true
 }
