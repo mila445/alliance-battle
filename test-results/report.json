@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T18:48:02.377Z",
+  "startedAt": "2026-12-19T18:51:56.823Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -112,6 +112,10 @@
       "ok": true
     },
     {
+      "name": "v2 notification badges leave base tappable",
+      "ok": true
+    },
+    {
       "name": "v2 stable integer markers without overlap",
       "ok": true
     },
@@ -184,6 +188,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T18:50:10.490Z",
+  "finishedAt": "2026-12-19T18:54:18.055Z",
   "ok": true
 }
