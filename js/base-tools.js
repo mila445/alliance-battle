@@ -1,3 +1,4 @@
+import { icon } from './topbar.js';
 import { THREE,scene,camera,renderer,updaters } from './core.js';
 import { BUILDINGS as sites } from './labels.js';
 import { rebuild } from './arrange.js';
@@ -69,9 +70,14 @@ button.onclick=()=>{
  button.textContent=scene.userData.edit?'Готово':'⚒';
  tip.textContent=scene.userData.edit?'Выберите здание для переноса':'Проведите для движения · Два пальца для масштаба';
 };
+const types={pump:"fuel",wind:"energy",kitchen:"food"};
 const labels=sites.filter(b=>/^(pump|kitchen|wind):/.test(b.key)).map((b,i)=>{
  const el=document.createElement('div');el.className='yield';document.body.append(el);
- el.style.animationDelay=-i*.59+'s';return {el,b};
+ const kind=b.key.split(':')[0],resource=types[kind];
+ el.hidden=true;
+ el.innerHTML=icon(resource).replaceAll('alloy-', 'yield-'+i+'-');
+ el.style.setProperty('--delay',-i*.73+'s');
+ return {el,b,resource,height:kind==='wind'?5:2.6,active:false};
 });
 const v=new THREE.Vector3();
 // Используем тот же кадр и дробные координаты, что и при отрисовке базы.
@@ -80,10 +86,10 @@ updaters.push(()=>{
  const w=innerWidth/2,h=innerHeight/2;
  for(const item of labels){
   const {el,b}=item;
-  if(!item.value)continue;
-  v.set(b.x,.5,b.z+2).project(camera);
+  if(!item.active)continue;
+  v.set(b.x,item.height,b.z).project(camera);
   const x=(1+v.x)*w,y=(1-v.y)*h;
-  const hide=v.z>1||v.z< -1||y<48||y>2*h||x< -50||x>2*w+50;
+  const hide=v.z>1||v.z< -1||y<70||y>2*h+65||x< -50||x>2*w+50;
   if(el.hidden!==hide)el.hidden=hide;
   if(hide||(x===item.x&&y===item.y))continue;
   item.x=x;item.y=y;
@@ -92,14 +98,11 @@ updaters.push(()=>{
 });
 export const rate=l=>100*1.1**(l-1);
 export const perSecond=hourly=>(hourly/3600).toFixed(3).replace('.',',');
-const types={pump:['⛽','fuel'],wind:['⚡','energy'],kitchen:['🍖','food']};
 export function production(S,now){
  for(const item of labels){
-  const [kind,i]=item.b.key.split(':');
-  const [icon,r]=types[kind];
-  const full=now(r)+(S.safe?.res[r]||0)>=S.cap;
-  const value=icon+' '+(full?'Лимит':'+'+perSecond(rate(S.lv[kind][i]))+'/с');
-  if(item.value!==value)item.el.textContent=item.value=value;
+  const r=item.resource;
+  item.active=now(r)+(S.safe?.res[r]||0)<S.cap;
+  if(!item.active&&!item.el.hidden)item.el.hidden=true;
  }
 }
 // Одно изображение из реальной геометрии без второго контекста WebGL.

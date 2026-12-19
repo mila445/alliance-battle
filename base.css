@@ -5,10 +5,16 @@
 body #hint{display:block;bottom:80px;left:50%;right:auto;transform:translateX(-50%);background:#0b171eef;padding:9px 12px;border-radius:9px;color:#fff;width:max-content;max-width:85vw;z-index:4;animation:guide 6s forwards}
 body.editing #hint{animation:none;opacity:1}
 @keyframes guide{0%,80%{opacity:1}100%{opacity:0}}
-.yield{position:fixed;left:0;top:0;pointer-events:none;z-index:2;font:bold 11px system-ui;color:#ecffe7;background:#101e22b8;border:1px solid #95cfa66e;box-shadow:0 2px 5px #0005;border-radius:12px;padding:3px 6px;white-space:nowrap;opacity:.88;text-shadow:0 1px 2px #000;will-change:transform;animation:income 4s ease-in-out infinite}
-@keyframes income{0%,100%{opacity:.81}50%{opacity:.95}}
+.yield{position:fixed;left:0;top:0;pointer-events:none;z-index:2;width:23px;height:23px;will-change:transform}
+.yield svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 2px #0009);opacity:0;animation:income 3.2s linear var(--delay) infinite}
+@keyframes income{
+ 0%{opacity:0;transform:translateY(-70%) scale(.8)}
+ 16%{opacity:.86}
+ 52%{opacity:.82}
+ 82%,100%{opacity:0;transform:translateY(-255%) scale(1)}
+}
 .editing .yield,body:has(#sheet.open) .yield,body:has(#sheet.open) #hint{visibility:hidden}
-@media(prefers-reduced-motion:reduce){.yield{animation:none}}
+@media(prefers-reduced-motion:reduce){.yield svg{animation:none;opacity:.78;transform:translateY(-100%)}}
 body #hud{background:linear-gradient(178deg,#64727c 0,#293642 12%,#101c25 92%,#445663);border-color:#83939b;box-shadow:inset 0 1px #ccd1c777,0 4px 12px #02090c66}
 body #hud .identity{background:linear-gradient(100deg,#51625766,transparent)}
 body #hud .chip{background:linear-gradient(155deg,#3b4953,#162432 85%);box-shadow:inset 0 1px #8b9da166}

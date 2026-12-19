@@ -14,7 +14,7 @@ const art = {
   food:['#c0d48a','#526736',`<path d="M4 11L12 5H30L33 10V27L26 32H4Z" fill="#4b602d" stroke="#b1c88b"/><path d="M4 11H26V32H4Z" fill="url(#alloy-food)"/><path d="M4 11L12 5H30L26 11Z" fill="#dde5ab"/><path d="M4 15H26L33 10M8 11V32M23 11V32" fill="none" stroke="#435531" stroke-width="2"/><path d="M16 18V29M11 23H21" stroke="#fff5c7" stroke-width="3"/>`],
   stars:['#fff49b','#f0a016',`<path d="M18 2L23 12L34 14L26 22L28 33L18 28L8 33L10 22L2 14L13 12Z" fill="url(#alloy-stars)" stroke="#ffeb9b"/><path d="M18 2V19L2 14L13 12ZM18 19L28 33L26 22L34 14Z" fill="#fff4b4"/><path d="M18 19V28L8 33Z" fill="#cb7412"/>`]
 };
-function icon(k) {
+export function icon(k) {
   const [a,b,body]=art[k];
   return `<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="alloy-${k}" x2=".3" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>${body}</svg>`;
 }
