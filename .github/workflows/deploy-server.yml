@@ -2,8 +2,11 @@ name: Deploy server
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'wrangler.toml', '.github/workflows/deploy-server.yml']
+    paths: ['server/**', 'domain/**', 'wrangler.toml', '.github/workflows/deploy-server.yml']
   workflow_dispatch:
+concurrency:
+  group: alliance-server
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -11,34 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: deploy
-        uses: cloudflare/wrangler-action@v3
-        continue-on-error: true
+      - uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          command: deploy
-      # результат выкладки и проверка сервера — в test-results/server.txt (ИИ читает оттуда)
+          node-version: 24
+      - name: Install Wrangler
+        run: npm install --no-save --no-package-lock wrangler@4
+      - name: Deploy and verify
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash server/deploy.sh
       - name: Save result
         if: always()
-        env:
-          OUTCOME: ${{ steps.deploy.outcome }}
-          URL: ${{ steps.deploy.outputs.deployment-url }}
-          LOG: ${{ steps.deploy.outputs.command-output }}
-          ERR: ${{ steps.deploy.outputs.command-stderr }}
         run: |
           mkdir -p test-results
-          {
-            echo "outcome: $OUTCOME"
-            echo "url: $URL"
-            echo "--- output"; echo "$LOG" | tail -40
-            echo "--- stderr"; echo "$ERR" | tail -40
-            if [ -n "$URL" ]; then
-              echo "--- GET /"; curl -s "$URL/"; echo
-              echo "--- state"; curl -s -X POST "$URL/api" -H 'Content-Type: application/json' -d '{"guest":"selftest123","op":"state"}'; echo
-              echo "--- upgrade pump"; curl -s -X POST "$URL/api" -H 'Content-Type: application/json' -d '{"guest":"selftest123","op":"upgrade","b":"pump","i":0}'; echo
-              echo "--- hire rifle 2"; curl -s -X POST "$URL/api" -H 'Content-Type: application/json' -d '{"guest":"selftest123","op":"hire","unit":"rifle","n":2}'; echo
-            fi
-          } > test-results/server.txt
+          grep -q "^commit: $GITHUB_SHA" test-results/server.txt || echo "outcome: failure before deployment $GITHUB_SHA" > test-results/server.txt
           git config user.name "game-test-bot"
           git config user.email "bot@users.noreply.github.com"
           for i in 1 2 3 4 5; do
@@ -50,3 +39,4 @@ jobs:
             if git push; then exit 0; fi
             sleep 5
           done
+
