@@ -353,6 +353,8 @@ try {
  report.checks.push({name:'v2 portrait',ok:await page.locator('dialog.portraitZoom[open]').count()===1});
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+  await show('kitchen:0');await capture('kitchen');
+  report.checks.push({name:'v2 proportional building preview',ok:await page.locator('#model canvas').evaluate(c=>Math.abs(c.clientWidth/c.clientHeight-c.width/c.height)<.02)});
   for(const k of ['range','airfield','factory']){
    await show(k);await capture(k);
   }

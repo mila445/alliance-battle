@@ -214,6 +214,7 @@ function animate() {
   yaw+=(angle-yaw)*ease;
   tilt+=(pitch-tilt)*ease;
   distance+=(dist-distance)*ease;
+  camera.userData.range=distance;
   const radius=Math.cos(tilt)*distance;
   camera.position.set(
     focus.x+Math.cos(yaw)*radius,

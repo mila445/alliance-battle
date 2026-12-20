@@ -134,6 +134,7 @@ export function annotate(name,clock,duration){
    if(y<96||y>h-18||x<7||x>w-7)continue;
    salute(k,x,y,now);
    const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===k.replace(/:0$/,'');
+   if(!j&&!arrow&&b!==home&&(camera.userData.range>82||depth>6100))continue;
    list.push({k,x,y,j,kind,arrow,p,m,priority:(j?1e6:0)+(arrow?1e5:0)+(m.visible?120:0)-depth});
   }
   for(const a of list.sort((a,b)=>b.priority-a.priority)){
@@ -180,7 +181,8 @@ export function preview(key){
  const canvas=document.createElement('canvas'),W=canvas.width=384,H=canvas.height=232,context=canvas.getContext('2d');
  canvas.className='buildingArt';
  const r=Math.hypot(extent.x,extent.z)/2;
- const half=Math.max(1,r*H/W,.44*r+.45*extent.y)*1.1;
+ // Use the same elevation as the default view. The projected bounds fit every yaw.
+ const pitch=.9,half=Math.max(1,r*H/W,Math.sin(pitch)*r+Math.cos(pitch)*extent.y/2)*1.045;
  const cam=new THREE.OrthographicCamera(-half*W/H,half*W/H,half,-half,.1,150);
  const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace});
  const pixels=new Uint8Array(W*H*4),frame=context.createImageData(W,H);
@@ -195,7 +197,7 @@ export function preview(key){
   if((still&&previous>=0)||t-previous<(scene.userData.lowPower?110:56)||document.hidden)return;
   previous=t;
   const a=.65+(t-start)*.00024;
-  cam.position.set(24*Math.sin(a),11.5,24*Math.cos(a));cam.lookAt(0,0,0);
+  cam.position.set(24*Math.sin(a),24*Math.tan(pitch),24*Math.cos(a));cam.lookAt(0,0,0);
   const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
   try{
    renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(root,cam);
