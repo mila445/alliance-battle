@@ -1,0 +1,48 @@
+diff --git a/tests/base.mjs b/tests/base.mjs
+--- a/tests/base.mjs
++++ b/tests/base.mjs
+@@ -1,3 +1,3 @@
+ import assert from 'node:assert/strict';
+-import {migrate,act,view,help,settle,casualties,battleLosses,scout,CONFIG,cells,fits} from '../domain/engine.mjs';
++import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,CONFIG,cells,fits} from '../domain/engine.mjs';
+ let t=Date.UTC(2026,11,19,9);
+@@ -342,3 +342,38 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets,
+  settle(base,t+86401000);assert.equal(base.tokens,500);
+- console.log('OK: UTC map cap across offline returns');
++ {
++ // Щиты: новичку 3 дня; покупка и включение только в покое; разведка или атака снимают щит.
++ const n=migrate(null,t,false);assert(n.newbie&&n.shield===t+CONFIG.shield.newbie*1000);
++ const old=fresh(false);old.shield=0;
++ old.tokens=600;act(old,{op:'buy',id:'shield:86400'},t);assert.equal(old.tokens,100);assert.equal(old.bag['shield:86400'],1);
++ assert.throws(()=>act(old,{op:'buy',id:'shield:999'},t));
++ old.marches.push({enemy:true,raidIn:true,uid:'in:x',start:t,end:t+1000,army:{}});
++ assert.throws(()=>act(old,{op:'shield',id:'shield:86400'},t),/busy/);
++ old.marches=[];act(old,{op:'shield',id:'shield:86400'},t);assert.equal(old.shield,t+86400000);
++ assert.equal(view(old).shields.fees.at(-1),2500);
++ // Турели: открываются со штабом, уровень не выше штаба, строятся как стройка.
++ const g=fresh(false);g.res={fuel:1e7,energy:1e7,food:1e7,steel:0};
++ assert.throws(()=>act(g,{op:'turret',slot:0},t),/locked/);
++ g.sites.hq.l=4;act(g,{op:'turret',slot:0},t);assert.equal(g.jobs.at(-1).op,'turret');
++ settle(g,g.jobs.at(-1).end);assert.equal(g.turrets[0],1);assert(view(g).turrets[0].defense>0);
++ // Атака базы: грабёж только вне бункера и не больше трети, анти-ферма, щит цели.
++ const a=fresh(false);a.army={'10473':200,rifle:100};a.map={shared:true,me:{x:10,y:10,tier:2},points:[],bases:[],pending:[]};
++ const d=fresh(false);d.shield=0;d.pid='def';d.army={rifle:20};d.res={fuel:90000,energy:90000,food:90000,steel:300};d.safe.res={fuel:50000,energy:0,food:0};
++ assert.throws(()=>raidStart(a,{army:{'10473':10}},t,{id:'def',x:12,y:10,name:'D',shield:t+5000}),/shield/);
++ a.shield=t+9999;const m=raidStart(a,{army:{'10473':200,rifle:100}},t,{id:'def',x:12,y:10,name:'D',shield:0});
++ assert.equal(a.shield,0);assert.equal(a.army['10473'],0);
++ const might=m.might;
++ m.might=1;let res=defend(d,{...m,from:a.pid||'att'},t);
++ assert(res.win);assert(res.loot.fuel>0&&res.loot.fuel<=30000);assert.equal(d.res.fuel,90000-res.loot.fuel);assert(res.loot.steel<=100);
++ assert(Object.values(res.loot).reduce((x,y)=>x+y,0)<=Object.entries(res.survivors).reduce((n,[id,k])=>n+k*view(a).roster.find(u=>u.id===id).stats[2],0)*1.01);
++ assert.deepEqual(defend(d,{...m,from:a.pid||'att'},t),res);
++ const d2=fresh(false);d2.shield=0;d2.res={fuel:90000,energy:0,food:0,steel:0};
++ res=defend(d2,{...m,uid:99,might:might*10,from:'att'},t);assert(res.win&&!res.loot.fuel);
++ const d3=fresh(false);d3.shield=t+1000;assert(defend(d3,{...m,uid:5,from:'x'},t).shielded);
++ // Без прикрытия нет добычи: один «Кабан» (атака 0) проигрывает даже пустой базе.
++ const d4=fresh(false);d4.shield=0;d4.army={};
++ assert(!defend(d4,{from:'k',uid:1,army:{'10743':5},tech:{},might:1,name:'K'},t).win);
++ raidEnd(a,m,{win:true,attack:1,defense:0,attackerLosses:{rifle:10},survivors:{},loot:{fuel:500}},t);
++ assert.equal(m.kind,'return');assert.equal(m.raidLoot.fuel,500);
++}
++console.log('OK: UTC map cap across offline returns');
+ }

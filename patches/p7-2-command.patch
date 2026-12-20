@@ -1,0 +1,105 @@
+diff --git a/js/command.js b/js/command.js
+--- a/js/command.js
++++ b/js/command.js
+@@ -14,3 +14,3 @@ const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
+ const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+-const names=()=>({relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
++const names=()=>({shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
+  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
+@@ -99,4 +99,28 @@ function groupLink(map,x,y){
+ }
++// Меню над чужой базой: атака, разведка, просмотр (только после удачной разведки).
++function baseMenu(p){
++ return btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id)+btn('📡 '+tr('Разведка'),'go region:'+p.id)+btn('👁 '+tr('Посмотреть базу'),'go region:view:'+p.id,!s.seen?.[p.id]);
++}
++function strikeCard(id){
++ const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
++ if(!p)return tr('Цель недоступна');
++ const base=!p.type,now=clock();
++ const units=s.roster.filter(u=>!u.scout&&s.army[u.id]>0);
++ const blocked=base&&p.shield>now;
++ const warn=base&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
++ return '<h2>⚔ '+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>'+warn+
++  (blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
++  detail(tr(base?'Грабить можно только ресурсы вне бункера и не больше трети. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
++  (units.length?units.map(u=>panel(tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0))).join('')+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
++}
++function viewCard(id){
++ const v=s.seen?.[id];
++ if(!v)return '<p>🔒 '+tr('Сначала сделайте разведку.')+'</p>';
++ return '<h2>'+plain(v.name)+' · '+tr('Уровень')+' '+v.l+'</h2><p>'+tr('Разведка')+' · '+new Date(v.t).toLocaleString(lang)+'</p><p>'+plain(v.text)+'</p>'+
++  (v.army?'<div class="cards">'+Object.entries(v.army).map(([id,n])=>{const u=s.roster.find(x=>x.id===id);return u?panel('<img loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name),'<br>× '+fmt(n)):''}).join('')+'</div>':'')+btn('⚔ '+tr('Атаковать'),'go region:attack:'+id);
++}
+ function regionalCard(){
+  const id=page.split(':')[1];
++ if(id==='attack')return strikeCard(page.split(':')[2]);
++ if(id==='view')return viewCard(page.split(':')[2]);
+  const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
+@@ -115,3 +139,3 @@ function regionalCard(){
+   return caption+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
+-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):guard,'')+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
++   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):guard,'')+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
+  }
+@@ -125,3 +149,3 @@ function mapSummary(){
+  const total=own.reduce((n,m)=>n+Object.values(m.army||{}).reduce((a,b)=>a+b,0),0);
+- return '<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
++ return (s.shield>clock()?'<p>🛡 '+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
+ }
+@@ -342,3 +366,3 @@ function radar(){
+   const icon=art(m.scout?'drone':'column',m.scout?'M3 4H9M15 4H21M6 4V8L12 12L18 8V4M9 12H15V16H9ZM6 19L10 15M18 19L14 15M3 19H9M15 19H21':'M2 7H13V16H2ZM13 10H18L22 14V16H13ZM8 18A2 2 0 1 1 4 18A2 2 0 1 1 8 18M20 18A2 2 0 1 1 16 18A2 2 0 1 1 20 18');
+-  return '<details class="convoy"><summary>'+(m.at?locate(m):'')+icon+tr(m.scout?'Разведка':m.enemy?'Марш на вас':m.kind==='attack'?'К точке':m.kind==='return'?'На базу':m.kind==='camp'?'На точке':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time><progress max="100" data-start="'+Number(m.start??s.now)+'" data-end="'+Number(m.end)+'"></progress></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+boosts+info+'</details>';
++  return '<details class="convoy"><summary>'+(m.at?locate(m):'')+icon+tr(m.scout?'Разведка':m.enemy?'Марш на вас':m.kind==='raid'?'Атака базы':m.kind==='attack'?'К точке':m.kind==='return'?'На базу':m.kind==='camp'?'На точке':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time><progress max="100" data-start="'+Number(m.start??s.now)+'" data-end="'+Number(m.end)+'"></progress></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+boosts+info+'</details>';
+  }).join('');
+@@ -400,2 +424,3 @@ function explain(id){
+  const [k,seconds]=id.split(':');
++ if(k==='shield')return tr('Закрывает базу от атак и разведки');
+  if(seconds)return tr(({build:'Сокращает стройку',research:'Сокращает исследование',air:'Ускоряет выпуск авиации',troops:'Ускоряет найм пехоты',vehicles:'Ускоряет выпуск техники',march:'Ускоряет марш',heal:'Ускоряет лечение',any:'Сокращает любой таймер'})[k])+' · '+duration(+seconds);
+@@ -410,3 +435,3 @@ function shop(){
+  const paid=n=>art('tokens')+' '+fmt(n);
+- const head=tabsFor([['tags','Жетоны'],['speedups','Ускорители'],['goods','Ресурсы']],active)+'<div class="balance">'+paid(s.tokens)+' · '+tr('потрачено')+' '+fmt(s.spent)+'</div>';
++ const head=tabsFor([['tags','Жетоны'],['speedups','Ускорители'],['shields','Щит'],['goods','Ресурсы']],active)+'<div class="balance">'+paid(s.tokens)+' · '+tr('потрачено')+' '+fmt(s.spent)+'</div>';
+  if(active==='goods'){
+@@ -418,2 +443,6 @@ function shop(){
+  }
++ if(active==='shields'){
++  const Q=s.shields;
++  return head+'<p>'+tr('Щит закрывает базу от атак и разведки. Включается только когда нет маршей и атак на вас. Армию на точках щит не закрывает.')+'</p>'+grid(Q.durations.map((d,i)=>card('shield:'+d,'🛡 '+duration(d)+(d>=259200?' · '+tr('только в магазине'):''),paid(Q.fees[i]),'buy shield:'+d)));
++ }
+  if(active==='speedups')return head+q.types.map(k=>'<h3 data-type="'+k+'">'+name(k)+'</h3>'+grid(q.durations.map((d,i)=>card(k+':'+d,duration(d),paid(q.fees[i]),'buy '+k+':'+d)))).join('');
+@@ -427,3 +456,3 @@ function inventory(){
+  const use=tr('Использовать');
+- const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
++ const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
+  return grid+panel(item(id)+' × '+fmt(s.bag[id]),'<p>'+explain(id)+'</p>'+action);
+@@ -451,3 +480,8 @@ function content(){
+  case 'hammer':return '<div class="hammerMenu">'+[['move',tr('Перенос'),tr('Передвинуть и повернуть здания')],['go sites',tr('Постройки'),tr('Купить и поставить новое здание')],['go walls',tr('Стены и турели'),tr('Оборона периметра')]].map(([cmd,title,text])=>btn('<b>'+title+'</b><small>'+text+'</small>',cmd)).join('')+'</div>';
+- case 'walls':return '<p>'+tr('Турели защищают базу. Открываются при штабе')+' '+[4,4,10,15].join(', ')+'.</p>'+detail(tr('Стены пойдут по свободной полосе вдоль периметра, будут срастаться между собой и обвивать базу. Турели встанут в стены.'))+panel(tr('Стены'),'<p>🔒 '+tr('скоро')+'</p>')+panel(tr('Турели'),'<p>🔒 '+tr('скоро')+'</p>');
++ case 'walls':return '<p>'+tr('Турели защищают базу. Открываются при штабе')+' '+[4,4,10,15].join(', ')+'.</p>'+(s.turrets||[]).map(t=>{
++  const job=s.jobs.find(j=>j.k==='turret:'+t.slot),open=s.sites.hq.l>=t.unlock;
++  return panel('🗼 '+tr('Турель')+' '+(t.slot+1)+' · '+(t.l?tr('Ур.')+' '+t.l:open?tr('не построена'):'🔒 '+tr('штаб')+' '+t.unlock),
++   '<p>'+tr('Атака')+' '+fmt(t.attack)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.attack)+' / '+fmt(t.next.defense)+'</p>'+
++   (job?'<p><time data-end="'+job.end+'"></time></p>':'<p>'+entries(t.price)+' · '+duration(t.seconds)+'</p>'+btn(t.l?tr('Улучшить'):tr('Построить'),'turret '+t.slot,!open||t.l>=s.sites.hq.l)));
++ }).join('')+detail(tr('Стены пойдут по свободной полосе вдоль периметра, будут срастаться между собой и обвивать базу. Турели встанут в стены.'))+panel(tr('Стены'),'<p>🔒 '+tr('скоро')+'</p>')+'';
+  case 'army':return army();
+@@ -488,3 +522,3 @@ function render(keep=true){
+ }
+-function go(k){if(!s||failures>=3)return;if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
++function go(k){if(!s||failures>=3)return;region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
+@@ -575,3 +609,3 @@ root.addEventListener('click',async e=>{
+    const {openRegion}=await import('./worldmap.js');
+-   region=openRegion(root,s,at||s.map.me,regionName,p=>go(p.mine?'hq':p.id?'region:'+p.id:'region:land:'+p.x+':'+p.y),clock,
++   region=openRegion(root,s,at||s.map.me,regionName,p=>p.l&&!p.mine&&p.id&&!p.type?region.menu(p,baseMenu(p)):go(p.mine?'hq':p.id?'region:'+p.id:'region:land:'+p.x+':'+p.y),clock,
+     center=>{if(!pending&&!page&&!offline)send({op:'window',center})});
+@@ -582,2 +616,11 @@ root.addEventListener('click',async e=>{
+  }
++ if(op==='strike'){
++  const army=Object.fromEntries([...sheet.querySelectorAll('.qty')].map(row=>[row.dataset.id,+row.firstChild.value]).filter(([,n])=>n>0));
++  if(!Object.keys(army).length)return toast(tr('Выберите войска'));
++  const point=s.map.points.some(p=>p.id===id);
++  if(await send(point?{op:'march',target:id,army}:{op:'raid',base:id,army})){go('intel');tab='marches';render(false)}
++  return;
++ }
++ if(op==='shieldOn'){if(await send({op:'shield',id}))render();return}
++ if(op==='turret'){if(await send({op:'turret',slot:+id}))render();return}
+  if(op==='recon'){
