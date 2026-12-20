@@ -62,13 +62,28 @@ page.on('response', r => {
   if (r.status() >= 400 && !/models-lite/.test(r.url())) report.failedRequests.push(`${r.url()} — HTTP ${r.status()}`);
 });
 
+// Match the import map exactly. If the CDN stalls, exercise the identical npm build.
+const pinned=path.join(ROOT,'node_modules/three/build/three.module.js');
+if(fs.existsSync(pinned))await page.route('https://unpkg.com/three@0.160.0/build/three.module.js',async route=>{
+ try{
+  const response=await route.fetch({timeout:8000});
+  if(response.ok()&&(await response.body()).length>500000)return await route.fulfill({response});
+ }catch{}
+ report.threeFallback=true;
+ await route.fulfill({path:pinned,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
+});
+
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
 try {
   await page.waitForSelector('canvas', { timeout: 30000 });
+  await page.waitForSelector('#sheet',{state:'attached',timeout:30000});
+  await page.waitForSelector('#boot',{state:'detached',timeout:30000});
   report.checks.push({ name: 'canvas appeared', ok: true });
 } catch (e) {
   report.checks.push({ name: 'canvas appeared', ok: false, error: String(e) });
+  fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify({...report,ok:false},null,2));
+  throw e;
 }
 
 const ctrlCount = await page.evaluate(() =>

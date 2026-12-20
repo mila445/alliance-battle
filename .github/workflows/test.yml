@@ -29,7 +29,7 @@ jobs:
       - name: Install Playwright
         run: |
           npm init -y
-          npm install playwright
+          npm install playwright three@0.160.0
           npx playwright install --with-deps chromium
 
       - name: Wait for server deploy to finish
