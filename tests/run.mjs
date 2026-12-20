@@ -5,6 +5,9 @@
 // видеокарте сцена идёт пару кадров в секунду, поэтому клик по штабу делаем ДО
 // того, как сдвинем базу, и ровно в центр экрана.
 import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
+import {CONFIG as mapConfig} from '../js/map-config.js';
+import {mapMotion} from './map-motion.mjs';
+import {createRegion} from '../domain/region.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -630,6 +633,25 @@ try {
  await page.waitForTimeout(950);await page.mouse.click(187,370);await settleUI();
  await capture('relocation');
  report.checks.push({name:'v2 relocation locked during march',ok:(await page.locator('#sheet').innerText()).includes('Нельзя переехать сейчас')&&!await page.locator('[data-c^="relocate "]').count()});
+
+ await press('close');await settleUI();await press('map');await settleUI();
+ const cdp=await page.context().newCDPSession(page);
+ const fixture=createRegion(CONFIG.map,1,mapConfig.seed);
+ fixture.size=CONFIG.map.size;fixture.me.l=1;
+ fixture.points=fixture.points.filter(p=>p.tier===1);
+ report.mapMotion=[];
+ try{
+  for(const [preset,rate,seconds] of [['low',1,30],['high',1,6],['low',4,6]]){
+   await cdp.send('Emulation.setCPUThrottlingRate',{rate});
+   for(const baseline of [true,false]){
+    if(baseline&&!fs.existsSync('js/before-worldmap.js'))continue;
+    const m=await page.evaluate(mapMotion,{preset,seconds,map:fixture,baseline,longFrameMs:mapConfig.longFrameMs});
+    report.mapMotion.push({...m,rate,seconds,baseline});
+    const limit=preset==='low'?mapConfig.lowCalls:mapConfig.highCalls;
+    if(!baseline)report.checks.push({name:'map '+preset+' CPU x'+rate+' · pan, pinch and window',ok:m.calls>0&&m.calls<=limit&&m.frames>0&&m.windows>0&&m.p95>0});
+   }
+  }
+ }finally{await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});await cdp.detach()}
 
  }
 

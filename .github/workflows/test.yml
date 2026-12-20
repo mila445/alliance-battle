@@ -43,6 +43,13 @@ jobs:
             sleep 10
           done
 
+      - name: Prepare fixed map baseline for identical gestures
+        run: |
+          old=23c0b9a7434abcaf524afa4c1368cdf60e0d282c
+          git fetch --depth=1 origin "$old"
+          git show "$old:js/worldmap.js" | sed 's@./region-models.js@./before-region-models.js@' > js/before-worldmap.js
+          git show "$old:js/region-models.js" > js/before-region-models.js
+
       - name: Run browser test
         run: node tests/run.mjs
 
@@ -52,6 +59,15 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const report=JSON.parse(fs.readFileSync('test-results/report.json'));
+          import {CONFIG} from './js/map-config.js';
+          if(report.mapMotion?.length!==6) throw Error('Missing map measurements');
+          for(const row of report.mapMotion){
+            const limit=row.preset==='low'?CONFIG.lowCalls:CONFIG.highCalls;
+            const line=[row.baseline?'before':'after',row.preset,'CPU ×'+row.rate,row.calls+'/'+limit+' calls',row.triangles+' triangles',row.mean+' ms average',row.p95+' ms p95',row.long+'/'+row.frames+' over '+CONFIG.longFrameMs+' ms',row.windows+' windows'].join(' · ');
+            console.log(line);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,line+'\n\n');
+            if(!row.baseline&&(!(row.calls>0)||row.calls>limit||!row.windows))throw Error(line);
+          }
           for(const [profile,limit] of [[report.mobile,300],[report.high,600]]){
             if(!profile || !(profile.peak > 0 && profile.peak <= limit && profile.fps > 0)) throw Error(JSON.stringify(profile));
             const line = profile.preset+' · '+profile.peak+'/'+limit+' peak calls · '+profile.fps+' FPS ('+profile.backend+')';

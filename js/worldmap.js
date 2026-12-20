@@ -1,10 +1,21 @@
 import {THREE as T,renderer,scene} from './core.js';
-import {landscape,models,decorate,lights,remove} from './region-models.js';
+import {CONFIG as C} from './map-config.js';
+import {landscape,tracks,warm,models,decorate,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const clamp=(n,m)=>Math.min(m,Math.max(0,n));
 const tau=Math.PI*2,tilt=.78;
+// Keep a bounded cache across a return to the base. Geometry is local to each id.
+const cache=new Map();
+function release(o){
+ o.group.removeFromParent();
+ if(cache.has(o.key))remove(cache.get(o.key).group);
+ cache.set(o.key,o);
+ if(cache.size>C.cache){
+  const first=cache.keys().next().value;remove(cache.get(first).group);cache.delete(first);
+ }
+}
 export function openRegion(root,state,target,title,select,clock,loadWindow){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
@@ -14,66 +25,105 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
  scene.userData.region=true;document.body.classList.add('regionMode');
- // Новое окно мира строится в фоне (next), старое видно до готовности — без мигания при движении.
- const fades=new Map();
- let data=state,objects=[],chunks=[],land,next=null,signature,labels=[],mini,frame,last=-100;
- let size=data.map.size,requested=0;
+ const fades=new Map(),widths=new Map(),nodes=new Map(),tiles=new Map();
+ let data=state,objects=[],labels=[],mini,frame,last=-100,roadKey='',roads;
+ const miniCanvas=document.createElement('canvas');
+ let miniKey='',miniDirty=true,modelRev=0,dt=16;
+ let size=data.map.size,requested=-Infinity;
  const low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
  let menuAt=null;
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
- const point=new T.Vector3();
+ let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
+ const point=new T.Vector3(),edge=C.chunk;
+ let height=landscape(world,size);
+ const keyFor=p=>[low,p.id,p.type,p.l,p.tier,!!p.guard,!!p.occupied,!!p.mine].join('/');
  function update(s){
-  data=s;size=s.map.size;
-  const sig=JSON.stringify([size,s.map.me,s.map.bases,s.map.points.map(p=>[p.id,!!p.guard,p.occupied,p.busy,p.occupant])]);
-  if(sig===signature)return;
-  signature=sig;
-  objects=[{...s.map.me,mine:true,id:'me'},...s.map.points,...s.map.bases];
-  const group=new T.Group();group.visible=false;world.add(group);
-  const height=landscape(group,size,objects);
-  const list=[];
-  const origin=s.map.center||{x:size/2,y:size/2},range=s.map.window?100:size;
-  for(let a=Math.max(0,Math.floor((origin.x-range)/25)*25);a<Math.min(size,origin.x+range);a+=25)
-  for(let b=Math.max(0,Math.floor((origin.y-range)/25)*25);b<Math.min(size,origin.y+range);b+=25){
-   const inside=objects.filter(o=>Math.min(Math.ceil(size/25)-1,Math.floor(o.x/25))===a/25&&Math.min(Math.ceil(size/25)-1,Math.floor(o.y/25))===b/25);
-   list.push({a,b,list:inside,height});
+  data=s;
+  if(size!==s.map.size){size=s.map.size;height=landscape(world,size)}
+  const rows=[{...s.map.me,mine:true,id:'me'},...s.map.points,...s.map.bases];
+  const wanted=new Set();
+  let changed=false;
+  for(const p of rows){
+   const key=keyFor(p);wanted.add(p.id);
+   let o=nodes.get(p.id);
+   if(o&&o.key!==key){if(o.group)release(o);nodes.delete(p.id);o=null}
+   if(!o){o={key,alpha:0};nodes.set(p.id,o)}
+   if(o.p?.x!==p.x||o.p?.y!==p.y||o.leaving){
+    changed=true;
+    // Sample the pad footprint, independently of any other object in the window.
+    o.y=-1;
+    for(let i=-3;i<=3;i+=1.5)for(let j=-3;j<=3;j+=1.5)o.y=Math.max(o.y,height(p.x+i,p.y+j));
+    o.y+=.08;
+    if(o.group)o.group.position.set(p.x,o.y,p.y);
+   }
+   o.p=p;o.leaving=false;
   }
-  if(next)remove(next.group);
-  next={group,chunks:list};
-  if(!land)swap();
+  for(const [id,o] of nodes)if(!wanted.has(id)&&!o.leaving){o.leaving=true;changed=true}
+  if(changed){modelRev++;miniDirty=true}
+  objects=rows;
+  if(menuAt&&!wanted.has(menuAt.id)){menuAt=null;menu.hidden=true}
  }
- function swap(){
-  if(land)remove(land);
-  land=next.group;chunks=next.chunks;land.visible=true;next=null;
+ function make(o){
+  const {p,key}=o;
+  const reuse=cache.get(key);cache.delete(key);
+  o.group=reuse?.group||new T.Group();o.anim=reuse?.anim||[];
+  if(!reuse)models(o.group,[{...p,x:0,y:0}],o.anim,low);
+  o.group.position.set(p.x,o.y,p.y);world.add(o.group);
  }
  function build(t){
-  const bound=Math.hypot(span*w/h,span/tilt)/2+19;
-  if(next){
-   // Готовим ближние куски нового окна по несколько за кадр, потом подменяем разом.
-   let made=0;
-   for(const c of next.chunks){
-    c.distance=Math.hypot(c.a+12.5-x,c.b+12.5-z);
-    if(c.distance<bound&&!c.group&&made<3){c.group=new T.Group();next.group.add(c.group);c.anim=[];c.detail=false;models(c.group,c.list,c.anim,low);made++}
+  const until=performance.now()+C.buildMs;
+  const bound=Math.hypot(span*w/h,span/tilt)/2+6;
+  const jobs=[];
+  for(const [id,o] of nodes){
+   const distance=Math.hypot(o.p.x-x,o.p.y-z);
+   if(o.leaving&&(!o.group||o.alpha<=0)){
+    if(o.group)release(o);
+    nodes.delete(id);fades.delete(id);continue;
    }
-   if(next.chunks.every(c=>c.distance>=bound||c.group))swap();
+   if(distance>bound+15&&o.group){release(o);o.group=null;o.alpha=0}
+   if(!o.group&&!o.leaving&&distance<bound+6)jobs.push({distance,run:()=>make(o)});
   }
-  for(const c of chunks){
-   c.distance=Math.hypot(c.a+12.5-x,c.b+12.5-z);
-   if(c.group&&c.distance>bound+14){remove(c.group);c.group=null}
+  if(roadKey!==modelRev)jobs.push({distance:12,run:()=>{
+   roadKey=modelRev;
+   if(roads)remove(roads);
+   roads=new T.Group();tracks(roads,objects);world.add(roads);
+  }});
+  const range=Math.min(bound+edge,C.near+edge);
+  for(const [key,c] of tiles){
+   const d=Math.hypot(c.a+edge/2-x,c.b+edge/2-z);
+   if(d>range+edge){remove(c.group);tiles.delete(key)}
   }
-  const near=chunks.filter(c=>c.distance<bound).sort((a,b)=>a.distance-b.distance);
-  const c=near.find(c=>!c.group&&c.list.length)||near.find(c=>!c.group)||near.find(c=>!c.detail&&c.distance<54);
-  if(c){
-   if(!c.group){
-    c.group=new T.Group();land.add(c.group);c.anim=[];c.detail=false;
-    models(c.group,c.list,c.anim,low);
-   }else{decorate(c.group,c.a,c.b,c.height,objects,low);c.detail=true}
+  for(let a=Math.floor((x-range)/edge)*edge;a<x+range;a+=edge)
+  for(let b=Math.floor((z-range)/edge)*edge;b<z+range;b+=edge){
+   const distance=Math.hypot(a+edge/2-x,b+edge/2-z);
+   if(distance>range)continue;
+   const key=a+','+b,c=tiles.get(key);
+   if(c?.rev===modelRev)continue;
+   const local=objects.filter(p=>p.x>a-8&&p.x<a+edge+8&&p.y>b-8&&p.y<b+edge+8);
+   const sig=local.map(p=>p.x+':'+p.y).sort().join('/');
+   if(c?.sig===sig){c.rev=modelRev;continue}
+   jobs.push({distance:distance+16,run:()=>{
+    if(c)remove(c.group);
+    const group=new T.Group();
+    decorate(group,a,b,height,local,low);world.add(group);
+    tiles.set(key,{group,a,b,sig,rev:modelRev,alpha:c?.alpha||0});
+   }});
   }
-  for(const q of near)if(q.group)for(const fn of q.anim)fn(t);
+  jobs.sort((a,b)=>a.distance-b.distance);
+  for(const job of jobs){if(performance.now()>=until)break;job.run()}
+  for(const o of nodes.values())if(o.group){
+   o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
+   o.group.scale.setScalar(Math.max(.001,1-(1-o.alpha)**3));
+   for(const fn of o.anim)fn(t);
+  }
+  for(const c of tiles.values())if(c.alpha<1){
+   c.alpha=clamp(c.alpha+dt/C.fadeMs,1);c.group.scale.y=c.alpha;
+  }
   lights(t);
  }
  function project(p,y=0){
-  point.set(p.x,y,p.y).project(camera);
+  point.set(p.x,y+(nodes.get(p.id)?.y||0),p.y).project(camera);
   return [(point.x+1)*w/2,(1-point.y)*h/2];
  }
  function offset(dx,dy){
@@ -86,8 +136,16 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  function dot(a,b,r,color){
   ctx.beginPath();ctx.arc(a,b,r,0,tau);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#302213';ctx.stroke();
  }
+ function widthOf(text){
+  const key=ctx.font+text;
+  if(!widths.has(key)){
+   if(widths.size>=512)widths.clear();
+   widths.set(key,ctx.measureText(text).width+14);
+  }
+  return widths.get(key);
+ }
  function badge(label,a,b,color,fill='#142027e0'){
-  const width=ctx.measureText(label).width+14;
+  const width=widthOf(label);
   ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(a-width/2,b-10,width,20,5);ctx.fill();
   ctx.fillStyle=color;ctx.fillText(label,a,b+.5);return width;
  }
@@ -107,39 +165,51 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   }
   labels=[];
   const busy=[];
-  for(const p of objects){
+  const priority=p=>p.mine?2:fades.get(p.id)?.visible?1:0;
+  for(const p of [...objects].sort((a,b)=>priority(b)-priority(a))){
+   const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
    if(a<0||b<68||a>w||b>h)continue;
    const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
    const height=p.type==='energy'?4.4:p.l||p.type==='steel'||p.occupied?3.4:2.15;
    const cy=b-14-height*h/span;
-   const width=ctx.measureText(text).width+14;
+   const width=widthOf(text);
    const cx=Math.min(w-width/2-2,Math.max(width/2+2,a));
-   const visible=cy>92&&(p.mine||span<105)&&!busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<24);
-   // Плавное появление подписей вместо мигания: у каждой своя прозрачность.
-   const key=p.id||'me',was=fades.get(key)??+visible,fade=was+((+visible)-was)*.18;fades.set(key,fade);p.fade=fade;
+   const old=fades.get(p.id),kept=old?.visible;
+   const visible=cy>(kept?86:96)&&(p.mine||span<(kept?110:102))&&!busy.some(([i,j,d])=>
+    Math.abs(i-cx)<(d+width)/2+(kept?-.22*Math.min(d,width):4)&&Math.abs(j-cy)<(kept?16:24));
+   const alpha=clamp((old?.alpha||0)+(visible?1:-1)*dt/C.fadeMs,1);
+   fades.set(p.id,{visible,alpha});p.fade=alpha;
    if(visible)busy.push([cx,cy,width]);
    if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);ctx.globalAlpha=1}
-   if(p.fade<.96){ctx.globalAlpha=1-p.fade;dot(a,b,3.4,color);ctx.globalAlpha=1}
+   if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
   }
   const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=h-side-24;
-  ctx.save();ctx.translate(left,top);ctx.fillStyle='#16272bd1';ctx.fillRect(0,0,side,side);
-  ctx.strokeStyle='#f6d297';ctx.strokeRect(0,0,side,side);ctx.beginPath();ctx.rect(0,0,side,side);ctx.clip();
   const factor=side/size;
-  ctx.lineWidth=1;
-  for(const p of [...data.map.bases,...data.map.points,...units,own]){
-   const a=p.x*factor,b=p.y*factor;
-   if(p.type){
-    ctx.save();ctx.translate(a,b);ctx.rotate(Math.PI/4);ctx.fillStyle=colors[p.type];ctx.fillRect(-2.6,-2.6,5.2,5.2);ctx.restore();
-   }else dot(a,b,p===own?4:2,p===own?'#37ffbf':p.l?'#f1e0c2':'#00dbff');
+  const key=[side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
+  if(miniDirty||miniKey!==key){
+   miniKey=key;miniDirty=false;
+   if(miniCanvas.width!==side*2)miniCanvas.width=miniCanvas.height=side*2;
+   const mc=miniCanvas.getContext('2d');mc.setTransform(2,0,0,2,0,0);mc.clearRect(0,0,side,side);
+   mc.fillStyle='#16272bd1';mc.fillRect(0,0,side,side);
+   mc.strokeStyle='#f6d297';mc.strokeRect(.5,.5,side-1,side-1);
+   for(const p of [...data.map.bases,...data.map.points,...units,own]){
+    const a=p.x*factor,b=p.y*factor;
+    if(p.type){
+     mc.save();mc.translate(a,b);mc.rotate(Math.PI/4);mc.fillStyle=colors[p.type];mc.fillRect(-2.6,-2.6,5.2,5.2);mc.restore();
+    }else{
+     mc.beginPath();mc.arc(a,b,p===own?4:2,0,tau);mc.fillStyle=p===own?'#37ffbf':p.l?'#f1e0c2':'#00dbff';mc.fill();
+    }
+   }
+   mc.beginPath();
+   for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    const [dx,dz]=offset(i*w/2,j*h/2);mc.lineTo((x+dx)*factor,(z+dz)*factor);
+   }
+   mc.closePath();mc.strokeStyle='#fff';mc.stroke();
   }
-  ctx.beginPath();
-  for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-   const [dx,dz]=offset(i*w/2,j*h/2);ctx.lineTo((x+dx)*factor,(z+dz)*factor);
-  }
-  ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
+  ctx.drawImage(miniCanvas,left,top,side,side);
   // Щит: прозрачный голубой купол из сот над базой.
   for(const p of objects){
    if(!(p.shield>now)&&!(p.mine&&data.shield>now))continue;
@@ -151,19 +221,52 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   }
   if(menuAt){
    const [a,b]=project(menuAt,4);
-   menu.style.left=Math.min(w-90,Math.max(90,a))+'px';menu.style.top=Math.max(110,b-30)+'px';
+   menu.style.left=Math.min(w-menu.offsetWidth/2-6,Math.max(menu.offsetWidth/2+6,a))+'px';menu.style.top=Math.min(h-8,Math.max(86+menu.offsetHeight,b-30))+'px';
   }
   ctx.font='bold 13px monospace';badge('X: '+Math.round(x)+'  Y: '+Math.round(z),w/2,h-25,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
+ const fingers=new Map();
+ const limit=v=>clamp(v,size);
+ function fly(p,scale=zoom){
+  vx=vz=0;pivot=null;
+  flight={start:performance.now(),x,z,toX:limit(p.x),toZ:limit(p.y),span,toSpan:scale};
+ }
+ function move(ms){
+  const sec=dt/1000;
+  if(flight){
+   const f=clamp((ms-flight.start)/C.flightMs,1),u=1-(1-f)**3;
+   x=flight.x+u*(flight.toX-flight.x);z=flight.z+u*(flight.toZ-flight.z);
+   zoom=span=flight.span+u*(flight.toSpan-flight.span);
+   if(f===1)flight=null;
+  }else{
+   if(!fingers.size){
+    const damp=Math.exp(-C.damping*sec);
+    center(x+vx*(1-damp)/C.damping,z+vz*(1-damp)/C.damping);
+    vx*=damp;vz*=damp;
+    if(Math.abs(vx)+Math.abs(vz)<.1)vx=vz=0;
+   }
+   if(span!==zoom){
+    const uv=pivot&&offset(...pivot);
+    span+=(zoom-span)*(1-Math.exp(-C.zoomRate*sec));
+    if(Math.abs(span-zoom)<.01)span=zoom;
+    if(uv){const q=offset(...pivot);center(x+uv[0]-q[0],z+uv[1]-q[1])}
+   }
+  }
+  const at=data.map.center;
+  if(!at||!loadWindow||ms-requested<C.requestMs)return;
+  const lead=data.map.window*.16;
+  const predict=(v,s)=>limit(v+Math.max(-lead,Math.min(lead,s*C.lookAhead)));
+  const a=flight?flight.toX:predict(x,vx),b=flight?flight.toZ:predict(z,vz);
+  if(Math.max(Math.abs(a-at.x),Math.abs(b-at.y))>data.map.window*.2){
+   requested=ms;loadWindow({x:Math.round(a),y:Math.round(b)});
+  }
+ }
  function draw(ms){
   frame=requestAnimationFrame(draw);
-  if(document.hidden||ms-last<(low?48:31))return;
-  last=ms;
-  const center=data.map.center;
-  if(center&&loadWindow&&ms-requested>650&&Math.max(Math.abs(center.x-x),Math.abs(center.y-z))>data.map.window/5){
-   requested=ms;loadWindow({x:Math.round(x),y:Math.round(z)});
-  }
+  const targetMs=1000/(low?C.lowFPS:C.highFPS);
+  if(document.hidden||ms-last<targetMs-1.4)return;
+  dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
   if(w!==innerWidth||h!==innerHeight){
    w=innerWidth;h=innerHeight;const d=Math.min(2,devicePixelRatio);
    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
@@ -174,14 +277,20 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   world.fog.near=160+.18*span;world.fog.far=160+.68*span;
   build(ms/1000);renderer.render(world,camera);overlay();
  }
- const fingers=new Map();
  let tap=null;
  function gesture(){
   const [[a,b],[i,j]=[a,b]]=[...fingers.values()];
   return {a:(a+i)/2,b:(b+j)/2,len:Math.hypot(i-a,j-b),angle:Math.atan2(j-b,i-a)};
  }
- function center(u,v){x=clamp(u,size);z=clamp(v,size)}
+ function center(u,v){
+  const soften=(n,m)=>{
+   const dist=m>n?size-n:n;
+   return limit(n+(m-n)*Math.min(1,.16+dist/6));
+  };
+  x=soften(x,u);z=soften(z,v);
+ }
  canvas.onpointerdown=e=>{
+  flight=pivot=null;vx=vz=0;dragAt=performance.now();
   canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);tap=fingers.size===1?gesture():null;
  };
  canvas.onpointermove=e=>{
@@ -189,15 +298,22 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   const prev=gesture();fingers.set(e.pointerId,[e.clientX,e.clientY]);const now=gesture();
   if(tap&&Math.hypot(now.a-tap.a,now.b-tap.b)>6)tap=null;
   const [u,v]=offset(prev.a-w/2,prev.b-h/2);
-  if(prev.len>2&&now.len>2){span=Math.max(14,Math.min(142,span*prev.len/now.len));yaw+=now.angle-prev.angle}
-  const [i,j]=offset(now.a-w/2,now.b-h/2);center(x+u-i,z+v-j);
+  if(prev.len>2&&now.len>2){zoom=Math.max(14,Math.min(142,zoom*prev.len/now.len));yaw+=now.angle-prev.angle;pivot=[now.a-w/2,now.b-h/2]}
+  const [i,j]=offset(now.a-w/2,now.b-h/2);const beforeX=x,beforeZ=z;
+  center(x+u-i,z+v-j);
+  const ms=performance.now(),rate=1000/Math.max(12,ms-dragAt);dragAt=ms;
+  if(fingers.size===1){
+   const speed=(prior,d)=>.55*prior+.45*Math.max(-100,Math.min(100,d*rate));
+   vx=speed(vx,x-beforeX);vz=speed(vz,z-beforeZ);
+  }
  };
- canvas.onpointercancel=e=>{fingers.delete(e.pointerId);tap=null};
+ canvas.onpointercancel=e=>{fingers.delete(e.pointerId);vx=vz=0;tap=null};
  canvas.onpointerup=e=>{
-  fingers.delete(e.pointerId);if(!tap)return;
+  fingers.delete(e.pointerId);if(performance.now()-dragAt>100||tap)vx=vz=0;
+  if(!tap)return;
   const {a,b}=tap;tap=null;menuAt=null;menu.hidden=true;
   const u=a-w+mini+10,v=b-h+mini+24;
-  if(u>=0&&v>=0&&u<=mini&&v<=mini){center(u/mini*size,v/mini*size);return}
+  if(u>=0&&v>=0&&u<=mini&&v<=mini){fly({x:u/mini*size,y:v/mini*size});return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*h/span)))select(hit.p);
@@ -206,9 +322,15 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    select({x:Math.round(clamp(x+dx,size)),y:Math.round(clamp(z+dz,size))});
   }
  };
- canvas.onwheel=e=>{e.preventDefault();span=Math.max(14,Math.min(142,span*Math.exp(e.deltaY*.001)))};
- update(state);draw(performance.now());
- return {menu(p,html){menuAt=p;menu.innerHTML=html||'';menu.hidden=!p},update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>{center(p.x,p.y);span=31},close(){
-  cancelAnimationFrame(frame);remove(land);canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+ canvas.onwheel=e=>{e.preventDefault();flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
+ update(state);warm(renderer,world,camera);
+ if(target!==state.map.me){x=state.map.me.x;z=state.map.me.y;fly(target,31)}
+ draw(performance.now());
+ return {menu(p,html){menuAt=p;menu.innerHTML=html||'';menu.hidden=!p},update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
+  cancelAnimationFrame(frame);
+  for(const o of nodes.values())if(o.group)release(o);
+  for(const c of tiles.values())remove(c.group);
+  if(roads)remove(roads);
+  world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

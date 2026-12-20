@@ -271,3 +271,6 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #planet.home{width:36px;height:36px;border-width:1.5px}
 #ops #planet.home svg{width:31px}
 #ops #planet.home small{font-size:8px;bottom:-8px}
+.regionMode #ops #baseMenu{max-width:calc(100vw - 12px);box-sizing:border-box;align-items:stretch;background:#10202aee}
+.regionMode #ops #baseMenu button{white-space:normal;min-height:44px;min-width:44px;padding:4px 6px;line-height:1.2}
+.regionMode #ops #planet.home{width:44px;height:44px}

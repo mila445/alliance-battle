@@ -1,19 +1,28 @@
 // Единица сцены соответствует одной координате региона.
 import {THREE as T} from './core.js';
+import {CONFIG as C} from './map-config.js';
 import {tr} from './i18n.js';
 const {sin,cos,PI}=Math;
 const forms={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(.55),tube:new T.CylinderGeometry(.5,.5,1,10),tent:new T.CylinderGeometry(.08,.7,1,4),leaf:new T.OctahedronGeometry(.6)};
 const paint=new T.MeshLambertMaterial({flatShading:true});
 const shine=new T.MeshBasicMaterial(),blink=new T.MeshBasicMaterial();
-const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.27,depthWrite:false});
+const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
 const dune=(x,z)=>.6*sin(x*.18+z*.08)+.46*sin(z*.4+sin(x*.19))+.2*cos(x*.56+z*.3);
-export function landscape(scene,size,objects){
- const terrain=new T.PlaneGeometry(size+120,size+120,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
+// Geometry depends on the world seed, never on a player's current window.
+const height=(x,z)=>.52*dune(x+C.seed,z-C.seed);
+let terrainCache;
+export function landscape(scene,size){
+ if(!terrainCache||terrainCache.size!==size){
+  if(terrainCache){terrainCache.mesh.geometry.dispose();terrainCache.mesh.material.dispose()}
+  terrainCache={size,mesh:sand(size)};
+ }
+ scene.add(terrainCache.mesh);
+ return height;
+}
+function sand(size){
+ const terrain=new T.PlaneGeometry(size+320,size+320,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
  const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
- const h=(x,z)=>{
-  const gap=objects.reduce((d,p)=>Math.min(d,(x-p.x)**2+(z-p.y)**2),100);
-  return dune(x,z)*T.MathUtils.smoothstep(gap,12,68);
- };
+ const h=height;
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),y=h(x,z);
   pos.setY(i,y);
@@ -21,7 +30,10 @@ export function landscape(scene,size,objects){
   colors.push(color.r,color.g,color.b);
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
- scene.add(new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true})));
+ return new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true}));
+}
+export function tracks(group,objects){
+ const h=height;
  // Две колеи повторяют рельеф. Полосы соединяют центры соседних групп.
  const roads=[];
  for(let tier=1;tier<=3;tier++){
@@ -37,8 +49,7 @@ export function landscape(scene,size,objects){
    if(i&&i<130)roads.push(X,h(X,Z)+.12,Z);
   }
  }
- scene.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(roads,3)),new T.LineBasicMaterial({color:0xaf7547})));
- return h;
+ if(roads.length)group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(roads,3)),new T.LineBasicMaterial({color:0xaf7547})));
 }
 function batch(group){
  const lists=new Map(),o=new T.Object3D();
@@ -69,10 +80,12 @@ export function models(group,objects,animate,simple){
  const {add,finish}=batch(group);
  for(const p of objects){
   const x=p.x,z=p.y;
+  // The pad extends below the lowest dune. The deck sits clear of the ground.
+  add('box',0x9b7857,x,-.69,z,5.05,1.39,4.46);
   const box=(c,a,b,d,w,h,l,r=0,m)=>add('box',c,x+a,b,z+d,w,h,l,r,0,0,m);
   const tube=(c,a,b,d,w,h)=>add('tube',c,x+a,b,z+d,w,h,w);
-  box(0xffffff,.35,.045,.32,5.4,.025,4.7,0,shadow);
-  box(0x947d61,0,.09,0,5,.18,4.4);
+  box(0xffffff,.35,.028,.32,5.4,.015,4.7,0,shadow);
+  box(0x947d61,0,.10,0,5,.18,4.4);
   const flag=(a,d,color)=>{
    tube(dark,a,2.36,d,.1,4.72);box(color,a+.72,4.22,d,1.5,1,.13,-.25,shine);
    box(ivory,a+.72,4.22,d,.18,.68,.15,-.25);
@@ -217,7 +230,14 @@ export function decorate(group,x,z,h,objects,simple){
  }
  finish();
 }
-export function lights(t){blink.color.setScalar(.63+.36*sin(t*1.7))}
+export function lights(t){blink.color.setScalar(.79+.20*sin(t*2*PI/C.lightSeconds))}
+let primed=false;
+export function warm(renderer,world,camera){
+ if(primed)return;
+ const preview=new T.Group();
+ models(preview,[{l:20,tier:3},...['food','fuel','tokens','steel','energy'].map(type=>({type,guard:true}))].map(p=>({...p,x:0,y:0})),[],false);
+ world.add(preview);renderer.compile(world,camera);remove(preview);primed=true;
+}
 export function remove(group){
  group.removeFromParent();
  group.traverse(o=>{
