@@ -13,7 +13,7 @@ finish(){
   rc=$?
   trap - EXIT
   set +e
-  git restore -- server/worker.js
+  git restore -- server/worker.js wrangler.toml
   if [[ $stage == gated ]]; then
     echo 'self-check or final deployment failed; rolling back' >> "$report"
     if "$wrangler" rollback --message "Restore previous service after failed verification"; then
