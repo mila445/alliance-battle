@@ -207,7 +207,12 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  const r=fresh(false);r.sites.hangar={k:'hangar',l:20,x:4.5,z:4.5,r:0};r.army={'10739':3};
  act(r,{op:'reserve',choice:{res:{fuel:0,food:0,energy:0},army:{'10739':0}}},t);
 }
-console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority');
+{
+ const c=fresh(false);
+ act(c,{op:'coach',seen:5},t);assert.throws(()=>act(c,{op:'coach',seen:5},t));assert.throws(()=>act(c,{op:'coach',seen:6},t));
+ act(c,{op:'coach',skip:true},t);assert.deepEqual(view(c).coach,{skip:true,seen:[5]});
+}
+console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority, coach');
 
 {
  const base=fresh(false);

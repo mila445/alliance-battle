@@ -61,7 +61,7 @@ export const CONFIG={
  resourcePacks:{share:[.1,.25,.5],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
- healOrder:['troops','vehicles','air'],
+ healOrder:['troops','vehicles','air'],coachLevels:[5,7,10,20],
  hireSeconds:25,batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5]},
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
@@ -468,6 +468,13 @@ export function act(s,a,t){
   s.bag[id]--;j.end=Math.max(t,j.end-Number(d)*1000);
   event(s,'boost');settle(s,t);return;
  }
+ if(op==='coach'){
+  // Обучение: skip выключает подсказки, seen отмечает показанное открытие новых зданий.
+  s.coach??={skip:false,seen:[]};
+  if(a.skip===true)s.coach.skip=true;
+  else{check(C.coachLevels.includes(a.seen)&&!s.coach.seen.includes(a.seen));s.coach.seen.push(a.seen)}
+  return;
+ }
  if(op==='priority'){
   const order=a.order;
   check(Array.isArray(order)&&order.length===C.healOrder.length&&C.healOrder.every(k=>order.includes(k)));
@@ -508,7 +515,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,
+ shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,coach:s.coach||{skip:false,seen:[]},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }
 

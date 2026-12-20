@@ -224,3 +224,29 @@ body:has(#ops #sheet.open) #ctrl{visibility:hidden}
 /* Reserve room for two lines of aircraft description and four prices. */
 #ops .aviation .unit p{margin:3px 0;line-height:1.18}
 #ops .aviation .slide img{height:clamp(124px,calc(72dvh - 346px),30dvh);max-height:295px}
+
+/* Промпт 5 · часть 2 (Claude): раскладка кнопок, прозрачность, подсказки, обучение */
+body:has(#ops):not(.editing) #ctrl #build,body:has(#ops) #ctrl #build{position:static;height:48px;min-width:50px;border-radius:12px;padding:0 13px}
+body:has(#ops) #ctrl{left:10px;right:auto;bottom:max(16px,env(safe-area-inset-bottom))}
+body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,env(safe-area-inset-top)) + 82px);height:38px;border-radius:6px;font-size:13px;background:#14232eb0;border-color:#a68b5e99;color:#ffe3a6}
+#ops #planet{top:calc(max(7px,env(safe-area-inset-top)) + 82px);bottom:auto;left:max(2vw + 54px,50% - 236px);width:40px;height:40px;z-index:8}
+#ops #planet svg{width:36px}
+#ops #planet small{font-size:8px;bottom:-9px}
+#ops aside{left:max(2vw + 100px,50% - 190px);width:min(48vw,260px)}
+#ops #sheet,#ops #sheet.open{background:repeating-linear-gradient(112deg,transparent 0 4px,#fff1 4px 4.25px),linear-gradient(155deg,#283339d4,#10191ec4 63%,#1b2528d8)}
+#ops #tools{background:#0b171db8}
+#ops #shade{background:radial-gradient(ellipse at center,#08101640,#02050890)}
+#ops output{top:calc(max(7px,env(safe-area-inset-top)) + 128px);bottom:auto;left:max(2vw,50% - 290px);transform:none;padding:7px 11px;font-size:12px;background:#10202ab3;max-width:70vw}
+#ops aside button{background:linear-gradient(105deg,#14232ec4,#1c303790)}
+#ops details.more{margin:4px 0;font-size:13px}
+#ops details.more summary{cursor:pointer;color:#e8c983;list-style:none}
+#ops details.more summary::-webkit-details-marker{display:none}
+#ops details.more[open] summary{color:#a9b9bd}
+#ops #coach{position:fixed;z-index:6;left:50%;top:58%;transform:translateX(-50%);width:min(90vw,380px);padding:10px 12px;border:1px solid #d9bb7a99;border-radius:12px;background:#0f1d25b8;box-shadow:0 6px 22px #0007;color:#f4ecd8;font-size:13px;text-align:center}
+#ops #coach p{margin:5px 0}
+#ops #coach button{margin:4px 3px 0;min-height:36px;padding:4px 12px}
+#ops #coach[hidden],.editing #ops #coach{display:none}
+#ops .hammerMenu{display:grid;gap:8px}
+#ops .hammerMenu button{display:grid;text-align:left;padding:12px;min-height:60px}
+#ops .hammerMenu small{color:#b9c5c8;font-weight:400}
+@media(prefers-reduced-transparency:reduce){#ops #sheet,#ops #sheet.open{background:#141f25}#ops #coach{background:#0f1d25}}

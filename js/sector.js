@@ -96,11 +96,16 @@ function edit(p){
 }
 rotate.onclick=()=>{const p=state.sites[chosen];send({op:'move',k:p.k,x:p.x,z:p.z,r:(p.r+1)%4})};
 function stop(){clear();scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent=tr('Смахните для движения')+' · '+tr('Два пальца для масштаба')}
+// Молоток открывает меню разделов; «Перенос» оттуда вызывает startEdit.
 tool.onclick=()=>{
  if(!state)return;
  if(scene.userData.edit)return stop();
- scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
+ dispatchEvent(new CustomEvent('hammer'));
 };
+export function startEdit(){
+ if(!state||scene.userData.edit)return;
+ scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
+}
 export function panelOpen(active){
  scene.userData.panelOpen=active;
  tags.hidden=active;
@@ -171,6 +176,15 @@ export function annotate(name,clock,duration){
     ctx.fillStyle=({build:'#338cf7c0',hire:'#23af69c0',study:'#9973e0c0',heal:'#d56354c0'})[j.op];
     ctx.fillRect(left+1,y+4,(width-2)*Math.min(1,(clock()-j.start)/(j.end-j.start||1)),14);
     ctx.fillStyle='white';ctx.fillText(timer,x,y+15);
+   }
+   if(j?.op==='build'){
+    // Лёгкий эффект стройки: искры и пыль рядом с табличкой, без частиц в сцене.
+    for(let i=0;i<6;i++){
+     const f=(now/700+i/6)%1,a=i*1.9+now/900;
+     ctx.globalAlpha=(1-f)*.85;ctx.fillStyle=i%2?'#ffd27a':'#c9b79a';
+     ctx.fillRect(x+Math.cos(a)*(width/2+4+f*10),y+22-f*26+Math.sin(a)*4,i%2?2:3,i%2?2:3);
+    }
+    ctx.globalAlpha=1;
    }
    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
    else if(state.plans[k].output){

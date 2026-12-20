@@ -3,20 +3,55 @@ import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {quality,setGraphics} from './core.js';
-import {sync,preview,annotate,place,panelOpen} from './sector.js';
+import {sync,preview,annotate,place,panelOpen,startEdit} from './sector.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
 const root=document.createElement('div');root.id='ops';
-root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
+root.innerHTML='<div id="coach" hidden></div><header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names=()=>({report:tr('Сводка'),
+const names=()=>({report:tr('Сводка'),hammer:tr('Стройка'),walls:tr('Стены и турели'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Койки'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
 const desc=()=>({hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Выпускает самолёты, вертолёты и санитарную авиацию.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
+// Подробности по «Подробнее ▾»: одна строка видна сразу (desc), остальное раскрывается.
+const more=()=>({
+ hq:tr('Каждый уровень штаба открывает новые здания и поднимает предел уровней остальных построек. Для улучшения нужны склад, исследования и здания по очереди — список требований виден в окне.'),
+ voenkomat:tr('Здесь нанимают пехоту и полевых медиков. Партия ограничена уровнем здания; военкоматов можно построить до четырёх, и каждый нанимает отдельно.'),
+ barracks:tr('Казармы дают места для пехоты. Без свободных мест нанять бойцов нельзя.'),
+ pump:tr('Качалка добывает топливо каждый час. Топливо тратится на технику, авиацию и улучшения. Собранное хранится в резервуарах.'),
+ wind:tr('Ветрогенератор вырабатывает энергию для строительства, найма и исследований. Энергия хранится на складе.'),
+ kitchen:tr('Кухня готовит еду. Еда нужна для найма и лечения раненых. Хранится на складе.'),
+ tank:tr('Резервуары хранят топливо. Когда они полны, качалки простаивают.'),
+ warehouse:tr('Склад хранит еду и энергию. От его вместимости зависит размер пачек ресурсов в магазине.'),
+ factory:tr('Завод выпускает технику: броню, тягачи и танки. Нужна сталь. Места для техники дают полигоны.'),
+ range:tr('Полигон даёт места для техники. Чем выше уровень, тем больше машин можно держать.'),
+ airfield:tr('Аэродром даёт места для авиации.'),
+ hangar:tr('Ангар выпускает самолёты, вертолёты и санавиацию. Авиация только атакует и не защищает базу. «Кабан» вывозит больше всего добычи.'),
+ hospital:tr('Раненые бойцы попадают на койки госпиталя, а не погибают. Когда коек мало, первыми ложатся типы из вкладки «Приоритет». Лечение тратит еду.'),
+ clan:tr('Альянс объединяет игроков: союзники ускоряют вашу стройку, а вы — их.'),
+ bunker:tr('Бункер прячет ресурсы и войска от ограбления. Вместимость растёт с уровнем.'),
+ research:tr('Центр исследований даёт постоянные бонусы: добыча, урон, защита, скорость марша и найма. Узлы открываются по рядам.'),
+ intel:tr('Радар показывает марши на вашу базу и защищает от вражеской разведки. Чем выше уровень, тем больше видно о противнике.')
+});
+const why=()=>({
+ pump2:tr('Топливо — основа всего: на него строятся здания и нанимаются войска.'),
+ rifles:tr('Стрелки — первая армия. Они защищают базу и выполняют задания.'),
+ hq:tr('Штаб открывает новые здания и уровни.'),
+ kitchen:tr('Больше еды — больше бойцов и быстрее лечение.'),
+ warehouse:tr('Больше места — ресурсы не пропадают, пока вас нет.'),
+ clan:tr('Союзники помогают ускорять стройку.'),
+ research:tr('Исследования дают постоянные бонусы.'),
+ studyStart:tr('Первый узел экономики увеличит добычу.'),
+ study:tr('Исследование идёт само, его можно ускорить.'),
+ collect:tr('Заберите добычу со зданий.'),recruit:tr('Наймите бойцов в военкомате.'),study2:tr('Закончите любое исследование.'),
+ assist:tr('Помогите союзнику в альянсе.'),upgrade:tr('Улучшите любое здание.'),boost:tr('Используйте любой ускоритель.'),
+ goal:tr('Следующий уровень штаба откроет новые здания и награду.')
+});
+const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
 const errors=()=>({payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
@@ -155,6 +190,7 @@ function status(first){
  if(first&&s.away){
   const earned=Object.fromEntries(Object.entries(s.away.gain).filter(([,n])=>n));
   const log=s.away.completed;
+  if(log.length||Object.keys(earned).length)setTimeout(()=>{if(page!=='report'){summary='';status(false)}},12000);
   if(log.length||Object.keys(earned).length)summary=panel(tr('Пока вас не было'),'<p>'+entries(earned)+'</p>'+log.map(l=>'<p>'+name(kind(l.k))+' · '+(tr(s.roster.find(u=>u.id===l.id)?.name)||name(l.op))+' × '+l.n+'</p>').join(''));
  }
  const task=s.steps.find(x=>x.i!=null);
@@ -171,7 +207,23 @@ function status(first){
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=art('map')+'<small>'+tr('скоро')+'</small>';
  $('#planet').setAttribute('aria-label',tr('Карта'));
+ coach();
  $('#tools').innerHTML=['bag','shop','army','rank','alliances','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
+}
+// Обучение: полупрозрачная подсказка чуть ниже центра; «Пропустить» выключает его на сервере.
+const opens={5:['intel','hospital'],7:['research'],10:['factory','range'],20:['hangar','airfield']};
+function coach(){
+ const el=$('#coach');if(!s){el.hidden=true;return}
+ const task=s.steps.find(x=>x.i!=null&&!x.done);
+ let html='';
+ if(task&&!s.coach?.skip){
+  const guide=story()[task.id];
+  html='<b>'+tr('Обучение')+' · '+(task.i+1)+' / '+(task.i+1+(task.coming?.length||0))+'</b><p>'+guide[1]+'</p><p>'+(why()[task.id]||'')+'</p>'+btn(tr('Показать')+' ▼','guide '+guide[0])+btn(tr('Пропустить'),'coach skip');
+ }else{
+  const level=Object.keys(opens).map(Number).find(l=>s.sites.hq.l>=l&&!(s.coach?.seen||[]).includes(l));
+  if(level&&!s.demo)html='<b>'+tr('Штаб')+' '+level+' · '+tr('Новые здания')+'</b>'+opens[level].map(b=>'<p><b>'+name(b)+'</b> — '+desc()[b]+'</p>').join('')+btn(tr('Обзор'),'go look:'+opens[level][0])+btn(tr('Понятно'),'coach seen '+level);
+ }
+ el.innerHTML=html;el.hidden=!html||!!page||document.body.classList.contains('editing');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
@@ -285,7 +337,7 @@ function building(){
  const buildingJob=job?.op==='build'?job:null;
  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
  const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
- return tabs+out+plate+'<p>'+desc()[b]+'</p>'+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
+ return tabs+out+plate+'<p>'+desc()[b]+'</p>'+detail(more()[b])+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
 }
 
@@ -338,8 +390,10 @@ function content(){
  case 'look':{
   const b=lookAt,unitKind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
   const offer=s.offers[b];
-  return '<p>'+(desc()[b]||'')+'</p>'+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
+  return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
  }
+ case 'hammer':return '<div class="hammerMenu">'+[['move',tr('Перенос'),tr('Передвинуть и повернуть здания')],['go sites',tr('Постройки'),tr('Купить и поставить новое здание')],['go walls',tr('Стены и турели'),tr('Оборона периметра')]].map(([cmd,title,text])=>btn('<b>'+title+'</b><small>'+text+'</small>',cmd)).join('')+'</div>';
+ case 'walls':return '<p>'+tr('Турели защищают базу. Открываются при штабе')+' '+[4,4,10,15].join(', ')+'.</p>'+detail(tr('Стены пойдут по свободной полосе вдоль периметра, будут срастаться между собой и обвивать базу. Турели встанут в стены.'))+panel(tr('Стены'),'<p>🔒 '+tr('скоро')+'</p>')+panel(tr('Турели'),'<p>🔒 '+tr('скоро')+'</p>');
  case 'army':return army();
  case 'bag':return inventory();
  case 'login':return s.dailyGifts.map((g,i)=>panel(tr('День')+' '+(i+1),'<p>'+entries(g)+'</p>'+(s.login&&i===s.streak%7?btn(tr('Забрать'),'login'):i<s.streak?'✓':''))).join('')+'<p>'+tr('Редкий командир')+' · '+tr('в разработке')+'</p>';
@@ -347,7 +401,7 @@ function content(){
  const guide=x.i!=null?story()[x.id]:null;
  const building=guide?kind(guide[0]):x.goal?'hq':({recruit:'voenkomat',study:'research',assist:'clan'})[x.key];
  const title=guide?guide[1]:x.goal?tr('Улучшите штаб до уровня')+' '+x.goal:name(x.key||x.id);
- return panel(art(building||({collect:'fuel',boost:'any',upgrade:'build'})[x.key]||'tasks')+' '+title,'<p>'+(x.need?x.n+' / '+x.need+' · ':'')+entries(x.reward)+'</p>'+(guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(x.claimed?tr('Получено'):tr('Забрать'),'claim '+x.id,!x.done||x.claimed))+(x.coming||[]).map(id=>'<p>'+tr('Далее')+' · '+story()[id][1]+'</p>').join(''));
+ return panel(art(building||({collect:'fuel',boost:'any',upgrade:'build'})[x.key]||'tasks')+' '+title,'<p>'+(x.need?x.n+' / '+x.need+' · ':'')+entries(x.reward)+'</p>'+detail(why()[x.key==='study'?'study2':x.key||(x.goal?'goal':x.id)])+(guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(x.claimed?tr('Получено'):tr('Забрать'),'claim '+x.id,!x.done||x.claimed))+(x.coming||[]).map(id=>'<p>'+tr('Далее')+' · '+story()[id][1]+'</p>').join(''));
  }).join('');
  case 'shop':return shop();
  case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
@@ -364,6 +418,7 @@ function render(keep=true){
  clearTimeout(closing);
  sheet.classList.toggle('socialPanel',page==='alliances'||page==='clan');
  if(!page){
+  coach();
   sheet.classList.remove('open');
   closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(false)}},180);
   return;
@@ -373,7 +428,7 @@ function render(keep=true){
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
- sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();
+ sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();
 }
 function go(k){if(!s||failures>=3)return;if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
@@ -484,6 +539,11 @@ root.addEventListener('click',async e=>{
  }
  if(op==='go')return go(id);
  if(op==='close')return go('');
+ if(op==='move'){go('');startEdit();return}
+ if(op==='coach'){
+  if(id==='skip'){if(await send({op:'coach',skip:true}))coach();return}
+  if(id==='seen'){if(await send({op:'coach',seen:+value}))coach();return}
+ }
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
@@ -515,6 +575,7 @@ root.addEventListener('click',async e=>{
   if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
 });
+addEventListener('hammer',()=>go('hammer'));
 addEventListener('building',e=>{if(s?.sites[e.detail.key])go(e.detail.key)});
 setInterval(()=>{
  if(document.hidden||pending)return;

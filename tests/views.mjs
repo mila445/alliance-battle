@@ -32,7 +32,9 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   s.plans.hq.need=['warehouse'];assert.match(test('hq'),/data-c="go warehouse"/);
   s.plans.hq.need=['max'];assert(test('hq').includes(tr('Максимальный уровень')));
  }
- for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances'])test(k);
+ for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances','hammer','walls'])test(k);
+ assert.match(test('hammer'),/data-c="move"/);assert.match(test('hammer'),/go walls/);
+ assert(test('tasks').includes('class="more"'));assert(test('hq').includes('class="more"'));
  assert.match(test('profile'),/class="tier"/);
  assert.match(test('voenkomat','hire'),/class="price".*class="crest fuel"/);
  assert.match(test('shop','speedups'),/buy troops:300/);

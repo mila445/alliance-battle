@@ -356,7 +356,7 @@ try {
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  await show('hq');await capture('hq-live');
  report.checks.push({name:'v2 real base and steel',ok:await page.evaluate(()=>
-  document.querySelector('#ops header section button:last-child [data-stock]')?.dataset.stock==='steel'&&
+  !!document.querySelector('#ops header [data-stock="steel"]')&&
   !document.querySelector('[data-c^="boost tokens"]'))});
  await press('go tasks');await capture('tasks-live');
  await press('close');await settleUI();
