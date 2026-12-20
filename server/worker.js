@@ -1,28 +1,77 @@
+import {translate} from '../js/i18n.js';
+import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, act, view, help, assisted } from '../domain/engine.mjs';
+import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, projectTrip } from '../domain/engine.mjs';
 import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
-const slot=C.SHOWCASE?'show2':'base2';
+const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
 const fail=(error,status=400)=>reply({ok:false,error},status);
 const call=(env,id,path,data)=>env.PLAYER.get(env.PLAYER.idFromName(id))
  .fetch('https://internal/'+path,{method:'POST',body:JSON.stringify(data)});
 const world=async(env,data)=>(await call(env,'registry:'+slot,'world',data)).json();
 
+// A separate object identity, never the Durable Object of an individual player.
+function localReport(r,lang){
+ const tr=key=>translate(key,lang);
+ const key=r.scout?'Разведка':r.title;
+ let text=r.text;
+ if(r.scout){
+  if(r.lost!=null)text=tr('Разведка не удалась · потеряно')+' '+r.lost;
+  else if(r.resources)text=tr('Ресурсы')+': '+r.resources.join(' / ')+(r.total!=null?' · '+tr('Армия')+': '+r.total:'');
+  else text=text.replace('Разведка не удалась · потеряно',tr('Разведка не удалась · потеряно')).replace('Ресурсы:',tr('Ресурсы')+':').replace('Армия:',tr('Армия')+':');
+ }
+ if(r.delivered!=null)text=tr(({steel:'Сталь',tokens:'Жетоны',fuel:'Топливо',food:'Еда',energy:'Энергия'})[r.type])+' · '+r.delivered;
+ return {...r,key,title:tr(key)+(r.base?' · '+r.base:''),text};
+}
+const regionCall=async(env,data)=>{
+ const r=await call(env,'region:'+slot,'region',data);
+ if(!r.ok)throw Error('region');
+ return r.json();
+};
+const activeSites=s=>s.map.points.filter(p=>s.marches.some(m=>m.to===p.id&&m.kind!=='return'&&!m.enemy));
+function compact(s){
+ if(s.map?.shared)s.map={shared:true,me:s.map.me,points:activeSites(s),bases:[],pending:[]};
+ return s;
+}
+async function refreshRegion(env,s,body){
+ const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
+  might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,
+  info:{army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+ for(const p of activeSites(s)){
+  const i=map.points.findIndex(q=>q.id===p.id);
+  if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
+ }
+ s.map=map;
+}
+// Save the proposed debit before reserving a site. A lost RPC response replays
+// the same ticket, never a second charge or another player's reservation.
+async function resolvePending(env,db,record){
+ const {request,proposed}=record.pendingWorld;
+ const result=await regionCall(env,request);
+ if(!result.ok&&!result.error)throw Error('region');
+ delete record.pendingWorld;
+ const committed=result.ok?proposed:record;
+ if(result.moved)committed.moved=result.moved;
+ await db.put(slot,committed);
+ return {committed,result};
+}
 export class Player extends Legacy {
   hits=[];
   async fetch(req){
     const path=new URL(req.url).pathname;
+    if(path==='/region')return reply(regional(this.ctx.storage,await req.json(),Date.now()));
     if(path==='/snapshot')return this.ctx.blockConcurrencyWhile(async()=>Response.json(await snapshot(this.ctx.storage)));
     if(path==='/payment'){
       const {id,check,p}=await req.json();
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const s=await this.ctx.storage.get('base2');
+        let s=await this.ctx.storage.get(C.LAUNCH?slot:'base2');
+        if(s?.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
         if(!payment(s,id,p,check,Date.now()))return fail('payment');
-        await this.ctx.storage.put('base2',s);
+        await this.ctx.storage.put(C.LAUNCH?slot:'base2',s);
         return reply({ok:true});
       });
     }
@@ -87,7 +136,8 @@ export class Player extends Legacy {
       return;
     }
     await this.ctx.blockConcurrencyWhile(async()=>{
-      const s=await db.get(slot);
+      let s=await db.get(slot);
+      if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
       if(!s?.notify||!s.recipient)return;
       settle(s,now);remind(s,now);
       try{await deliver(s,env,now)}catch{s.lastSent=now}
@@ -96,13 +146,17 @@ export class Player extends Legacy {
   }
   async base({id,body,ally,clan,uid,chat,meta},path){
     const db=this.ctx.storage;
-    const saved=await db.get(slot);
+    let saved=await db.get(slot);
+    if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
+    if(C.LAUNCH&&!saved)await db.delete(['show2','base2']);
     if(saved&&saved.schemaVersion!==C.schema)return fail('schema',409);
-    const previous=saved||await db.get('s');
+    const previous=saved||(C.LAUNCH?null:await db.get('s'));
     const before=saved?.lastVisit||previous&&{res:{...previous.res},seq:previous.log?.at(-1)?.t||0};
     const now=Date.now();
     const s=migrate(previous,now);
     s.pid??=crypto.randomUUID();
+    const shared=!C.map.demoNeighbors||C.LAUNCH;
+    if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
     settle(s,now);
     if(path==='/assist'){
       if(!clan||s.clan?.id!==clan||ally===s.pid||!help(s,uid,ally,now))return fail('unavailable');
@@ -111,6 +165,17 @@ export class Player extends Legacy {
       return reply({ok:true});
     }
     const {op}=body;
+    if(op==='profile'&&valid(body.name))s.name=body.name.trim();
+    if(shared)await refreshRegion(this.env,s,body);
+    if(op==='window'){
+      const map=view(s).map;
+      await db.put(slot,compact(s));return reply({ok:true,state:{map}});
+    }
+    const command=op==='march'||op==='recall'||op==='relocate'||(op==='boost'&&body.id?.startsWith('march:'));
+    if(!shared&&op==='relocate')return fail('locked');
+    const prior=shared&&command?compact(structuredClone(s)):null;
+    const previousTrip=prior?.marches.find(m=>m.uid===body.uid);
+    const oldPoint=previousTrip&&structuredClone(s.map.points.find(p=>p.id===previousTrip.to));
     if(id.startsWith('tg:'))s.recipient=id.slice(3);
     if(['uk','ru','en'].includes(body.lang))s.language=body.lang;
     let link;
@@ -133,8 +198,35 @@ export class Player extends Legacy {
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
       }
     }
+    if(prior){
+      const request={pid:s.pid,ticket:crypto.randomUUID(),op};
+      if(op==='relocate')request.at={x:body.x,y:body.y};
+      else{
+       const m=op==='march'?s.marches.at(-1):s.marches.find(m=>m.uid===body.uid);
+       const source=m||previousTrip;
+       if(!source||!source.to)return fail('invalid');
+       request.march=source;
+       if(m?.kind==='attack'||m?.kind==='camp'){
+        request.rev=s.map.points.find(p=>p.id===m.to)?.rev;
+        request.update=true;
+        Object.assign(request,projectTrip(s,m));
+       }else{
+        const p=s.map.points.find(p=>p.id===source.to);
+        request.update=previousTrip?.kind!=='return';
+        request.departure=m?.start||now;request.home=m?.end||now;request.arrival=previousTrip.start;
+        if(request.update)request.final=p?{total:p.total,left:p.left,guard:p.guard,owner:p.owner}:{total:oldPoint.total,left:0,guard:null,owner:null};
+       }
+      }
+      prior.pendingWorld={request,proposed:compact(structuredClone(s))};
+      await db.put(slot,prior);
+      const {result}=await resolvePending(this.env,db,prior);
+      if(result.error)return fail(result.error);
+      if(result.moved)s.moved=result.moved;
+      await refreshRegion(this.env,s,body);
+    }
     remind(s,now);
     const state=view(s);
+    state.reports=state.reports.map(r=>localReport(r,s.language));
     state.shop.prices=prices(this.env);
     // Count additions, including offline rewards, without changing the inventory.
     if(Object.entries(s.bag).some(([k,n])=>n>(s.seenBag?.[k]||0)))s.bagRevision=(s.bagRevision||0)+1;
@@ -145,7 +237,7 @@ export class Player extends Legacy {
       state.away={gain:Object.fromEntries(Object.keys(state.income).map(r=>[r,Math.max(0,Math.floor(s.res[r]-before.res[r]))])),completed:s.log.filter(j=>j.t>before.seq)};
     }
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
-    await db.put(slot,s);
+    await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
     const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify};
@@ -198,17 +290,17 @@ export default {
     if(!body||typeof body!=='object'||JSON.stringify(body).length>16384)return fail('invalid');
     for(const k of ['op','id','name','key','target','k','initData'])if(k in body&&typeof body[k]!=='string')return fail('invalid');
     let id = null;
-    if (env.BOT_TOKEN) {
+    if (env.BOT_TOKEN&&(body.initData||url.pathname!=='/v2'||C.LAUNCH)) {
       try{id = body.initData ? await telegramId(body.initData, env.BOT_TOKEN) : null}catch{return fail('invalid',401)}
-    } else if (typeof body.guest === 'string' && /^[a-z0-9]{8,64}$/.test(body.guest)) {
+    } else if ((!C.LAUNCH||url.pathname==='/api')&&typeof body.guest === 'string' && /^[a-z0-9]{8,64}$/.test(body.guest)) {
       id = 'g:' + body.guest;
     }
     if (!id) return Response.json({ ok: false, error: 'Вход не подтверждён' }, { status: 401, headers: CORS });
 
     if(url.pathname==='/v2'){
       const params=new URLSearchParams(body.initData);
-      if(env.BOT_TOKEN&&!(Math.abs(Date.now()/1000-Number(params.get('auth_date')))<86400))return fail('expired',401);
-      const chat=env.BOT_TOKEN?params.get('chat_instance'):null;
+      if(id.startsWith('tg:')&&!(Math.abs(Date.now()/1000-Number(params.get('auth_date')))<86400))return fail('expired',401);
+      const chat=id.startsWith('tg:')?params.get('chat_instance'):null;
       let meta;
       if(chat&&params.get('chat')){
         const info=JSON.parse(params.get('chat'));

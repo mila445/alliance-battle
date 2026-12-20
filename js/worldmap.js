@@ -5,7 +5,7 @@ import {tr} from './i18n.js';
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const clamp=(n,m)=>Math.min(m,Math.max(0,n));
 const tau=Math.PI*2,tilt=.78;
-export function openRegion(root,state,target,title,select,clock){
+export function openRegion(root,state,target,title,select,clock,loadWindow){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
  world.add(sun,new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
@@ -15,12 +15,13 @@ export function openRegion(root,state,target,title,select,clock){
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
  scene.userData.region=true;document.body.classList.add('regionMode');
  let data=state,objects=[],chunks=[],land,signature,labels=[],mini,frame,last=-100;
- const size=data.map.size,low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
+ let size=data.map.size,requested=0;
+ const low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  const point=new T.Vector3();
  function update(s){
-  data=s;
-  const next=JSON.stringify([s.map.me,s.map.points.map(p=>[p.id,!!p.guard,p.occupied])]);
+  data=s;size=s.map.size;
+  const next=JSON.stringify([size,s.map.me,s.map.bases,s.map.points.map(p=>[p.id,!!p.guard,p.occupied,p.busy,p.occupant])]);
   if(next===signature)return;
   signature=next;
   if(land)remove(land);
@@ -28,8 +29,10 @@ export function openRegion(root,state,target,title,select,clock){
   land=new T.Group();world.add(land);
   const height=landscape(land,size,objects);
   chunks=[];
-  for(let a=0;a<size;a+=25)for(let b=0;b<size;b+=25){
-   const list=objects.filter(o=>Math.min(7,Math.floor(o.x/25))===a/25&&Math.min(7,Math.floor(o.y/25))===b/25);
+  const origin=s.map.center||{x:size/2,y:size/2},range=s.map.window?100:size;
+  for(let a=Math.max(0,Math.floor((origin.x-range)/25)*25);a<Math.min(size,origin.x+range);a+=25)
+  for(let b=Math.max(0,Math.floor((origin.y-range)/25)*25);b<Math.min(size,origin.y+range);b+=25){
+   const list=objects.filter(o=>Math.min(Math.ceil(size/25)-1,Math.floor(o.x/25))===a/25&&Math.min(Math.ceil(size/25)-1,Math.floor(o.y/25))===b/25);
    chunks.push({a,b,list,height});
   }
  }
@@ -123,6 +126,10 @@ export function openRegion(root,state,target,title,select,clock){
   frame=requestAnimationFrame(draw);
   if(document.hidden||ms-last<(low?48:31))return;
   last=ms;
+  const center=data.map.center;
+  if(center&&loadWindow&&ms-requested>650&&Math.max(Math.abs(center.x-x),Math.abs(center.y-z))>data.map.window/5){
+   requested=ms;loadWindow({x:Math.round(x),y:Math.round(z)});
+  }
   if(w!==innerWidth||h!==innerHeight){
    w=innerWidth;h=innerHeight;const d=Math.min(2,devicePixelRatio);
    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
@@ -160,10 +167,14 @@ export function openRegion(root,state,target,title,select,clock){
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*h/span)))select(hit.p);
+  else{
+   const [dx,dz]=offset(a-w/2,b-h/2);
+   select({x:Math.round(clamp(x+dx,size)),y:Math.round(clamp(z+dz,size))});
+  }
  };
  canvas.onwheel=e=>{e.preventDefault();span=Math.max(14,Math.min(142,span*Math.exp(e.deltaY*.001)))};
  update(state);draw(performance.now());
- return {update,focus:p=>{center(p.x,p.y);span=31},close(){
+ return {update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>{center(p.x,p.y);span=31},close(){
   cancelAnimationFrame(frame);remove(land);canvas.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

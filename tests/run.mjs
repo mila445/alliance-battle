@@ -4,7 +4,7 @@
 // Про камеру: левая кнопка ДВИГАЕТ базу, поворот — правой. На виртуальной
 // видеокарте сцена идёт пару кадров в секунду, поэтому клик по штабу делаем ДО
 // того, как сдвинем базу, и ровно в центр экрана.
-import {migrate,settle,view} from '../domain/engine.mjs';
+import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -376,6 +376,7 @@ try {
  await press('map');await settleUI();
  report.checks.push({name:'v2 back to base',ok:await page.locator('#atlas').count()===0});
  // Exercise late-game windows in a local fixture without changing a live player's progress.
+ CONFIG.map.demoNeighbors=true; // local fixture only
  const late=migrate(null,Date.now(),true);late.demo=false;
  for(const p of Object.values(late.sites))p.l=29;
  late.res.steel=1000;late.goal=28;
@@ -492,7 +493,7 @@ try {
  await press('tab speedups');await capture('speedups');
  const speeds=await page.locator('.products article').count();
  await press('tab goods');await capture('resources');
- report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===40&&await page.locator('.products article').count()===12&&await page.locator('[data-c^="buy steel"]').count()===3});
+ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===40&&await page.locator('.products article').count()===13&&await page.locator('[data-c="buy relocate"]').count()===1&&await page.locator('[data-c^="buy steel"]').count()===3});
  await press('go bag');await capture('bag');
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');
@@ -623,6 +624,10 @@ try {
  const startCenter=await center();
  await page.mouse.move(170,310);await page.mouse.down();await page.mouse.move(255,410,{steps:5});await page.mouse.up();await settleUI();
  report.checks.push({name:'v2 region pan updates coordinates',ok:await center()!==startCenter});
+ await page.mouse.click(375-side-10+side*.95,740-side-24+side*.95);
+ await page.waitForTimeout(950);await page.mouse.click(187,370);await settleUI();
+ await capture('relocation');
+ report.checks.push({name:'v2 relocation locked during march',ok:(await page.locator('#sheet').innerText()).includes('Нельзя переехать сейчас')&&!await page.locator('[data-c^="relocate "]').count()});
 
  }
 

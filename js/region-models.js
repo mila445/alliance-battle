@@ -27,7 +27,9 @@ export function landscape(scene,size,objects){
  for(let tier=1;tier<=3;tier++){
   const group=objects.filter(p=>p.l&&p.tier===tier);
   const center=list=>list.reduce((a,p)=>[a[0]+p.x/list.length,a[1]+p.y/list.length],[0,0]);
-  const [x,z]=center(group),[u,v]=center(objects.filter(p=>p.l&&p.tier===tier%3+1));
+  const next=objects.filter(p=>p.l&&p.tier===tier%3+1);
+  if(!group.length||!next.length)continue;
+  const [x,z]=center(group),[u,v]=center(next);
   const a=Math.atan2(v-z,u-x);
   for(const side of [-.26,.26])for(let i=0;i<=130;i++){
    const f=i/130,d=side+2*sin(10*f),X=x+(u-x)*f-d*sin(a),Z=z+(v-z)*f+d*cos(a);

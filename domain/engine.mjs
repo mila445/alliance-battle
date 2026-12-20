@@ -63,7 +63,8 @@ export const CONFIG={
  ],
  airCost:{energy:.75,food:.25},
  clanLimit:60,emblems:10,
- SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
+ // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
+ LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
  resourcePacks:{share:[.1,.25,.5],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
@@ -74,6 +75,7 @@ export const CONFIG={
  batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
  // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
  map:{
+  demoNeighbors:false,window:60,growth:50,baseGap:6,near:10,dailyTokens:300,movePrice:10,moveDays:7,groups:[],
   size:200,secPerCoord:300,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:7,
   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
@@ -109,6 +111,7 @@ export const CONFIG={
  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
  dailyGifts:[{food:200},{'any:60':1},{tokens:3},{energy:500},{'build:300':1},{fuel:800},{'any:28800':1,tokens:20}]
 };
+if(CONFIG.LAUNCH){CONFIG.SHOWCASE=false;CONFIG.map.demoNeighbors=false}
 const C=CONFIG,entry=Object.entries,vals=Object.values,round=Math.round,floor=Math.floor;
 // Keep the ambulance first in the internal list to preserve its treatment time.
 for(const [id,level,name,role,attack,cargo,fuel,category='plane'] of C.aviation){
@@ -305,11 +308,12 @@ export function scout(s,target,sent,t){
  if(ratio<C.scout.reveal[0]){
   let lost=0;
   for(const [id,n] of rows){const k=Math.max(1,floor(n*C.scout.loss));s.army[id]-=k;lost+=k}
-  report.text='Разведка не удалась · потеряно '+lost;
+  report.lost=lost;report.text='Разведка не удалась · потеряно '+lost;
  }else{
-  const parts=['Ресурсы: '+goods.map(r=>round(target.res?.[r]||0)).join(' / ')];
+  report.resources=goods.map(r=>round(target.res?.[r]||0));
+  const parts=['Ресурсы: '+report.resources.join(' / ')];
   const total=vals(target.army||{}).reduce((a,b)=>a+b,0);
-  if(ratio>=C.scout.reveal[1])parts.push('Армия: '+total);
+  if(ratio>=C.scout.reveal[1]){report.total=total;parts.push('Армия: '+total)}
   if(ratio>=C.scout.reveal[2])report.army={...target.army};
   report.text=parts.join(' · ');
  }
@@ -430,9 +434,17 @@ function tasks(s){
  return steps;
 }
 const world=region(C.map,{byId,bonus,metrics,battleLosses,check,scout});
+export const projectTrip=(s,m)=>world.project(s,m);
+export const basePower=s=>metrics(s).might;
 export function act(s,a,t){
  const {op,k,id,n}=a;const site=own(s.sites,k)?s.sites[k]:null;
- if(op==='state')return;
+ if(op==='state'||op==='window')return;
+ if(op==='relocate'){
+  check(s.bag.relocate>0,'locked');check(!s.marches.length,'busy');
+  check(!s.moved||t>=s.moved+C.map.moveDays*dayMs,'busy');
+  check(Number.isInteger(a.x)&&Number.isInteger(a.y));
+  s.bag.relocate--;s.moved=t;return;
+ }
  if(op==='march'||op==='recall'||(op==='scout'&&a.base!=null))return world.act(s,a,t);
  if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
   const spec=all.find(o=>o.k===k);check(spec);
@@ -496,6 +508,7 @@ export function act(s,a,t){
   s.bag[id]-=used;return;
  }
  if(op==='buy'){
+  if(id==='relocate'){spend(s,C.map.movePrice);count(s.bag,id);return}
   const size=a.size??0;check(Number.isInteger(size));
   if(id==='steel'&&C.STEEL_ENABLED){
    const pack=C.steel.packs[size];check(pack);
@@ -581,6 +594,6 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,coach:s.coach||{skip:false,seen:[]},
+ shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,coach:s.coach||{skip:false,seen:[]},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

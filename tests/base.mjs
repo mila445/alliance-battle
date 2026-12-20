@@ -334,3 +334,11 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  assert.equal(base.reports.at(-1).title,'Добыча доставлена');
  console.log('OK: seeded region, scouting, combat, camp, recall, loot, respawn, offline events and tiers');
 }
+{
+ const base=fresh(false);
+ assert.equal(view(base).map.bases.length,0);
+ base.marches=[1,2,86401].map(uid=>({uid,kind:'return',to:'p'+uid,type:'tokens',at:{x:1,y:2},army:{rifle:1},loot:200,start:t,end:t+1000*uid}));
+ settle(base,t+3000);assert.equal(base.tokens,300);
+ settle(base,t+86401000);assert.equal(base.tokens,500);
+ console.log('OK: UTC map cap across offline returns');
+}

@@ -43,7 +43,9 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
  function ensure(s){
   const level=tier(s);
-  s.map??=createRegion(c,level,Math.floor(Math.random()*4294967296));
+  s.map??=c.demoNeighbors?createRegion(c,level,Math.floor(Math.random()*4294967296)):
+   {shared:true,me:{x:0,y:0,tier:level},points:[],bases:[],pending:[]};
+  if(s.map.shared){s.map.me.tier=level;return s.map}
   if(s.map.me.tier!==level)s.map.me={tier:level,...position(s.map,c,level,true)};
   return s.map;
  }
@@ -56,7 +58,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   const u=byId[id];return a+n*u.stats[i]*(1+bonus(s,u.kind,['damage','armor','cargo'][i]));
  },0);
  function amount(s,m,t){
-  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(s,m.army,2)));
+  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)));
   return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.end-m.start)))};
  }
  function report(s,t,m,title,text,extra={}){
@@ -68,7 +70,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    m.loot=amount(s,m,t).gathered;p.left-=m.loot;
    if(p.left<=p.total*c.depleted){
     s.map.points.splice(s.map.points.indexOf(p),1);
-    s.map.pending.push({tier:p.tier,type:p.type,...xy(p),end:t+c.respawn*1000});
+    if(!s.map.shared)s.map.pending.push({tier:p.tier,type:p.type,...xy(p),end:t+c.respawn*1000});
    }
   }
   Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000});
@@ -76,7 +78,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  function arrive(s,m,t){
   const p=point(s,m);
   if(p.guard){
-   const attack=stat(s,m.army,0);
+   const attack=stat(m.tech?{tech:m.tech}:s,m.army,0);
    let defense=0;
    for(const [id,n] of Object.entries(p.guard)){
     const [a,d]=byId[id].stats;defense+=n*(d+c.guardAttack*a);
@@ -93,7 +95,12 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  function deliver(s,m,t){
   for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
   const k=m.type;let delivered=m.loot||0;
-  if(k==='tokens')s.tokens+=delivered;
+  if(k==='tokens'){
+   const day=Math.floor(t/86400000);
+   if(s.mapTokens?.day!==day)s.mapTokens={day,amount:0};
+   delivered=Math.min(delivered,Math.max(0,c.dailyTokens-s.mapTokens.amount));
+   s.mapTokens.amount+=delivered;s.tokens+=delivered;
+  }
   else{
    if(k!=='steel')delivered=Math.min(delivered,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
    s.res[k]+=delivered;
@@ -130,14 +137,15 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    const l=b.l,g=c.neighbor;
    const target={sites:{intel:{k:'intel',l}},res:{food:l*g.res,energy:l*g.res,fuel:l*g.res},
     army:{rifle:l*g.rifle,shield:l*g.shield,...(l>=g.factory?{'10459':l*g.vehicle}:{})}};
-   const result=scout(s,target,a.army,t);result.title+=' · '+b.name;result.base=b.name;return;
+   if(r.shared)check(b.info);
+   const result=scout(s,b.info||target,a.army,t);result.title+=' · '+b.name;result.base=b.name;return;
   }
   const p=r.points.find(p=>p.id===a.target&&p.tier===tier(s));
-  check(p&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
+  check(p&&!p.busy&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
   check(rows.every(([id])=>!byId[id].scout)&&rows.some(([id])=>!byId[id].med));
   const seconds=eta(s,p);
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};
@@ -148,7 +156,18 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    const march=s.marches.find(m=>!m.enemy&&m.to===p.id&&m.kind!=='return');
    if(p.tier===me.tier||march)points.push({...p,...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:march?.kind==='camp'});
   }
-  return {size:c.size,tier:me.tier,me,bases:r.bases.map(b=>({...b,...travel(b)})),points,yields:c.yields};
+  return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],
+   bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};
  }
- return {ensure,act,view,next,advance,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
+ // Predict the release of a reserved site using the same combat and cargo code.
+ // The player settles casualties, beds and delivery at the true event times.
+ function project(s,m){
+  const clone=structuredClone(s),trip=clone.marches.find(x=>x.uid===m.uid);
+  const p=point(clone,trip),arrival=m.arrival||m.end;
+  if(trip.kind==='attack')arrive(clone,trip,trip.end);
+  if(trip.kind==='camp')back(clone,trip,trip.end);
+  const {guard,owner,total,left}=p;
+  return {arrival,departure:trip.start,home:trip.end,final:{guard,owner,total,left}};
+ }
+ return {ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
 }

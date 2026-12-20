@@ -9,6 +9,7 @@ registerHooks({resolve(id,ctx,next){
 const {CONFIG}=await import('../domain/engine.mjs');
 CONFIG.SHOWCASE=false;
 const {default:worker,Player}=await import('../server/worker.js');
+let dropReply=false;
 const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){
@@ -18,7 +19,11 @@ const env={PLAYER:{idFromName:x=>x,get(id){
   objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
  }
  const p=objects.get(id);
- return {fetch:(url,opts)=>p.fetch(new Request(url,opts))};
+ return {async fetch(url,opts){
+  const response=await p.fetch(new Request(url,opts));
+  if(dropReply&&url.endsWith('/region')&&JSON.parse(opts.body).ticket){dropReply=false;throw Error('network')}
+  return response;
+ }};
 }}};
 let now=Date.now();
 Date.now=()=>now;
@@ -94,6 +99,73 @@ assert.equal((await invoke(row)).chats[0].title,'Chat');
 assert.equal((await invoke({op:'recipients',cursor:''})).length,1);
 await invoke({...row,notify:false});
 assert.equal((await invoke({op:'recipients',cursor:''})).length,0);
+// Use the actual DO protocol and two independent player stores.
+const geo=objects.get('region:base2').ctx.storage;
+const read=(q,...args)=>geo.sql.exec(q,...args).toArray();
+const player=id=>objects.get('g:'+id).ctx.storage;
+const edit=(id,fn)=>{const s=player(id).get('base2');fn(s);player(id).put('base2',s)};
+const pos=(await request(a,'state')).state.map.me;
+const nearby=(await request(b,'window',{center:pos})).state.map;
+assert(nearby.bases.some(n=>n.name===pos.name));assert(nearby.bases.every(n=>!n.info));
+const site=read("SELECT * FROM sites WHERE type='tokens' AND tier=1")[0];
+const center={x:site.x,y:site.y};
+const findSite=async id=>(await request(id,'window',{center})).state.map.points.find(p=>p.id===site.id);
+assert.deepEqual((await findSite(a)).id,(await findSite(b)).id);
+assert.equal((await request(b,'window',{center:{x:199,y:199}})).state.map.bases.length,0);
+assert(!JSON.stringify((await request(a,'state')).state.map).includes('g:'));
+for(const id of [a,b])edit(id,s=>{s.army.rifle=5000;s.army.drone5=200;s.tokens=100});
+const march={army:{rifle:4000},target:site.id,center};
+const results=await Promise.all([request(a,'march',march),request(b,'march',march)]);
+assert.equal(results.filter(r=>r.ok).length,1);
+const [winner,loser]=results[0].ok?[a,b]:[b,a];
+assert.equal(player(loser).get('base2').army.rifle,5000);
+const expedition=player(winner).get('base2').marches[0];
+assert.equal(player(winner).get('base2').army.rifle,1000);
+assert.equal(read('SELECT * FROM trips').length,1);
+const started=await request(winner,'buy',{id:'relocate'});
+assert.equal(started.state.tokens,90);
+assert.equal((await request(winner,'relocate',{x:177,y:180})).error,'busy');
+now=expedition.end+100;
+assert.equal((await request(winner,'state')).state.marches[0].kind,'camp');
+assert((await findSite(loser)).busy);
+now+=10800000;
+assert((await request(winner,'recall',{uid:expedition.uid})).ok);
+const partial=await findSite(loser);assert.equal(partial.left,50);assert(!partial.busy);
+now=player(winner).get('base2').marches[0].end;
+assert.equal((await request(winner,'state')).state.tokens,140);
+assert.equal((await request(winner,'relocate',center)).error,'occupied');
+assert.equal(player(winner).get('base2').bag.relocate,1);
+const relocated=await request(winner,'relocate',{x:177,y:180});
+assert.equal(relocated.state.map.me.x,177);assert.equal(relocated.state.bag.relocate,0);
+await request(winner,'buy',{id:'relocate'});
+assert.equal((await request(winner,'relocate',{x:185,y:180})).error,'busy');
+const target=(await request(loser,'window',{center:{x:177,y:180}})).state.map.bases[0];
+const seen=await request(loser,'scout',{base:target.id,center:{x:177,y:180},army:{drone5:100},lang:'en'});
+assert(seen.ok);assert(!seen.state.map.bases[0].info);assert(seen.state.reports.at(-1).army);
+assert.equal(seen.state.reports.at(-1).army.rifle,relocated.state.army.rifle);
+assert(seen.state.reports.at(-1).text.includes('Resources'));
+const reportUA=(await request(loser,'state',{lang:'uk'})).state.reports.at(-1);
+assert(reportUA.text.includes('Ресурси')&&reportUA.title.includes('Розвідка'));
+assert.equal(read('SELECT * FROM bases').length,3);
+console.log('OK: shared region, race, recall, relocation, window and scouting');
+now+=7*86400000;
+dropReply=true;
+await assert.rejects(()=>request(winner,'relocate',{x:184,y:187}),/network/);
+const recovered=(await request(winner,'state')).state;
+assert.equal(recovered.map.me.x,184);assert.equal(recovered.bag.relocate,0);
+assert.equal(player(winner).get('base2').pendingWorld,undefined);
+const {createHmac}=await import('node:crypto');
+const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345})});
+const secret=createHmac('sha256','WebAppData').update(botEnv.BOT_TOKEN).digest();
+params.set('hash',createHmac('sha256',secret).update([...params].map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
+async function device(guest,initData){
+ const r=await worker.fetch(new Request('https://game/v2',{method:'POST',body:JSON.stringify({guest,initData,op:'state'})}),botEnv);
+ return r.json();
+}
+const signed=await device(a,String(params));
+assert(signed.ok);assert.equal(signed.state.pid,(await device(b,String(params))).state.pid);
+assert.equal((await device(a)).state.pid,player(a).get('base2').pid);
+params.set('user','{"id":12346}');assert(!(await device(a,String(params))).ok);
+console.log('OK: lost region response, Telegram identity and guest access');
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');
-

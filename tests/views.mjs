@@ -6,7 +6,7 @@ assert.equal(choose(null,'it'),'ru');
 for(const pair of Object.values(dictionary))assert(pair.length===2&&pair.every(Boolean));
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {migrate,view,settle} from '../domain/engine.mjs';
+import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
@@ -15,6 +15,7 @@ const run=new Function('art','volume','quality','audible','tr','lang','languages
  section('const group=', 'const channel=')+
  section('function details(', 'let closing')+
  'return content();');
+CONFIG.map.demoNeighbors=true;
 for(const code of Object.keys(languages))for(const demo of [true,false]){
  selectLanguage(code);
  const state=migrate(null,Date.now(),demo);
@@ -71,6 +72,10 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
    const card=test('region:'+p.id);
    assert(card.includes(tr('Время захвата'))&&!card.includes('data-c="march '));
   }
+  s.bag.relocate=1;s.map.groups=[{x:100,y:95,radius:5,link:'https://t.me/test'}];
+  assert.match(test('region:land:100:95'),/relocate 100 95/);
+  assert(test('region:land:100:95').includes(tr('Вступить в группу')));
+  assert(test('shop','goods').includes('buy relocate'));
   const neighbor=s.map.bases[0];neighbor.name='Falcon-11';s.army.drone1=3;
   assert.match(test('region:'+neighbor.id),/data-c="recon b0"/);
   s.marches=[{kind:'camp',type:'steel',at:{x:14,y:7},uid:41,army:{rifle:8},start:s.now,end:s.now+120000,gathered:20,max:80}];
