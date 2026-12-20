@@ -450,11 +450,11 @@ function shop(){
 }
 function inventory(){
  const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0),id=ids.includes(tab)?tab:ids[0];
- const slots=ids.map(k=>btn(art(k)+'<small>'+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
+ const slots=ids.map(k=>btn((kind(k)==='shield'?'<span class="dome">🛡</span>':art(k))+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
  const grid='<div class="slots">'+slots+'<i></i>'.repeat(Math.max(0,8-ids.length))+'</div>';
  if(!id)return grid+tr('Пусто');
  const use=tr('Использовать');
- const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
+ const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.marches.length?'<p>'+tr('Щит включается, только когда нет маршей, захватов и атак на вас.')+'</p>':'')+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
  return grid+panel(item(id)+' × '+fmt(s.bag[id]),'<p>'+explain(id)+'</p>'+action);
 }
 function settings(){
@@ -698,6 +698,7 @@ root.addEventListener('click',async e=>{
  if(op==='create'||op==='profile')a.name=$('#title').value;
  if(op==='invoice')a.index=Number(id);
  if(op==='buy'&&value!=null)a.size=Number(value);
+ if(op==='buy'&&id.startsWith('shield:')){if(await send(a)){go('bag');tab=id;render(false);toast(tr('Щит в рюкзаке'))}return}
  if(op==='scout'){a.drill=true;if(await send(a)){tab='marches';render(false)}return}
  if(op==='notify')a.enabled=!s.notify;
  if(['hire','heal','open'].includes(op))a.n=+el.closest('article').querySelector('input[type=number]').value;

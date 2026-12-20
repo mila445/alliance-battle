@@ -263,3 +263,4 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #baseMenu{position:fixed;z-index:6;transform:translate(-50%,-100%);display:flex;gap:4px;padding:5px;border:1px solid #d9bb7a99;border-radius:10px;background:#0f1d25d8;box-shadow:0 4px 14px #0008}
 #ops #baseMenu[hidden]{display:none}
 #ops #baseMenu button{min-height:36px;padding:4px 8px;font-size:12px;white-space:nowrap}
+#ops .slots .dome{font-size:26px;line-height:1.3;filter:drop-shadow(0 0 4px #7fd6ff)}
