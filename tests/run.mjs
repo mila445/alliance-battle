@@ -401,6 +401,13 @@ try {
   for(const [index,key] of [[2,'cargo'],[7,'phantom'],[8,'titan']]){
    await page.locator('#sheet .carousel').evaluate((rail,i)=>rail.scrollLeft=rail.clientWidth*i,index);
    await capture(key);
+   if(key==='cargo'){
+    const visible=await page.locator('[data-c="hire 10743"]').evaluate(button=>{
+     const box=button.getBoundingClientRect(),sheet=button.closest('#sheet').getBoundingClientRect();
+     return box.top>=sheet.top&&box.bottom<=sheet.bottom-4&&box.left>=sheet.left&&box.right<=sheet.right;
+    });
+    report.checks.push({name:'v2 full cargo hire button',ok:visible});
+   }
   }
   report.checks.push({name:'v2 cargo and night identifiers',ok:(await airCards.nth(2).innerText()).includes('Атака 0')&&(await airCards.nth(7).innerText()).includes('002')&&(await airCards.nth(8).innerText()).includes('Титан')});
   await press('tab rotor');

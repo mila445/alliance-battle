@@ -113,7 +113,7 @@ const role=()=>({rifle:tr('Пехота с грузом и бонусом мар
 const fmtHealing=n=>Number(n.toFixed(2)).toLocaleString(lang);
 function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':!u.med&&u.category!=='rotor');
- return '<div class="carousel">'+cards.map((u,i)=>{
+ return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
   const traits=u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
    u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ');

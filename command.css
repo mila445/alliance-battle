@@ -220,3 +220,7 @@ body:has(#ops #sheet.open) #ctrl{visibility:hidden}
 
 #ops #sheet article>b>.crest{width:26px;height:26px;vertical-align:middle;margin-right:4px}
 #ops .products small{display:block}
+
+/* Reserve room for two lines of aircraft description and four prices. */
+#ops .aviation .unit p{margin:3px 0;line-height:1.18}
+#ops .aviation .slide img{height:clamp(124px,calc(72dvh - 346px),30dvh);max-height:295px}
