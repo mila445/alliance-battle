@@ -25,7 +25,7 @@ function part(group,geo,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
 }
 const box=(g,...args)=>part(g,cube,...args);
 const dark=0x242324,iron=0x443c34,oxide=0x884729,ash=0x191919;
-function hull(style){
+function hull(style,distant=false){
  const g=new THREE.Group(),paint=[0x596044,0x654937,0x363533,0x76664c][style];
  const shell=new THREE.BoxGeometry(4.9,.8,2.32);
  const p=shell.attributes.position;
@@ -36,22 +36,22 @@ function hull(style){
  // Exposed turret race, dark interior, rivets and engine grille.
  part(g,wheel,ash,.39,1.27,0,.74,.045,.74);
  part(g,new THREE.TorusGeometry(.74,.082,5,18),iron,.39,1.29,0,1,1,1,Math.PI/2);
- for(let i=0;i<10;i++){
+ if(!distant)for(let i=0;i<10;i++){
   const a=i*Math.PI/5;box(g,oxide,.39+.75*Math.cos(a),1.37,.75*Math.sin(a),.085,.055,.085);
  }
  box(g,ash,-1.34,1.27,0,1.37,.09,1.73);
- for(let i=0;i<8;i++)box(g,style===2?dark:iron,-1.92+i*.16,1.33,0,.08,.06,1.58);
+ if(!distant)for(let i=0;i<8;i++)box(g,style===2?dark:iron,-1.92+i*.16,1.33,0,.08,.06,1.58);
  for(const side of [-1,1]){
   const z=side*1.35,broken=side===1&&style!==0;
   box(g,dark,0,.47,z,4.25,.63,.46);
   box(g,broken?oxide:paint,-.24,.95,z,4.58,.09,.68,broken?-.22:0,0,broken ? .08 : 0);
-  for(let i=0;i<6;i++){
+  if(!distant)for(let i=0;i<6;i++){
    if(broken&&i===4)continue;
    const x=-1.89+.75*i;
    part(g,wheel,style===2?dark:iron,x,.45,z,.36,.57,.36,Math.PI/2);
    part(g,wheel,i%2?oxide:paint,x,.45,z+side*.31,.19,.08,.19,Math.PI/2);
   }
-  for(let i=0;i<15;i++){
+  if(!distant)for(let i=0;i<15;i++){
    if(broken&&i>8)break;
    box(g,iron,-2.04+i*.29,.81,z,.21,.07,.58);
   }
@@ -66,6 +66,16 @@ function hull(style){
   box(g,oxide,-.58,.22,0,1.24,.17,1.24);
   for(let i=0;i<5;i++)box(g,iron,-1.5+i*.72,.2,0,.12,.15,1.92);
  }
+ if(!distant){
+  // Torn engine covers, spalling and one exposed, twisted track.
+  for(let i=0;i<7;i++){
+   const x=rand()*3.4-1.9,z=(i%2?1:-1)*(.77+.36*rand());
+   box(g,i%3?oxide:ash,x,1.27,z,.15+rand()*.36,.026,.08+rand()*.14,0,rand()*3);
+  }
+  if(style===2){
+   for(let i=0;i<4;i++)box(g,i%2?ash:iron,1.28+i*.23,1.36-i*.14,.38,.4,.076,.9,rand()*.48,.18,-.75);
+  }
+ }
  const geo=copyModel(g).children[0].geometry;
  // Uneven scorch marks around the engine and exposed steel.
  const c=geo.attributes.color,pos=geo.attributes.position;
@@ -78,11 +88,11 @@ function hull(style){
  return geo;
 }
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,side:THREE.DoubleSide});
-function instances(name,geometry,material,poses){
+function instances(name,geometry,material,poses,parent=yard){
  const mesh=new THREE.InstancedMesh(geometry,material,poses.length);
  mesh.name=name;
  poses.forEach((m,i)=>mesh.setMatrixAt(i,m));
- mesh.computeBoundingSphere();yard.add(mesh);return mesh;
+ mesh.computeBoundingSphere();parent.add(mesh);return mesh;
 }
 function pose(x,z,yaw,scale,lift,roll=0,pitch=0){
  const m=new THREE.Object3D();
@@ -112,16 +122,52 @@ for(let side=0;side<4;side++){
   boards.push(pose(x,z,turn+Math.PI,1,1.29));
  }
 }
-piles.forEach((poses,i)=>instances('hull'+i,hull(i),metal,poses));
+// The overview omits small wheels, individual track shoes and bolts.
+const lod=new THREE.LOD();yard.add(lod);
+for(const distant of [false,true]){
+ const layer=new THREE.Group();
+ piles.forEach((poses,i)=>instances((distant?'farHull':'hull')+i,hull(i,distant),metal,poses,layer));
+ lod.addLevel(layer,distant?58:0);
+}
+// Blackened sand and flaking paint break up broad flat areas.
+const grit=document.createElement('canvas');grit.width=grit.height=128;
+const brush=grit.getContext('2d');
+brush.fillStyle='#fcf9ef';brush.fillRect(0,0,128,128);
+for(let i=0;i<1300;i++){
+ brush.fillStyle=i%4?'#211c1544':'#90432f77';
+ brush.fillRect(rand()*128,rand()*128,1+rand()*4,1+rand()*2);
+}
+const scuff=new THREE.CanvasTexture(grit);scuff.colorSpace=THREE.SRGBColorSpace;
+scuff.wrapS=scuff.wrapT=THREE.RepeatWrapping;
+metal.map=scuff;
+lod.traverse(mesh=>{
+ if(!mesh.isInstancedMesh)return;
+ const geo=mesh.geometry,p=geo.attributes.position,uv=new Float32Array(p.count*2);
+ for(let i=0;i<p.count;i++){
+  uv[2*i]=.63*p.getX(i)+.31*p.getY(i);
+  uv[2*i+1]=.55*p.getZ(i)+.43*p.getY(i);
+ }
+ geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+});
+const stain=document.createElement('canvas');stain.width=stain.height=64;
+const ink=stain.getContext('2d'),fade=ink.createRadialGradient(32,32,6,32,32,32);
+fade.addColorStop(0,'#24150dcc');fade.addColorStop(.65,'#3b210d78');fade.addColorStop(1,'#49281400');
+ink.fillStyle=fade;ink.fillRect(0,0,64,64);
+const shadows=piles.flat().map(matrix=>{
+ const p=new THREE.Vector3().setFromMatrixPosition(matrix);
+ return pose(p.x,p.z,Math.atan2(matrix.elements[8],matrix.elements[10]),1,.057);
+});
+instances('scorch',new THREE.PlaneGeometry(7.8,5.6).rotateX(-Math.PI/2),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(stain),transparent:true,depthWrite:false}),shadows);
 const mine=new THREE.Group();
 part(mine,wheel,0x48493a,0,.09,0,.267,.16,.267);
 part(mine,wheel,0x242923,0,.18,0,.19,.056,.19);
 for(let i=0;i<4;i++)box(mine,0x83765a,.23*Math.cos(i*Math.PI/2),.159,.23*Math.sin(i*Math.PI/2),.049,.06,.049);
-instances('mines',copyModel(mine).children[0].geometry,metal,mines);
+instances('mines',copyModel(mine).children[0].geometry,new THREE.MeshStandardMaterial({vertexColors:true}),mines);
 const lamp=new THREE.MeshBasicMaterial({color:0x8c2016});
 instances('mineLights',new THREE.SphereGeometry(.072,7,4).translate(0,.21,0),lamp,mines);
 updaters.push(t=>lamp.color.setRGB(.25+.18*Math.sin(t*2*Math.PI/2.6),.012,.006));
-instances('posts',new THREE.BoxGeometry(.09,1.52,.09).translate(0,.74,0),new THREE.MeshStandardMaterial({color:iron}),posts);
+instances('posts',new THREE.BoxGeometry(.09,.93,.09).translate(0,.43,0),new THREE.MeshStandardMaterial({color:iron}),posts);
 const canvas=document.createElement('canvas');canvas.width=512;canvas.height=208;
 const ctx=canvas.getContext('2d');
 ctx.fillStyle='#4c211a';ctx.fillRect(0,0,512,208);

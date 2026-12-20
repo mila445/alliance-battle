@@ -514,7 +514,7 @@ try {
    const yard=scene.getObjectByName('Graveyard');
    return {preset:'low',backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
     fps:+(frames*1000/ms).toFixed(2),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    frozen,tracked:keys.length,wrecks:yard.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.count,0),
+    frozen,tracked:keys.length,wrecks:yard.getObjectByProperty('isLOD',true).levels[0].object.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.count,0),
     mines:yard.getObjectByName('mines').count,signs:yard.getObjectByName('warnings').count};
   }finally{setGraphics(quality,false)}
  });
@@ -522,12 +522,26 @@ try {
  report.checks.push({name:'v2 instanced yard and warnings',ok:report.mobile.wrecks===56&&report.mobile.mines===96&&report.mobile.signs===16});
  for(const [id,shot] of [['pump:5','pump-motion'],['wind:5','wind-motion'],['barracks:2','patrol']]){
   await show(id);await page.waitForSelector('#model canvas');
-  const changed=await page.evaluate(async()=>{
-   const canvas=document.querySelector('#model canvas');
-   const a=canvas.toDataURL();
-   for(let i=0;i<6;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
-   return canvas.toDataURL()!==a;
-  });
+  const changed=await page.evaluate(async id=>{
+   const {renderer,scene}=await import('/js/core.js');
+   const original=renderer.render,canvas=document.querySelector('#model canvas');
+   const a=canvas.toDataURL(),poses=new Set(),start=performance.now();
+   renderer.render=function(root,cam){
+    if(root!==scene){
+     const node=root.getObjectByName(id.startsWith('wind')?'windRotor':id.startsWith('pump')?'crank':'patrol');
+     if(node)poses.add(node.isInstancedMesh?node.instanceMatrix.array[12]:node.rotation.z);
+    }
+    return original.call(this,root,cam);
+   };
+   try{
+    // The economy preset throttles previews to one draw per 110 ms.
+    while(performance.now()-start<4000){
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+     if(poses.size>=2&&canvas.toDataURL()!==a)return true;
+    }
+    return false;
+   }finally{renderer.render=original}
+  },id);
   report.checks.push({name:'v2 animated portrait '+id,ok:changed});
   await capture(shot);
  }
