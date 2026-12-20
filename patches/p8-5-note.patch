@@ -1,0 +1,6 @@
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -277 +277,2 @@
+   - Тесты: views (hammer/walls), run.mjs «v2 build strip» + снимок v2-build-strip.
++  - Проверка ленты: перезапуск автотеста после применения патча.
