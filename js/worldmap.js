@@ -11,7 +11,8 @@ const cache=new Map();
 function release(o){
  o.group.removeFromParent();
  if(cache.has(o.key))remove(cache.get(o.key).group);
- cache.set(o.key,o);
+ // A visible node may clear its group after release. Keep an independent handle.
+ cache.set(o.key,{group:o.group,anim:o.anim});
  if(cache.size>C.cache){
   const first=cache.keys().next().value;remove(cache.get(first).group);cache.delete(first);
  }
@@ -175,7 +176,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    const height=p.type==='energy'?4.4:p.l||p.type==='steel'||p.occupied?3.4:2.15;
    const cy=b-14-height*h/span;
    const width=widthOf(text);
-   const cx=Math.min(w-width/2-2,Math.max(width/2+2,a));
+   const cx=Math.min(w-width/2-5,Math.max(width/2+5,a));
    const old=fades.get(p.id),kept=old?.visible;
    const visible=cy>(kept?86:96)&&(p.mine||span<(kept?110:102))&&!busy.some(([i,j,d])=>
     Math.abs(i-cx)<(d+width)/2+(kept?-.22*Math.min(d,width):4)&&Math.abs(j-cy)<(kept?16:24));
