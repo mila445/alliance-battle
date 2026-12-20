@@ -1,0 +1,33 @@
+diff --git a/domain/engine.mjs b/domain/engine.mjs
+--- a/domain/engine.mjs
++++ b/domain/engine.mjs
+@@ -695,2 +695,3 @@ export function view(s){
+  return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
++ limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
+  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
+diff --git a/tests/run.mjs b/tests/run.mjs
+--- a/tests/run.mjs
++++ b/tests/run.mjs
+@@ -325,2 +325,12 @@ try {
+  report.checks.push({name:'v2 notification badges leave base tappable',ok:freeField});
++ await page.evaluate(()=>dispatchEvent(new CustomEvent('hammer',{detail:'build'})));
++ await page.waitForTimeout(500);await shot('v2-build-strip');
++ report.checks.push({name:'v2 build strip',ok:await page.evaluate(async()=>{
++  const wait=ms=>new Promise(r=>setTimeout(r,ms)),strip=document.querySelector('#strip'),cards=strip.querySelectorAll('.card').length;
++  const ready=strip.querySelector('[data-drag] [data-c^="build"]');let confirm=true;
++  if(ready){ready.click();await wait(250);const bar=document.querySelector('#confirmBuild');confirm=!bar.hidden;bar.querySelector('.no').click();await wait(100);confirm=confirm&&bar.hidden}
++  strip.querySelector('[data-c="strip walls"]').click();const walls=strip.querySelectorAll('.card').length;
++  strip.querySelector('[data-c="strip close"]').click();
++  return strip.hidden&&cards>5&&walls===4&&confirm;
++ })});
+  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
+diff --git a/tests/views.mjs b/tests/views.mjs
+--- a/tests/views.mjs
++++ b/tests/views.mjs
+@@ -36,4 +36,4 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
+  for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances','hammer','walls'])test(k);
+- assert.match(test('hammer'),/data-c="move"/);
+- assert.match(test('shop','shields'),/buy shield:604800/);assert.match(test('walls'),/turret 0/);assert.match(test('hammer'),/go walls/);
++ assert.match(test('hammer'),/data-c="move"/);assert.match(test('hammer'),/strip walls/);
++ assert.match(test('shop','shields'),/buy shield:604800/);assert.match(test('walls'),/turret 0/);assert.match(test('hammer','walls'),/strip build/);
+  assert(test('tasks').includes('class="more"'));assert(test('hq').includes('class="more"'));
