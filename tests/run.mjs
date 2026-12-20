@@ -306,7 +306,8 @@ report.checks.push({name:'404 base link',ok:await page.locator('a[href="/allianc
 try {
  await page.setViewportSize({width:375,height:740});
  await page.goto('http://localhost:8080/?base=2',{timeout:60000});
- await page.waitForSelector('#ops header button',{timeout:45000});
+ await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
+ report.checks.push({name:'v2 opens only after models load',ok:await page.evaluate(async()=>(await import('/js/models.js')).loads.size===0)});
  for(const width of [320,360,375]){
   await page.setViewportSize({width,height:740});
   const fit=await page.evaluate(async()=>{
@@ -421,7 +422,7 @@ try {
   await route.fulfill({response,json:body});
  });
  await page.reload({timeout:60000});
- await page.waitForSelector('#ops header button',{timeout:45000});
+ await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
  {
   await show('hq');await capture('hq-timer');
   report.checks.push({name:'v2 HQ 30 duration',ok:(await page.locator('#sheet').innerText()).includes('14 д')});
@@ -638,7 +639,7 @@ try {
   await route.fulfill({response,json:body});
  });
  await page.reload({timeout:60000});
- await page.waitForSelector('#ops header button',{timeout:45000});
+ await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
  const tower=await page.evaluate(async()=>{
   const {scene,renderer,camera}=await import('/js/core.js');
   const group=scene.getObjectByName('perimeter-turrets');

@@ -230,7 +230,7 @@ async function send(action){
  else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
- sync(s,send);region?.update(s);
+ sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
  drawBar();
  status(first);
  render();

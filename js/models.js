@@ -5,6 +5,13 @@ import { MTLLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/
 import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const cache = new Map();
+// Все незавершённые загрузки: экран загрузки ждёт, пока они кончатся, чтобы база не «вспыхивала» по частям.
+export const loads = new Set();
+function track(p) { loads.add(p); p.then(() => loads.delete(p), () => loads.delete(p)); return p; }
+export async function whenLoaded(limit = 12000) {
+  const stop = Date.now() + limit;
+  while (loads.size && Date.now() < stop) await Promise.race([Promise.allSettled([...loads]), new Promise(r => setTimeout(r, 300))]);
+}
 const glbCache = new Map();
 
 // Набор Kenney упакован без общей текстуры colormap.png: без неё загрузчик
@@ -20,7 +27,7 @@ manager.setURLModifier(url => {
 // Загружает модель по имени без расширения, например 'Wall_1'. Возвращает копию Group.
 export function loadModel(name) {
   if (!cache.has(name)) {
-    cache.set(name, new Promise((resolve, reject) => {
+    cache.set(name, track(new Promise((resolve, reject) => {
       new MTLLoader().setPath('./').load(name + '.mtl', mats => {
         mats.preload();
         new OBJLoader().setMaterials(mats).setPath('./').load(name + '.obj', obj => {
@@ -28,7 +35,7 @@ export function loadModel(name) {
           resolve(obj);
         }, undefined, reject);
       }, undefined, reject);
-    }));
+    })));
   }
   return cache.get(name).then(o => o.clone(true));
 }
@@ -36,12 +43,12 @@ export function loadModel(name) {
 function loadGLBFrom(dir, name) {
   const key = dir + '/' + name;
   if (!glbCache.has(key)) {
-    glbCache.set(key, new Promise((resolve, reject) => {
+    glbCache.set(key, track(new Promise((resolve, reject) => {
       new GLTFLoader(manager).load('./' + key + '.glb', gltf => {
         gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         resolve(gltf.scene);
       }, undefined, reject);
-    }));
+    })));
   }
   return glbCache.get(key).then(o => o.clone(true));
 }
