@@ -17,21 +17,41 @@ const world=async(env,data)=>(await call(env,'registry:'+slot,'world',data)).jso
 // A separate object identity, never the Durable Object of an individual player.
 function localReport(r,lang){
  const tr=key=>translate(key,lang);
- const key=r.scout?'Разведка':r.title;
- let text=r.text;
+ const [label,...suffix]=(r.title||'').split(' · ');
+ const key=r.scout?'Разведка':label;
+ const resource=k=>tr(({steel:'Сталь',tokens:'Жетоны',fuel:'Топливо',food:'Еда',energy:'Энергия'})[k]||k);
+ const goods=items=>Object.entries(items).map(([k,n])=>resource(k)+' '+n).join(' · ')||'—';
+ let text=r.text||'';
  if(r.scout){
   if(r.lost!=null)text=tr('Разведка не удалась · потеряно')+' '+r.lost;
   else if(r.resources)text=tr('Ресурсы')+': '+r.resources.join(' / ')+(r.total!=null?' · '+tr('Армия')+': '+r.total:'');
-  else text=text.replace('Разведка не удалась · потеряно',tr('Разведка не удалась · потеряно')).replace('Ресурсы:',tr('Ресурсы')+':').replace('Армия:',tr('Армия')+':');
+  else text=localScout(text,tr);
+ }else if(r.goods)text=goods(r.goods);
+ else if(r.delivered!=null)text=resource(r.type)+' · '+r.delivered;
+ else if(key==='База под щитом')text=tr('Отряд вернулся без боя');
+ else if(r.defense||r.loot||key==='Добыча доставлена'){
+  text=text.replace(/^(Оборона прорвана|Атака отбита)/,tr)
+    .replace(/(спасено|добыча|потеряно)/g,tr).replace(/(fuel|energy|food|steel|tokens)(?= )/g,resource);
  }
- if(r.delivered!=null)text=tr(({steel:'Сталь',tokens:'Жетоны',fuel:'Топливо',food:'Еда',energy:'Энергия'})[r.type])+' · '+r.delivered;
- return {...r,key,title:tr(key)+(r.base?' · '+r.base:''),text};
+ const title=tr(key)+(r.base?' · '+r.base:suffix.length?' · '+suffix.join(' · '):'');
+ return {...r,key,title,text};
+}
+function localScout(text,tr){
+ return text.replace('Разведка не удалась · потеряно',tr('Разведка не удалась · потеряно')).replace('Ресурсы:',tr('Ресурсы')+':').replace('Армия:',tr('Армия')+':');
 }
 const regionCall=async(env,data)=>{
  const r=await call(env,'region:'+slot,'region',data);
  if(!r.ok)throw Error('region');
  return r.json();
 };
+async function settlePlayer(env,s,now){
+ if(s.map?.shared&&s.marches.some(m=>m.to&&['attack','camp'].includes(m.kind))){
+  const {events}=await regionCall(env,{op:'outcomes',pid:s.pid,ack:s.siteAck||0});
+  s.siteEvents=events.filter(e=>e.end<=now);
+  if(s.siteEvents.length)s.siteAck=s.siteEvents.at(-1).seq;
+ }
+ settle(s,now);
+}
 const activeSites=s=>s.map.points.filter(p=>s.marches.some(m=>m.to===p.id&&m.kind!=='return'&&!m.enemy));
 function compact(s){
  if(s.map?.shared)s.map={shared:true,me:s.map.me,points:activeSites(s),bases:[],pending:[]};
@@ -110,14 +130,14 @@ export class Player extends Legacy {
         const db=this.ctx.storage;let s=await db.get(slot);
         if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
         if(!s)return fail('unavailable');
-        const now=Date.now();settle(s,now);
+        const now=Date.now();await settlePlayer(this.env,s,now);
         const result=defend(s,raid,now);
         await db.put(slot,compact(s));
         return reply({ok:true,result});
       });
     }
     const data=await req.json();
-    if(path==='/base')await this.resolveRaids();
+    const raids=path==='/base'?await this.resolveRaids():{};
     if(path==='/base'&&data.body.op==='help'){
       const s=await this.ctx.storage.get(slot);
       const {body,id}=data;
@@ -127,35 +147,47 @@ export class Player extends Legacy {
       const done=await call(this.env,target.id,'assist',{ally:s.pid,clan:s.clan.id,uid:body.uid});
       if(!done.ok)return fail('unavailable');
     }
-    return this.ctx.blockConcurrencyWhile(()=>this.base(data,path));
+    return this.ctx.blockConcurrencyWhile(()=>this.base(data,path,raids));
   }
 
   // Бой у чужой базы считает её хозяин; вызываем его вне своего замка, чтобы встречные атаки не зависли.
   async resolveRaids(){
     const s=await this.ctx.storage.get(slot),now=Date.now();
-    this.raidResults??={};
+    const results={};
     for(const m of s?.marches||[]){
-      if(m.kind!=='raid'||m.end>now||this.raidResults[m.uid])continue;
+      if(m.kind!=='raid'||m.end>now||results[m.uid])continue;
       try{
         const info=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
-        if(!info.door){this.raidResults[m.uid]={shielded:true};continue}
+        if(!info.door){results[m.uid]={shielded:true};continue}
         const r=await call(this.env,info.door,'raid',{from:s.pid,uid:m.uid,army:m.army,tech:m.tech,might:m.might,name:s.name||'AB-'+s.pid.slice(0,5)});
-        const d=await r.json();if(d.ok)this.raidResults[m.uid]=d.result;
+        const d=await r.json();if(d.ok)results[m.uid]=d.result;
       }catch{/* defender unavailable: retry on the next request */}
     }
+    return results;
+  }
+  async applyRaids(s,now,results){
+    let changed=false;
+    // Итоги боёв у баз, посчитанные защитниками до захода в замок.
+    for(const [uid,result] of Object.entries(results||{})){
+      const m=s.marches.find(m=>m.kind==='raid'&&m.uid===+uid);
+      if(m){changed=true;raidEnd(s,m,result,m.end);try{await regionCall(this.env,{op:'raidDone',pid:s.pid,uid:+uid})}catch{}}
+    }
+    if(changed)settle(s,now);
+    return changed;
   }
   async schedule(s,state,now){
-    if(!this.env.BOT_TOKEN||!s.recipient||this.env.SEND_NOTICES!=='true')return;
-    const t=s.notify&&nextAlert(s,state,now);
-    if(t)await this.ctx.storage.setAlarm(t);
+    const notices=this.env.BOT_TOKEN&&s.recipient&&this.env.SEND_NOTICES==='true'&&s.notify;
+    let t=(notices&&nextAlert(s,state,now))||Infinity;
+    for(const m of s.marches)if(m.kind==='raid'||m.kind==='attack'&&m.challenge)
+      t=Math.min(t,m.end<=now?now+C.raid.retryMs:m.end);
+    if(Number.isFinite(t))await this.ctx.storage.setAlarm(t);
     else await this.ctx.storage.deleteAlarm();
   }
   async alarm(){
     const db=this.ctx.storage,env=this.env,now=Date.now();
-    if(!env.BOT_TOKEN||env.SEND_NOTICES!=='true')return;
     if(C.MAINTENANCE){await db.setAlarm(now+300000);return}
     const news=await db.get('bulletin');
-    if(news){
+    if(news&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
       for(const u of users){
         try{await telegram(env,'sendMessage',{chat_id:u.account.slice(3),text:news.text})}catch{/* blocked bot or unavailable chat */}
@@ -165,16 +197,19 @@ export class Player extends Legacy {
       }
       return;
     }
+    const raids=await this.resolveRaids();
     await this.ctx.blockConcurrencyWhile(async()=>{
       let s=await db.get(slot);
       if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
-      if(!s?.notify||!s.recipient)return;
-      settle(s,now);remind(s,now);
+      if(!s)return;
+      await settlePlayer(env,s,now);
+      await this.applyRaids(s,now,raids);
+      if(s.notify&&s.recipient&&env.BOT_TOKEN&&env.SEND_NOTICES==='true')remind(s,now);
       try{await deliver(s,env,now)}catch{s.lastSent=now}
       await db.put(slot,s);await this.schedule(s,view(s),now);
     });
   }
-  async base({id,body,ally,clan,uid,chat,meta},path){
+  async base({id,body,ally,clan,uid,chat,meta},path,raids){
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
@@ -187,7 +222,7 @@ export class Player extends Legacy {
     s.pid??=crypto.randomUUID();
     const shared=!C.map.demoNeighbors||C.LAUNCH;
     if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
-    settle(s,now);
+    await settlePlayer(this.env,s,now);
     if(path==='/assist'){
       if(!clan||s.clan?.id!==clan||ally===s.pid||!help(s,uid,ally,now))return fail('unavailable');
       await db.put(slot,s);
@@ -196,18 +231,17 @@ export class Player extends Legacy {
     }
     const {op}=body;
     if(op==='profile'&&valid(body.name))s.name=body.name.trim();
-    // Итоги боёв у баз, посчитанные защитниками до захода в замок.
-    for(const [uid,result] of Object.entries(this.raidResults||{})){
-      const m=s.marches.find(m=>m.kind==='raid'&&m.uid===+uid);
-      if(m){raidEnd(s,m,result,m.end);try{await regionCall(this.env,{op:'raidDone',pid:s.pid,uid:+uid})}catch{}}
+    if(await this.applyRaids(s,now,raids)){
+      await db.put(slot,s);
+      await this.schedule(s,view(s),now);
     }
-    this.raidResults={};
     if(shared)await refreshRegion(this.env,s,body,id);
     if(op==='window'){
       const map=view(s).map;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
     const trip=s.marches.find(m=>!m.enemy&&m.uid===body.uid);
+    if(trip?.kind==='raid'&&trip.end<=now&&op==='recall')return fail('busy');
     const command=op==='march'||op==='relocate'||((op==='recall'||op==='boost'&&body.id?.startsWith('march:'))&&(trip?.to||trip?.kind==='raid'));
     if(!shared&&op==='relocate')return fail('locked');
     const prior=shared&&command?compact(structuredClone(s)):null;
@@ -244,7 +278,7 @@ export class Player extends Legacy {
       }
     }
     if(prior){
-      const request={pid:s.pid,ticket:crypto.randomUUID(),op};
+      const request={pid:s.pid,ack:s.siteAck||0,ticket:crypto.randomUUID(),op};
       if(previousTrip?.kind==='raid'&&['recall','boost'].includes(op)){
        Object.assign(request,{op:'adjustRaid',uid:body.uid,cancel:op==='recall',end:s.marches.find(m=>m.uid===body.uid)?.end||now});
       }else if(op==='relocate')request.at={x:body.x,y:body.y};
@@ -274,6 +308,7 @@ export class Player extends Legacy {
     remind(s,now);
     const state=view(s);
     state.reports=state.reports.map(r=>localReport(r,s.language));
+    state.seen=Object.fromEntries(Object.entries(state.seen).map(([id,v])=>[id,{...v,text:localScout(v.text||'',k=>translate(k,s.language))}]));
     state.shop.prices=prices(this.env);
     // Count additions, including offline rewards, without changing the inventory.
     if(Object.entries(s.bag).some(([k,n])=>n>(s.seenBag?.[k]||0)))s.bagRevision=(s.bagRevision||0)+1;

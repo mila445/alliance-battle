@@ -88,7 +88,7 @@ export const CONFIG={
  // Щиты: новичок 3 дня; в магазине 10 мин…неделя; 3 дня и неделя только за жетоны. Ставится только в полном покое.
  shield:{newbie:259200,durations:[600,3600,36000,86400,259200,604800],fees:[20,60,300,500,1200,2500]},
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
- raid:{share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
+ raid:{retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
  turret:{unlock:[4,4,10,15],attack:150,defense:400,growth:1.16,price:900,seconds:600},
  medical:{base:2,growth:1.6,maxFraction:.5},
@@ -111,7 +111,7 @@ export const CONFIG={
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
  packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1300],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
- tutorial:['pump2','rifles','hq','kitchen','warehouse','clan','research','studyStart','study'],
+ tutorial:['pump2','rifles','hq','kitchen','warehouse','clan'],
  power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
  tech:{tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
@@ -230,9 +230,9 @@ const gift=(s,items)=>{for(const [k,n] of entry(items))count(s.bag,k,n)};
 const event=(s,k,n=1)=>{count(s.progress,k,n);count(s.daily.count,k,n)};
 function reset(s,t){
  const d=date(t);if(s.day===d)return;
- const available=Object.keys(C.daily),tasks=[];
+ const available=Object.keys(C.daily).filter(k=>k!=='study'||s.sites.hq.l>=C.unlock.research[0]),tasks=[];
  while(tasks.length<3)tasks.push(available.splice(floor(Math.random()*available.length),1)[0]);
- s.day=d;s.daily={tasks,count:{},claimed:[]};
+ s.day=d;s.mapTokens={day:d,amount:0};s.daily={tasks,count:{},claimed:[]};
  if(s.lastDay!==d-1)s.streak=0;
 }
 function notify(s,kind,t){
@@ -432,7 +432,7 @@ function tasks(s){
  const i=C.tutorial.findIndex(k=>!s.claims[k]),steps=[];
  if(i>=0){
   const k=C.tutorial[i];
-  steps.push({id:k,i,coming:C.tutorial.slice(i+1,i+3),done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan:k==='pump2'?sum(s,'pump',()=>1)>=2:k==='research'?!!s.sites.research?.l:k==='kitchen'||k==='warehouse'?highest(s,k)>=2:!!s.progress[k],reward:C.beginnerGift});
+  steps.push({id:k,i,coming:C.tutorial.slice(i+1,i+3),done:k==='rifles'?s.progress.rifles>=5:k==='hq'?s.sites.hq.l>=2:k==='clan'?!!s.clan||s.sites.hq.l>=3:k==='pump2'?sum(s,'pump',()=>1)>=2:k==='research'?!!s.sites.research?.l:k==='kitchen'||k==='warehouse'?highest(s,k)>=2:!!s.progress[k],reward:C.beginnerGift});
  }
  const goal=(s.goal||1)+1;
  if(goal<=C.max)steps.push({id:'hq'+goal,goal,done:s.sites.hq.l>=goal,reward:{...stock(round(goal*C.goalGift*C.progressGrowth**(goal-1)/10)*10),tokens:C.goalTokens,...(goal===C.builderGoal?{builder:1}:{})}});
@@ -444,6 +444,7 @@ function tasks(s){
  return steps;
 }
 const world=region(C.map,{byId,bonus,metrics,battleLosses,check,scout});
+export const siteBattle=world.battle;
 export const projectTrip=(s,m)=>world.project(s,m);
 export const basePower=s=>metrics(s).might;
 export function act(s,a,t){
@@ -558,7 +559,7 @@ export function act(s,a,t){
    const m=s.marches.find(x=>!x.enemy&&x.kind!=='camp'&&Number.isSafeInteger(x.uid)&&x.uid===a.uid&&x.end>t);
    const seconds=Number(id.slice(6));
    check(m&&C.durations.includes(seconds)&&id==='march:'+seconds&&own(s.bag,id)&&s.bag[id]>0);
-   s.bag[id]--;m.end=Math.max(t,m.end-seconds*1000);event(s,'boost');settle(s,t);return;
+   s.bag[id]--;m.end=Math.max(m.challenge&&m.kind==='attack'?t+1:t,m.end-seconds*1000);event(s,'boost');settle(s,t);return;
   }
   const j=s.jobs.find(x=>x.uid===a.uid);check(j&&j.end>t);
   check(own(s.bag,id)&&s.bag[id]>0);
@@ -649,7 +650,7 @@ export function defend(s,raid,t){
    for(const [r,n] of entry(loot))s.res[r]-=n;
   }
   result={win,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
-  s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot}];
+  s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot,saved,losses:defenderLosses}];
  }
  s.raided[key]=result;
  const keys=Object.keys(s.raided);if(keys.length>50)delete s.raided[keys[0]];
@@ -658,12 +659,12 @@ export function defend(s,raid,t){
 export function raidEnd(s,m,result,t){
  if(result.shielded){
   s.reports=[...s.reports.slice(-19),{t,title:'База под щитом · '+m.name,text:'Отряд вернулся без боя'}];
-  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,loot:0,type:null});return;
+  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,recalled:true,type:null});return;
  }
  const losses=result.attackerLosses||{};
  const saved=Object.keys(losses).length?battleLosses(s,losses,m.army):0;
  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
- s.reports=[...s.reports.slice(-19),{t,title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot}];
+ s.reports=[...s.reports.slice(-19),{t,title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses}];
  if(!Object.keys(m.army).length){s.marches=s.marches.filter(x=>x!==m);return}
  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,raidLoot:result.loot||{}});
 }

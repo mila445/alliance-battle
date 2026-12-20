@@ -378,5 +378,18 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  raidEnd(a,m,{win:true,attack:1,defense:0,attackerLosses:{rifle:10},survivors:{},loot:{fuel:500}},t);
  assert.equal(m.kind,'return');assert.equal(m.raidLoot.fuel,500);
 }
-console.log('OK: UTC map cap across offline returns');
+for(const boundary of ['2026-12-19T22:00:00Z','2026-07-19T21:00:00Z']){
+ const midnight=Date.parse(boundary),s=migrate(null,midnight-5000,false);
+ settle(s,midnight-5000);
+ const day=s.day;
+ s.marches=[-1,0,1].map((delta,i)=>({uid:i+1,kind:'return',type:'tokens',army:{},loot:300,end:midnight+delta}));
+ settle(s,midnight-1);assert.equal(s.tokens,300);
+ settle(s,midnight+1);assert.equal(s.tokens,600);assert.equal(s.day,day+1);
+ assert.equal(s.mapTokens.day,s.day);assert.equal(s.mapTokens.amount,300);
+ assert(!s.daily.tasks.includes('study'));
+ s.sites.hq.l=3;s.claims=Object.fromEntries(CONFIG.tutorial.slice(0,-1).map(k=>[k,true]));
+ assert(view(s).steps.find(k=>k.id==='clan').done);
+ s.claims.clan=true;assert(!view(s).steps.some(k=>k.i!=null));
+}
+console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial');
 }

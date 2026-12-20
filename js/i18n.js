@@ -1,5 +1,9 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"спасено":["врятовано","saved"],
+"потеряно":["втрачено","lost"],
+"добыча":["здобич","loot"],
+"Гарнизон уйдёт до прибытия отряда.":["Гарнізон піде до прибуття загону.","The garrison will leave before your squad arrives."],
 "Показать на карте":["Показати на карті", "Show on map"],
 "Разведка снимет ваш щит":["Розвідка зніме ваш щит", "Scouting will remove your shield"],
 "Ваш отряд":["Ваш загін", "Your squad"],

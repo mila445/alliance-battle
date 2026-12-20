@@ -112,7 +112,7 @@
 #ops header section .crest{width:clamp(18px,5.7vw,25px);flex:none}
 #ops header [data-c="res tokens"]:after{content:'';position:absolute;inset:-4px auto -4px 0;width:6px;background:#fff9;animation:shineTag 5s infinite;pointer-events:none}
 @keyframes shineTag{0%,85%{transform:translateX(-13px) skew(-23deg);opacity:0}89%{opacity:.84}96%,100%{transform:translateX(31px) skew(-23deg);opacity:0}}
-#ops nav,#ops aside{position:fixed;top:calc(max(7px,env(safe-area-inset-top)) + 82px);left:max(2vw,50% - 290px);transform:none;z-index:8}
+#ops nav,#ops aside{position:fixed;top:calc(max(7px,env(safe-area-inset-top)) + 102px);left:max(2vw,50% - 290px);transform:none;z-index:8}
 #ops nav{pointer-events:none}
 #ops #nav,#ops #tools button{pointer-events:auto;background:var(--plate);position:relative;inset:auto;margin:0;border:1px solid #ae9666;border-radius:6px;box-shadow:0 2px 5px #0007,inset 0 1px #fff5}
 #ops #nav{padding:1px 7px;min-height:38px}
@@ -206,7 +206,7 @@
 
 #ops #planet{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 59px)}
 body:has(#ops) #ctrl{left:10px;right:auto}
-body:has(#ops):not(.editing) #ctrl #build{position:fixed;left:max(2vw + 54px,50% - 236px);top:calc(max(7px,env(safe-area-inset-top)) + 82px);height:38px;min-width:40px;border-radius:6px;padding:0;z-index:8}
+body:has(#ops):not(.editing) #ctrl #build{position:fixed;left:max(2vw + 54px,50% - 236px);top:calc(max(7px,env(safe-area-inset-top)) + 102px);height:38px;min-width:40px;border-radius:6px;padding:0;z-index:8}
 body:has(#ops) #ctrl{z-index:9}
 #ops aside{left:max(2vw + 100px,50% - 190px);width:min(66vw,325px)}
 
@@ -228,15 +228,15 @@ body:has(#ops #sheet.open) #ctrl{visibility:hidden}
 /* Промпт 5 · часть 2 (Claude): раскладка кнопок, прозрачность, подсказки, обучение */
 body:has(#ops):not(.editing) #ctrl #build,body:has(#ops) #ctrl #build{position:static;height:48px;min-width:50px;border-radius:12px;padding:0 13px}
 body:has(#ops) #ctrl{left:10px;right:auto;bottom:max(16px,env(safe-area-inset-bottom))}
-body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,env(safe-area-inset-top)) + 82px);height:38px;border-radius:6px;font-size:13px;background:#14232eb0;border-color:#a68b5e99;color:#ffe3a6}
-#ops #planet{top:calc(max(7px,env(safe-area-inset-top)) + 82px);bottom:auto;left:max(2vw + 54px,50% - 236px);width:40px;height:40px;z-index:8}
+body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,env(safe-area-inset-top)) + 102px);height:38px;border-radius:6px;font-size:13px;background:#14232eb0;border-color:#a68b5e99;color:#ffe3a6}
+#ops #planet{top:calc(max(7px,env(safe-area-inset-top)) + 102px);bottom:auto;left:max(2vw + 54px,50% - 236px);width:40px;height:40px;z-index:8}
 #ops #planet svg{width:36px}
 #ops #planet small{font-size:8px;bottom:-9px}
 #ops aside{left:max(2vw + 100px,50% - 190px);width:min(48vw,260px)}
-#ops #sheet,#ops #sheet.open{background:repeating-linear-gradient(112deg,transparent 0 4px,#fff1 4px 4.25px),linear-gradient(155deg,#283339d4,#10191ec4 63%,#1b2528d8)}
+#ops #sheet,#ops #sheet.open{background:repeating-linear-gradient(112deg,transparent 0 4px,#fff1 4px 4.25px),linear-gradient(155deg,#283339ef,#10191ee8 63%,#1b2528ed)}
 #ops #tools{background:#0b171db8}
 #ops #shade{background:radial-gradient(ellipse at center,#08101640,#02050890)}
-#ops output{top:calc(max(7px,env(safe-area-inset-top)) + 128px);bottom:auto;left:max(2vw,50% - 290px);transform:none;padding:7px 11px;font-size:12px;background:#10202ab3;max-width:70vw}
+#ops output{top:calc(max(7px,env(safe-area-inset-top)) + 148px);bottom:auto;left:max(2vw,50% - 290px);transform:none;padding:7px 11px;font-size:12px;background:#10202ab3;max-width:70vw}
 #ops aside button{background:linear-gradient(105deg,#14232ec4,#1c303790)}
 #ops details.more{margin:4px 0;font-size:13px}
 #ops details.more summary{cursor:pointer;color:#e8c983;list-style:none}
@@ -292,3 +292,15 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops:has(nav.expanded):not(:has(#sheet.open)) #shade{visibility:visible;opacity:1;z-index:7;pointer-events:auto;touch-action:none;transition-delay:0s}
 #ops #shade{pointer-events:auto;touch-action:none}
 #ops #nav,#ops #tools button{min-height:44px}
+
+/* Touch targets and space below the two resource rows. */
+#ops button,body:has(#ops) #ctrl :is(#home,#build){min-height:44px!important;min-width:44px!important}
+#ops #coach{max-height:38dvh;overflow:auto;background:#0f1d25ee}
+#ops #sheet.open,#ops #sheet.open.socialPanel{
+ top:calc(50dvh + 54px + env(safe-area-inset-top)/2);
+ max-height:min(830px,calc(100dvh - 136px - env(safe-area-inset-top)));
+ box-sizing:border-box;overflow-wrap:anywhere
+}
+#ops #sheet .qty{flex-wrap:wrap}
+#ops #sheet .qty input[type=range]{min-width:54px}
+#ops #tools{max-height:calc(100dvh - 180px - env(safe-area-inset-top));overflow:auto}

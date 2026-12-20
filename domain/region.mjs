@@ -105,12 +105,12 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
     s.res[k]+=add;got[k]=add;
    }
    s.marches.splice(s.marches.indexOf(m),1);
-   report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{});
+   report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{goods:got});
    return;
   }
   const k=m.type;let delivered=m.loot||0;
   if(k==='tokens'){
-   const day=Math.floor(t/86400000);
+   const day=s.day;
    if(s.mapTokens?.day!==day)s.mapTokens={day,amount:0};
    delivered=Math.min(delivered,Math.max(0,c.dailyTokens-s.mapTokens.amount));
    s.mapTokens.amount+=delivered;s.tokens+=delivered;
@@ -123,13 +123,24 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered});
  }
  function next(s){
-  let first=null;
+  let first=s.siteEvents?.[0]||null;
   for(const m of s.marches)if(!m.enemy&&['attack','camp','return','recon'].includes(m.kind)&&(!first||m.end<first.end))first=m;
   for(const p of s.map.pending)if(!first||p.end<first.end)first=p;
   return first;
  }
  function advance(s,m){
-  if(m.kind==='recon'){
+  if(m.kind==='duel'){
+   s.siteEvents.shift();
+   const trip=s.marches.find(q=>q.uid===m.uid&&q.to===m.site);
+   if(!trip||!['attack','camp'].includes(trip.kind))return;
+   const saved=battleLosses(s,m.losses,trip.army);
+   if(m.opponent)report(s,m.end,trip,m.win?'Победа':'Поражение',m.opponent+' · '+m.power,{win:m.win,losses:m.losses,saved});
+   const p=point(s,trip);
+   Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
+   Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish});
+   if(!m.win)trip.loot=m.loot;
+  }
+  else if(m.kind==='recon'){
    const {report,army,seen}=m.brief;
    const t=m.end;
    s.reports=[...s.reports.slice(-19),{...report,t}];
@@ -191,11 +202,12 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    return;
   }
   const p=r.points.find(p=>p.id===a.target&&p.tier===tier(s));
-  check(p&&!p.busy&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
+  check(p&&(!p.busy||p.contestable)&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
   check(rows.every(([id])=>!byId[id].scout)&&rows.some(([id])=>!byId[id].med));
   const seconds=eta(s,p);
+  if(p.busy){check(t+seconds*1000<p.due,'busy');s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',challenge:!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};
@@ -219,12 +231,40 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  // The player settles casualties, beds and delivery at the true event times.
  function project(s,m){
   const clone=structuredClone(s),trip=clone.marches.find(x=>x.uid===m.uid);
-  const p=point(clone,trip),arrival=m.arrival||m.end;
+  const p=point(clone,trip),arrival=m.kind==='camp'?m.start:m.end;
+  if(trip.challenge&&trip.kind==='attack')p.guard=null;
   if(trip.kind==='attack')arrive(clone,trip,trip.end);
   const garrison=trip.kind==='camp'?trip.army:null;
   if(trip.kind==='camp')back(clone,trip,trip.end);
   const {guard,owner,total,left}=p;
-  return {garrison,arrival,departure:trip.start,home:trip.end,final:{guard,owner,total,left}};
+  return {duration:1000*hold(s,p),garrison,arrival,departure:trip.start,home:trip.end,final:{guard,owner,total,left}};
  }
- return {ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
+ // Region owns combat and yield. Each player applies hospital limits once on replay.
+ function battle(site,att,def,t){
+  const power=(m,i)=>stat({tech:m.tech||{}},m.army,i);
+  const A=power(att,0),D=def?power(def,1)+c.guardAttack*power(def,0):0;
+  const win=!def||A>D;
+  const cargo=m=>site.type==='tokens'?Infinity:Math.floor(power(m,2));
+  const result=(m,victory,rate)=>{
+   const army={},losses={};
+   for(const [k,n] of Object.entries(m.army)){
+    const lost=Math.floor(n*rate);
+    if(lost)losses[k]=lost;
+    army[k]=n-lost;
+   }
+   const start=victory&&m===def?m.start:t;
+   return {army,losses,win:victory,start,finish:victory?start+m.duration:t+m.eta*1000,
+    power:Math.round(A)+' / '+Math.round(D),loot:0};
+  };
+  const attack=result(att,win,win?c.loss*D/(A||1):c.loss);
+  const defense=def&&result(def,!win,win?c.loss:c.loss*A/(D||1));
+  let left=site.left;
+  if(def&&win){
+   defense.loot=Math.min(left,cargo({...def,army:defense.army}),Math.floor(site.total*(t-def.start)/def.duration));
+   left-=defense.loot;
+  }
+  const winner=win?attack:defense,owner=win?att:def;
+  return {attack,defense,left,remaining:Math.max(0,left-cargo({...owner,army:winner.army}))};
+ }
+ return {battle,ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
 }

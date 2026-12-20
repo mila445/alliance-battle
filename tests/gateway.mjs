@@ -14,7 +14,7 @@ const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){
   const db=new Map(),sqlite=new DatabaseSync(':memory:');
-  const storage={get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
+  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
    sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
   objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
  }
@@ -201,5 +201,53 @@ const outbound=(await request(loser,'march',{target:point.id,center:zone,army:{r
 assert((await request(loser,'recall',{uid:outbound.uid})).ok);
 assert(!(await pictureAt()).busy);
 console.log('OK: spacing, private guards, timed UAV, speedup, recall and release');
+// Independent of bot credentials and visits, including retries and two languages.
+for(const id of [a,b,c]){
+ edit(id,s=>{s.army={rifle:id===a?10000:100};s.notify=false;s.shield=0;s.newbie=false});
+ await request(id,'state');
+}
+const targetId=player(b).get('base2').pid;
+const attackBase=await request(a,'raid',{base:targetId,army:{rifle:1000}});
+assert(attackBase.ok);
+const raid=attackBase.state.marches.find(m=>m.kind==='raid');
+assert.equal(player(a).due,raid.end);
+now=raid.end;
+const alarm=id=>objects.get('g:'+id).alarm();
+await alarm(a);await alarm(a);
+assert.equal(player(a).get('base2').marches.find(m=>m.uid===raid.uid).kind,'return');
+assert.equal(read('SELECT * FROM raids').length,0);
+assert.equal(Object.keys(player(b).get('base2').raided).length,1);
+assert.match((await request(a,'state',{lang:'en'})).state.reports.at(-1).title,/Victory/);
+assert.match((await request(b,'state',{lang:'uk'})).state.reports.at(-1).text,/Оборону прорвано/);
+now+=raid.eta*1000;
+await request(a,'state');
+console.log('OK: offline raid, repeat alarm and translated reports');
+// Short, deterministic marches in a shared region.
+CONFIG.map.secPerCoord=1;
+const spot=read("SELECT * FROM sites WHERE type='steel' AND tier=1")[0];
+const area={x:spot.x,y:spot.y};
+read('UPDATE sites SET data=? WHERE id=?',JSON.stringify({total:600,left:600,guard:null,owner:null}),spot.id);
+const dispatch=(id,n)=>request(id,'march',{army:{rifle:n},target:spot.id,center:area});
+const holder=(await dispatch(b,40)).state.marches.find(m=>m.to===spot.id);
+now=holder.end+60000;
+const weak=await dispatch(c,10);assert(weak.ok);
+assert.equal((await dispatch(a,500)).error,'busy');
+now=player(c).due;
+await alarm(c);
+assert.equal(player(c).get('base2').marches.find(m=>m.to===spot.id).kind,'return');
+assert.equal(read('SELECT owner FROM sites WHERE id=?',spot.id)[0].owner,targetId);
+const strong=await dispatch(a,500);assert(strong.ok);
+now=player(a).due;
+await alarm(a);
+assert.equal(read('SELECT owner FROM sites WHERE id=?',spot.id)[0].owner,player(a).get('base2').pid);
+const captured=player(a).get('base2').marches.find(m=>m.to===spot.id);
+assert.equal(captured.kind,'camp');
+const retreat=(await request(b,'state',{lang:'uk'})).state;
+const home=retreat.marches.find(m=>m.uid===holder.uid);
+assert.equal(home.kind,'return');assert(home.army.rifle>0&&home.army.rifle<40);
+assert.equal(retreat.reports.at(-1).title,'Поразка');
+assert.equal((await request(b,'state')).state.reports.length,retreat.reports.length);
+assert.equal(player(a).get('base2').map.points.find(p=>p.id===spot.id).left+home.loot,600);
+console.log('OK: site defense, third player excluded, capture, offline losses and conserved loot');
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');

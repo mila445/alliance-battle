@@ -307,7 +307,7 @@ try {
  await page.setViewportSize({width:375,height:740});
  await page.goto('http://localhost:8080/?base=2',{timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});
- for(const width of [320,375]){
+ for(const width of [320,360,375]){
   await page.setViewportSize({width,height:740});
   const fit=await page.evaluate(async()=>{
    await document.fonts.ready;
@@ -667,6 +667,16 @@ try {
  await page.locator('#baseMenu [data-c^="go region:attack:"]').first().evaluate(el=>el.click());await settleUI();
  await page.locator('#sheet .qty [data-c="max"]').first().evaluate(b=>b.click());
  await capture('region-forecast');
+ await page.setViewportSize({width:360,height:740});
+ await capture('region-360');
+ const fit360=await page.evaluate(()=>{
+  const sheet=document.querySelector('#sheet'),box=sheet.getBoundingClientRect();
+  const top=document.querySelector('#ops header').getBoundingClientRect().bottom;
+  return box.top>=top&&box.left>=0&&box.right<=innerWidth&&box.bottom<=innerHeight&&
+   [...sheet.querySelectorAll('button')].every(el=>!el.offsetWidth||el.offsetWidth>=44&&el.offsetHeight>=44);
+ });
+ report.checks.push({name:'v2 360px attack panel and touch targets',ok:fit360});
+ await page.setViewportSize({width:375,height:740});
  report.checks.push({name:'v2 attack portraits and forecast',ok:await page.locator('#sheet .mini').count()>0&&(await page.locator('#forecast').innerText()).includes('Неизвестно')});
  await press('close');await settleUI();
  for(const type of ['fuel','energy','food','tokens']){

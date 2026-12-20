@@ -116,7 +116,7 @@ function baseMenu(p){
  const m=s.marches.find(m=>m.to===p.id&&!m.enemy&&m.kind!=='return');
  if(m)return info+action('back','Вернуть войско','recall '+m.uid);
  return info+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
-  action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy||p.occupied||p.shield>clock()));
+  action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||p.occupied||p.shield>clock()));
 }
 const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0));
 function estimate(){
@@ -135,10 +135,11 @@ function strikeCard(id){
  if(!p)return tr('Цель недоступна');
  const base=!p.type,now=clock();
  const units=s.roster.filter(u=>!u.scout&&s.army[u.id]>0);
- const blocked=base?p.shield>now:p.busy||p.occupied;
- const warn=base&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
+ const late=p.contestable&&now+p.eta*1000>=p.due;
+ const blocked=base?p.shield>now:late||p.busy&&!p.contestable||p.occupied;
+ const warn=(base||p.contestable)&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
  return '<h2>⚔ '+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>'+warn+
-  (blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
+  (late?'<p>'+tr('Гарнизон уйдёт до прибытия отряда.')+'</p>':blocked&&!base?'<p>'+tr('Занято')+'</p>':blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
   detail(tr(base?'Грабить можно только ресурсы вне бункера и не больше трети. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
   (units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
 }
@@ -168,7 +169,7 @@ function regionalCard(){
    const u=s.roster.find(v=>v.id===k);return panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+fmt(n));
   }).join('')+'</div>':p.strength?'⚔ ≈'+fmt(p.strength):tr('Свободна');
   return caption+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):tr('Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):tr('Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
  return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
@@ -322,7 +323,7 @@ function coach(){
   html='<b>'+tr('Обучение')+' · '+(task.i+1)+' / '+(task.i+1+(task.coming?.length||0))+'</b><p>'+guide[1]+'</p><p>'+(why()[task.id]||'')+'</p>'+btn(tr('Показать')+' ▼','guide '+guide[0])+btn(tr('Пропустить'),'coach skip');
  }else{
   const level=Object.keys(opens).map(Number).reverse().find(l=>s.sites.hq.l>=l&&!(s.coach?.seen||[]).includes(l));
-  if(level&&!s.demo)html='<b>'+tr('Штаб')+' '+level+' · '+tr('Новые здания')+'</b>'+opens[level].map(b=>'<p><b>'+name(b)+'</b> — '+desc()[b]+'</p>').join('')+btn(tr('Обзор'),'go look:'+opens[level][0])+btn(tr('Понятно'),'coach seen '+level);
+  if(level&&!s.demo)html='<b>'+tr('Штаб')+' '+level+' · '+tr('Новые здания')+'</b>'+opens[level].map(b=>'<p><b>'+name(b)+'</b> — '+desc()[b]+'</p>').join('')+(level===7?'<p>'+story().studyStart[1]+'</p>':'')+btn(tr('Обзор'),'go look:'+opens[level][0])+btn(tr('Понятно'),'coach seen '+level);
  }
  el.innerHTML=html;el.hidden=!html||!!page||document.body.classList.contains('editing');
 }
@@ -407,8 +408,8 @@ function radar(){
   else if(r.scout&&r.resources)text=tr('Ресурсы')+': '+r.resources.join(' / ')+(r.total!=null?' · '+tr('Армия')+': '+r.total:'');
   else if(r.scout)text=text.replace('Разведка не удалась · потеряно',tr('Разведка не удалась · потеряно')).replace('Ресурсы:',tr('Ресурсы')+':').replace('Армия:',tr('Армия')+':');
   if(r.delivered!=null)text=name(r.type)+' · '+fmt(r.delivered);
-  if(r.win!=null)text+=' · '+tr('Раненые')+' '+r.saved;
-  return '<details><summary>'+escape(r.scout?tr('Разведка')+(r.base?' · '+r.base:''):tr(r.key||r.title||'Сводка'))+' · '+new Date(r.t).toLocaleString(lang)+'</summary><p>'+escape(text)+'</p>'+cards(r.army||r.losses)+'</details>'}).join('');
+  if(r.saved!=null&&!r.loot)text+=' · '+tr('Раненые')+' '+r.saved;
+  return '<details><summary>'+escape(r.scout?tr('Разведка')+(r.base?' · '+r.base:''):r.title||tr(r.key||'Сводка'))+' · '+new Date(r.t).toLocaleString(lang)+'</summary><p>'+escape(text)+'</p>'+cards(r.army||r.losses)+'</details>'}).join('');
  return '<h3>'+tr('Марши и отчёты')+'</h3>'+(moving||'<p>'+tr('Маршей нет')+'</p>')+'<h3>'+tr('Захваченные точки')+'</h3>'+(camps||'<p>'+tr('Пусто')+'</p>')+(reports||'<p>'+tr('Отчётов пока нет')+'</p>');
 }
 // Сначала то, что не перекрывает остаток таймера (крупнейшее), затем остальные по возрастанию.
