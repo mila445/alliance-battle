@@ -308,3 +308,31 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops:not(:has(nav.expanded,#sheet.open)) #shade,#ops #sheet:not(.open){pointer-events:none}
 #ops .aviation .slide img{height:clamp(118px,calc(72dvh - 380px),30dvh)}
 #ops .slide{grid-template-columns:48px minmax(0,1fr) 48px}
+/* Лента стройки (молоток): выезжает снизу, карточки листаются свайпом. */
+#ops #strip{position:fixed;left:50%;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 62px);transform:translateX(-50%);width:min(98vw,560px);z-index:11;padding:8px 8px 10px;border-radius:14px;background:#101a1fcc;backdrop-filter:blur(6px);border:1px solid #b89f6999;box-shadow:0 10px 34px #000a;animation:stripIn .26s cubic-bezier(.2,.9,.3,1.15)}
+#ops #strip[hidden]{display:none}
+@keyframes stripIn{from{transform:translate(-50%,110%);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+#ops #strip .tabs{display:flex;gap:6px;margin-bottom:4px}
+#ops #strip .tabs button{flex:1;min-height:40px;border-radius:20px;font-weight:700;font-size:13px}
+#ops #strip .tabs button:last-child{flex:0 0 44px}
+#ops #strip .tabs button.on{background:linear-gradient(#f6cf75,#b07b2c);color:#1b1408;border-color:#ffe3a3}
+#ops #strip .stripTip{margin:2px 4px 6px;font-size:12px;opacity:.75}
+#ops #strip .cards{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 2px 4px}
+#ops #strip .cards::-webkit-scrollbar{display:none}
+#ops #strip .card{position:relative;flex:0 0 108px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;touch-action:pan-x}
+#ops #strip .card>button:first-child{width:108px;height:96px;padding:0;border-radius:12px;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#3c5662,#17252c)}
+#ops #strip .card .thumb{display:block;width:100%;height:100%;object-fit:contain;font-size:40px;line-height:96px;pointer-events:none}
+#ops #strip .card .thumb svg{width:54px;height:54px;margin-top:20px}
+#ops #strip .card .count{position:absolute;left:4px;right:4px;bottom:4px;font-size:11px;border-radius:8px;background:#000a;color:#fff}
+#ops #strip .card b{font-size:12px;line-height:1.15;color:#fff;max-width:108px}
+#ops #strip .card small{font-size:11px;opacity:.85;display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+#ops #strip .card small svg{width:13px;height:13px}
+#ops #strip .card>button:last-child{position:absolute;top:4px;right:4px;width:24px;height:24px;min-width:0!important;min-height:0!important;border-radius:50%;padding:0;font:700 12px serif}
+#ops #strip .card.locked>button:first-child{filter:grayscale(1) brightness(.6)}
+#ops #strip .card.locked b{color:#aab}
+#confirmBuild{position:fixed;left:0;top:0;z-index:13;display:flex;gap:14px;pointer-events:auto}
+#confirmBuild[hidden]{display:none}
+#confirmBuild button{width:52px;height:52px;border-radius:50%;border:2px solid #fff;font:700 24px system-ui;color:#fff;box-shadow:0 4px 14px #000a;animation:pop .22s cubic-bezier(.2,1.4,.4,1)}
+#confirmBuild .yes{background:#2fa35a}#confirmBuild .no{background:#c4433a}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.dragGhost{position:fixed;left:0;top:0;width:96px;height:72px;z-index:20;pointer-events:none;opacity:.85;filter:drop-shadow(0 6px 10px #000a);object-fit:contain}

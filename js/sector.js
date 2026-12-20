@@ -89,9 +89,48 @@ function free(k,x,z){
  for(let i=0;i<w;i++)for(let j=0;j<w;j++)if(state.blocked.includes([x-w/2+i,z-w/2+j].join(',')))return false;
  return !sites.some(b=>b.key!==k&&Math.max(Math.abs(b.x/5-x),Math.abs(b.z/5-z))<(w+size(b.key))/2);
 }
+// Новая постройка: полупрозрачный макет на клетке, ✓ списывает ресурсы, ✕ возвращает карточку в ленту.
+let pending=null,ghost=null;
+const confirmBar=document.createElement('div');confirmBar.id='confirmBuild';confirmBar.hidden=true;
+confirmBar.innerHTML='<button class="yes">✓</button><button class="no">✕</button>';
+document.body.append(confirmBar);
+const anchor=new THREE.Vector3();
+function setPending(k,x,z){
+ const w=size(k);pending={k,x,z};
+ if(!ghost){
+  ghost=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x8affb7,transparent:true,opacity:.42,depthWrite:false}));
+  ghost.renderOrder=6;scene.add(ghost);
+ }
+ ghost.scale.set(4.6*w,3.2,4.6*w);ghost.position.set(5*x,1.6,5*z);ghost.visible=true;
+ confirmBar.querySelector('.yes').setAttribute('aria-label',tr('Подтвердить'));confirmBar.querySelector('.no').setAttribute('aria-label',tr('Отменить'));
+ confirmBar.hidden=false;tip.textContent=tr('Поставьте и подтвердите ✓');
+}
+updaters.push(t=>{
+ if(!pending||confirmBar.hidden)return;
+ anchor.set(5*pending.x,4.4,5*pending.z).project(camera);
+ confirmBar.style.transform='translate('+Math.round((anchor.x+1)/2*innerWidth)+'px,'+Math.round((1-anchor.y)/2*innerHeight)+'px) translate(-50%,-100%)';
+ if(ghost)ghost.material.opacity=.32+.12*Math.sin(t*4);
+});
+confirmBar.querySelector('.yes').onclick=()=>{
+ if(!pending)return;const {k,x,z}=pending;
+ send({op:'build',k,x,z,r:0}).then(ok=>{if(ok){stop();dispatchEvent(new CustomEvent('built',{detail:k}))}});
+};
+confirmBar.querySelector('.no').onclick=()=>{stop();dispatchEvent(new CustomEvent('hammer',{detail:'build'}))};
+function dropPending(){pending=null;confirmBar.hidden=true;if(ghost)ghost.visible=false}
 function clear(){
  if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.map.dispose();grid.material.dispose();grid.dispose();grid=null}
- chosen=null;rotate.hidden=true;
+ chosen=null;rotate.hidden=true;dropPending();
+}
+// Нажатие на карточку: здание само встаёт на ближайшую к центру свободную клетку.
+export function autoPlace(k){
+ if(!state)return false;
+ place(k);
+ const w=size(k),r=state.radius,cells=[];
+ for(let x=-r+w/2;x<=r-w/2;x++)for(let z=-r+w/2;z<=r-w/2;z++)cells.push([x,z]);
+ cells.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+ const cell=cells.find(([x,z])=>free(k,x,z));
+ if(!cell){tip.textContent=tr('Нет свободного места');return false}
+ setPending(k,...cell);return true;
 }
 export function place(k){
  clear();chosen=k;
@@ -116,7 +155,8 @@ function edit(p){
  }
  const k=chosen,w=size(k),snap=v=>Math.round(v/5-w/2)+w/2,x=snap(p.x),z=snap(p.z);
  if(!free(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
- send({op:state.sites[k]?'move':'build',k,x,z,r:state.sites[k]?.r||0}).then(ok=>{if(ok)stop()});
+ if(!state.sites[k]){setPending(k,x,z);return}
+ send({op:'move',k,x,z,r:state.sites[k].r||0}).then(ok=>{if(ok)stop()});
 }
 rotate.onclick=()=>{const p=state.sites[chosen];send({op:'move',k:p.k,x:p.x,z:p.z,r:(p.r+1)%4})};
 function stop(){clear();scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent=tr('Смахните для движения')+' · '+tr('Два пальца для масштаба')}
@@ -264,4 +304,28 @@ export function preview(key){
   context.putImageData(frame,0,0);
  }
  draw(start);return canvas;
+}
+
+// Миниатюры для ленты стройки: один кадр модели, кэш по виду здания.
+const thumbs=new Map();
+export function thumb(kind){
+ if(thumbs.has(kind))return thumbs.get(kind);
+ const b=sites.find(o=>type(o.key)===kind);
+ if(!b?.holder)return '';
+ const source=templates.get(b.key)||templates.get(kind)||templates.get(kind+':0');
+ const root=new THREE.Scene(),model=source?movingModel(source,b.key):b.holder.clone();
+ const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
+ model.position.sub(center);
+ root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.9));
+ const sun=new THREE.DirectionalLight(0xffe1ac,2.2);sun.position.set(4,8,5);root.add(sun);
+ const W=192,H=144,r=Math.max(extent.x,extent.y,extent.z)*.62;
+ const cam=new THREE.OrthographicCamera(-r*W/H,r*W/H,r,-r,.1,200);cam.position.set(30,26,30);cam.lookAt(0,0,0);
+ const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace}),pixels=new Uint8Array(W*H*4);
+ const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
+ try{renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(root,cam);renderer.readRenderTargetPixels(target,0,0,W,H,pixels)}
+ finally{renderer.setRenderTarget(old);renderer.setClearColor(color,alpha);target.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const g=canvas.getContext('2d'),img=g.createImageData(W,H);
+ for(let i=0;i<H;i++)img.data.set(pixels.subarray(i*W*4,(i+1)*W*4),(H-1-i)*W*4);
+ g.putImageData(img,0,0);
+ const url=canvas.toDataURL('image/webp',.82);thumbs.set(kind,url);return url;
 }

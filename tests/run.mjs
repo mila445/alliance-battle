@@ -323,6 +323,16 @@ try {
    !document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('#ops');
  });
  report.checks.push({name:'v2 notification badges leave base tappable',ok:freeField});
+ await page.evaluate(()=>dispatchEvent(new CustomEvent('hammer',{detail:'build'})));
+ await page.waitForTimeout(500);await shot('v2-build-strip');
+ report.checks.push({name:'v2 build strip',ok:await page.evaluate(async()=>{
+  const wait=ms=>new Promise(r=>setTimeout(r,ms)),strip=document.querySelector('#strip'),cards=strip.querySelectorAll('.card').length;
+  const ready=strip.querySelector('[data-drag] [data-c^="build"]');let confirm=true;
+  if(ready){ready.click();await wait(250);const bar=document.querySelector('#confirmBuild');confirm=!bar.hidden;bar.querySelector('.no').click();await wait(100);confirm=confirm&&bar.hidden}
+  strip.querySelector('[data-c="strip walls"]').click();const walls=strip.querySelectorAll('.card').length;
+  strip.querySelector('[data-c="strip close"]').click();
+  return strip.hidden&&cards>5&&walls===4&&confirm;
+ })});
  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
  const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
  const settleUI=()=>page.waitForTimeout(260);

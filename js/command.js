@@ -3,7 +3,8 @@ import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {quality,setGraphics} from './core.js';
-import {sync,preview,annotate,place,panelOpen,startEdit} from './sector.js';
+import {sync,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb} from './sector.js';
+import {tryPickBuilding} from './labels.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
@@ -228,7 +229,7 @@ async function send(action){
  else if(['study','heal'].includes(action.op))sound(kind(action.k));
  else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
- failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;
+ failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
  sync(s,send);region?.update(s);
  drawBar();
  status(first);
@@ -501,19 +502,29 @@ function settings(){
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
 let lookAt='';
+// Лента стройки: карточки листаются свайпом; нажатие ставит здание на свободную клетку, перетаскивание — на выбранную.
+let stripTab='build';
+function stripCards(tab){
+ if(tab==='walls')return (s.turrets||[]).map(t=>{const open=s.sites.hq.l>=t.unlock;
+  return '<div class="card'+(open?'':' locked')+'">'+btn('<span class="thumb">🗼</span><span class="count">'+tr('Ур.')+' '+(t.l||0)+'</span>','go walls')+'<b>'+tr('Турель')+' '+(t.slot+1)+'</b><small>'+(open?entries(t.price):'🔒 '+tr('штаб')+' '+t.unlock)+'</small></div>'}).join('');
+ return Object.entries(s.limits||{}).filter(([b])=>b!=='hq').map(([b,[built,open,total]])=>{
+  const offer=s.offers[b],ready=!!offer&&built<open;
+  return '<div class="card'+(ready?'':' locked')+'"'+(ready?' data-drag="'+offer.k+'"':'')+'>'+btn('<img class="thumb" data-thumb="'+b+'" alt=""><span class="count">'+tr('Построено')+' '+built+'/'+total+'</span>',ready?'build '+offer.k:'go look:'+b)+'<b>'+name(b)+'</b><small>'+(ready?entries(offer.price):offer?'🔒 '+tr('штаб')+' '+offer.level:tr('Максимальный уровень'))+'</small>'+btn('i','go look:'+b)+'</div>'}).join('');
+}
+function stripHtml(tab){return '<div class="tabs">'+btn(name('sites'),'strip build')+btn(tr('Стены и вышки'),'strip walls')+btn(tr('Перенос'),'move')+btn('✕','strip close')+'</div><p class="stripTip">'+tr('Перетащите на клетку или нажмите')+'</p><div class="cards" data-tab="'+tab+'">'+stripCards(tab)+'</div>'}
 function content(){
  if(s.sites[page])return building();
  switch(page.startsWith('region:')?'region':page.startsWith('look:')?'look':page){
  case 'region':return regionalCard();
  case 'report':return summary;
 
- case 'sites':return '<div class="tiles">'+Object.values(s.sites).map(p=>btn(name(kind(p.k))+' · '+p.l,'go '+p.k)).join('')+'</div>'+Object.values(s.offers).map(p=>panel(name(kind(p.k))+' · '+tr('штаб')+' '+p.level,'<p>'+entries(p.price)+' · '+duration(p.seconds)+'</p>'+btn(tr('Разместить'),'place '+p.k,!!p.need.length)+btn(tr('Обзор'),'go look:'+kind(p.k)))).join('');
+ case 'sites':return stripHtml('build');
  case 'look':{
   const b=lookAt,unitKind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
   const offer=s.offers[b];
   return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
  }
- case 'hammer':return '<div class="hammerMenu">'+[['move',tr('Перенос'),tr('Передвинуть и повернуть здания')],['go sites',tr('Постройки'),tr('Купить и поставить новое здание')],['go walls',tr('Стены и турели'),tr('Оборона периметра')]].map(([cmd,title,text])=>btn('<b>'+title+'</b><small>'+text+'</small>',cmd)).join('')+'</div>';
+ case 'hammer':return stripHtml(stripTab);
  case 'walls':return '<p>'+tr('Турели защищают базу. Открываются при штабе')+' '+[4,4,10,15].join(', ')+'.</p>'+(s.turrets||[]).map(t=>{
   const job=s.jobs.find(j=>j.k==='turret:'+t.slot),open=s.sites.hq.l>=t.unlock;
   return panel('🗼 '+tr('Турель')+' '+(t.slot+1)+' · '+(t.l?tr('Ур.')+' '+t.l:open?tr('не построена'):'🔒 '+tr('штаб')+' '+t.unlock),
@@ -557,7 +568,7 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();estimate();
 }
-function go(k){if(!s||failures>=3)return;region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'){openStrip(k==='sites'?'build':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
@@ -717,7 +728,7 @@ root.addEventListener('click',async e=>{
  }
  if(op==='go')return go(id);
  if(op==='close')return go('');
- if(op==='move'){go('');startEdit();return}
+ if(op==='move'){go('');closeStrip();startEdit();return}
  if(op==='coach'){
   if(id==='skip'){if(await send({op:'coach',skip:true}))coach();return}
   if(id==='seen'){if(await send({op:'coach',seen:+value}))coach();return}
@@ -726,6 +737,8 @@ root.addEventListener('click',async e=>{
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
+ if(op==='strip'){sound('tick');if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}
+ if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);
   sheet.querySelector('#node')?.remove();
@@ -755,7 +768,37 @@ root.addEventListener('click',async e=>{
   if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
 });
-addEventListener('hammer',()=>go('hammer'));
+const strip=document.createElement('div');strip.id='strip';strip.hidden=true;root.append(strip);
+function drawStrip(){
+ if(strip.hidden||!s)return;
+ const rail=strip.querySelector('.cards'),left=rail?.dataset.tab===stripTab?rail.scrollLeft:0;
+ strip.innerHTML=stripHtml(stripTab);
+ strip.querySelectorAll('.tabs [data-c="strip '+stripTab+'"]').forEach(b=>b.classList.add('on'));
+ for(const img of strip.querySelectorAll('[data-thumb]')){const url=thumb(img.dataset.thumb);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
+ strip.querySelector('.cards').scrollLeft=left;
+}
+function openStrip(tab=stripTab){if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}
+function closeStrip(){strip.hidden=true;document.body.classList.remove('stripOpen')}
+addEventListener('hammer',e=>{if(!strip.hidden&&!e.detail)closeStrip();else openStrip(e.detail||stripTab)});
+addEventListener('built',()=>{sound('build');drawStrip()});
+// Перетаскивание карточки вверх на карту.
+let drag=null;
+strip.addEventListener('pointerdown',e=>{const card=e.target.closest('[data-drag]');if(card&&!e.target.closest('[data-c^="go"]'))drag={k:card.dataset.drag,x:e.clientX,y:e.clientY,card,ghost:null}});
+addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.ghost){if(dy>-18||Math.abs(dy)<Math.abs(dx))return;
+  drag.ghost=drag.card.querySelector('.thumb').cloneNode(true);drag.ghost.className='dragGhost';document.body.append(drag.ghost);}
+ drag.ghost.style.transform='translate('+e.clientX+'px,'+e.clientY+'px) translate(-50%,-50%)';
+});
+addEventListener('pointerup',e=>{
+ const d=drag;drag=null;if(!d?.ghost)return;
+ d.ghost.remove();strip.dataset.dragged='1';setTimeout(()=>delete strip.dataset.dragged,0);
+ if(strip.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+ place(d.k);tryPickBuilding(e.clientX,e.clientY);
+ if(document.querySelector('#confirmBuild').hidden)autoPlace(d.k);
+});
+addEventListener('pointercancel',()=>{drag?.ghost?.remove();drag=null});
 addEventListener('building',e=>{if(s?.sites[e.detail.key])go(e.detail.key)});
 setInterval(()=>{
  if(document.hidden||pending)return;
