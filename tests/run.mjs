@@ -402,6 +402,7 @@ try {
  const late=migrate(null,Date.now(),true);late.demo=false;
  for(const p of Object.values(late.sites))p.l=29;
  late.res.steel=1000;late.goal=28;
+ late.map=createRegion(CONFIG.map,3,mapConfig.seed);
  settle(late,late.t);
  const snapshot=view(late);
  await page.route('**/v2',async route=>{
@@ -655,7 +656,12 @@ try {
  report.checks.push({name:'v2 occupied point without attack control',ok:(await page.locator('#sheet').innerText()).includes('Время захвата')&&!(await page.locator('[data-c^="march "]').count())});
  await capture('region-site');await press('close');await settleUI();
  const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
- await page.mouse.click(375-side-10+side*neighbor.x/200,mapConfig.miniTop+side*neighbor.y/200);
+ const tapMini=async p=>{
+  const x=375-side-10+side*p.x/snapshot.map.size,y=mapConfig.miniTop+side*p.y/snapshot.map.size;
+  await page.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.id==='atlas',{x,y},{timeout:5000});
+  await page.mouse.click(x,y);
+ };
+ await tapMini(neighbor);
  await page.waitForTimeout(1000);await capture('region-base');
  await page.mouse.click(187,355);await page.waitForTimeout(400);
  report.checks.push({name:'v2 base menu over enemy',ok:await page.locator('#baseMenu:not([hidden]) [data-c^="go region:attack:"]').count()===1});
@@ -681,7 +687,7 @@ try {
  await press('close');await settleUI();
  for(const type of ['fuel','energy','food','tokens']){
   const p=snapshot.map.points.find(q=>q.type===type);
-  await page.mouse.click(375-side-10+side*p.x/200,mapConfig.miniTop+side*p.y/200);
+  await tapMini(p);
   await page.waitForTimeout(650);await capture('region-'+type);await siteLabel(type);
  }
  const center=()=>page.locator('#atlas').getAttribute('data-center');

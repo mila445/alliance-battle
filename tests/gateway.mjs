@@ -226,7 +226,7 @@ console.log('OK: offline raid, repeat alarm and translated reports');
 CONFIG.map.secPerCoord=1;
 const spot=read("SELECT * FROM sites WHERE type='steel' AND tier=1")[0];
 const area={x:spot.x,y:spot.y};
-read('UPDATE sites SET data=? WHERE id=?',JSON.stringify({total:600,left:600,guard:null,owner:null}),spot.id);
+read('UPDATE sites SET data=? WHERE id=?',JSON.stringify({total:600,left:600,guard:{rifle:2},owner:"NPC"}),spot.id);
 const dispatch=(id,n)=>request(id,'march',{army:{rifle:n},target:spot.id,center:area});
 const holder=(await dispatch(b,40)).state.marches.find(m=>m.to===spot.id);
 now=holder.end+60000;
@@ -249,5 +249,61 @@ assert.equal(retreat.reports.at(-1).title,'Поразка');
 assert.equal((await request(b,'state')).state.reports.length,retreat.reports.length);
 assert.equal(player(a).get('base2').map.points.find(p=>p.id===spot.id).left+home.loot,600);
 console.log('OK: site defense, third player excluded, capture, offline losses and conserved loot');
+now+=600000;
+for(const id of [a,b,c]){
+ edit(id,s=>{s.army.rifle=10000;s.bag['march:60']=4});
+ await request(id,'state');
+}
+CONFIG.map.secPerCoord=3;
+const contend=async id=>(await dispatch(id,3000)).state.marches.find(m=>m.kind==='attack');
+const aborted=await contend(b);
+assert((await request(b,'recall',{uid:aborted.uid})).ok);
+assert.equal(read('SELECT owner FROM sites WHERE id=?',spot.id)[0].owner,player(a).get('base2').pid);
+assert(!read('SELECT * FROM challenges').length);
+now+=5000;
+const counter=await contend(c);
+const boosted=await request(c,'boost',{uid:counter.uid,id:'march:60'});
+assert(boosted.ok);
+assert(player(c).due<counter.end);
+now=player(c).due;await alarm(c);
+assert.equal(player(c).get('base2').marches.find(m=>m.uid===counter.uid).kind,'camp');
+const arriving=await contend(b);
+await request(c,'state');
+const freed=await request(c,'recall',{uid:counter.uid});
+assert(freed.ok);
+now=arriving.end;await alarm(b);
+assert.equal(player(b).get('base2').marches.find(m=>m.uid===arriving.uid).kind,'camp');
+assert.equal(read('SELECT owner FROM sites WHERE id=?',spot.id)[0].owner,targetId);
+console.log('OK: accelerated site attack, attacker recall and defender retreat');
+for(const id of [a,b]){
+ edit(id,s=>{s.army.rifle=2000;s.shield=0});
+ await request(id,'state');
+}
+const launchRaid=async (id,other)=>{
+ const r=await request(id,'raid',{base:player(other).get('base2').pid,army:{rifle:200}});
+ assert(r.ok);return r.state.marches.find(m=>m.kind==='raid');
+};
+const r1=await launchRaid(a,b),r2=await launchRaid(b,a);
+now=Math.max(r1.end,r2.end);
+await Promise.all([alarm(a),alarm(b)]);
+for(const [id,m] of [[a,r1],[b,r2]]){
+ assert.equal(player(id).get('base2').marches.find(q=>q.uid===m.uid).kind,'return');
+}
+const r3=await launchRaid(a,b);
+now=r3.end;
+const def=objects.get('g:'+b),fetch=def.fetch;
+def.fetch=async function(req){
+ const result=await fetch.call(this,req);
+ if(req.url.endsWith('/raid'))throw Error('lost defense response');
+ return result;
+};
+await alarm(a);
+const losses=player(b).get('base2').army.rifle;
+assert.equal(player(a).due,now+CONFIG.raid.retryMs);
+def.fetch=fetch;now=player(a).due;
+await alarm(a);
+assert.equal(player(b).get('base2').army.rifle,losses);
+assert.equal(player(a).get('base2').marches.find(q=>q.uid===r3.uid).kind,'return');
+console.log('OK: simultaneous raids and response lost after combat');
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');

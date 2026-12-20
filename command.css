@@ -304,3 +304,7 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #sheet .qty{flex-wrap:wrap}
 #ops #sheet .qty input[type=range]{min-width:54px}
 #ops #tools{max-height:calc(100dvh - 180px - env(safe-area-inset-top));overflow:auto}
+/* A fading overlay may still be visible, but a closed panel must release taps. */
+#ops:not(:has(nav.expanded,#sheet.open)) #shade,#ops #sheet:not(.open){pointer-events:none}
+#ops .aviation .slide img{height:clamp(118px,calc(72dvh - 380px),30dvh)}
+#ops .slide{grid-template-columns:48px minmax(0,1fr) 48px}
