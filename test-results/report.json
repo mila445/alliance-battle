@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T09:51:24.791Z",
+  "startedAt": "2026-12-20T10:01:54.838Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -288,26 +288,33 @@
       "ok": true
     },
     {
-      "name": "v2 minimap and scout sliders",
-      "ok": false
+      "name": "v2 base menu over enemy",
+      "ok": true
     },
     {
-      "name": "v2 live",
-      "ok": false,
-      "error": "TimeoutError: locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('[data-c=\"close\"]').first()\n"
+      "name": "v2 minimap and scout sliders",
+      "ok": true
+    },
+    {
+      "name": "v2 region pan updates coordinates",
+      "ok": true
+    },
+    {
+      "name": "v2 relocation locked during march",
+      "ok": true
     }
   ],
   "mobile": {
     "preset": "low",
-    "peak": 210,
+    "peak": 209,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
     "frames": 42,
-    "ms": 4007,
-    "fps": 10.48,
-    "calls": 208,
-    "triangles": 224384,
+    "ms": 4049,
+    "fps": 10.37,
+    "calls": 207,
+    "triangles": 223778,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -318,15 +325,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 210,
+    "peak": 209,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 31,
-    "ms": 4009,
-    "fps": 7.73,
-    "calls": 204,
-    "triangles": 242474,
+    "frames": 30,
+    "ms": 4041,
+    "fps": 7.42,
+    "calls": 206,
+    "triangles": 243104,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -335,6 +342,6 @@
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T09:55:00.146Z",
-  "ok": false
+  "finishedAt": "2026-12-20T10:05:08.963Z",
+  "ok": true
 }
