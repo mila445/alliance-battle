@@ -1,7 +1,16 @@
-// One context, lazy decoded buffers. A short voice limit keeps rapid taps cheap.
-export const volume={music:72,fx:80};
+// Decode controls up front and fetch each building on first use.
+function savedLevel(key,fallback){
+ try{
+  const value=localStorage.getItem('ab_'+key);
+  if(value!==null&&+value>=0&&+value<=100)return +value;
+ }catch{}
+ return fallback;
+}
+const fx=savedLevel('fx',80);
+export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx)};
+const ui=new Set('click tick open close maximize menu confirmation error reward'.split(' '));
+const cues=['finish','build','hire'];
 const buses={};
-for(const k in volume)try{const v=localStorage.getItem('ab_'+k);if(v!==null&&+v>=0&&+v<=100)volume[k]=+v}catch{}
 export function setVolume(k,v){
  if(!Object.hasOwn(volume,k))return;
  volume[k]=Math.max(0,Math.min(100,+v));
@@ -22,28 +31,51 @@ function prepare(key){
  }
  return cache.get(key);
 }
+let breeze,epoch=0,siteRequest=0;
+const levels={wind:.053,intro:.38,hospital:.29,tick:.24,click:.38,open:.42,close:.42,menu:.42,error:.45};
 export async function sound(key){
+ if(!key||(key==='wind'&&breeze))return;
+ const loop=key==='wind',music=loop||key==='intro',isUI=ui.has(key);
+ const site=!music&&!isUI&&!cues.includes(key);
+ if(site||key==='close'||key==='open')siteRequest++;
+ const request=siteRequest,session=epoch;
  if(!audible||!context||context.state!=='running'||document.hidden)return;
  const clip=await prepare(key);
- if(!clip||!audible||document.hidden||context.state!=='running')return;
- if(playing.size>=5)playing.values().next().value.stop();
+ if(session!==epoch||(site&&request!==siteRequest)||(loop&&breeze)||!clip||!audible||document.hidden||context.state!=='running')return;
+ if(!loop&&playing.size>=5){
+  const oldest=playing.values().next().value;
+  playing.delete(oldest);oldest.stop();
+ }
  const player=context.createBufferSource(),gain=context.createGain();
- player.buffer=clip;gain.gain.value=key==='tick'?.13:key==='click'?.23:key==='intro'?.48:.72;
- player.connect(gain).connect(buses[key==='intro'?'music':'fx']);
- playing.add(player);
- player.onended=()=>{playing.delete(player);player.disconnect();gain.disconnect()};
+ player.buffer=clip;
+ player.loop=loop;
+ gain.gain.value=levels[key]??(isUI ? .56 : .68);
+ player.connect(gain).connect(buses[music?'music':isUI?'ui':'fx']);
+ if(loop){
+  breeze=player;
+  gain.gain.setValueAtTime(0,context.currentTime);
+  gain.gain.linearRampToValueAtTime(levels.wind,context.currentTime+.45);
+ }else playing.add(player);
+ player.onended=()=>{if(breeze===player)breeze=null;playing.delete(player);player.disconnect();gain.disconnect()};
  player.start();
 }
+function silence(){
+ epoch++;
+ breeze?.stop();breeze=null;
+ for(const player of playing)player.stop();
+ playing.clear();
+}
 function wake(){
- if(!audible)return;
+ if(!audible||document.hidden)return;
  try{
   if(!context){
    context=new (window.AudioContext||window.webkitAudioContext)();
    master=context.createGain();master.gain.value=.32;master.connect(context.destination);
    for(const k in volume){const bus=buses[k]=context.createGain();bus.gain.value=volume[k]/100;bus.connect(master)}
-   prepare('click');prepare('intro');
+   for(const key of [...ui,...cues,'intro'])prepare(key);
   }
   if(context.state==='running'){
+   if(ready&&!breeze)sound('wind');
    if(ready&&!welcomed){welcomed=true;sound('intro')}
   }else if(ready)context.resume().then(()=>{if(context.state==='running')wake()}).catch(()=>{});
  }catch{} // Audio restrictions should never block the game.
@@ -53,13 +85,14 @@ export function toggleSound(){
  audible=!audible;
  try{localStorage.setItem('ab_sound',audible?'on':'off')}catch{}
  if(audible){wake();sound('click')}
- else for(const source of playing)source.stop();
+ else silence();
 }
-for(const e of ['pointerdown','keydown','touchend'])addEventListener(e,()=>{if(context?.state!=='running'||!welcomed)wake()},{capture:true,passive:true});
+for(const e of ['pointerdown','keydown','touchend'])addEventListener(e,()=>{if(context?.state!=='running'||!welcomed||!breeze)wake()},{capture:true,passive:true});
 addEventListener('click',e=>{
- if(e.target.closest('button')&&!e.target.closest('[data-c="sound"]'))sound('click');
+ const button=e.target.closest('button');
+ if(button&&button.id!=='nav'&&!['go','close','sound','tab'].includes(button.dataset.c?.split(' ')[0]))sound('click');
 },true);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){for(const source of playing)source.stop()}
+ if(document.hidden)silence();else wake();
 });
 wake();

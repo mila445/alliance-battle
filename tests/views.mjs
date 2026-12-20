@@ -21,7 +21,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  settle(state,state.t);
  const s={...view(state),pid:'test',name:'test'};
  function test(page,tab=''){
-  const html=run(art,{music:80,fx:70},"auto",true,tr,lang,languages,s,page,tab,u=>u.id);
+  const html=run(art,{music:80,fx:70,ui:65},"auto",true,tr,lang,languages,s,page,tab,u=>u.id);
   if(lang==='en')assert.doesNotMatch(html.replace(/Русский|Українська/g,''),/[а-яё]/i,page+' '+tab);
   assert(html.length>0&&!/NaN|undefined|\[object Object\]/.test(html),page+' '+tab);
   return html;

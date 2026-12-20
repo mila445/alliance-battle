@@ -1,89 +1,48 @@
-	
+Alliance Battle • Base audio
+CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Each line links to the exact input before editing. Kenney Vleugels (Kenney)
+is the author of the sampled material. Project edits and original synthesized
+layers by Astra (OpenAI Codex) for Alliance Battle, CC0 1.0.
+The same-name samples were trimmed, pitched and filtered, then layered
+with procedural impacts, resonances, noise and musical tones. No other samples.
 
-	Interface Sounds (1.0)
+Source packs as credited in the previous revision:
+https://kenney.nl/assets/interface-sounds
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/rpg-audio
+https://kenney.nl/assets/sci-fi-sounds
+https://github.com/Calinou/kenney-interface-sounds
+https://github.com/GeorgeQLe/assets-sfx-combat
 
-	Created/distributed by Kenney (www.kenney.nl)
-	Creation date: 11-02-2020
-
-			------------------------------
-
-	License: (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
-
-	This content is free to use in personal, educational and commercial projects.
-	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
-
-			------------------------------
-
-	Donate:   http://support.kenney.nl
-	Patreon:  http://patreon.com/kenney/
-
-	Follow on Twitter for updates:
-	http://twitter.com/KenneyNL
-
-Source https://github.com/Calinou/kenney-interface-sounds
-V2 edits from Kenney Interface, Impact, RPG and Sci-Fi CC0 packs. Additional sources https://github.com/GeorgeQLe/assets-sfx-combat
-	
-
-	Impact Sounds (1.0)
-
-	Created/distributed by Kenney (www.kenney.nl)
-	Creation date: 19-12-2019
-
-			------------------------------
-
-	License: (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
-
-	This content is free to use in personal, educational and commercial projects.
-	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
-
-			------------------------------
-
-	Donate:   http://support.kenney.nl
-	Request:  http://request.kenney.nl
-	Patreon:  http://patreon.com/kenney/
-
-	Follow on Twitter for updates:
-	http://twitter.com/KenneyNL	
-
-	RPG Audio
-
-	by  Kenney Vleugels (Kenney.nl)
-
-			------------------------------
-
-	License (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
-
-	You may use these assets in personal and commercial projects.
-	Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
-
-			------------------------------
-
-	Donate:   http://support.kenney.nl
-	Request:  http://request.kenney.nl
-
-	Follow on Twitter for updates:
-	@KenneyNL	
-
-	Sci-Fi Sounds (1.0)
-
-	Created/distributed by Kenney (www.kenney.nl)
-	Creation date: 11-10-2020
-
-			------------------------------
-
-	License: (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
-
-	This content is free to use in personal, educational and commercial projects.
-	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
-
-			------------------------------
-
-	Donate:   http://support.kenney.nl
-	Patreon:  http://patreon.com/kenney/
-
-	Follow on Twitter for updates:
-	http://twitter.com/KenneyNL
+File | sample author + sound design | license | source
+airfield.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/airfield.mp3
+barracks.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/barracks.mp3
+build.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/build.mp3
+bunker.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/bunker.mp3
+clan.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/clan.mp3
+click.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/click.mp3
+close.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/close.mp3
+confirmation.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/confirmation.mp3
+error.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/error.mp3
+factory.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/factory.mp3
+finish.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/finish.mp3
+gun.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/gun.mp3
+hangar.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hangar.mp3
+hire.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hire.mp3
+hospital.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hospital.mp3
+hq.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hq.mp3
+intel.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/intel.mp3
+intro.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/intro.mp3
+kitchen.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/kitchen.mp3
+maximize.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/maximize.mp3
+menu.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/menu.mp3
+open.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/open.mp3
+pump.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/pump.mp3
+range.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/range.mp3
+research.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/research.mp3
+reward.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/reward.mp3
+tank.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/tank.mp3
+tick.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/tick.mp3
+voenkomat.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/voenkomat.mp3
+warehouse.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/warehouse.mp3
+wind.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/wind.mp3

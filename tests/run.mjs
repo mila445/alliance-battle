@@ -392,11 +392,11 @@ try {
  }
  await capture('settings');
  const volumes=await page.evaluate(()=>{
-  for(const [k,v] of [['music',36],['fx',62]]){
+  for(const [k,v] of [['music',36],['fx',62],['ui',44]]){
    const el=document.querySelector('[data-volume="'+k+'"]');
    el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  return localStorage.ab_fx==='62'&&localStorage.ab_music==='36';
+  return localStorage.ab_ui==='44'&&localStorage.ab_fx==='62'&&localStorage.ab_music==='36';
  });
  report.checks.push({name:'v2 independent audio levels',ok:volumes});
  const graphicsOK=await page.evaluate(async()=>{
@@ -414,9 +414,9 @@ try {
   toggle.click();
   const context=new AudioContext();
   try{
-   const files=['intro','click','range','airfield','voenkomat','tick','menu','finish','reward','hire','build'];
+   const files=['intro', 'click', 'tick', 'open', 'close', 'maximize', 'menu', 'confirmation', 'error', 'reward', 'finish', 'build', 'hire', 'research', 'intel', 'clan', 'hq', 'barracks', 'voenkomat', 'factory', 'hangar', 'tank', 'airfield', 'range', 'gun', 'bunker', 'warehouse', 'kitchen', 'hospital', 'pump', 'wind'];
    const clips=await Promise.all(files.map(async key=>context.decodeAudioData(await (await fetch('/audio/'+key+'.mp3')).arrayBuffer())));
-   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0)&&clips[0].duration>=3&&clips[0].duration<4;
+   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0&&c.numberOfChannels===1)&&clips[0].duration>=3&&clips[0].duration<4;
   }finally{await context.close()}
  });
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});

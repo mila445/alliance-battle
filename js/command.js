@@ -72,7 +72,7 @@ async function send(action){
  if(!data.ok){sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;return false}
  const first=!s;
  if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.map(picture)))}
- else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)sound(data.state.log.at(-1)?.op==='build'?'finish':'confirmation');
+ else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
  else if(['claim','login','open','buy'].includes(action.op))sound('reward');
  else if(['build','hire'].includes(action.op))sound(action.op);
@@ -282,7 +282,7 @@ function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+'</div>'+
- ['music','fx'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':'Эффекты')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
+ ['music','fx','ui'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','high'].map((q,i)=>btn(tr(['Авто','Экономная','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
 function content(){
@@ -324,7 +324,7 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();
 }
-function go(k){if(!s||failures>=3)return;expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+function go(k){if(!s||failures>=3)return;expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
@@ -367,7 +367,7 @@ function expand(on){
  if(on)sound('menu');
 }
 $('#nav').onclick=()=>expand(!$('nav').classList.contains('expanded'));
-root.onchange=e=>{if(e.target.dataset.volume)sound(e.target.dataset.volume==='music'?'intro':'click')};
+root.onchange=e=>{if(e.target.dataset.volume)sound(({music:'intro',fx:'build',ui:'click'})[e.target.dataset.volume])};
 
 root.addEventListener('click',async e=>{
  const photo=e.target.closest('#sheet img');
@@ -377,7 +377,7 @@ root.addEventListener('click',async e=>{
   enlarged.append(img);const close=document.createElement('button');close.textContent='✕';
   enlarged.append(close);root.append(enlarged);
   enlarged.onclose=()=>enlarged.remove();enlarged.onclick=()=>enlarged.close();
-  enlarged.showModal();sound('open');return;
+  enlarged.showModal();sound('maximize');return;
  }
  const el=e.target.closest('[data-c]');if(!el||pending)return;
  const [op,id,value]=el.dataset.c.split(' ');
@@ -426,7 +426,7 @@ root.addEventListener('click',async e=>{
  if(op==='close')return go('');
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
- if(op==='tab'){sound('open');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
+ if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);
