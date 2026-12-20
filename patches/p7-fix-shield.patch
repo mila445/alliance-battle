@@ -1,0 +1,37 @@
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -243 +243,2 @@
+ - 20.12.2026 · Claude · Промпт 7, часть 2 (у Астры кончился лимит, делал Claude). Щиты: CONFIG.shield — новичку 3 дня (migrate нового игрока, s.newbie), снимается навсегда разведкой базы или атакой; магазин «Щит» 10 мин 20 / 1 ч 60 / 10 ч 300 / 1 д 500 / 3 д 1200 / неделя 2500, предмет shield:<сек> в рюкзаке, op 'shield' — только без маршей и входящих атак; щиты 10 мин…1 день добавлены в календарь входа (дни 2, 4, 6, 7). Купол из сот — sector.js (база) и worldmap.js (карта). Турели: s.turrets[4], op 'turret' {slot}, открытие при штабе 4/4/10/15, уровень ≤ штаба, стройка в очереди build; в бою защищают (defense + ½ attack); 3D-модели турелей — в части 3. Атака базы (PvP): op 'raid' {base,army} в worker → region op 'door' (адрес Player DO цели, таблица doors) и op 'raid' (таблица raids → у защитника вражеский марш raidIn для тревоги); по прибытии атакующий ВНЕ своего замка вызывает /raid у защитника (resolveRaids), defend() считает бой у защитника (идемпотентно по from:uid), raidEnd() у атакующего, возврат с raidLoot доставляет region.deliver. Грабёж — треть ресурсов вне бункера (s.safe не трогаем), сталь тоже; ограничен грузом выживших; анти-ферма: БМ цели < 25% — без добычи, < 50% — ×0,25; «Кабан» без прикрытия проигрывает. Потери защитника — через battleLosses (медики, госпиталь). Меню над чужой базой на карте: Атаковать / Разведка / Посмотреть базу (s.seen после удачной разведки). У точек тоже кнопка «Атаковать» (op 'march'). ОГРАНИЧЕНИЯ: бой считается, когда атакующий делает любой запрос после прибытия (нет alarm без BOT_TOKEN); атака армии на чужой точке пока НЕ сделана — точка, занятая другим игроком, недоступна (нужна переделка брони точек в region-store); 3D турелей и стен — часть 3.
++- 20.12.2026 · Claude · Щит в рюкзаке: своя иконка 🛡 и подпись «Щит 10 мин» (раньше выглядел как ускоритель с часами), после покупки щита сразу открывается рюкзак на нём, под кнопкой — почему нельзя включить при маршах.
+diff --git a/command.css b/command.css
+--- a/command.css
++++ b/command.css
+@@ -265 +265,2 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
+ #ops #baseMenu button{min-height:36px;padding:4px 8px;font-size:12px;white-space:nowrap}
++#ops .slots .dome{font-size:26px;line-height:1.3;filter:drop-shadow(0 0 4px #7fd6ff)}
+diff --git a/js/command.js b/js/command.js
+--- a/js/command.js
++++ b/js/command.js
+@@ -452,3 +452,3 @@ function inventory(){
+  const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0),id=ids.includes(tab)?tab:ids[0];
+- const slots=ids.map(k=>btn(art(k)+'<small>'+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
++ const slots=ids.map(k=>btn((kind(k)==='shield'?'<span class="dome">🛡</span>':art(k))+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
+  const grid='<div class="slots">'+slots+'<i></i>'.repeat(Math.max(0,8-ids.length))+'</div>';
+@@ -456,3 +456,3 @@ function inventory(){
+  const use=tr('Использовать');
+- const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
++ const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.marches.length?'<p>'+tr('Щит включается, только когда нет маршей, захватов и атак на вас.')+'</p>':'')+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
+  return grid+panel(item(id)+' × '+fmt(s.bag[id]),'<p>'+explain(id)+'</p>'+action);
+@@ -700,2 +700,3 @@ root.addEventListener('click',async e=>{
+  if(op==='buy'&&value!=null)a.size=Number(value);
++ if(op==='buy'&&id.startsWith('shield:')){if(await send(a)){go('bag');tab=id;render(false);toast(tr('Щит в рюкзаке'))}return}
+  if(op==='scout'){a.drill=true;if(await send(a)){tab='marches';render(false)}return}
+diff --git a/js/i18n.js b/js/i18n.js
+--- a/js/i18n.js
++++ b/js/i18n.js
+@@ -2,2 +2,4 @@
+ export const dictionary={
++"Щит в рюкзаке":["Щит у рюкзаку", "Shield is in your backpack"],
++"Щит включается, только когда нет маршей, захватов и атак на вас.":["Щит вмикається, лише коли немає маршів, захоплень і атак на вас.", "A shield can be turned on only with no marches, captures or attacks on you."],
+ "Закрывает базу от атак и разведки":["Закриває базу від атак і розвідки", "Protects the base from attacks and scouting"],
