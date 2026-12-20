@@ -268,3 +268,6 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #planet{width:46px;height:46px;border:2px solid #e6cf93;background:radial-gradient(circle at 35% 30%,#2c6a86,#10232c);box-shadow:0 0 0 2px #131a1d,0 3px 10px #0008,inset 0 0 8px #7fd6ff44}
 #ops #planet svg{width:40px}
 #ops #planet small{bottom:-9px;left:50%;width:auto;transform:translateX(-50%);padding:0 5px;font-size:9px;font-weight:700;letter-spacing:.04em;background:#1b2a30;border:1px solid #e6cf93;color:#ffe3a6}
+#ops #planet.home{width:36px;height:36px;border-width:1.5px}
+#ops #planet.home svg{width:31px}
+#ops #planet.home small{font-size:8px;bottom:-8px}
