@@ -1,8 +1,12 @@
 {
-  "startedAt": "2026-12-20T08:47:16.309Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-20T08:54:52.851Z",
+  "consoleErrors": [
+    "[error] Failed to load resource: the server responded with a status of 503 ()"
+  ],
   "pageErrors": [],
-  "failedRequests": [],
+  "failedRequests": [
+    "https://alliance-battle.mi-la.workers.dev/v2 — HTTP 503"
+  ],
   "checks": [
     {
       "name": "canvas appeared",
@@ -298,15 +302,15 @@
   ],
   "mobile": {
     "preset": "low",
-    "peak": 207,
+    "peak": 206,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
     "frames": 40,
-    "ms": 4016,
-    "fps": 9.96,
-    "calls": 206,
-    "triangles": 221940,
+    "ms": 4024,
+    "fps": 9.94,
+    "calls": 203,
+    "triangles": 221892,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -317,15 +321,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 208,
+    "peak": 205,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 27,
-    "ms": 4027,
-    "fps": 6.71,
-    "calls": 204,
-    "triangles": 241014,
+    "frames": 28,
+    "ms": 4105,
+    "fps": 6.82,
+    "calls": 201,
+    "triangles": 240580,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -334,6 +338,6 @@
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T08:50:53.342Z",
+  "finishedAt": "2026-12-20T08:58:55.553Z",
   "ok": true
 }
