@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T02:32:54.364Z",
+  "startedAt": "2026-12-20T03:22:37.496Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -144,6 +144,14 @@
       "ok": true
     },
     {
+      "name": "v2 real base and steel",
+      "ok": true
+    },
+    {
+      "name": "v2 HQ 30 duration",
+      "ok": true
+    },
+    {
       "name": "v2 proportional building preview",
       "ok": true
     },
@@ -216,6 +224,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-20T02:35:54.272Z",
+  "finishedAt": "2026-12-20T03:25:42.015Z",
   "ok": true
 }
