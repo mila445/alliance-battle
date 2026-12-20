@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T03:54:57.744Z",
+  "startedAt": "2026-12-20T04:34:46.469Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -145,7 +145,7 @@
     },
     {
       "name": "v2 real base and steel",
-      "ok": true
+      "ok": false
     },
     {
       "name": "v2 HQ 30 duration",
@@ -265,17 +265,17 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 33,
-    "ms": 4097,
-    "fps": 8.05,
-    "calls": 1547,
-    "triangles": 282180,
+    "frames": 39,
+    "ms": 4101,
+    "fps": 9.51,
+    "calls": 1548,
+    "triangles": 282488,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T03:58:10.303Z",
-  "ok": true
+  "finishedAt": "2026-12-20T04:37:24.158Z",
+  "ok": false
 }
