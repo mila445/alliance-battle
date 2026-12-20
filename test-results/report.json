@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T03:31:42.738Z",
+  "startedAt": "2026-12-20T03:36:52.127Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -164,6 +164,10 @@
       "ok": true
     },
     {
+      "name": "v2 full cargo hire button",
+      "ok": true
+    },
+    {
       "name": "v2 cargo and night identifiers",
       "ok": true
     },
@@ -236,6 +240,6 @@
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-20T03:34:47.545Z",
+  "finishedAt": "2026-12-20T03:39:19.454Z",
   "ok": true
 }
