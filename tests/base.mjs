@@ -96,3 +96,14 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  d.tech['economy:fuel:2']=10;act(d,{op:'study',k:'research',id:'economy:energy:0'},t);
  console.log('OK: economy 5M, slots, research order, timers');
 }
+
+{
+ const d=fresh(true);
+ d.marches=[{uid:1,enemy:true,scout:true,start:t,end:t+90000},{uid:2,start:t,end:t+90000,army:{}}];
+ const use=uid=>act(d,{op:'boost',uid,id:'march:60'},t);
+ act(d,{op:'buy',id:'march:60'},t);
+ assert.throws(()=>use(1));assert.equal(d.bag['march:60'],1);
+ use(2);assert.equal(d.marches[1].end,t+30000);assert.throws(()=>use(2));
+ assert(view(d).steps.some(task=>task.reward['march:60']));
+ assert(view(d).marches[0].scout&&!view(d).marches[0].uid);
+}

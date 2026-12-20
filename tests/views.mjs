@@ -45,7 +45,9 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert(test('intel','marches').includes(tr('Маршей нет')));
   s.marches=[{enemy:true,end:state.t+10000,army:{rifle:null},name:'<tag>'}];
   s.reports=[{t:state.t,title:'<tag>',army:{shield:3}}];
+  s.marches.push({scout:true,end:state.t+120000,army:{}});
   const radar=test('intel','marches');
+  assert(radar.includes('class="crest drone"')&&radar.includes('<progress'));
   assert(radar.includes('× ?')&&radar.includes('× 3')&&!radar.includes('<tag>'));
   assert.match(test('research','research'),/economy:fuel:0/);
   assert(test('hospital','wounded').includes(tr('Пусто')));

@@ -47,7 +47,7 @@ export const CONFIG={
  steelStart:15,steelUnit:[10,3,40],healDivisor:[4,3],recruitGrowth:1.1,
  timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.4,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
- beginnerGift:{food:150,'any:60':1},dailyReward:{fuel:300,energy:300,food:300,'any:60':1,tokens:2},
+ beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
  startBag:{'any:60':2},boostMinute:60,
  unlock:{hq:[1],warehouse:[1],tank:[1,5,15,25],pump:[1,1,1,5,15,25],wind:[1,1,1,5,15,25],kitchen:[1,1,1,5,15,25],voenkomat:[1,5,15],barracks:[1,5,15],clan:[2],bunker:[3,15],gun:[4,4,10,15],intel:[5],hospital:[5],research:[7],factory:[10,15,25],range:[10,15,25],hangar:[20,25],airfield:[20,25]},
  starter:['hq','pump:0','wind:0','kitchen:0','warehouse','tank','voenkomat','barracks'],
@@ -60,7 +60,7 @@ export const CONFIG={
  growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
- packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800],fees:[1,5,50,350],types:['any','build','research','troops','vehicles','air','heal'],
+ packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800],fees:[1,5,50,350],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan','research','studyStart','study'],
  power:[10,0.5,50],rate:[2,10,10],maxHelp:10,helpPart:.01,minHelp:60,
@@ -147,7 +147,7 @@ function metrics(s){
  }
  for(const [k,[b]] of entry(C.slots))space[k]={used:0,max:sum(s,b,l=>maxSlots(k,l))};
  for(const u of units){
-  const active=s.army[u.id]||0,total=active+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(!m.enemy?m.army[u.id]||0:0),0);
+  const active=s.army[u.id]||0,total=active+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(!m.enemy?m.army?.[u.id]||0:0),0);
   space[u.kind].used+=total;
   const values=u.stats.map((v,i)=>v*(1+bonus(s,u.kind,['damage','armor','cargo','march'][i])));
   values.forEach((v,i)=>stats[i]+=v*active);
@@ -389,6 +389,12 @@ export function act(s,a,t){
   spend(s,C.fees[index]);count(s.bag,id);return;
  }
  if(op==='boost'){
+  if(typeof id==='string'&&id.startsWith('march:')){
+   const m=s.marches.find(x=>!x.enemy&&Number.isSafeInteger(x.uid)&&x.uid===a.uid&&x.end>t);
+   const seconds=Number(id.slice(6));
+   check(m&&C.durations.includes(seconds)&&id==='march:'+seconds&&own(s.bag,id)&&s.bag[id]>0);
+   s.bag[id]--;m.end=Math.max(t,m.end-seconds*1000);event(s,'boost');return;
+  }
   const j=s.jobs.find(x=>x.uid===a.uid);check(j&&j.end>t);
   if(id==='tokens'){spend(s,charges(j,t));j.end=t}
   else{
@@ -403,10 +409,10 @@ export function act(s,a,t){
 }
 function detect(s,m){
  if(!m.enemy)return m;
- const l=highest(s,'intel'),data={enemy:true,end:m.end};
- const total=vals(m.army).reduce((a,b)=>a+b,0);
+ const l=highest(s,'intel'),data={enemy:true,start:m.start,end:m.end,scout:!!m.scout};
+ const total=vals(m.army||{}).reduce((a,b)=>a+b,0);
  if(l>=10)data.approx=Math.ceil(total/10)*10;
- if(l>=20)data.army=Object.fromEntries(entry(m.army).map(([k,n])=>[k,l>=C.max?n:null]));
+ if(l>=20)data.army=Object.fromEntries(entry(m.army||{}).map(([k,n])=>[k,l>=C.max?n:null]));
  if(l>=20)Object.assign(data,{from:m.from,name:m.name});
  return data;
 }

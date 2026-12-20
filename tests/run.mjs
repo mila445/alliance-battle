@@ -423,10 +423,26 @@ try {
  await press('tab speedups');await capture('speedups');
  const speeds=await page.locator('.products article').count();
  await press('tab goods');await capture('resources');
- report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===28&&await page.locator('.products article').count()===3});
+ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===32&&await page.locator('.products article').count()===3});
  await press('go bag');await capture('bag');
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');
+ if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+ // Only the browser fixture gets demo marches. No mock data reaches the server.
+ await page.route('**/v2',async route=>{
+  const response=await route.fetch(),body=await response.json();
+  if(body.state){
+   const t=body.state.now;
+   body.state.marches=[{enemy:true,start:t-220000,end:t+150000},{start:t-180000,end:t+600000,army:{rifle:3}},{scout:true,start:t-420000,end:t+120000,army:{}}];
+  }
+  await route.fulfill({response,json:body});
+ });
+ await page.reload({timeout:60000});
+ await page.waitForSelector('#ops header button',{timeout:45000});
+ await show('intel');await press('tab marches');await capture('marches-sample');
+ report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===3&&await page.locator('.convoy .drone').count()===1});
+ }
+
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();

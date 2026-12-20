@@ -1,5 +1,7 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'Марш на вас':['Марш на вас','Incoming march'],'Разведка':['Розвідка','Recon'],'Ускоряет марш':['Прискорює марш','Shortens a march'],'мин':['хв','min'],
+
  'Участники':['Учасники','Members'],'Эмблема':['Емблема','Emblem'],
  'Откроется на уровне':['Відкриється на рівні','Unlocks at level'],
 

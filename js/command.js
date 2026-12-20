@@ -97,7 +97,7 @@ async function send(action){
  for(const [id,n] of inputs){const row=Array.from(sheet.querySelectorAll('.qty')).find(r=>r.dataset.id===id);if(row)set(row,n)}
  return true;
 }
-const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+units.map(u=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army[u.id]||0),0)+'</p>')).join('')+'</div>';
+const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+units.map(u=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div>';
 function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k))).join('')}
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 function hiring(k){
@@ -215,7 +215,9 @@ function radar(){
  const moving=s.marches.map(m=>{
   const origin=Array.isArray(m.from)?m.from.join(', '):m.from;
   const info=m.army?cards(m.army):m.approx!=null?tr('Примерно')+' '+fmt(m.approx):tr('Состав скрыт');
-  return '<details><summary>'+tr(m.enemy?'Входящий марш':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+info+'</details>';
+  const boosts=!m.enemy&&Number.isSafeInteger(m.uid)&&m.end>s.now?Object.keys(s.bag).filter(id=>id.startsWith('march:')&&s.bag[id]>0).map(id=>btn(item(id),'boost '+id+' '+m.uid)).join(''):'';
+  const icon=art(m.scout?'drone':'column',m.scout?'M3 4H9M15 4H21M6 4V8L12 12L18 8V4M9 12H15V16H9ZM6 19L10 15M18 19L14 15M3 19H9M15 19H21':'M2 7H13V16H2ZM13 10H18L22 14V16H13ZM8 18A2 2 0 1 1 4 18A2 2 0 1 1 8 18M20 18A2 2 0 1 1 16 18A2 2 0 1 1 20 18');
+  return '<details class="convoy"><summary>'+icon+tr(m.scout?'Разведка':m.enemy?'Марш на вас':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time><progress max="100" data-start="'+Number(m.start??s.now)+'" data-end="'+Number(m.end)+'"></progress></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+boosts+info+'</details>';
  }).join('');
  const reports=s.reports.map(r=>'<details><summary>'+escape(r.title||tr('Сводка'))+' · '+new Date(r.t).toLocaleString(lang)+'</summary><p>'+escape(r.text)+'</p>'+cards(r.army)+'</details>').join('');
  return '<h3>'+tr('Марши и отчёты')+'</h3>'+(moving||'<p>'+tr('Маршей нет')+'</p>')+(reports||'<p>'+tr('Отчётов пока нет')+'</p>');
@@ -252,7 +254,7 @@ const mark=active=>'<i class="opsAlert '+(active?'lit':'')+'">!</i>';
 const tabsFor=(items,active)=>'<div class="switchTabs">'+items.map(([id,label])=>btn(tr(label),'tab '+id,id===active)).join('')+'</div>';
 function explain(id){
  const [k,seconds]=id.split(':');
- if(seconds)return tr(({build:'Сокращает стройку',research:'Сокращает исследование',air:'Ускоряет выпуск авиации',troops:'Ускоряет найм пехоты',vehicles:'Ускоряет выпуск техники',heal:'Ускоряет лечение',any:'Сокращает любой таймер'})[k])+' · '+duration(+seconds);
+ if(seconds)return tr(({build:'Сокращает стройку',research:'Сокращает исследование',air:'Ускоряет выпуск авиации',troops:'Ускоряет найм пехоты',vehicles:'Ускоряет выпуск техники',march:'Ускоряет марш',heal:'Ускоряет лечение',any:'Сокращает любой таймер'})[k])+' · '+duration(+seconds);
  if(k==='builder')return tr('Вторая очередь стройки')+' · '+s.builderDays+' '+tr('дн.');
  return tr(({tokens:'Для покупок и завершения таймеров',fuel:'Пополняет резервуары',food:'Еда для найма и лечения',energy:'Энергия для стройки и науки'})[k]);
 }
@@ -272,7 +274,7 @@ function inventory(){
  const grid='<div class="slots">'+slots+'<i></i>'.repeat(Math.max(0,8-ids.length))+'</div>';
  if(!id)return grid+tr('Пусто');
  const use=tr('Использовать');
- const action=id.includes(':')?s.jobs.filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
+ const action=id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
  return grid+panel(item(id)+' × '+fmt(s.bag[id]),'<p>'+explain(id)+'</p>'+action);
 }
 function settings(){
@@ -325,9 +327,8 @@ function go(k){if(!s||failures>=3)return;expand(false);sound(!k?'close':'open');
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
- const bar=sheet.querySelector('progress[data-start]');
- if(bar)bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
- if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
+ for(const bar of sheet.querySelectorAll('progress[data-start]'))bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
+ if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=el.closest('.convoy')?Math.max(0,Math.ceil((+el.dataset.end-clock())/60000))+' '+tr('мин'):duration((+el.dataset.end-clock())/1000))}
 function total(row){
  if(tab!=='hire'&&tab!=='medical'&&tab!=='wounded')return;
  const id=row.dataset.id,unit=tab!=='wounded'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];

@@ -212,3 +212,8 @@ body:has(#ops) #ctrl{z-index:9}
 
 body:has(#ops #sheet.open) #ctrl{visibility:hidden}
 #ops nav.expanded~aside{visibility:hidden}
+
+#ops .convoy{margin:9px 0;padding:9px;border:1px solid #65747b;background:#132128}
+#ops .convoy svg{width:32px;margin-right:5px}
+#ops .convoy progress{width:100%;display:block;accent-color:#f9c25b}
+#ops #sheet .convoy summary{cursor:pointer}
