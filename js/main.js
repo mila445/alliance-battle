@@ -188,6 +188,7 @@ function animate() {
   const t = clock.getElapsedTime();
 
   if(document.hidden)return;
+  if(scene.userData.region){previous=t;return}
   if(scene.userData.panelOpen){
     // A preview has its own target. Hold the exact camera pose during the modal.
     previous=t;homing=false;target.copy(focus);angle=yaw;pitch=tilt;dist=distance;

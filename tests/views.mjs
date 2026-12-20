@@ -66,6 +66,18 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert(test('voenkomat','hire').includes('carousel'));
   assert(test('intel','marches').includes(tr('Маршей нет')));
   assert.match(test('intel','hire'),/data-c="scout"/);assert.match(test('intel'),/tab marches/);
+  for(const p of s.map.points){
+   if(p.owner)p.owner="Falcon-11";
+   const card=test('region:'+p.id);
+   assert(card.includes(tr('Время захвата'))&&!card.includes('data-c="march '));
+  }
+  const neighbor=s.map.bases[0];neighbor.name='Falcon-11';s.army.drone1=3;
+  assert.match(test('region:'+neighbor.id),/data-c="recon b0"/);
+  s.marches=[{kind:'camp',type:'steel',at:{x:14,y:7},uid:41,army:{rifle:8},start:s.now,end:s.now+120000,gathered:20,max:80}];
+  s.bag['march:60']=1;
+  const camp=test('intel','marches');
+  assert(camp.includes('recall 41')&&camp.includes('locate 41')&&!camp.includes('boost march:60'));
+  assert(test('hq').includes(tr('Войска на карте')));
   s.marches=[{enemy:true,end:state.t+10000,army:{rifle:null},name:'<tag>'}];
   s.reports=[{t:state.t,title:'<tag>',army:{shield:3}}];
   s.marches.push({scout:true,end:state.t+120000,army:{}});
@@ -82,4 +94,3 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  }
 }
 console.log('OK: panels for normal and showcase bases');
-

@@ -366,6 +366,15 @@ try {
   !document.querySelector('[data-c^="boost tokens"]'))});
  await press('go tasks');await capture('tasks-live');
  await press('close');await settleUI();
+ const lazyMap=await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>/worldmap|region-models/.test(r.name)));
+ await press('map');await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1600);
+ await capture('region');
+ report.checks.push({name:'v2 region lazy load and shared renderer',ok:lazyMap&&await page.evaluate(async()=>{
+  const {scene}=await import('/js/core.js');
+  return scene.userData.region&&document.querySelectorAll('header [data-stock]').length===5;
+ })});
+ await press('map');await settleUI();
+ report.checks.push({name:'v2 back to base',ok:await page.locator('#atlas').count()===0});
  // Exercise late-game windows in a local fixture without changing a live player's progress.
  const late=migrate(null,Date.now(),true);late.demo=false;
  for(const p of Object.values(late.sites))p.l=29;
@@ -567,14 +576,30 @@ try {
   if(body.state){
    Object.assign(body.state,snapshot);
    const t=body.state.now;
-   body.state.marches=[{enemy:true,start:t-220000,end:t+150000},{start:t-180000,end:t+600000,army:{rifle:3}},{scout:true,start:t-420000,end:t+120000,army:{}}];
+   const site=snapshot.map.points.find(p=>p.type==='steel');
+   site.occupied=true;site.guard=null;
+   body.state.army={...body.state.army,drone1:4,uav1:2};
+   body.state.marches=[{kind:'camp',uid:71,at:{x:site.x,y:site.y},to:site.id,type:site.type,start:t-3600000,end:t+7200000,gathered:500,max:1500,army:{rifle:200}},{enemy:true,start:t-220000,end:t+150000},{start:t-180000,end:t+600000,army:{rifle:3}},{scout:true,start:t-420000,end:t+120000,army:{}}];
   }
   await route.fulfill({response,json:body});
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});
  await show('intel');await press('tab marches');await capture('marches-sample');
- report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===3&&await page.locator('.convoy .drone').count()===1});
+ report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===4&&await page.locator('.convoy .drone').count()===1});
+ await page.locator('[data-c="locate 71"]').first().evaluate(el=>el.click());
+ await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);
+ await capture('region-steel');
+ await page.mouse.click(187,360);await settleUI();
+ report.checks.push({name:'v2 occupied point without attack control',ok:(await page.locator('#sheet').innerText()).includes('Время захвата')&&!(await page.locator('[data-c^="march "]').count())});
+ await capture('region-site');await press('close');await settleUI();
+ const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
+ await page.mouse.click(375-side-10+side*neighbor.x/200,740-side-24+side*neighbor.y/200);
+ await page.waitForTimeout(1000);await capture('region-base');
+ await page.mouse.click(187,355);await settleUI();
+ report.checks.push({name:'v2 minimap and scout sliders',ok:await page.locator('#sheet .qty').count()===2&&await page.locator('[data-c="recon b0"]').count()===1});
+ await capture('region-scout');
+
  }
 
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
