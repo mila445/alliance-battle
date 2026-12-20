@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T03:36:52.127Z",
+  "startedAt": "2026-12-20T03:48:01.174Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -236,10 +236,46 @@
       "ok": true
     },
     {
+      "name": "v2 motion on all 6 pumps, 6 turbines, 24 soldiers and shared light",
+      "ok": true
+    },
+    {
+      "name": "v2 instanced yard and warnings",
+      "ok": true
+    },
+    {
+      "name": "v2 animated portrait pump:5",
+      "ok": true
+    },
+    {
+      "name": "v2 animated portrait wind:5",
+      "ok": false
+    },
+    {
+      "name": "v2 animated portrait barracks:2",
+      "ok": true
+    },
+    {
       "name": "v2 march progress and recon",
       "ok": true
     }
   ],
-  "finishedAt": "2026-12-20T03:39:19.454Z",
-  "ok": true
+  "mobile": {
+    "preset": "low",
+    "backend": "SwiftShader",
+    "width": 375,
+    "height": 740,
+    "frames": 22,
+    "ms": 4149,
+    "fps": 5.3,
+    "calls": 1535,
+    "triangles": 361618,
+    "frozen": [],
+    "tracked": 37,
+    "wrecks": 56,
+    "mines": 96,
+    "signs": 16
+  },
+  "finishedAt": "2026-12-20T03:52:18.450Z",
+  "ok": false
 }
