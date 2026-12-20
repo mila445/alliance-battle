@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T03:48:01.174Z",
+  "startedAt": "2026-12-20T03:54:57.744Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -249,7 +249,7 @@
     },
     {
       "name": "v2 animated portrait wind:5",
-      "ok": false
+      "ok": true
     },
     {
       "name": "v2 animated portrait barracks:2",
@@ -265,17 +265,17 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 22,
-    "ms": 4149,
-    "fps": 5.3,
-    "calls": 1535,
-    "triangles": 361618,
+    "frames": 33,
+    "ms": 4097,
+    "fps": 8.05,
+    "calls": 1547,
+    "triangles": 282180,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T03:52:18.450Z",
-  "ok": false
+  "finishedAt": "2026-12-20T03:58:10.303Z",
+  "ok": true
 }
