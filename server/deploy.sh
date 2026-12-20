@@ -34,6 +34,7 @@ finish(){
 }
 trap finish EXIT
 node tests/base.mjs
+node tests/backup.mjs
 node tests/gateway.mjs
 node tests/telegram.mjs
 # Only the deployment build carries the temporary gate. In-flight Telegram payments stay reachable.
@@ -46,6 +47,7 @@ const code='if(Date.now()<'+(Date.now()+300000)+' && req.headers.get("X-Deploy-P
 fs.writeFileSync(file,src.replace(marker,code+marker));
 JS
 unset PROBE
+node ops/bind.mjs
 stage=deploy
 "$wrangler" deploy --keep-vars
 stage=gated

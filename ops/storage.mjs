@@ -28,3 +28,16 @@ export async function objects(){
  if(!ids.size)throw Error('Empty inventory');
  return [...ids];
 }
+const storage='storage/kv/namespaces';
+export async function vault(){
+ const title='alliance-battle-private-backups';
+ const existing=(await pages(storage)).find(n=>n.title===title);
+ const id=existing?.id||(await api(storage,{method:'POST',body:JSON.stringify({title})})).result.id;
+ if(!/^[a-f0-9]{32}$/.test(id))throw Error('Invalid backup namespace');
+ return id;
+}
+export async function readBack(path){
+ const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/'+path,{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN},redirect:'error'});
+ if(!r.ok)return null;
+ return r.text();
+}

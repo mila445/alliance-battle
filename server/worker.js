@@ -1,3 +1,4 @@
+import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
 import { CONFIG as C, migrate, settle, act, view, help, assisted } from '../domain/engine.mjs';
@@ -15,6 +16,7 @@ export class Player extends Legacy {
   hits=[];
   async fetch(req){
     const path=new URL(req.url).pathname;
+    if(path==='/snapshot')return this.ctx.blockConcurrencyWhile(async()=>Response.json(await snapshot(this.ctx.storage)));
     if(path==='/payment'){
       const {id,check,p}=await req.json();
       return this.ctx.blockConcurrencyWhile(async()=>{
@@ -181,6 +183,7 @@ const CORS = {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if(url.pathname==='/__snapshot')return savePage(req,env);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if(url.pathname==='/telegram')return webhook(req,env,
       (id,data)=>call(env,id,'payment',{id,...data}),
