@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T04:59:00.112Z",
+  "startedAt": "2026-12-20T07:20:58.373Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -136,6 +136,10 @@
       "ok": true
     },
     {
+      "name": "v2 recruitment unit and batch time",
+      "ok": true
+    },
+    {
       "name": "v2 carousel advances one portrait",
       "ok": true
     },
@@ -266,16 +270,16 @@
     "width": 375,
     "height": 740,
     "frames": 25,
-    "ms": 4075,
-    "fps": 6.13,
-    "calls": 1545,
-    "triangles": 282474,
+    "ms": 4116,
+    "fps": 6.07,
+    "calls": 1543,
+    "triangles": 282114,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T05:03:04.871Z",
+  "finishedAt": "2026-12-20T07:25:01.713Z",
   "ok": true
 }
