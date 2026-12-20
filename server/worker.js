@@ -134,6 +134,9 @@ export class Player extends Legacy {
     remind(s,now);
     const state=view(s);
     state.shop.prices=prices(this.env);
+    // Count additions, including offline rewards, without changing the inventory.
+    if(Object.entries(s.bag).some(([k,n])=>n>(s.seenBag?.[k]||0)))s.bagRevision=(s.bagRevision||0)+1;
+    s.seenBag={...s.bag};state.bagRevision=s.bagRevision||0;
     s.lastVisit={res:{...s.res},seq:s.log.at(-1)?.t||0};
     await this.schedule(s,state,now);
     if(before&&body.arrival&&saved){

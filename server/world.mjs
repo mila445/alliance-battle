@@ -44,15 +44,19 @@ export function registry(storage,d,t){
  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
- if(d.list==='rank')return {
+ const signals={
+  rankRevision:first('SELECT count(*) AS n FROM users WHERE might>? OR (might=? AND pid<?)',d.might,d.might,d.pid).n,
+  allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n
+ };
+ if(d.list==='rank')return {...signals,
    top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
    rank:first('SELECT 1+count(*) AS n FROM users WHERE name IS NOT NULL AND (might>? OR (might=? AND pid<?))',d.might,d.might,d.pid).n,
    chats:rows('SELECT count(*) AS players,substr(u.chat,-5) AS tag,c.title,c.photo FROM users u LEFT JOIN channels c ON c.chat=u.chat WHERE u.chat IS NOT NULL GROUP BY u.chat ORDER BY players DESC LIMIT 100')
  };
  if(d.list==='alliances'){
-   if(!d.clan)return {alliances:rows('SELECT a.name,a.id,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
-   return {members:rows('SELECT pid,name,might,builds FROM users WHERE clan=? ORDER BY might DESC',d.clan)
+   if(!d.clan)return {...signals,alliances:rows('SELECT a.name,a.id,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
+   return {...signals,members:rows('SELECT pid,name,might,builds FROM users WHERE clan=? ORDER BY might DESC',d.clan)
    .map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)}))};
  }
- return {};
+ return signals;
 }

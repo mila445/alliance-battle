@@ -203,3 +203,12 @@
 #ops .price:after{content:'';position:absolute;width:4px;top:0;bottom:0;left:0;background:#fffc;animation:shineTag 6s infinite;pointer-events:none}
 #ops .sum .price{color:inherit}
 @media(prefers-reduced-motion:reduce){#ops .price:after{display:none}}
+
+#ops #planet{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 59px)}
+body:has(#ops) #ctrl{left:10px;right:auto}
+body:has(#ops):not(.editing) #ctrl #build{position:fixed;left:max(2vw + 54px,50% - 236px);top:calc(max(7px,env(safe-area-inset-top)) + 82px);height:38px;min-width:40px;border-radius:6px;padding:0;z-index:8}
+body:has(#ops) #ctrl{z-index:9}
+#ops aside{left:max(2vw + 100px,50% - 190px);width:min(66vw,325px)}
+
+body:has(#ops #sheet.open) #ctrl{visibility:hidden}
+#ops nav.expanded~aside{visibility:hidden}

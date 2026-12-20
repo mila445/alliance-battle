@@ -30,6 +30,7 @@ assert.equal((await request('','state')).ok,false);
 assert((await request(a,'state',{},'/api')).ok);
 const legacy=objects.get('g:'+a).ctx.storage.get('s');
 const s=(await request(a,'state',{tokens:999999,now:0})).state;
+assert(s.bagRevision>0);assert.equal(s.rankRevision,0);assert.equal(s.allianceRevision,0);
 assert.equal(s.tokens,CONFIG.demoTokens);assert.equal(s.now,now);
 assert((await request(a,'hire',{k:'voenkomat',id:'shield',n:1})).ok);
 assert.equal((await request(a,'hire',{k:'voenkomat',id:'shield',n:-1})).ok,false);

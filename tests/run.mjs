@@ -414,6 +414,7 @@ try {
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
  await press('close');await settleUI();
  await page.locator('#nav').click();await capture('menu');
+ report.checks.push({name:'v2 badge placement',ok:await page.evaluate(()=>['bag','tasks','rank','alliances'].every(k=>document.querySelector('#tools [data-c="go '+k+'"] .opsAlert'))&&!document.querySelector('#tools [data-c="go profile"] .opsAlert'))});
  await page.locator('#tools [data-c="go shop"]').click();await capture('shop');
 
  const packs=await page.locator('.products article').count();

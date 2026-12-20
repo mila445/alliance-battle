@@ -134,14 +134,19 @@ function status(first){
  }
  const task=s.steps.find(x=>x.i!=null);
  unread=!!s.news&&localStorage.getItem('news-'+s.pid)!==s.news;
+ const activeKey=tab==='invite'?'alliances':page;
+ const revision=s[activeKey==='alliances'?'allianceRevision':activeKey+'Revision'];
+ if(['bag','rank','alliances'].includes(activeKey)&&revision!=null)localStorage.setItem(activeKey+'-'+s.pid,String(revision));
+ const changed=(key,value)=>localStorage.getItem(key+'-'+s.pid)!==String(value);
  const ready=s.steps.some(x=>x.done&&!x.claimed);
+ const alerts={bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,rank:changed('rank',s.rankRevision),alliances:changed('alliances',s.allianceRevision),news:unread,login:s.login};
  const ribbon=task?(task.done?tr('Забрать награду'):story()[task.id][1]):tr('Задания');
  channel.innerHTML=btn(mark(ready)+ribbon+' ▾','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
- $('#nav').innerHTML='☰'+mark(unread||s.login);
+ $('#nav').innerHTML='☰'+mark(Object.values(alerts).some(Boolean));
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=art('map')+'<small>'+tr('скоро')+'</small>';
  $('#planet').setAttribute('aria-label',tr('Карта'));
- $('#tools').innerHTML=['bag','shop','army','rank','alliances','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(['login','news'].includes(k)?mark(k==='login'?s.login:unread):''),'go '+k)).join('');
+ $('#tools').innerHTML=['bag','shop','army','rank','alliances','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
@@ -316,7 +321,9 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();
 }
-function go(k){if(!s||failures>=3)return;expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';render(false);if(k==='alliances'||k==='rank')send({op:k})}
+function go(k){if(!s||failures>=3)return;expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+ if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
+ render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
  const bar=sheet.querySelector('progress[data-start]');
  if(bar)bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
