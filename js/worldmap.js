@@ -1,4 +1,5 @@
-import {THREE as T,renderer,scene} from './core.js';
+import {mapUnits} from './map-units.js';
+import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {landscape,tracks,warm,models,decorate,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
@@ -20,6 +21,10 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
+ sun.shadow.mapSize.set(C.shadowSize,C.shadowSize);
+ Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:2,far:190});sun.shadow.camera.updateProjectionMatrix();
+ sun.shadow.bias=-.00045;sun.shadow.normalBias=.055;
+ world.add(sun.target);
  world.add(sun,new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
  world.background=new T.Color(0xe2b984);
  world.fog=new T.Fog(0xe4bd8a,175,205);
@@ -31,14 +36,79 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  const miniCanvas=document.createElement('canvas');
  let miniKey='',miniDirty=true,modelRev=0,dt=16;
  let size=data.map.size,requested=-Infinity;
- const low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
+ let hide;
  let menuAt=null;
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
  const point=new T.Vector3(),edge=C.chunk;
  let height=landscape(world,size);
- const keyFor=p=>[low,p.id,p.type,p.l,p.tier,!!p.guard,!!p.occupied,!!p.mine].join('/');
+ let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100;
+ const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1:high?2:1.5);
+ function graphics(mode=quality){
+  chosen=mode!=='auto';autoStart=performance.now();frames=slowCount=0;
+  scaleMode=chosen?mode:'medium';low=scaleMode==='low';high=scaleMode==='high';
+  ratio=defaultRatio();renderer.setPixelRatio(ratio);renderer.shadowMap.enabled=high;
+  canvas.dataset.mode=scaleMode;sun.castShadow=high;sun.intensity=high?2.25:low?1.95:1.7;
+  for(const c of tiles.values())remove(c.group);
+  tiles.clear();w=0;
+  update(data);
+ }
+ function adapt(ms){
+  if(quality!=='auto')return;
+  if(document.hidden||ms-last>600){autoStart=ms;frames=0;return}
+  frames++;
+  const elapsed=ms-autoStart;
+  if(elapsed<(chosen?C.stepMs:C.autoMs))return;
+  const fps=frames*1000/elapsed;autoStart=ms;frames=0;
+  if(!chosen){
+   graphics(fps<C.lowCut?'low':fps>=C.highCut?'high':'medium');return;
+  }
+  slowCount=fps<(low?25:36)?slowCount+1:0;
+  if(slowCount>=2&&ratio>C.minRatio){
+   ratio=Math.max(C.minRatio,ratio-C.ratioStep);renderer.setPixelRatio(ratio);
+  }
+ }
+ function showMenu(p,html){
+  clearTimeout(hide);
+  if(!p){
+   menuAt=null;
+   if(menu.hidden)return;
+   menu.classList.add('fold');
+   hide=setTimeout(()=>{menu.hidden=true;menu.replaceChildren()},235);return;
+  }
+  vx=vz=0;flight=pivot=null;zoom=span;
+  menuAt=p;menu.innerHTML=html;menu.hidden=false;menu.classList.remove('fold');positionMenu();
+ }
+ function positionMenu(){
+  if(!menuAt)return;
+  const [a,b]=project(menuAt,1),n=menu.children.length;
+  const spread=Math.min(92,(w-92)/2),mid=Math.max(46+spread,Math.min(w-46-spread,a));
+  const up=b>h-185,base=Math.min(h-50,Math.max(133,b+(up?-1:1)*Math.min(128,60+2*h/span)));
+  Array.from(menu.children).forEach((el,i)=>{
+   const f=i-(n-1)/2,px=mid+spread*f,py=Math.max(130,Math.min(h-48,base+(up?1:-1)*Math.abs(f)*36));
+   el.style.left=px+'px';el.style.top=py+'px';
+   el.style.setProperty('--dx',a-px+'px');el.style.setProperty('--dy',b-py+'px');
+   el.style.setProperty('--delay',i*40+'ms');
+  });
+ }
+ function marches(t){
+  const own=data.map.me,now=clock();
+  vehicles=[];
+  for(const m of data.marches){
+   if(m.kind==='camp')continue;
+   const at=m.at||(m.enemy&&(m.from?.x!=null?m.from:m.bearing!=null?{x:own.x+Math.sin(m.bearing)*28,y:own.y+Math.cos(m.bearing)*28}:null));
+   if(!at||!Number.isFinite(m.start))continue;
+   const f=clamp((now-m.start)/Math.max(1,m.end-m.start),1);
+   const [a,b]=m.enemy||m.kind==='return'?[at,own]:[own,at];
+   const X=a.x+f*(b.x-a.x),Y=a.y+f*(b.y-a.y);
+   vehicles.push({m,a,b,x:X,y:Y,top:height(X,Y)+.15,dir:Math.atan2(b.x-a.x,b.y-a.y),scale:Math.max(.88,span/38)});
+  }
+  const posts=[];
+  for(const o of nodes.values())if(o.group&&o.p.type&&o.p.strength)posts.push({...o.p,top:o.y});
+  convoy.update(vehicles,posts,data.roster||[],t,scaleMode,x,z,span);
+ }
+ const keyFor=p=>[scaleMode,p.id,p.type,p.l,p.tier,!!p.guarded||!!p.guard,!!p.occupied,!!p.mine].join('/');
  function update(s){
   data=s;
   if(size!==s.map.size){size=s.map.size;height=landscape(world,size)}
@@ -69,7 +139,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   const {p,key}=o;
   const reuse=cache.get(key);cache.delete(key);
   o.group=reuse?.group||new T.Group();o.anim=reuse?.anim||[];
-  if(!reuse)models(o.group,[{...p,x:0,y:0}],o.anim,low);
+  if(!reuse)models(o.group,[{...p,x:0,y:0}],o.anim,low,high);
   o.group.position.set(p.x,o.y,p.y);world.add(o.group);
  }
  function build(t){
@@ -107,7 +177,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    jobs.push({distance:distance+16,run:()=>{
     if(c)remove(c.group);
     const group=new T.Group();
-    decorate(group,a,b,height,local,low);world.add(group);
+    decorate(group,a,b,height,local,low,high);world.add(group);
     tiles.set(key,{group,a,b,sig,rev:modelRev,alpha:c?.alpha||0});
    }});
   }
@@ -154,15 +224,20 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   ctx.clearRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 11px system-ui';
   const own=data.map.me,now=clock(),units=[];
   ctx.lineWidth=1.5;
-  for(const m of data.marches){
-   if(!m.at||m.enemy)continue;
-   const f=clamp((now-m.start)/(m.end-m.start),1),k=m.kind==='return'?1-f:m.kind==='camp'?1:f;
-   const p={x:own.x+k*(m.at.x-own.x),y:own.y+k*(m.at.y-own.y)};
-   units.push(p);
-   if(m.kind!=='camp'){
-    ctx.setLineDash([5,4]);line(project(own),project(m.at),'#273f49');ctx.setLineDash([]);
-    dot(...project(p,1),5,'#18ffce');
-   }
+  for(const q of vehicles){
+   const {m,a,b}=q;
+   units.push(q);
+   const red=m.enemy,ink=red?'#ff442b':'#38edce';
+   ctx.lineWidth=3;line(project(a),project(b),'#17272795');
+   ctx.globalAlpha=red?.72+.27*Math.sin(now/390):1;
+   ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/110;
+   line(project(a),project(b),ink);ctx.setLineDash([]);ctx.globalAlpha=1;
+   const [px,py]=project(q,q.top+(m.scout?4:2.2)*q.scale);
+   const total=Object.values(m.army||{}).reduce((n,k)=>n+(k||0),0);
+   const label='⚑ '+(red?m.name||tr('Марш на вас'):own.name||data.name||tr('Моя база'))+' · '+(total||m.approx||'?');
+   if(px>-10&&px<w+10&&py>74&&py<h)badge(label,Math.min(w-widthOf(label)/2,Math.max(widthOf(label)/2,px)),py,ink);
+   const [tx,ty]=project(b,6),s=Math.max(0,Math.ceil((m.end-now)/1000));
+   if(ty>82&&tx>=0&&tx<=w)badge('◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),Math.min(w-38,Math.max(38,tx)),ty,ink);
   }
   labels=[];
   const busy=[];
@@ -173,9 +248,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    if(a<0||b<68||a>w||b>h)continue;
    const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
+   const owner=p.occupied?own.name||data.name:p.occupant;
+   const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+(owner?' · '+owner:''):'';
    const height=p.type==='energy'?4.4:p.l||p.type==='steel'||p.occupied?3.4:2.15;
    const cy=b-14-height*h/span;
-   const width=widthOf(text);
+   const width=Math.max(widthOf(text),troops?widthOf(troops):0);
    const cx=Math.min(w-width/2-5,Math.max(width/2+5,a));
    const old=fades.get(p.id),kept=old?.visible;
    const visible=cy>(kept?86:96)&&(p.mine||span<(kept?110:102))&&!busy.some(([i,j,d])=>
@@ -183,7 +260,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    const alpha=clamp((old?.alpha||0)+(visible?1:-1)*dt/C.fadeMs,1);
    fades.set(p.id,{visible,alpha});p.fade=alpha;
    if(visible)busy.push([cx,cy,width]);
-   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);ctx.globalAlpha=1}
+   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);
+    if(troops&&cy>111&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
+    ctx.globalAlpha=1}
    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
   }
@@ -220,9 +299,15 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    ctx.strokeStyle='#bff2ff88';ctx.lineWidth=1;
    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(a+i*r/3,b);ctx.lineTo(a+i*r/3.3,b-r*.95+Math.abs(i)*r*.18);ctx.stroke()}
   }
-  if(menuAt){
-   const [a,b]=project(menuAt,4);
-   menu.style.left=Math.min(w-menu.offsetWidth/2-6,Math.max(menu.offsetWidth/2+6,a))+'px';menu.style.top=Math.min(h-8,Math.max(86+menu.offsetHeight,b-30))+'px';
+  positionMenu();
+  if(high){
+   ctx.save();ctx.globalCompositeOperation='lighter';
+   for(const p of objects)if(p.l||p.type==='tokens'){
+    const [a,b]=project(p,p.l?2.55:1.4),r=Math.max(4,180/h*h/span);
+    const glow=ctx.createRadialGradient(a,b,0,a,b,r);glow.addColorStop(0,'#ffda7044');glow.addColorStop(1,'#ffae1900');
+    ctx.fillStyle=glow;ctx.fillRect(a-r,b-r,r*2,r*2);
+   }
+   ctx.restore();
   }
   ctx.font='bold 13px monospace';badge('X: '+Math.round(x)+'  Y: '+Math.round(z),w/2,h-25,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
@@ -267,16 +352,18 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   frame=requestAnimationFrame(draw);
   const targetMs=1000/(low?C.lowFPS:C.highFPS);
   if(document.hidden||ms-last<targetMs-1.4)return;
-  dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
+  adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
   if(w!==innerWidth||h!==innerHeight){
-   w=innerWidth;h=innerHeight;const d=Math.min(2,devicePixelRatio);
+   w=innerWidth;h=innerHeight;const d=defaultRatio();
    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
   }
   const depth=Math.sqrt(1-tilt*tilt);
   camera.position.set(x+160*depth*Math.sin(yaw),160*tilt,z+160*depth*Math.cos(yaw));camera.lookAt(x,0,z);
   camera.right=span*w/h/2;camera.left=-camera.right;camera.top=span/2;camera.bottom=-span/2;camera.updateProjectionMatrix();
-  world.fog.near=160+.18*span;world.fog.far=160+.68*span;
-  build(ms/1000);renderer.render(world,camera);overlay();
+  world.fog.near=160+.18*span;world.fog.far=160+.58*span;
+  if(high){sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24)}
+  build(ms/1000);marches(ms/1000);renderer.render(world,camera);
+  if(!low||ms-lastHUD>=48||menuAt||fingers.size||flight){overlay();lastHUD=ms}
  }
  let tap=null;
  function gesture(){
@@ -291,6 +378,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   x=soften(x,u);z=soften(z,v);
  }
  canvas.onpointerdown=e=>{
+  if(menuAt){showMenu(null);tap=null;return}
+  if(root.querySelector('#sheet.open, nav.expanded'))return;
   flight=pivot=null;vx=vz=0;dragAt=performance.now();
   canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);tap=fingers.size===1?gesture():null;
  };
@@ -323,15 +412,15 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    select({x:Math.round(clamp(x+dx,size)),y:Math.round(clamp(z+dz,size))});
   }
  };
- canvas.onwheel=e=>{e.preventDefault();flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
- update(state);warm(renderer,world,camera);
+ canvas.onwheel=e=>{e.preventDefault();if(menuAt||root.querySelector('#sheet.open, nav.expanded'))return;flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
+ graphics();warm(renderer,world,camera);
  if(target!==state.map.me){x=state.map.me.x;z=state.map.me.y;fly(target,31)}
  draw(performance.now());
- return {menu(p,html){menuAt=p;menu.innerHTML=html||'';menu.hidden=!p},update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
+ return {menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   for(const c of tiles.values())remove(c.group);
   if(roads)remove(roads);
-  world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+  clearTimeout(hide);convoy.dispose();sun.shadow.dispose();setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

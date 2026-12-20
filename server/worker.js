@@ -3,7 +3,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
+import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
 import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
@@ -40,7 +40,7 @@ function compact(s){
 async function refreshRegion(env,s,body,door){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
   might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
-  info:{army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+  info:{defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
@@ -207,7 +207,8 @@ export class Player extends Legacy {
       const map=view(s).map;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
-    const command=op==='march'||op==='recall'||op==='relocate'||(op==='boost'&&body.id?.startsWith('march:')&&!!s.marches.find(m=>m.uid===body.uid)?.to);
+    const trip=s.marches.find(m=>!m.enemy&&m.uid===body.uid);
+    const command=op==='march'||op==='relocate'||((op==='recall'||op==='boost'&&body.id?.startsWith('march:'))&&(trip?.to||trip?.kind==='raid'));
     if(!shared&&op==='relocate')return fail('locked');
     const prior=shared&&command?compact(structuredClone(s)):null;
     const previousTrip=prior?.marches.find(m=>m.uid===body.uid);
@@ -244,7 +245,9 @@ export class Player extends Legacy {
     }
     if(prior){
       const request={pid:s.pid,ticket:crypto.randomUUID(),op};
-      if(op==='relocate')request.at={x:body.x,y:body.y};
+      if(previousTrip?.kind==='raid'&&['recall','boost'].includes(op)){
+       Object.assign(request,{op:'adjustRaid',uid:body.uid,cancel:op==='recall',end:s.marches.find(m=>m.uid===body.uid)?.end||now});
+      }else if(op==='relocate')request.at={x:body.x,y:body.y};
       else{
        const m=op==='march'?s.marches.at(-1):s.marches.find(m=>m.uid===body.uid);
        const source=m||previousTrip;

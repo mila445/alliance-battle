@@ -96,6 +96,7 @@ for (const kind of Object.keys(junk)) {
 const DRONE_R = 5.0, DRONE_Y = 9.5;
 const DRONE_YAW = 0;   // если модель летит боком — сменить на Math.PI / 2, Math.PI или -Math.PI / 2
 const drone = new THREE.Group();
+if(new URLSearchParams(location.search).get('base')==='2')scene.userData.mapDrone=drone;
 scene.add(drone);
 
 // запасной простой вариант (пока не загрузилась модель)

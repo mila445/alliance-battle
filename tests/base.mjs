@@ -280,7 +280,7 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
   objects.forEach((p,i)=>{
    const [x,y]=c.centers[p.tier-1],d=Math.hypot(x-p.x,y-p.y);
    assert(p.type?d>=8&&d<=48:d>=6&&d<=32);
-   for(const q of objects.slice(i+1))assert(Math.hypot(q.x-p.x,q.y-p.y)>=7);
+   for(const q of objects.slice(i+1))assert(Math.hypot(q.x-p.x,q.y-p.y)>=(p.type&&q.type?c.siteGap:p.type||q.type?c.siteBase:c.gap));
   });
  }
  const base=fresh(false);base.sites.hospital={k:'hospital',l:1,x:4,z:4,r:0};base.map=createRegion(c,1,123);
@@ -290,8 +290,11 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  assert(region.points.every(p=>p.tier===1));
  base.army={rifle:1000,'10446':5,'10468':10,drone5:20};
  const b=region.bases.find(b=>b.l<=5);
- act(base,{op:'scout',base:b.id,army:{drone5:20}},t);
- assert(base.reports.at(-1).title.includes(b.name));
+ const reconState=structuredClone(base);
+ act(reconState,{op:'scout',base:b.id,army:{drone5:20}},t);
+ const recon=reconState.marches[0];assert.equal(recon.kind,'recon');assert(!view(reconState).marches[0].brief);
+ const flight=structuredClone(reconState);settle(flight,recon.end);assert(flight.reports.at(-1).title.includes(b.name));
+ act(reconState,{op:'recall',uid:recon.uid},t);settle(reconState,t+1000);assert.equal(reconState.army.drone5,20);
  const p=base.map.points.find(p=>p.type==='steel'),send=(s,army,target=p.id)=>act(s,{op:'march',target,army},t);
  for(const army of [{},{rifle:0},{rifle:1.2},{rifle:1001},{10446:1},{drone5:1},{fake:1}])assert.throws(()=>send(base,army));
  assert.throws(()=>send(base,{rifle:1},b.id));

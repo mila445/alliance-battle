@@ -99,19 +99,48 @@ function groupLink(map,x,y){
 }
 // Меню над чужой базой: атака, разведка, просмотр (только после удачной разведки).
 function baseMenu(p){
- return btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id)+btn('📡 '+tr('Разведка'),'go region:'+p.id)+btn('👁 '+tr('Посмотреть базу'),'go region:view:'+p.id,!s.seen?.[p.id]);
+ const icon={
+  eye:'M2 12Q12-2 22 12Q12 26 2 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12',
+  scan:'M4 5L18 19Q7 23 4 5ZM11 12L16 7M15 3Q21 3 21 9M13 6Q18 6 18 11M9 18L7 22H16',
+  attack:'M3 3L7 4L20 17L17 20L4 7ZM14 20L20 14M19 19L22 22M3 22L10 15M4 14L10 20M15 9L21 3L20 7L17 10',
+  home:'M2 12L12 3L22 12M5 10V21H10V14H14V21H19V10',
+  back:'M9 3L2 10L9 17M3 10H15A6 6 0 0 1 15 22H10'
+ };
+ function action(key,label,cmd,disabled=false){
+  const face='<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon[key]+'"/></svg></i>';
+  return btn(face+'<span>'+tr(label)+'</span>',cmd,disabled);
+ }
+ if(p.mine)return action('home','На базу','map')+action('eye','Штаб','go hq');
+ const suffix=p.id,point=!!p.type;
+ const info=action('eye',point?'Обзор':'Посмотреть базу','go region:'+(point?'':'view:')+suffix,!point&&!s.seen?.[suffix]);
+ const m=s.marches.find(m=>m.to===p.id&&!m.enemy&&m.kind!=='return');
+ if(m)return info+action('back','Вернуть войско','recall '+m.uid);
+ return info+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
+  action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy||p.occupied||p.shield>clock()));
+}
+const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0));
+function estimate(){
+ const row=$('#forecast');if(!row||!s.estimate)return;
+ let power=0,cargo=0;
+ for(const box of sheet.querySelectorAll('.qty')){
+  const [a,c]=s.estimate.units[box.dataset.id],n=+box.firstChild.value;power+=a*n;cargo+=c*n;
+ }
+ const v=s.seen?.[row.dataset.id],p=s.map.points.find(p=>p.id===row.dataset.id);
+ const d=p&&p.rev!==v?.rev?null:v?.defense,b=s.estimate.band;
+ const key=d==null?'Неизвестно':power<d*(1-b)?'Слабее':power>d*(1+b)?'Сильнее':'Равны';
+ row.textContent=tr('Грузоподъёмность')+' · '+fmt(cargo)+' / '+tr('Ваш отряд')+' · '+tr(key);
 }
 function strikeCard(id){
  const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
  if(!p)return tr('Цель недоступна');
  const base=!p.type,now=clock();
  const units=s.roster.filter(u=>!u.scout&&s.army[u.id]>0);
- const blocked=base&&p.shield>now;
+ const blocked=base?p.shield>now:p.busy||p.occupied;
  const warn=base&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
  return '<h2>⚔ '+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>'+warn+
   (blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
   detail(tr(base?'Грабить можно только ресурсы вне бункера и не больше трети. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
-  (units.length?units.map(u=>panel(tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0))).join('')+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
+  (units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
 }
 function viewCard(id){
  const v=s.seen?.[id];
@@ -123,7 +152,7 @@ function regionalCard(){
  const id=page.split(':')[1];
  if(id==='attack')return strikeCard(page.split(':')[2]);
  if(id==='view')return viewCard(page.split(':')[2]);
- const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
+ const p=[...s.map.bases,...s.map.points].find(p=>p.id===(id==='scan'?page.split(':')[2]:id));
  if(id==='land'){
   const [, ,x,y]=page.split(':');
   const wait=s.map.moveAfter-clock();
@@ -134,15 +163,18 @@ function regionalCard(){
  if(!p)return tr('Точка выработана');
  const caption='<h2>'+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Ярус')+' '+p.tier+'</p>'+groupLink(s.map,p.x,p.y);
  const travel='<p>'+tr('Расстояние')+' '+p.distance+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>';
- if(p.type){
-  const guard=p.guard?tr('Охрана')+' · '+plain(p.owner)+'<p>'+tr('Примерно')+' '+Object.entries(p.guard).map(([id,n])=>tr(s.roster.find(u=>u.id===id).name)+' × '+fmt(Math.round(n/10)*10)).join(' · ')+'</p>':tr('Свободна');
+ if(p.type&&id!=='scan'){
+  const guard=p.known&&p.guard?'<div class="cards">'+Object.entries(p.guard).filter(([,n])=>n).map(([k,n])=>{
+   const u=s.roster.find(v=>v.id===k);return panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+fmt(n));
+  }).join('')+'</div>':p.strength?'⚔ ≈'+fmt(p.strength):tr('Свободна');
   return caption+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):guard,'')+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):tr('Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
- return caption+'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>'+travel+
+ return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
+  (s.shield>clock()&&(!p.type||p.busy)?'<p>⚠ '+tr('Разведка снимет ваш щит')+'</p>':'')+
   '<h3>'+tr('Разведка')+'</h3>'+detail(tr('Выберите дроны и БПЛА. Если разведка не удастся, часть техники будет потеряна.'))+
-  (scouts.length?scouts.map(u=>panel(tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0))).join('')+btn(tr('Разведка'),'recon '+p.id):'<p>'+tr('Нет разведчиков. Нанимайте их в радаре или на заводе.')+'</p>'+btn(tr('Разведка'),'recon '+p.id,true));
+  (scouts.length?scouts.map(selection).join('')+btn(tr('Разведка'),'recon '+p.id):'<p>'+tr('Нет разведчиков. Нанимайте их в радаре или на заводе.')+'</p>'+btn(tr('Разведка'),'recon '+p.id,true));
 }
 function mapSummary(){
  const own=s.marches.filter(m=>!m.enemy);
@@ -361,11 +393,13 @@ function radar(){
  const locate=m=>m.at?btn(coord(m.at)+' ↗','locate '+m.uid):'';
  const camps=s.marches.filter(m=>m.kind==='camp').map(m=>panel(regionName(m),locate(m)+'<p>'+tr('Собрано')+' <span data-camp="'+m.uid+'">'+fmt(m.gathered)+'</span> / '+fmt(m.max)+' · <time data-end="'+m.end+'"></time></p>'+btn(tr('Вернуть войско'),'recall '+m.uid))).join('');
  const moving=s.marches.map(m=>{
-  const origin=Array.isArray(m.from)?m.from.join(', '):m.from;
+  const origin=Array.isArray(m.from)?m.from.join(', '):m.from?coord(m.from):'';
+  const actions=(m.at?btn(tr('Показать на карте'),'locate '+m.uid):'')+
+   (!m.enemy&&['attack','raid','recon'].includes(m.kind)?btn(tr('Вернуть войско'),'recall '+m.uid):'');
   const info=m.army?cards(m.army):m.approx!=null?tr('Примерно')+' '+fmt(m.approx):tr('Состав скрыт');
-  const boosts=!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now?fitting(Object.keys(s.bag).filter(id=>id.startsWith('march:')&&s.bag[id]>0),m.end).map(id=>btn(tr('Использовать')+' · '+item(id),'boost '+id+' '+m.uid)).join('')+btn(tr('Купить ускорители'),'speedShop march'):'';
+  const boosts=!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now?fitting(Object.keys(s.bag).filter(id=>id.startsWith('march:')&&s.bag[id]>0),m.end).map(id=>btn(tr('Ускорить')+' · '+item(id),'boost '+id+' '+m.uid)).join('')+btn(tr('Купить ускорители'),'speedShop march'):'';
   const icon=art(m.scout?'drone':'column',m.scout?'M3 4H9M15 4H21M6 4V8L12 12L18 8V4M9 12H15V16H9ZM6 19L10 15M18 19L14 15M3 19H9M15 19H21':'M2 7H13V16H2ZM13 10H18L22 14V16H13ZM8 18A2 2 0 1 1 4 18A2 2 0 1 1 8 18M20 18A2 2 0 1 1 16 18A2 2 0 1 1 20 18');
-  return '<details class="convoy"><summary>'+(m.at?locate(m):'')+icon+tr(m.scout?'Разведка':m.enemy?'Марш на вас':m.kind==='raid'?'Атака базы':m.kind==='attack'?'К точке':m.kind==='return'?'На базу':m.kind==='camp'?'На точке':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time><progress max="100" data-start="'+Number(m.start??s.now)+'" data-end="'+Number(m.end)+'"></progress></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+boosts+info+'</details>';
+  return '<details class="convoy"><summary>'+(m.at?locate(m):'')+icon+tr(m.scout?'Разведка':m.enemy?'Марш на вас':m.kind==='raid'?'Атака базы':m.kind==='attack'?'К точке':m.kind==='return'?'На базу':m.kind==='camp'?'На точке':'Ваш марш')+' · <time data-end="'+Number(m.end)+'"></time><progress max="100" data-start="'+Number(m.start??s.now)+'" data-end="'+Number(m.end)+'"></progress></summary><p>'+[escape(m.name),escape(origin)].filter(Boolean).join(' · ')+'</p>'+actions+boosts+info+'</details>';
  }).join('');
  const reports=[...s.reports].reverse().map(r=>{
   let text=r.text;
@@ -409,7 +443,7 @@ function building(){
   const order=s.healOrder||['troops','vehicles','air'];
   return tabs+out+'<p>'+tr('Когда коек не хватает, раненые первыми ложатся по этому порядку.')+'</p>'+order.map((k,i)=>panel((i+1)+'. '+name(k),btn('▲','order '+i+' -1',!i)+btn('▼','order '+i+' 1',i===order.length-1))).join('');
  }
- if(tab==='wounded')return tabs+out+'<p>'+tr('Коек')+' '+s.beds+'</p>'+(s.roster.filter(u=>s.wounded[u.id]).map(u=>panel(tr(u.name),'<p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal??s.wounded[u.id])+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||tr('Пусто'));
+ if(tab==='wounded')return tabs+out+'<p>'+tr('Коек')+' '+s.beds+'</p>'+(s.roster.filter(u=>s.wounded[u.id]).map(u=>panel('<img class="mini" loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name),'<p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal??s.wounded[u.id])+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||tr('Пусто'));
  const locked=plan.need.length>0;
  const upcoming=s.catalog[page]?.find(u=>!u.available&&(b!=='hangar'||!u.med));
  const buildingJob=job?.op==='build'?job:null;
@@ -463,7 +497,7 @@ function settings(){
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+'</div>'+
  ['music','fx','ui'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
- '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','high'].map((q,i)=>btn(tr(['Авто','Экономная','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
+ '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
 let lookAt='';
 function content(){
@@ -485,6 +519,7 @@ function content(){
    '<p>'+tr('Атака')+' '+fmt(t.attack)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.attack)+' / '+fmt(t.next.defense)+'</p>'+
    (job?'<p><time data-end="'+job.end+'"></time></p>':'<p>'+entries(t.price)+' · '+duration(t.seconds)+'</p>'+btn(t.l?tr('Улучшить'):tr('Построить'),'turret '+t.slot,!open||t.l>=s.sites.hq.l)));
  }).join('')+detail(tr('Стены пойдут по свободной полосе вдоль периметра, будут срастаться между собой и обвивать базу. Турели встанут в стены.'))+panel(tr('Стены'),'<p>🔒 '+tr('скоро')+'</p>')+'';
+ case 'marches':return radar();
  case 'army':return army();
  case 'bag':return inventory();
  case 'login':return s.dailyGifts.map((g,i)=>panel(tr('День')+' '+(i+1),'<p>'+entries(g)+'</p>'+(s.login&&i===s.streak%7?btn(tr('Забрать'),'login'):i<s.streak?'✓':''))).join('')+'<p>'+tr('Редкий командир')+' · '+tr('в разработке')+'</p>';
@@ -519,7 +554,7 @@ function render(keep=true){
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
- sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();
+ sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();estimate();
 }
 function go(k){if(!s||failures>=3)return;region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
@@ -558,7 +593,7 @@ function bunkerLimits(){
  if(label)label.textContent=tr('Занято')+' '+sum+' / '+s.hide.army;
 }
 function set(row,n){
- const slider=row.firstChild;slider.value=n;row.lastElementChild.previousElementSibling.value=slider.value;total(row);bunkerLimits();
+ const slider=row.firstChild;slider.value=n;row.lastElementChild.previousElementSibling.value=slider.value;total(row);bunkerLimits();estimate();
 }
 root.oninput=e=>{
  if(e.target.dataset.volume){setVolume(e.target.dataset.volume,e.target.value);e.target.nextElementSibling.textContent=e.target.value+'%';return}
@@ -599,7 +634,13 @@ root.addEventListener('click',async e=>{
  if(op==='map'||op==='locate'||op==='chooseMove'){
   e.preventDefault();
   if(loadingMap)return;
-  const at=op==='locate'?s.marches.find(m=>m.uid===+id)?.at:null;
+  const trip=op==='locate'?s.marches.find(m=>m.uid===+id):null;
+  let at=trip?.at||null;
+ if(at&&trip.kind!=='camp'&&Number.isFinite(trip.start)){
+  const f=Math.max(0,Math.min(1,(clock()-trip.start)/Math.max(1,trip.end-trip.start)));
+  const k=trip.enemy||trip.kind==='return'?1-f:f,home=s.map.me;
+  at={x:home.x+k*(at.x-home.x),y:home.y+k*(at.y-home.y)};
+ }
   go('');
   if(op==='chooseMove')toast(tr('Выберите свободную клетку на карте'));
   if(region&&op==='chooseMove')return;
@@ -608,7 +649,7 @@ root.addEventListener('click',async e=>{
   loadingMap=true;
   try{
    const {openRegion}=await import('./worldmap.js');
-   region=openRegion(root,s,at||s.map.me,regionName,p=>p.l&&!p.mine&&p.id&&!p.type?region.menu(p,baseMenu(p)):go(p.mine?'hq':p.id?'region:'+p.id:'region:land:'+p.x+':'+p.y),clock,
+   region=openRegion(root,s,at||s.map.me,regionName,p=>p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,
     center=>{if(!pending&&!page&&!offline)send({op:'window',center})});
    status(false);
   }catch(err){console.error(err);toast(tr('Не удалось загрузить карту'))}
@@ -619,7 +660,7 @@ root.addEventListener('click',async e=>{
   const army=Object.fromEntries([...sheet.querySelectorAll('.qty')].map(row=>[row.dataset.id,+row.firstChild.value]).filter(([,n])=>n>0));
   if(!Object.keys(army).length)return toast(tr('Выберите войска'));
   const point=s.map.points.some(p=>p.id===id);
-  if(await send(point?{op:'march',target:id,army}:{op:'raid',base:id,army})){go('intel');tab='marches';render(false)}
+  if(await send(point?{op:'march',target:id,army}:{op:'raid',base:id,army})){go(s.sites.intel?'intel':'marches');tab='marches';render(false)}
   return;
  }
  if(op==='shieldOn'){if(await send({op:'shield',id}))render();return}
@@ -627,13 +668,13 @@ root.addEventListener('click',async e=>{
  if(op==='recon'){
   const army=Object.fromEntries([...sheet.querySelectorAll('.qty')].map(row=>[row.dataset.id,+row.firstChild.value]).filter(([,n])=>n>0));
   if(!Object.keys(army).length)return toast(tr('Выберите разведчиков'));
-  if(await send({op:'scout',base:id,army})){go('intel');tab='marches';render(false)}
+  if(await send({op:'scout',base:id,army})){go(s.sites.intel?'intel':'marches');tab='marches';render(false)}
   return;
  }
- if(op==='recall')return send({op,uid:+id});
+ if(op==='recall'){region?.menu(null);return send({op,uid:+id})}
  if(op==='go'&&id==='menu'){go('');expand(true);return}
  if(op==='quality'){
-  const draft=$('#title').value;setGraphics(id);render();$('#title').value=draft;return;
+  const draft=$('#title').value;setGraphics(id);region?.graphics();render();$('#title').value=draft;return;
  }
  if(op==='sound'){
   toggleSound();el.setAttribute('aria-checked',String(audible));return;

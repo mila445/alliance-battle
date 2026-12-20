@@ -73,6 +73,11 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
    const card=test('region:'+p.id);
    assert(card.includes(tr('Время захвата'))&&!card.includes('data-c="march '));
   }
+  s.army.rifle=20;s.army.drone1=4;
+  const id=s.map.points[0].id;
+  assert.match(test('region:scan:'+id),/recon /);
+  assert.match(test('region:attack:'+id),/id="forecast"/);
+  assert(test('region:attack:'+id).includes('class="mini"'));
   s.bag.relocate=1;s.map.groups=[{x:100,y:95,radius:5,link:'https://t.me/test'}];
   assert.match(test('region:land:100:95'),/relocate 100 95/);
   assert(test('region:land:100:95').includes(tr('Вступить в группу')));

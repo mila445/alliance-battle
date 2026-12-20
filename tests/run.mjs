@@ -485,8 +485,10 @@ try {
   const {renderer,scene}=await import('/js/core.js');
   document.querySelector('[data-c="quality low"]').click();
   const cheap=scene.userData.lowPower&&!renderer.shadowMap.enabled&&renderer.getPixelRatio()<=1;
+  document.querySelector('[data-c="quality medium"]').click();
+  const medium=!scene.userData.lowPower&&!renderer.shadowMap.enabled&&renderer.getPixelRatio()<=1.5;
   document.querySelector('[data-c="quality auto"]').click();
-  return cheap&&localStorage.ab_gfx==='auto';
+  return medium&&cheap&&localStorage.ab_gfx==='auto';
  });
  report.checks.push({name:'v2 graphics presets',ok:graphicsOK});
  const audioOK=await page.evaluate(async()=>{
@@ -611,9 +613,11 @@ try {
    Object.assign(body.state,snapshot);
    const t=body.state.now;
    const site=snapshot.map.points.find(p=>p.type==='steel');
-   site.occupied=true;site.guard=null;
-   body.state.army={...body.state.army,drone1:4,uav1:2};
-   body.state.marches=[{kind:'camp',uid:71,at:{x:site.x,y:site.y},to:site.id,type:site.type,start:t-3600000,end:t+7200000,gathered:500,max:1500,army:{rifle:200}},{enemy:true,start:t-220000,end:t+150000},{start:t-180000,end:t+600000,army:{rifle:3}},{scout:true,start:t-420000,end:t+120000,army:{}}];
+   site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
+   body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
+   const from=body.state.map.me;
+   const path=(x,y)=>({x:from.x+x,y:from.y+y});
+   body.state.marches=[{kind:'camp',uid:71,at:{x:site.x,y:site.y},to:site.id,type:site.type,start:t-3600000,end:t+7200000,gathered:500,max:1500,army:{rifle:200}},{enemy:true,bearing:1.6,start:t-220000,end:t+150000},{kind:'attack',uid:72,at:path(13,12),start:t-180000,end:t+600000,army:{rifle:3,'10465':2}},{scout:true,kind:'recon',uid:73,at:path(-10,4),start:t-420000,end:t+120000,army:{drone1:3}}];
   }
   await route.fulfill({response,json:body});
  });
@@ -625,6 +629,10 @@ try {
  await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);
  await capture('region-steel');
  await page.mouse.click(187,360);await settleUI();
+ await capture('region-actions');
+ const ring=page.locator('#baseMenu:not([hidden]) button');
+ report.checks.push({name:'v2 occupied site actions',ok:await ring.count()===2&&await ring.evaluateAll(list=>list.every(b=>b.querySelector('i').offsetWidth>=52&&b.getBoundingClientRect().left>=0&&b.getBoundingClientRect().right<=innerWidth))});
+ await ring.first().evaluate(b=>b.click());await settleUI();
  report.checks.push({name:'v2 occupied point without attack control',ok:(await page.locator('#sheet').innerText()).includes('Время захвата')&&!(await page.locator('[data-c^="march "]').count())});
  await capture('region-site');await press('close');await settleUI();
  const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
@@ -632,9 +640,16 @@ try {
  await page.waitForTimeout(1000);await capture('region-base');
  await page.mouse.click(187,355);await page.waitForTimeout(400);
  report.checks.push({name:'v2 base menu over enemy',ok:await page.locator('#baseMenu:not([hidden]) [data-c^="go region:attack:"]').count()===1});
+ await capture('region-ring');
  await page.locator('#baseMenu [data-c="go region:'+neighbor.id+'"]').first().evaluate(el=>el.click());await settleUI();
  report.checks.push({name:'v2 minimap and scout sliders',ok:await page.locator('#sheet .qty').count()===2&&await page.locator('[data-c="recon b0"]').count()===1});
  await capture('region-scout');await press('close');await settleUI();
+ await page.mouse.click(187,355);await page.waitForTimeout(450);
+ await page.locator('#baseMenu [data-c^="go region:attack:"]').first().evaluate(el=>el.click());await settleUI();
+ await page.locator('#sheet .qty [data-c="max"]').first().evaluate(b=>b.click());
+ await capture('region-forecast');
+ report.checks.push({name:'v2 attack portraits and forecast',ok:await page.locator('#sheet .mini').count()>0&&(await page.locator('#forecast').innerText()).includes('Неизвестно')});
+ await press('close');await settleUI();
  for(const type of ['fuel','energy','food','tokens']){
   const p=snapshot.map.points.find(q=>q.type===type);
   await page.mouse.click(375-side-10+side*p.x/200,740-side-24+side*p.y/200);
@@ -650,6 +665,14 @@ try {
  report.checks.push({name:'v2 relocation locked during march',ok:(await page.locator('#sheet').innerText()).includes('Нельзя переехать сейчас')&&!await page.locator('[data-c^="relocate "]').count()});
 
  await press('close');await settleUI();await press('map');await settleUI();
+ for(const mode of ['low','medium','high']){
+  await page.evaluate(async m=>(await import('/js/core.js')).setGraphics(m,false),mode);
+  await press('map');await page.waitForSelector('#atlas');await page.waitForTimeout(1200);
+  await capture('convoy-'+mode);
+  report.checks.push({name:'v2 map quality '+mode,ok:(await page.locator('#atlas').getAttribute('data-mode'))===mode});
+  await press('map');await settleUI();
+ }
+ await page.evaluate(async()=>{const core=await import('/js/core.js');core.setGraphics(localStorage.ab_gfx||'auto',false)});
  const cdp=await page.context().newCDPSession(page);
  const fixture=createRegion(CONFIG.map,1,mapConfig.seed);
  fixture.size=CONFIG.map.size;fixture.me.l=1;

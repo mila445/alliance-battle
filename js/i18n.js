@@ -1,5 +1,14 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Показать на карте":["Показати на карті", "Show on map"],
+"Разведка снимет ваш щит":["Розвідка зніме ваш щит", "Scouting will remove your shield"],
+"Ваш отряд":["Ваш загін", "Your squad"],
+"Сильнее":["Сильніший", "Stronger"],
+"Равны":["Рівні", "Even"],
+"Слабее":["Слабший", "Weaker"],
+"Ускорить":["Прискорити", "Speed up"],
+"Неизвестно":["Невідомо", "Unknown"],
+"Баланс":["Баланс", "Balanced"],
 "Мир":["Світ", "World"],
 "Щит в рюкзаке":["Щит у рюкзаку", "Shield is in your backpack"],
 "Щит включается, только когда нет маршей, захватов и атак на вас.":["Щит вмикається, лише коли немає маршів, захоплень і атак на вас.", "A shield can be turned on only with no marches, captures or attacks on you."],

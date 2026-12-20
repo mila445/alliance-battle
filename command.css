@@ -274,3 +274,18 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 .regionMode #ops #baseMenu{max-width:calc(100vw - 12px);box-sizing:border-box;align-items:stretch;background:#10202aee}
 .regionMode #ops #baseMenu button{white-space:normal;min-height:44px;min-width:44px;padding:4px 6px;line-height:1.2}
 .regionMode #ops #planet.home{width:44px;height:44px}
+/* Region action arc. Menu coordinates stay in CSS pixels, independent of WebGL resolution. */
+.regionMode #ops #baseMenu{inset:0 auto auto 0;width:100vw;height:100dvh;max-width:none;border:none;box-shadow:none;padding:0;transform:none;pointer-events:none;background:none}
+.regionMode #ops #baseMenu button{position:absolute;width:86px;height:88px;border:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff7df;pointer-events:auto;background:none;box-shadow:none;transform:translate(-50%,-50%);animation:orbitIn 230ms cubic-bezier(.2,.86,.33,1.25) var(--delay) backwards}
+.regionMode #ops #baseMenu button:disabled{opacity:.76;filter:grayscale(1)}
+.regionMode #ops #baseMenu button i{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 20%,#658177,#203a3c 62%,#101b25);border:2px solid #ffdd94;box-shadow:0 3px 8px #0008,inset 0 0 0 3px #121f25}
+.regionMode #ops #baseMenu button[data-c*=":attack:"] i{background:radial-gradient(circle at 35% 20%,#bc7553,#6d2d1c 66%,#271612)}
+.regionMode #ops #baseMenu svg{width:31px;height:31px;filter:drop-shadow(0 2px 1px #0009)}
+.regionMode #ops #baseMenu span{padding:3px 5px;max-width:84px;border-radius:6px;font:700 11px/1.1 system-ui;background:#0b1b24ed;overflow-wrap:anywhere}
+.regionMode #ops #baseMenu.fold button{animation:orbitOut 195ms ease-in reverse forwards;pointer-events:none}
+@keyframes orbitIn{from{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.01)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes orbitOut{from{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.01)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#ops #sheet #forecast{position:sticky;bottom:0;padding:11px;border-radius:9px;background:#16262dee;color:#ffe0a3;text-align:center;font-weight:700}
+#ops #sheet .convoy button,.regionMode #ops #sheet button{min-height:44px}
+#ops #sheet .quality:has([data-c="quality medium"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(prefers-reduced-motion:reduce){.regionMode #ops #baseMenu button{animation-duration:1ms!important;animation-delay:0s!important}}

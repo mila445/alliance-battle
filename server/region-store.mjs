@@ -6,6 +6,7 @@ const random=n=>Math.floor(Math.random()*n);
 const uid=()=>crypto.randomUUID();
 const tier=l=>c.tiers.findIndex(n=>l<=n)+1;
 const schema=`
+CREATE TABLE IF NOT EXISTS spacing(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS land(id INTEGER PRIMARY KEY,size INTEGER);
 CREATE TABLE IF NOT EXISTS bases(id TEXT PRIMARY KEY,x INTEGER,y INTEGER,tier INTEGER,name TEXT,l INTEGER,might INTEGER,shield INTEGER,moved INTEGER,info TEXT);
 CREATE INDEX IF NOT EXISTS location ON bases(x,y);
@@ -44,17 +45,17 @@ export function regional(storage,d,t){
   }
   sql.exec('INSERT OR IGNORE INTO land VALUES(1,?)',c.size);
   let size=first('SELECT size FROM land').size;
-  function free(p,base){
+  function free(p,base,ignore){
    const {x,y}=p;
    if(!Number.isInteger(x)||!Number.isInteger(y)||Math.min(x,y)<0||Math.max(x,y)>size)return false;
-   const n=c.near,box=[x-n,x+n,y-n,y+n];
+   const n=c.near,r=Math.max(n,c.siteGap),box=[x-r,x+r,y-r,y+r];
    const around=rows('SELECT x,y FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box);
-   if(around.some(q=>distance(q,p)<(base?c.baseGap:c.gap)))return false;
+   if(around.some(q=>distance(q,p)<(base?c.baseGap:c.siteBase)))return false;
    if(base){
     const close=around.filter(q=>distance(q,p)<n);
     if(close.length>2||close.some(q=>first('SELECT count(*) n FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND (x-?)*(x-?)+(y-?)*(y-?) < ?',q.x-n,q.x+n,q.y-n,q.y+n,q.x,q.x,q.y,q.y,n*n).n>=3))return false;
    }
-   return !rows('SELECT x,y FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>distance(q,p)<c.gap);
+   return !rows('SELECT id,x,y FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>q.id!==ignore&&distance(q,p)<(base?c.siteBase:c.siteGap));
   }
   function locate(level,base,previous){
    const [x,y]=c.centers[level-1];
@@ -67,7 +68,7 @@ export function regional(storage,d,t){
     if(free(p,base))return p;
    }
    const old=size;size+=c.growth;sql.exec('UPDATE land SET size=? WHERE id=1',size);
-   return {x:old+c.near,y:random(size+1)};
+   return {x:old+c.siteGap,y:random(size+1)};
   }
   function add(level,type,prior){
    const {x,y}=locate(level,false,prior),total=c.yields[level-1][type];
@@ -75,6 +76,20 @@ export function regional(storage,d,t){
    const data={total,left:total,guard,owner:guard?'Рубеж-'+(10+random(90)):null};
    if(prior)sql.exec('DELETE FROM sites WHERE id=?',prior.id);
    sql.exec('INSERT INTO sites(id,x,y,tier,type,rev,data) VALUES(?,?,?,?,?,1,?)',uid(),x,y,level,type,JSON.stringify(data));
+  }
+  // Upgrade legacy spacing incrementally. Never move a reserved site or reset its yield.
+  if(!first("SELECT id FROM spacing WHERE id='v2'")){
+   sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
+   sql.exec("INSERT INTO spacing VALUES('v2')");
+  }
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id<>'v2' AND s.owner IS NULL LIMIT 8")){
+   if(row.data){
+    const at=free(row,false,row.id)?row:locate(row.tier,false,row);
+    const info=JSON.parse(row.data);
+    if(!info.guard&&info.left===info.total){info.guard=c.guards[row.tier-1];info.owner='Рубеж-'+(10+random(90))}
+    sql.exec('UPDATE sites SET x=?,y=?,data=?,rev=rev+1 WHERE id=?',at.x,at.y,JSON.stringify(info),row.id);
+   }
+   sql.exec('DELETE FROM spacing WHERE id=?',row.id);
   }
   function balance(level){
    const n=first('SELECT count(*) n FROM bases WHERE tier=?',level).n;
@@ -99,6 +114,11 @@ export function regional(storage,d,t){
   }
   if(d.ticket){
    if(!me)return receipt({error:'invalid'});
+   if(d.op==='adjustRaid'){
+    if(d.cancel)sql.exec('DELETE FROM raids WHERE attacker=? AND uid=?',pid,d.uid);
+    else sql.exec('UPDATE raids SET arrival=? WHERE attacker=? AND uid=?',d.end,pid,d.uid);
+    return receipt({ok:true});
+   }
    if(d.op==='relocate'){
     if(me.moved&&t<me.moved+c.moveDays*86400000||first('SELECT uid FROM trips WHERE owner=? OR site=? LIMIT 1',pid,pid))return receipt({error:'busy'});
     if(!free(d.at,true))return receipt({error:'occupied'});
@@ -113,7 +133,7 @@ export function regional(storage,d,t){
     if(!p||(d.op!=='march'&&p.owner!==pid))return receipt({error:'busy'});
     sql.exec('UPDATE sites SET owner=?,due=?,after=?,rev=rev+1 WHERE id=?',pid,d.departure,JSON.stringify(d.final),m.to);
    }
-   sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify(m));
+   sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify({...m,garrison:d.garrison}));
    return receipt({ok:true});
   }
   if(d.door)sql.exec('INSERT OR REPLACE INTO doors VALUES(?,?)',pid,d.door);
@@ -130,9 +150,12 @@ export function regional(storage,d,t){
    const b=bases.find(b=>b.id===d.scout);
    if(b)b.info=JSON.parse(first('SELECT info FROM bases WHERE id=?',b.id).info);
   }
-  const points=rows(`SELECT s.*,b.name AS occupant FROM sites s LEFT JOIN bases b ON b.id=s.owner
-   WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,level,...bounds,pid)
-   .map(({id,x,y,type,tier,rev,data,occupant,owner,due})=>({id,x,y,type,tier,rev,...JSON.parse(data),occupant,busy:!!owner,due}));
+  const points=rows(`SELECT s.*,b.name AS occupant,tr.data AS squad FROM sites s LEFT JOIN bases b ON b.id=s.owner LEFT JOIN trips tr ON tr.owner=s.owner AND tr.site=s.id AND tr.arrival<=? AND tr.departure>?
+   WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,t,t,level,...bounds,pid)
+   .map(({id,x,y,type,tier,rev,data,occupant,owner,due,squad})=>{
+    const info=JSON.parse(data),post=squad&&JSON.parse(squad);
+    return {id,x,y,type,tier,rev,...info,garrison:post?.garrison||null,occupant:post?occupant:null,busy:!!owner,due};
+   });
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
   const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));
   return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,pending:[],moved:at.moved||0,incoming};

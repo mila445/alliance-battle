@@ -140,7 +140,11 @@ assert.equal(relocated.state.map.me.x,177);assert.equal(relocated.state.bag.relo
 await request(winner,'buy',{id:'relocate'});
 assert.equal((await request(winner,'relocate',{x:185,y:180})).error,'busy');
 const target=(await request(loser,'window',{center:{x:177,y:180}})).state.map.bases[0];
-const seen=await request(loser,'scout',{base:target.id,center:{x:177,y:180},army:{drone5:100},lang:'en'});
+edit(winner,s=>s.shield=0);await request(winner,'state');
+const launched=await request(loser,'scout',{base:target.id,center:{x:177,y:180},army:{drone5:100},lang:'en'});
+assert(launched.ok);assert(!launched.state.marches[0].brief);
+now=launched.state.marches[0].end;
+const seen=await request(loser,'state',{center:{x:177,y:180},lang:'en'});
 assert(seen.ok);assert(!seen.state.map.bases[0].info);assert(seen.state.reports.at(-1).army);
 assert.equal(seen.state.reports.at(-1).army.rifle,relocated.state.army.rifle);
 assert(seen.state.reports.at(-1).text.includes('Resources'));
@@ -167,5 +171,35 @@ assert(signed.ok);assert.equal(signed.state.pid,(await device(b,String(params)))
 assert.equal((await device(a)).state.pid,player(a).get('base2').pid);
 params.set('user','{"id":12346}');assert(!(await device(a,String(params))).ok);
 console.log('OK: lost region response, Telegram identity and guest access');
+// Real server guard composition is private until the flight reaches its target.
+const point=read("SELECT * FROM sites WHERE type='energy' AND tier=1")[0];
+const zone={x:point.x,y:point.y};
+const pictureAt=async()=> (await request(loser,'window',{center:zone})).state.map.points.find(p=>p.id===point.id);
+const beforeScout=await pictureAt();assert(beforeScout.guarded&&!beforeScout.guard&&!beforeScout.garrison);
+assert.equal(beforeScout.strength%CONFIG.map.approx,0);
+for(const p of read('SELECT * FROM sites')){
+ for(const b of read('SELECT * FROM bases'))assert(Math.hypot(p.x-b.x,p.y-b.y)>=8);
+ for(const q of read('SELECT * FROM sites'))if(p.id!==q.id)assert(Math.hypot(p.x-q.x,p.y-q.y)>=12);
+}
+edit(loser,s=>{s.army.drone5=20;s.bag['march:60']=2;s.shield=now+99999999});
+const fly=()=>request(loser,'scout',{base:point.id,center:zone,army:{drone5:5}});
+const launch=(await fly()).state;
+const mission=launch.marches.find(m=>m.kind==='recon');
+assert(launch.shield>now&&!mission.brief&&!launch.seen[point.id]);
+const faster=(await request(loser,'boost',{id:'march:60',uid:mission.uid})).state;
+assert.equal(faster.marches.find(m=>m.uid===mission.uid).end,mission.end-60000);
+now=mission.end-60000;
+const known=await pictureAt();
+assert.deepEqual(known.guard,JSON.parse(point.data).guard);assert(known.known);
+now=player(loser).get('base2').marches.find(m=>m.uid===mission.uid).end;
+assert.equal((await request(loser,'state')).state.army.drone5,20);
+const again=(await fly()).state.marches.find(m=>m.kind==='recon');
+const recalled=(await request(loser,'recall',{uid:again.uid})).state.marches.find(m=>m.uid===again.uid);
+assert.equal(recalled.kind,'return');assert(!recalled.brief);
+now=recalled.end;assert.equal((await request(loser,'state')).state.army.drone5,20);
+const outbound=(await request(loser,'march',{target:point.id,center:zone,army:{rifle:50}})).state.marches.find(m=>m.kind==='attack');
+assert((await request(loser,'recall',{uid:outbound.uid})).ok);
+assert(!(await pictureAt()).busy);
+console.log('OK: spacing, private guards, timed UAV, speedup, recall and release');
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');

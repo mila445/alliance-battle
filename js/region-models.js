@@ -5,6 +5,13 @@ import {tr} from './i18n.js';
 const {sin,cos,PI}=Math;
 const forms={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(.55),tube:new T.CylinderGeometry(.5,.5,1,10),tent:new T.CylinderGeometry(.08,.7,1,4),leaf:new T.OctahedronGeometry(.6)};
 const paint=new T.MeshLambertMaterial({flatShading:true});
+const metal=new T.MeshStandardMaterial({roughness:.43,metalness:.27,flatShading:true});
+const breeze={value:0},leaves=paint.clone();
+leaves.onBeforeCompile=shader=>{
+ shader.uniforms.breeze=breeze;
+ shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+  '#include <begin_vertex>\n transformed.y+=.18*sin(breeze+instanceMatrix[3].x)*position.x;');
+};
 const shine=new T.MeshBasicMaterial(),blink=new T.MeshBasicMaterial();
 const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
 const dune=(x,z)=>.6*sin(x*.18+z*.08)+.46*sin(z*.4+sin(x*.19))+.2*cos(x*.56+z*.3);
@@ -16,17 +23,19 @@ export function landscape(scene,size){
   if(terrainCache){terrainCache.mesh.geometry.dispose();terrainCache.mesh.material.dispose()}
   terrainCache={size,mesh:sand(size)};
  }
- scene.add(terrainCache.mesh);
+ terrainCache.mesh.receiveShadow=true;scene.add(terrainCache.mesh);
  return height;
 }
 function sand(size){
- const terrain=new T.PlaneGeometry(size+320,size+320,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
+ const terrain=new T.PlaneGeometry(size+400,size+400,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
  const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
  const h=height;
  for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),z=pos.getZ(i),y=h(x,z);
+  const x=pos.getX(i),z=pos.getZ(i),rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),3,46);
+  const y=h(x,z)+rim*(6+2.4*sin(.22*x+.06*z)+3*sin(.21*z-.09*x)+1.3*sin(.56*x+.26*z));
   pos.setY(i,y);
-  color.setHex(0xd69b60).lerp(crest,.4+.31*y+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
+  color.setHex(0xd69b60).lerp(crest,.4+.31*h(x,z)+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
+  color.lerp(new T.Color(0x95604b),rim*.85);
   colors.push(color.r,color.g,color.b);
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
@@ -76,7 +85,7 @@ function sign(group,x,z){
  const board=new T.Mesh(new T.PlaneGeometry(2.9,.72),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
  board.position.set(x,1.57,z+.85);board.rotation.x=-.57;group.add(board);
 }
-export function models(group,objects,animate,simple){
+export function models(group,objects,animate,simple,high=false){
  const {add,finish}=batch(group);
  for(const p of objects){
   const x=p.x,z=p.y;
@@ -84,7 +93,7 @@ export function models(group,objects,animate,simple){
   add('box',0x9b7857,x,-.69,z,5.05,1.39,4.46);
   const box=(c,a,b,d,w,h,l,r=0,m)=>add('box',c,x+a,b,z+d,w,h,l,r,0,0,m);
   const tube=(c,a,b,d,w,h)=>add('tube',c,x+a,b,z+d,w,h,w);
-  box(0xffffff,.35,.028,.32,5.4,.015,4.7,0,shadow);
+  if(!simple)box(0xffffff,.35,.028,.32,5.4,.015,4.7,0,shadow);
   box(0x947d61,0,.10,0,5,.18,4.4);
   const flag=(a,d,color)=>{
    tube(dark,a,2.36,d,.1,4.72);box(color,a+.72,4.22,d,1.5,1,.13,-.25,shine);
@@ -199,38 +208,53 @@ export function models(group,objects,animate,simple){
    }
    for(const a of [-1,0,1]){tube(gold,a,2.32,0,.9,.44);box(gold,a*.58,1,1.86,.18,.98,.14,0,blink)}
   }
-  if(p.guard){
+  if(p.guard||p.guarded){
    add('tent',army,x-2.38,.76,z+1.96,1.5,1.38,1.45,PI/4);
    box(army,2.1,.64,1.98,1.8,.76,.94);box(dark,2.35,1.05,1.98,.89,.34,.95);
    for(const i of [-1,1])for(const j of [-1,1])box(dark,2.1+i*.57,.34,1.98+j*.47,.49,.53,.21);
   }
+  if(high&&p.type==='food'){
+   tube(steel,1.24,2.24,-.56,.38,1.24);
+   for(let j=0;j<3;j++){
+    const smoke=new T.Mesh(forms.rock,new T.MeshBasicMaterial({transparent:true,opacity:.34,depthWrite:false,color:0xffedd6}));
+    group.add(smoke);animate.push(t=>{const f=(t*.34+j/3)%1;smoke.position.set(x+1.24+f*.85,2.9+f*1.36,z-.56);smoke.scale.setScalar(.26+f*.48);smoke.material.opacity=.42*(1-f)});
+   }
+  }
   if(p.occupied)flag(-2,-1.8,0x16ffc5);
  }
  finish();
+ if(high)group.traverse(m=>{
+  if(!m.isMesh||m.material.transparent)return;
+  m.castShadow=true;m.receiveShadow=true;
+  if(m.material===paint)m.material=metal;
+ });
 }
-export function decorate(group,x,z,h,objects,simple){
+export function decorate(group,x,z,h,objects,simple,high=false){
  const {add,finish}=batch(group);let seed=(x+47)*3121+z*379;
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- for(let j=0;j<(simple?14:31);j++){
+ for(let j=0;j<C.detail[simple?0:high?2:1];j++){
   const a=x+rnd()*25,b=z+rnd()*25,y=h(a,b),r=rnd()*6.28,k=.45+rnd()*1.23;
   if(objects.some(p=>Math.hypot(a-p.x,b-p.y)<(j===0?8:4.5)))continue;
-  if(!j&&rnd()<.52){
+  if(!j&&rnd()<.28){
    add('tube',0x67c4bb,a,y+.04,b,6,.29,4,r);
    for(let i=0;i<5;i++){
     const X=a+3.1*cos(i*1.25),Z=b+2.74*sin(i*1.25),Y=h(X,Z),H=1.6+rnd();
     add('tube',0x885830,X,Y+H/2,Z,.18,H,.18);
-    for(let n=0;n<6;n++)add('leaf',n%2?0x487344:0x839542,X+.56*cos(n),Y+H,Z+.56*sin(n),1.48,.24,.52,-n,-.19);
+    for(let n=0;n<6;n++)add('leaf',n%2?0x487344:0x839542,X+.56*cos(n),Y+H,Z+.56*sin(n),1.48,.24,.52,-n,-.19,0,high?leaves:paint);
    }
   }else if(j===1&&rnd()<.35){
    add('box',rust,a,y+.4,b,2,.76,1,r,.23);add('box',dark,a,y+.87,b,1,.47,.88,r,.26);
    for(const i of [-1,1])for(const n of [-1,1])add('rock',dark,a+.67*i*cos(r)+.52*n*sin(r),y+.28,b-.67*i*sin(r)+.52*n*cos(r),.55,.55,.55);
+  }else if(!simple&&j%7===0){
+   for(let n=0;n<5;n++)add('leaf',n%2?0x939340:0x626730,a+.32*sin(n*1.3),y+.26,b+.32*cos(n*1.3),.43,.76,.43,r+n,.66);
   }else if(j%3===0){
    for(let n=0;n<3;n++)add('rock',n?0x986346:0xb57954,a+n*.52,y+.23,b+.22*n,k*(2-n*.5),k*(1.9-n*.5),k*1.54,r+n);
   }else add('rock',j%2?0x77733b:0xb18d42,a,y+.13,b,k*.63,k*.51,k*.62,r);
  }
  finish();
+ if(high)for(const m of group.children)m.castShadow=true;
 }
-export function lights(t){blink.color.setScalar(.79+.20*sin(t*2*PI/C.lightSeconds))}
+export function lights(t){breeze.value=t*1.85;blink.color.setScalar(.79+.20*sin(t*2*PI/C.lightSeconds))}
 let primed=false;
 export function warm(renderer,world,camera){
  if(primed)return;
@@ -242,7 +266,7 @@ export function remove(group){
  group.removeFromParent();
  group.traverse(o=>{
   if(o.isInstancedMesh)o.dispose();
-  if(o.material&&![paint,shine,blink,shadow].includes(o.material)){o.material.map?.dispose();o.material.dispose()}
+  if(o.material&&![paint,metal,leaves,shine,blink,shadow].includes(o.material)){o.material.map?.dispose();o.material.dispose()}
   if(o.geometry&&!Object.values(forms).includes(o.geometry))o.geometry.dispose();
  });
 }

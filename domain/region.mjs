@@ -13,7 +13,7 @@ function position(r,c,tier,base,previous){
  const occupied=[...r.bases,...r.points,r.me,previous].filter(Boolean);
  for(let i=0;i<2000;i++){
   const p={x:x+pick(r,-max,max),y:y+pick(r,-max,max)},d=distance(p,{x,y});
-  if(d>=min&&d<=max&&p.x>=0&&p.y>=0&&p.x<=c.size&&p.y<=c.size&&occupied.every(q=>distance(p,q)>=c.gap))return p;
+  if(d>=min&&d<=max&&p.x>=0&&p.y>=0&&p.x<=c.size&&p.y<=c.size&&occupied.every(q=>distance(p,q)>=(base?c.gap:q.type?c.siteGap:c.siteBase)))return p;
  }
  throw Error('regionfull');
 }
@@ -94,6 +94,9 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  }
  function deliver(s,m,t){
   for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
+  if(m.scout||m.recalled){
+   s.marches.splice(s.marches.indexOf(m),1);return;
+  }
   if(m.raidLoot){
    // Возврат после атаки базы: добыча нескольких ресурсов, склад не переполняется (сталь — целиком).
    const got={};
@@ -121,12 +124,23 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  }
  function next(s){
   let first=null;
-  for(const m of s.marches)if(!m.enemy&&['attack','camp','return'].includes(m.kind)&&(!first||m.end<first.end))first=m;
+  for(const m of s.marches)if(!m.enemy&&['attack','camp','return','recon'].includes(m.kind)&&(!first||m.end<first.end))first=m;
   for(const p of s.map.pending)if(!first||p.end<first.end)first=p;
   return first;
  }
  function advance(s,m){
-  if(m.kind==='attack')arrive(s,m,m.end);
+  if(m.kind==='recon'){
+   const {report,army,seen}=m.brief;
+   const t=m.end;
+   s.reports=[...s.reports.slice(-19),{...report,t}];
+   if(seen){
+    s.seen??={};s.seen[m.target]={...seen,t};
+    const keys=Object.keys(s.seen);
+    if(keys.length>50)delete s.seen[keys[0]];
+   }
+   delete m.brief;m.army=army;back(s,m,t);
+  }
+  else if(m.kind==='attack')arrive(s,m,m.end);
   else if(m.kind==='camp')back(s,m,m.end);
   else if(m.kind==='return')deliver(s,m,m.end);
   else{
@@ -137,21 +151,43 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  function act(s,a,t){
   const r=ensure(s);
   if(a.op==='recall'){
-   const m=s.marches.find(m=>!m.enemy&&m.uid===a.uid&&m.kind==='camp');
-   check(m);return back(s,m,t);
+   const m=s.marches.find(m=>!m.enemy&&m.uid===a.uid&&['camp','attack','recon','raid'].includes(m.kind));
+   check(m);
+   if(m.kind!=='camp'){
+    const f=Math.max(0,Math.min(1,(t-m.start)/Math.max(1,m.end-m.start)));
+    m.at={x:r.me.x+f*(m.at.x-r.me.x),y:r.me.y+f*(m.at.y-r.me.y)};
+    m.eta=Math.max(1,Math.ceil(m.eta*f));m.recalled=true;delete m.brief;
+   }
+   return back(s,m,t);
   }
   check(a.army&&typeof a.army==='object'&&!Array.isArray(a.army));
   const rows=Object.entries(a.army);
   check(rows.length&&rows.every(([id,n])=>Object.hasOwn(byId,id)&&Number.isSafeInteger(n)&&n>0&&n<=s.army[id]),'limit');
   if(a.op==='scout'){
-   const b=r.bases.find(b=>b.id===a.base);check(b);
-   const l=b.l,g=c.neighbor;
-   const target={sites:{intel:{k:'intel',l}},res:{food:l*g.res,energy:l*g.res,fuel:l*g.res},
+   const site=r.points.find(p=>p.id===a.base&&p.tier===tier(s));
+   const b=r.bases.find(b=>b.id===a.base)||site;check(b);
+   check(!b.shield||b.shield<=t,'shield');
+   check(!s.marches.some(m=>m.scout&&m.target===a.base),'busy');
+   const l=b.l||b.tier,g=c.neighbor;
+   if(!site&&r.shared)check(b.info);
+   const target=site?{army:b.garrison||b.guard||{},sites:{intel:{k:'intel',l}},res:{}}:b.info||{
+    sites:{intel:{k:'intel',l}},res:{food:l*g.res,energy:l*g.res,fuel:l*g.res},
     army:{rifle:l*g.rifle,shield:l*g.shield,...(l>=g.factory?{'10459':l*g.vehicle}:{})}};
-   if(r.shared)check(b.info);
-   const result=scout(s,b.info||target,a.army,t);result.title+=' · '+b.name;result.base=b.name;
-   // «Посмотреть базу» открывается только после удачной разведки и показывает то, что она открыла.
-   if(result.ratio>=c.reveal)s.seen={...s.seen,[b.id]:{t,name:b.name,l:b.l,ratio:result.ratio,text:result.text,army:result.army||null}};
+   const seconds=eta(s,b),copy={army:{...a.army},reports:[]};
+   const result=scout(copy,target,a.army,t);
+   result.base=b.name||b.occupant||b.owner||('X '+b.x+' Y '+b.y);result.title+=' · '+result.base;
+   const success=result.lost==null;
+   if(site&&success){
+    delete result.resources;result.army=target.army;result.site=true;
+    result.total=Object.values(target.army).reduce((n,k)=>n+k,0);result.text='⚔ '+result.total;
+   }
+   const defense=site?Object.entries(target.army).reduce((n,[id,k])=>n+k*(byId[id].stats[1]+c.guardAttack*byId[id].stats[0]),0):target.defense;
+   const seen=success?{name:result.base,l,ratio:result.ratio,text:result.text,army:result.army||null,rev:b.rev,
+    defense:result.army?defense:null}:null;
+   if(!site||b.busy){s.shield=0;s.newbie=false}
+   for(const [id,n] of rows)s.army[id]-=n;
+   s.marches.push({uid:++s.seq,kind:'recon',scout:true,target:b.id,at:xy(b),army:{...a.army},
+    brief:{report:result,army:copy.army,seen},eta:seconds,start:t,end:t+seconds*1000});
    return;
   }
   const p=r.points.find(p=>p.id===a.target&&p.tier===tier(s));
@@ -168,7 +204,13 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   const points=[];
   for(const p of r.points){
    const march=s.marches.find(m=>!m.enemy&&m.to===p.id&&m.kind!=='return');
-   if(p.tier===me.tier||march)points.push({...p,...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:march?.kind==='camp'});
+   if(p.tier!==me.tier&&!march)continue;
+   const {guard,garrison,...visible}=p,owned=march?.kind==='camp';
+   const troops=owned?march.army:garrison||guard,known=owned||!!(s.seen?.[p.id]&&s.seen[p.id].rev===p.rev);
+   const count=Object.values(troops||{}).reduce((n,v)=>n+v,0);
+   points.push({...visible,guard:known?troops:null,guarded:!!count,known,
+    strength:known||!count?count:Math.max(c.approx,Math.round(count/c.approx)*c.approx),
+    ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned});
   }
   return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],
    bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};
@@ -179,9 +221,10 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   const clone=structuredClone(s),trip=clone.marches.find(x=>x.uid===m.uid);
   const p=point(clone,trip),arrival=m.arrival||m.end;
   if(trip.kind==='attack')arrive(clone,trip,trip.end);
+  const garrison=trip.kind==='camp'?trip.army:null;
   if(trip.kind==='camp')back(clone,trip,trip.end);
   const {guard,owner,total,left}=p;
-  return {arrival,departure:trip.start,home:trip.end,final:{guard,owner,total,left}};
+  return {garrison,arrival,departure:trip.start,home:trip.end,final:{guard,owner,total,left}};
  }
  return {ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
 }
