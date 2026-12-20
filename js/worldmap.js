@@ -80,20 +80,21 @@ export function openRegion(root,state,target,title,select,clock){
    units.push(p);
    if(m.kind!=='camp'){
     ctx.setLineDash([5,4]);line(project(own),project(m.at),'#273f49');ctx.setLineDash([]);
+    dot(...project(p,1),5,'#18ffce');
    }
-   dot(...project(p,1),5,'#18ffce');
   }
   labels=[];
   const busy=[];
   for(const p of objects){
    const [a,b]=project(p,1);
-   if(a<-30||b<60||a>w+30||b>h+30)continue;
+   if(a<0||b<68||a>w||b>h)continue;
    const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
-   const cy=b-Math.max(15,(p.type==='energy'?5.5:3.6)*h/span*.63);
+   const height=p.type==='energy'?4.4:p.l||p.type==='steel'||p.occupied?3.4:2.15;
+   const cy=b-14-height*h/span;
    const width=ctx.measureText(text).width+14;
    const cx=Math.min(w-width/2-2,Math.max(width/2+2,a));
-   const visible=p.mine||span<105&&!busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<24);
+   const visible=cy>92&&(p.mine||span<105)&&!busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<24);
    if(visible){
     busy.push([cx,cy,width]);badge(text,cx,cy,color);
    }else dot(a,b,3.4,color);

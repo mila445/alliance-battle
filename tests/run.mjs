@@ -598,7 +598,16 @@ try {
  await page.waitForTimeout(1000);await capture('region-base');
  await page.mouse.click(187,355);await settleUI();
  report.checks.push({name:'v2 minimap and scout sliders',ok:await page.locator('#sheet .qty').count()===2&&await page.locator('[data-c="recon b0"]').count()===1});
- await capture('region-scout');
+ await capture('region-scout');await press('close');await settleUI();
+ for(const type of ['fuel','energy','food','tokens']){
+  const p=snapshot.map.points.find(q=>q.type===type);
+  await page.mouse.click(375-side-10+side*p.x/200,740-side-24+side*p.y/200);
+  await page.waitForTimeout(650);await capture('region-'+type);
+ }
+ const center=()=>page.locator('#atlas').getAttribute('data-center');
+ const startCenter=await center();
+ await page.mouse.move(170,310);await page.mouse.down();await page.mouse.move(255,410,{steps:5});await page.mouse.up();await settleUI();
+ report.checks.push({name:'v2 region pan updates coordinates',ok:await center()!==startCenter});
 
  }
 

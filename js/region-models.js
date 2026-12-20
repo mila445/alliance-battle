@@ -9,7 +9,7 @@ const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.2
 const dune=(x,z)=>.6*sin(x*.18+z*.08)+.46*sin(z*.4+sin(x*.19))+.2*cos(x*.56+z*.3);
 export function landscape(scene,size,objects){
  const terrain=new T.PlaneGeometry(size+120,size+120,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
- const pos=terrain.attributes.position,colors=[],color=new T.Color();
+ const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
  const h=(x,z)=>{
   const gap=objects.reduce((d,p)=>Math.min(d,(x-p.x)**2+(z-p.y)**2),100);
   return dune(x,z)*T.MathUtils.smoothstep(gap,12,68);
@@ -17,7 +17,7 @@ export function landscape(scene,size,objects){
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),y=h(x,z);
   pos.setY(i,y);
-  color.setHex(0xd69b60).lerp(new T.Color(0xffd996),.42+.24*y+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
+  color.setHex(0xd69b60).lerp(crest,.4+.31*y+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
   colors.push(color.r,color.g,color.b);
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
@@ -72,42 +72,77 @@ export function models(group,objects,animate,simple){
   box(0xffffff,.35,.045,.32,5.4,.025,4.7,0,shadow);
   box(0x947d61,0,.09,0,5,.18,4.4);
   const flag=(a,d,color)=>{
-   tube(dark,a,1.8,d,.09,3.6);box(color,a+.63,3.23,d,1.32,.78,.09,-.25,shine);
-   box(ivory,a+.63,3.23,d,.14,.5,.11,-.25);
+   tube(dark,a,2.36,d,.1,4.72);box(color,a+.72,4.22,d,1.5,1,.13,-.25,shine);
+   box(ivory,a+.72,4.22,d,.18,.68,.15,-.25);
   };
   if(p.l){
+   const roof=p.mine?0x1d6963:p.tier===1?0x565d42:p.tier===2?0x596372:0x4b5055;
+   box(0x595044,0,.2,1.12,1.35,.07,2.6);
+   for(let i=0;i<3;i++)box(ivory,0,.25,1+i*.53,.09,.02,.33);
    box(steel,0,.48,-2.08,4.8,.85,.23);
    for(const i of [-1,1]){
     box(steel,i*2.38,.48,0,.22,.85,4.35);
     box(steel,i*1.54,.48,2.08,1.76,.85,.23);
     for(const j of [-1,1]){
      box(dark,i*2.27,.73,j*1.99,.47,1.2,.47);
-     box(gold,i*2.27,1.4,j*1.99,.26,.17,.26,0,blink);
+
     }
     box(army,i*1.52,.78,-.18,1.04,1.22,2.5);
-    box(0x545940,i*1.52,1.43,-.18,1.19,.18,2.71);
+    box(roof,i*1.52,1.43,-.18,1.19,.18,2.71);
+    box(dark,i*1.52,.76,1.1,.82,.93,.09);
+    box(roof,i*1.52,.99,2.08,1.81,.15,.29);
+    box(roof,i*2.38,.99,0,.28,.15,4.15);
+    for(const side of [-1,1]){
+     box(steel,i*2.27,1.32,side*1.99,.65,.13,.65);
+     box(0x273e4a,i*2.27,1.52,side*1.99,.5,.34,.5);
+     box(roof,i*2.27,1.78,side*1.99,.72,.18,.73);
+     box(gold,i*2.27,1.91,side*1.99,.18,.14,.18,0,blink);
+    }
+    if(p.tier>1)box(steel,i*1.52,1.76,-1,.52,.39,.72);
+    if(!simple)for(const j of [-1,0,1])box(dark,i*2.46,.57,j,.17,.84,.15);
     if(!simple)for(let j=-1;j<=1;j++)box(ivory,i*1.52,1.54,j*.58-.18,.91,.05,.14);
    }
    box(0xb2a284,0,1.22,-.58,1.24,2.2,1.38);
    box(0x253f4a,0,2.36,-.58,1.57,.58,1.63);
    box(steel,0,2.72,-.58,1.75,.18,1.8);
    box(dark,0,.48,.19,.65,.8,.16);
-   flag(-.45,-.55,p.mine?0x14ffbd:0xdd4939);
+   for(let i=-1;i<=1;i++)box(ivory,i*.52,2.39,.26,.065,.58,.06);
+   box(roof,0,2.92,-.58,1.55,.23,1.53);
+   if(p.tier>1||p.mine){
+    tube(steel,-1.52,2,-1,.1,1.23);
+    add('rock',ivory,x-1.52,2.52,z-1,1.15,.25,1.15,0,-.6);
+   }
+   if(p.tier===3){
+    tube(steel,1.52,2.69,-1,.09,2.14);
+    box(0xff6859,1.52,3.78,-1,.17,.16,.17,0,blink);
+   }
+   flag(-.68,-.55,p.mine?0x14ffbd:0xdd4939);
    continue;
   }
   if(p.type==='steel'){
    box(0x64574e,-.48,.98,0,3.42,1.65,2.7);box(dark,-.48,1.88,0,3.68,.26,2.91);
    for(const a of [-1.55,-.4,.75]){
     tube(rust,a,2.56,-.73,.59,2.94);tube(ivory,a,3.7,-.73,.62,.29);
-    box(0xff7420,a,.89,1.37,.72,.86,.12,0,shine);
+    tube(dark,a,4.06,-.73,.63,.09);
+    box(steel,a,2.09,.68,.82,.29,.42);
+    box(dark,a,.9,1.38,.95,1.29,.1);
+    box(0xff7420,a,.89,1.47,.72,.86,.12,0,shine);
     if(!simple){
      const plume=new T.Mesh(forms.rock,new T.MeshBasicMaterial({color:0x827768,transparent:true,opacity:.42,depthWrite:false}));
      group.add(plume);animate.push(t=>{const u=(t*.38+a+2)%1;plume.position.set(x+a+u*.7,4+u*1.4,z-.73);plume.scale.setScalar(.4+u*.7);plume.material.opacity=.48*(1-u)});
     }
    }
    tube(steel,1.75,.92,.3,1.27,1.72);
+   tube(dark,1.75,1.82,.3,1.34,.12);
+   box(gold,-.38,.21,1.84,3.48,.06,.41,0,shine);
+   for(const i of [-1,1])box(dark,-.38,.26,1.84+.23*i,3.56,.11,.09);
   }else if(p.type==='energy'){
+   tube(steel,0,.4,0,1.1,.55);
    tube(ivory,0,2,0,.39,4);
+   for(const a of [-1.55,1.55]){
+    box(steel,a,.62,-1,1.15,.91,1.4);
+    for(const j of [-1,0,1])box(dark,a,1.1,-1+.32*j,.88,.1,.15);
+   }
    box(steel,0,4,0,.68,.6,1.3);
    const hub=new T.Group();hub.position.set(x,4,z+.78);group.add(hub);
    const blades=batch(hub);
@@ -121,6 +156,11 @@ export function models(group,objects,animate,simple){
    for(const a of [-1.35,.2,1.65]){tube(steel,a,.98,-1.15,1.25,1.65);tube(rust,a,1.43,-1.15,1.28,.21)}
    for(const j of [-1,1])add('box',dark,x+j*.48,1.4,z+.57,.24,2.8,.34,0,j*.35);
    box(dark,0,.35,1.3,4.6,.22,.28);
+   for(const a of [-2.12,2.12]){
+    tube(steel,a,.56,.02,.21,1.01);
+    box(steel,a,.99,.64,.21,.21,1.49);
+    tube(rust,a,.76,1.31,.19,.58);
+   }
    const beam=new T.Group();beam.position.set(x,2.68,z+.57);group.add(beam);
    const parts=batch(beam);parts.add('box',rust,0,0,0,4.34,.38,.53);parts.add('box',dark,1.95,-.23,0,.59,1.25,.75);parts.add('box',steel,-1.65,-.35,0,.85,.81,.76);parts.finish();
    const rod=new T.Mesh(forms.tube,paint);group.add(rod);
@@ -128,10 +168,20 @@ export function models(group,objects,animate,simple){
   }else if(p.type==='food'){
    box(ivory,0,.87,-.36,3.75,1.42,2.2);box(army,0,1.71,-.36,4,.33,2.42);
    box(dark,0,.69,.81,.85,1.06,.22);sign(group,x,z);
+   for(const i of [-1,1]){
+    tube(steel,1.58*i,.9,-.52,.15,2.2);
+    box(0x477582,i*1.2,.8,.77,.84,.67,.1);
+   }
+   add('tent',army,x-2,1,z-1.3,1.65,1.8,1.6,PI/4);
    for(const a of [-1.42,1.42]){tube(dark,a,.56,1.45,.98,.8);tube(steel,a,.96,1.45,1,.14)}
   }else{
    box(dark,0,.95,0,4.09,1.77,3.1);box(steel,0,1.9,0,4.51,.4,3.44);
    box(gold,0,1,1.6,2.15,1.64,.2,0,shine);box(dark,0,1,1.73,1.92,1.46,.18);
+   for(const a of [-1,1]){
+    box(dark,a*1.68,1.12,1.58,.56,1.88,.32);
+    box(gold,a*1.68,1.45,1.76,.39,.26,.08,0,blink);
+    box(0x434849,a*1.84,2.22,0,.35,.24,3.21);
+   }
    for(const a of [-1,0,1]){tube(gold,a,2.32,0,.9,.44);box(gold,a*.58,1,1.86,.18,.98,.14,0,blink)}
   }
   if(p.guard){
