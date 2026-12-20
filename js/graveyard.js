@@ -1,4 +1,5 @@
 // Only loaded by sector.js (base 2). Leave the first five metres clear for walls.
+import {fixedInstances} from './base-visibility.js';
 import {THREE,scene,ground,updaters} from './core.js';
 import {copyModel} from './replicas.js';
 let seed=412;
@@ -92,7 +93,7 @@ function instances(name,geometry,material,poses,parent=yard){
  const mesh=new THREE.InstancedMesh(geometry,material,poses.length);
  mesh.name=name;
  poses.forEach((m,i)=>mesh.setMatrixAt(i,m));
- mesh.computeBoundingSphere();parent.add(mesh);return mesh;
+ mesh.computeBoundingSphere();parent.add(mesh);fixedInstances(mesh);return mesh;
 }
 function pose(x,z,yaw,scale,lift,roll=0,pitch=0){
  const m=new THREE.Object3D();

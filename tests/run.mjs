@@ -529,8 +529,10 @@ try {
    const yard=scene.getObjectByName('Graveyard');
    return {preset,peak,backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
     fps:+(frames*1000/ms).toFixed(2),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    frozen,tracked:keys.length,wrecks:yard.getObjectByProperty('isLOD',true).levels[0].object.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.count,0),
-    mines:yard.getObjectByName('mines').count,signs:yard.getObjectByName('warnings').count};
+    // count is the camera-visible subset. The instance buffers hold all placements.
+    visibleMines:yard.getObjectByName('mines').count,terrainTriangles:scene.getObjectByName('BaseSand').geometry.drawRange.count/3,
+    frozen,tracked:keys.length,wrecks:yard.getObjectByProperty('isLOD',true).levels[0].object.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.instanceMatrix.count,0),
+    mines:yard.getObjectByName('mines').instanceMatrix.count,signs:yard.getObjectByName('warnings').instanceMatrix.count};
   }finally{setGraphics(quality,false)}
  },preset);
  for(const preset of ['low','high']){
@@ -545,6 +547,7 @@ try {
    ok:sample.calls>0&&sample.peak<=limit&&sample.fps>0&&Number.isFinite(sample.fps)&&!sample.frozen.length});
  }
  report.checks.push({name:'v2 motion on all 6 pumps, 6 turbines, 24 soldiers and shared light',ok:report.mobile.tracked===37&&!report.mobile.frozen.length&&report.mobile.frames>0});
+ report.checks.push({name:'v2 terrain and perimeter frustum culling',ok:report.mobile.visibleMines>0&&report.mobile.visibleMines<96&&report.mobile.terrainTriangles>0&&report.mobile.terrainTriangles<33800});
  report.checks.push({name:'v2 instanced yard and warnings',ok:report.mobile.wrecks===56&&report.mobile.mines===96&&report.mobile.signs===16});
  for(const [id,shot] of [['pump:5','pump-motion'],['wind:5','wind-motion'],['barracks:2','patrol']]){
   await show(id);await page.waitForSelector('#model canvas');

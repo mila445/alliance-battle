@@ -1,5 +1,6 @@
 // Only used by base 2. Keep original hierarchies for animation, picking and portraits.
 // Combine opaque parts with matching surface parameters, baking tint into vertex RGB.
+import {clipBase} from './base-visibility.js';
 import {THREE as T,scene} from './core.js';
 
 function keyFor(mesh){
@@ -15,6 +16,24 @@ function keyFor(mesh){
 
 const frustum=new T.Frustum(),projection=new T.Matrix4();
 const vector=new T.Vector3(),normal=new T.Matrix3(),rgb=new T.Color();
+// Many imported or baked surfaces are triangle lists. Reuse nearby corners
+// only when position, shading normal and tint all match, including hard edges.
+const sharedIndices=new WeakMap();
+function corners(g){
+ if(g.index)return g.index.array;
+ if(sharedIndices.has(g))return sharedIndices.get(g);
+ const {position,normal,color}=g.attributes;
+ const ids=new Uint32Array(position.count);
+ const same=(a,i,j)=>a.getX(i)===a.getX(j)&&a.getY(i)===a.getY(j)&&a.getZ(i)===a.getZ(j);
+ for(let i=0;i<ids.length;i++){
+  ids[i]=i;
+  for(let j=i-1;j>=Math.max(0,i-6);j--){
+   if(!same(position,i,j)||!same(normal,i,j)||color&&!same(color,i,j))continue;
+   ids[i]=ids[j];break;
+  }
+ }
+ sharedIndices.set(g,ids);return ids;
+}
 function assemble(parts){
  const first=parts[0],material=first.material.clone(),geometry=new T.BufferGeometry();
  material.vertexColors=true;material.color.setHex(0xffffff);
@@ -28,9 +47,9 @@ function assemble(parts){
  });
  const elements=vertices>65535?new Uint32Array(indices):new Uint16Array(indices);
  let cursor=0;
- for(const {g,count,offset} of rows){
-  const index=g.index;
-  for(let i=0,n=index?.count??count;i<n;i++)elements[cursor++]=offset+(index?index.getX(i):i);
+ for(const {g,offset} of rows){
+  const indices=corners(g);
+  for(let i=0;i<indices.length;i++)elements[cursor++]=offset+indices[i];
  }
  const index=new T.BufferAttribute(elements.slice(),1).setUsage(T.DynamicDrawUsage);
  geometry.setIndex(index);
@@ -39,11 +58,18 @@ function assemble(parts){
   geometry.setAttribute(name,attr);return attr;
  }
  const position=attribute('position'),normals=attribute('normal'),color=attribute('color');
+ const simple=material.isMeshStandardMaterial&&!material.emissive.getHex()?new T.MeshLambertMaterial({
+  vertexColors:true,side:material.side,polygonOffset:material.polygonOffset,
+  polygonOffsetFactor:material.polygonOffsetFactor,polygonOffsetUnits:material.polygonOffsetUnits,
+  depthWrite:material.depthWrite,depthTest:material.depthTest,
+  color:new T.Color().setScalar(1-material.metalness*.75)
+ }):null;
  const batch=new T.Mesh(geometry,material);
  batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;
  // The index below selects visible pieces, so a stale sphere must not cull the batch.
  batch.frustumCulled=false;batch.name='BaseBatch';scene.add(batch);
  function update(){
+  batch.material=scene.userData.lowPower&&simple?simple:material;
   if(material.emissive){
    material.emissive.copy(rows[0].source.emissive);
    material.emissiveIntensity=rows[0].source.emissiveIntensity;
@@ -96,7 +122,7 @@ function assemble(parts){
   }
  }
  return {update,restore(){for(const {node,batched} of rows)if(batched)node.layers.mask=1},
-  dispose(){scene.remove(batch);geometry.dispose();material.dispose()}};
+  dispose(){scene.remove(batch);geometry.dispose();material.dispose();simple?.dispose()}};
 }
 
 let batches=[];
@@ -115,6 +141,7 @@ export function rebuildBatches(buildings){
 // Other scenes, including animated portraits and the region, keep their own objects.
 scene.onBeforeRender=(_renderer,_scene,camera)=>{
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ clipBase(frustum,projection);
  for(const b of batches)b.update();
 };
 scene.onAfterRender=()=>{for(const b of batches)b.restore()};
