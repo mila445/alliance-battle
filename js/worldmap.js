@@ -21,6 +21,9 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
+ const baseFilter=renderer.shadowMap.type;
+ let shadowTime=-Infinity;
+ sun.shadow.autoUpdate=false;
  sun.shadow.mapSize.set(C.shadowSize,C.shadowSize);
  Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:2,far:190});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00045;sun.shadow.normalBias=.055;
@@ -49,6 +52,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   chosen=mode!=='auto';autoStart=performance.now();frames=slowCount=0;
   scaleMode=chosen?mode:'medium';low=scaleMode==='low';high=scaleMode==='high';
   ratio=defaultRatio();renderer.setPixelRatio(ratio);renderer.shadowMap.enabled=high;
+  renderer.shadowMap.type=high?T.BasicShadowMap:baseFilter;
+  shadowTime=-Infinity;
   canvas.dataset.mode=scaleMode;sun.castShadow=high;sun.intensity=high?2.25:low?1.95:1.7;
   for(const c of tiles.values())remove(c.group);
   tiles.clear();w=0;
@@ -222,7 +227,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  }
  function overlay(){
   ctx.clearRect(0,0,w,h);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 11px system-ui';
-  const own=data.map.me,now=clock(),units=[];
+  const own=data.map.me,now=clock(),units=[],tags=[];
   ctx.lineWidth=1.5;
   for(const q of vehicles){
    const {m,a,b}=q;
@@ -235,9 +240,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    const [px,py]=project(q,q.top+(m.scout?4:2.2)*q.scale);
    const total=Object.values(m.army||{}).reduce((n,k)=>n+(k||0),0);
    const label='⚑ '+(red?m.name||tr('Марш на вас'):own.name||data.name||tr('Моя база'))+' · '+(total||m.approx||'?');
-   if(px>-10&&px<w+10&&py>74&&py<h)badge(label,Math.min(w-widthOf(label)/2,Math.max(widthOf(label)/2,px)),py,ink);
+   if(px>-10&&px<w+10&&py>74&&py<h)tags.push([label,px,py,ink]);
    const [tx,ty]=project(b,6),s=Math.max(0,Math.ceil((m.end-now)/1000));
-   if(ty>82&&tx>=0&&tx<=w)badge('◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),Math.min(w-38,Math.max(38,tx)),ty,ink);
+   if(ty>82&&tx>=0&&tx<=w)tags.push(['◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),tx,ty,ink]);
   }
   labels=[];
   const busy=[];
@@ -259,12 +264,23 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
     Math.abs(i-cx)<(d+width)/2+(kept?-.22*Math.min(d,width):4)&&Math.abs(j-cy)<(kept?16:24));
    const alpha=clamp((old?.alpha||0)+(visible?1:-1)*dt/C.fadeMs,1);
    fades.set(p.id,{visible,alpha});p.fade=alpha;
-   if(visible)busy.push([cx,cy,width]);
+   if(visible){
+    busy.push([cx,cy,width]);
+    if(troops&&cy>111&&span<85)busy.push([cx,cy-20,width]);
+   }
    if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);
     if(troops&&cy>111&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
+  }
+  for(const [label,px,py,ink] of tags){
+   const width=widthOf(label),cx=Math.max(width/2+3,Math.min(w-width/2-3,px));
+   for(const dy of [0,-22,22,-44,44,-66,66,-88,88]){
+    const cy=py+dy;
+    if(cy<99||cy>h-13||busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<21))continue;
+    badge(label,cx,cy,ink);busy.push([cx,cy,width]);break;
+   }
   }
   const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=h-side-24;
   const factor=side/size;
@@ -361,7 +377,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   camera.position.set(x+160*depth*Math.sin(yaw),160*tilt,z+160*depth*Math.cos(yaw));camera.lookAt(x,0,z);
   camera.right=span*w/h/2;camera.left=-camera.right;camera.top=span/2;camera.bottom=-span/2;camera.updateProjectionMatrix();
   world.fog.near=160+.18*span;world.fog.far=160+.58*span;
-  if(high){sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24)}
+  if(high&&(ms-shadowTime>=C.shadowMs||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>C.shadowTravel)){
+   // Reuse the same world-space depth map between updates, even while panning.
+   sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24);
+   sun.shadow.needsUpdate=true;shadowTime=ms;
+  }
   build(ms/1000);marches(ms/1000);renderer.render(world,camera);
   if(!low||ms-lastHUD>=48||menuAt||fingers.size||flight){overlay();lastHUD=ms}
  }
@@ -421,6 +441,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   for(const o of nodes.values())if(o.group)release(o);
   for(const c of tiles.values())remove(c.group);
   if(roads)remove(roads);
-  clearTimeout(hide);convoy.dispose();sun.shadow.dispose();setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+  clearTimeout(hide);convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

@@ -112,7 +112,7 @@ function baseMenu(p){
  }
  if(p.mine)return action('home','На базу','map')+action('eye','Штаб','go hq');
  const suffix=p.id,point=!!p.type;
- const info=action('eye',point?'Обзор':'Посмотреть базу','go region:'+(point?'':'view:')+suffix,!point&&!s.seen?.[suffix]);
+ const info=action('eye','Обзор','go region:'+(point?'':'view:')+suffix,!point&&!s.seen?.[suffix]);
  const m=s.marches.find(m=>m.to===p.id&&!m.enemy&&m.kind!=='return');
  if(m)return info+action('back','Вернуть войско','recall '+m.uid);
  return info+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+

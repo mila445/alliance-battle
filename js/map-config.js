@@ -1,6 +1,6 @@
 // Карта ?base=2. Эти параметры меняют только изображение и управление.
 export const CONFIG=Object.freeze({
- particles:200,autoMs:4000,stepMs:2500,lowCut:26,highCut:48,minRatio:.72,ratioStep:.08,shadowSize:1024,detail:[12,25,38],
+ particles:200,autoMs:4000,stepMs:2500,lowCut:26,highCut:48,minRatio:.72,ratioStep:.08,shadowSize:768,shadowMs:125,shadowTravel:6,detail:[12,25,38],
  seed:122,chunk:25,buildMs:3.5,fadeMs:200,flightMs:500,damping:5.6,zoomRate:15,
  lowFPS:30,highFPS:60,lowCalls:250,highCalls:500,longFrameMs:50,
  lookAhead:.32,requestMs:270,lightSeconds:3,near:54,cache:48
