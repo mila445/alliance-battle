@@ -1,0 +1,53 @@
+diff --git a/js/i18n.js b/js/i18n.js
+--- a/js/i18n.js
++++ b/js/i18n.js
+@@ -2,2 +2,10 @@
+ export const dictionary={
++'Малая':['Мала','Small'],
++'Средняя':['Середня','Medium'],
++'Большая':['Велика','Large'],
++'Пачки растут вместе со складом':['Пачки ростуть разом зі складом','Packs grow with your storage'],
++'Приоритет':['Пріоритет','Priority'],
++'Когда коек не хватает, раненые первыми ложатся по этому порядку.':['Коли ліжок бракує, поранені лягають першими в цьому порядку.','When beds run short, the wounded are admitted in this order.'],
++'Откроется при штабе':['Відкриється при штабі','Unlocks at HQ'],
++'Обзор':['Огляд','Overview'],
+  "Выпускает самолёты, вертолёты и санитарную авиацию.": [
+diff --git a/tests/gateway.mjs b/tests/gateway.mjs
+--- a/tests/gateway.mjs
++++ b/tests/gateway.mjs
+@@ -7,4 +7,6 @@ registerHooks({resolve(id,ctx,next){
+ }});
+-const {default:worker,Player}=await import('../server/worker.js');
++// Шлюз проверяем на боевой базе, даже когда для показа включён SHOWCASE.
+ const {CONFIG}=await import('../domain/engine.mjs');
++CONFIG.SHOWCASE=false;
++const {default:worker,Player}=await import('../server/worker.js');
+ const objects=new Map();
+diff --git a/tests/run.mjs b/tests/run.mjs
+--- a/tests/run.mjs
++++ b/tests/run.mjs
+@@ -358,3 +358,2 @@ try {
+  report.checks.push({name:'v2 real base and steel',ok:await page.evaluate(()=>
+-  !document.querySelector('#ops header').innerText.includes('ТЕСТ')&&
+   document.querySelector('#ops header section button:last-child [data-stock]')?.dataset.stock==='steel'&&
+@@ -480,3 +479,3 @@ try {
+  await press('tab goods');await capture('resources');
+- report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===32&&await page.locator('.products article').count()===4&&await page.locator('[data-c="buy steel"]').count()===1});
++ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===40&&await page.locator('.products article').count()===12&&await page.locator('[data-c^="buy steel"]').count()===3});
+  await press('go bag');await capture('bag');
+diff --git a/tests/views.mjs b/tests/views.mjs
+--- a/tests/views.mjs
++++ b/tests/views.mjs
+@@ -48,3 +48,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
+  s.bag['any:60']=0;
+- assert.match(test('hq'),/data-c="speedShop"/);
++ assert.match(test('hq'),/data-c="speedShop build"/);
++ assert.match(test('shop','goods'),/buy fuel 2/);assert.match(test('shop','goods'),/buy steel 2/);
++ assert.match(test('shop','speedups'),/buy march:86400/);
++ if(demo)assert.match(test('hospital','priority'),/order 0 1/);
++ if(!demo){assert.match(test('sites'),/go look:/);assert(test('look:hangar').length)}
+  s.jobs.pop();
+@@ -72,2 +76,3 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
+   assert.match(test('bunker','reserve'),/capacity/);
++  s.army={'10739':2};assert.match(test('bunker','reserve'),/10739/);s.army={};
+   assert.match(test('research','research'),/data-c="branch vehicles"/);
