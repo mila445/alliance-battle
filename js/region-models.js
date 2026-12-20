@@ -27,13 +27,19 @@ export function landscape(scene,size){
  return height;
 }
 function sand(size){
- const terrain=new T.PlaneGeometry(size+400,size+400,160,160).rotateX(-PI/2).translate(size/2,0,size/2);
+ // Preserve the playable grid exactly, reducing only the distant backdrop.
+ const axis=[];
+ for(let i=0;i<=C.grid;i++){
+  const v=(size+400)*i/C.grid-200;
+  if((v>=-48&&v<=size+48)||i%C.horizonStride===0||i===C.grid)axis.push(v);
+ }
+ const terrain=new T.PlaneGeometry(1,1,axis.length-1,axis.length-1);
  const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
  const h=height;
  for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),z=pos.getZ(i),rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),3,46);
+  const x=axis[i%axis.length],z=axis[Math.floor(i/axis.length)],rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),3,46);
   const y=h(x,z)+rim*(6+2.4*sin(.22*x+.06*z)+3*sin(.21*z-.09*x)+1.3*sin(.56*x+.26*z));
-  pos.setY(i,y);
+  pos.setXYZ(i,x,y,z);
   color.setHex(0xd69b60).lerp(crest,.4+.31*h(x,z)+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
   color.lerp(new T.Color(0x95604b),rim*.85);
   colors.push(color.r,color.g,color.b);
@@ -158,8 +164,8 @@ export function models(group,objects,animate,simple,high=false){
     box(steel,i*.64,.87,2.07,.22,1.42,.34);
     box(stripe,i*.64,1.6,2.07,.27,.13,.38,0,shine);
     if(!simple){
-     for(let j=0;j<4;j++)box(steel,-1.52,.46+j*.19,1.17,.81,.04,.05);
-     for(let j=-2;j<=2;j++)box(0x1e3645,2.05,.94,j*.4,.05,.35,.28);
+     if(i<0)for(let j=0;j<4;j++)box(steel,-1.52,.46+j*.19,1.17,.81,.04,.05);
+     if(i>0)for(let j=-2;j<=2;j++)box(0x1e3645,2.05,.94,j*.4,.05,.35,.28);
      for(let j=-2;j<=2;j++)box(steel,i*2.39,1.14,j*.72,.25,.29,.35);
     }
     if(high)for(const d of [-1,1]){
@@ -220,7 +226,7 @@ export function models(group,objects,animate,simple,high=false){
    const travel=new T.Group();
    group.add(travel);
    const ingots=batch(travel);
-   for(let i=0;i<8;i++)ingots.add('box',i%2?0xff9128:0xffc054,x-2.17+i*.46,.7,z+1.74,.33,.16,.34,0,0,0,shine);
+   for(let i=0;i<8;i++)ingots.add('box',0xffb636,x-2.17+i*.46,.7,z+1.74,.33,.16,.34,0,0,0,shine);
    ingots.finish();animate.push(t=>travel.position.x=t*.54%.46);
    box(gold,1.77,1.69,-1.46,.27,3,.27);box(gold,1.77,3.14,-.62,.32,.27,2.75);
    box(dark,1.77,2.59,.6,.04,1,.04);box(rust,1.77,2.08,.6,.23,.19,.19);

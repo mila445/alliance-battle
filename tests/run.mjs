@@ -641,9 +641,11 @@ try {
  report.checks.push({name:'v2 four turret sockets in two batches',ok:tower.count===4&&tower.draws===2});
  await show('intel');await press('tab marches');await capture('marches-sample');
  report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===4&&await page.locator('.convoy .drone').count()===1});
+ await page.evaluate(async()=>{(await import('/js/core.js')).setGraphics('high',false)});
  await page.locator('[data-c="locate 71"]').first().evaluate(el=>el.click());
  await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);
- await capture('region-steel');
+ const siteLabel=async type=>report.checks.push({name:'v2 visible resource label '+type,ok:await page.locator('#atlas').getAttribute('data-site')===type});
+ await capture('region-steel');await siteLabel('steel');
  report.checks.push({name:'v2 minimap resource icons decoded',ok:await page.locator('#atlas').getAttribute('data-icons')==='6'});
  await page.mouse.click(187,360);await settleUI();
  await capture('region-actions');
@@ -670,7 +672,7 @@ try {
  for(const type of ['fuel','energy','food','tokens']){
   const p=snapshot.map.points.find(q=>q.type===type);
   await page.mouse.click(375-side-10+side*p.x/200,mapConfig.miniTop+side*p.y/200);
-  await page.waitForTimeout(650);await capture('region-'+type);
+  await page.waitForTimeout(650);await capture('region-'+type);await siteLabel(type);
  }
  const center=()=>page.locator('#atlas').getAttribute('data-center');
  const startCenter=await center();

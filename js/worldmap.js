@@ -264,7 +264,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const busy=[];
   for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
   for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
-  const priority=p=>p.mine?2:fades.get(p.id)?.visible?1:0;
+  const priority=p=>Math.hypot(p.x-x,p.y-z)<1?4:p.mine?3:p.type?2:fades.get(p.id)?.visible?1:0;
   for(const p of [...objects].sort((a,b)=>priority(b)-priority(a))){
    const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
@@ -275,14 +275,31 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const status=p.type?(owner||tr('Свободна')):'';
    const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
    const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?3.12+rank(p)*.42:p.type==='steel'?3.28:2.76);
-   const cy=b-14-height*h/span;
    const width=Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
-   const cx=Math.min(w-width/2-5,Math.max(width/2+5,a));
    const old=fades.get(p.id),kept=old?.visible;
-   const visible=cy>(kept?86:96)&&(p.mine||span<(kept?110:102))&&!busy.some(([i,j,d])=>
-    Math.abs(i-cx)<(d+width)/2+(kept?-.22*Math.min(d,width):4)&&Math.abs(j-cy)<(kept?16:24));
+   const row=troops&&span<85?20:0;
+   const y0=b-14-height*h/span;
+   let cx=a,cy=y0,visible=false;
+   // Keep both rows together. Slide away from the inset before hiding a label.
+   if(p.mine||span<(kept?110:102)){
+    for(const y of [y0,y0-23,y0+23,top+side+52+row,b+scaleFor(p)*2.35*h/span+row+15]){
+     if(y<96+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
+     const right=y-row<top+side+47?left-14:w-5;
+     const min=y-row<top+83?141:5;
+     if(right-min<width)continue;
+     const u=Math.min(right-width/2,Math.max(min+width/2,a));
+     if(Math.abs(u-a)>width*.55||busy.some(([i,j,d])=>
+      Math.abs(i-u)<(d+width)/2+2&&j>y-row-21&&j<y+21))continue;
+     cx=u;cy=y;visible=true;break;
+    }
+   }
+   if(old&&old.alpha>0){
+    const k=1-Math.exp(-dt*20);
+    if(visible){cx=a+old.dx+(cx-a-old.dx)*k;cy=b+old.dy+(cy-b-old.dy)*k}
+    else{cx=a+old.dx;cy=b+old.dy}
+   }
    const alpha=clamp((old?.alpha||0)+(visible?1:-1)*dt/C.fadeMs,1);
-   fades.set(p.id,{visible,alpha});p.fade=alpha;
+   fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
    if(visible){
     busy.push([cx,cy,width]);
     if(troops&&cy>111&&span<85)busy.push([cx,cy-20,width]);
@@ -294,6 +311,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
   }
+  const centered=labels.find(q=>q.p.type&&Math.hypot(q.p.x-x,q.p.y-z)<1&&q.width>0);
+  const focusType=centered?.p.type||'';
+  if(canvas.dataset.site!==focusType)canvas.dataset.site=focusType;
   for(const [label,px,py,ink] of tags){
    const width=widthOf(label),cx=Math.max(width/2+3,Math.min(w-width/2-3,px));
    for(const dy of [0,-22,22,-44,44,-66,66,-88,88]){
@@ -450,7 +470,15 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   if(!tap)return;
   const {a,b}=tap;tap=null;menuAt=null;menu.hidden=true;
   const u=a-w+mini+10,v=b-C.miniTop;
-  if(u>=0&&v>=0&&u<=mini&&v<=mini){fly({x:u/mini*size,y:v/mini*size});return}
+  if(u>=0&&v>=0&&u<=mini&&v<=mini){
+   const aim={x:u/mini*size,y:v/mini*size};
+   let closest=aim,dist=Math.min(3,size*2/mini);
+   for(const p of objects){
+    const d=Math.hypot(aim.x-p.x,aim.y-p.y);
+    if(d<dist){closest=p;dist=d}
+   }
+   fly(closest);return;
+  }
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*scaleFor(hit.p)*h/span)))select(hit.p);
