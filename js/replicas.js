@@ -110,6 +110,8 @@ function range(g,root){
   });
  }
 }
+const sphere=new THREE.SphereGeometry(1,12,8);
+function ellipsoid(g,x,y,z,a,b,d,c){return mesh(g,sphere,c,x,y,z,a,b,d)}
 function field(g,root){
  box(g,0,.245,0,4.77,.14,4.77,concrete);
  box(g,.05,.32,0,1.11,.04,4.7,charcoal);
@@ -128,14 +130,27 @@ function field(g,root){
  for(let i=0;i<3;i++){
   const x=i===2?-1.48:1.5,z=i===0?-.08:1.53;
   const paint=[0x788791,0xd2bd91,0xa4b7be][i];
-  tube(g,x,.52,z,.135,1.12,paint,8,.66).rotation.x=-Math.PI/2;
-  tube(g,x,.52,z-.64,.10,.27,paint,8,.02).rotation.x=-Math.PI/2;
-  box(g,x,.63,z-.25,.13,.095,.31,0x23495e);
-  for(const j of [-1,1]){
-   box(g,x+j*.291,.52,z+.04,.72,.068,i===1?.25:.338,paint,-j*(.25+i*.19));
-   box(g,x+j*.16,.55,z+.48,.32,.05,.18,paint,-j*.29);
-   box(g,x+j*.51,.56,z+.16,.065,.044,.18,i?brass:0xc54933);
-   if(i!==1||j===1)box(g,x+(i===1?0:j*.1),.676,z+.45,.044,.32,.21,steel).rotation.z=i===1?0:-j*.26;
+  const jet=new THREE.Group();g.add(jet);jet.position.set(x,.55,z);
+  const body=(y,z,r,h,c,taper=1)=>tube(jet,0,y,z,r,h,c,12,taper).rotation.x=-Math.PI/2;
+  body(0,0,.134,1.05,paint,.68);body(0,-.694,.091,.34,steel,.045);
+  ellipsoid(jet,0,.089,-.306,.086,.092,.235,0x163750);
+  ellipsoid(jet,-.023,.146,-.352,.038,.03,.12,glass);
+  for(const side of [-1,1]){
+   for(const [points,y] of [[[[.06,-.34],[.705,.21],[.705,.31],[.08,.21]],0],[[[.065,.31],[.336,.58],[.32,.65],[.055,.58]],.033]]){
+    const shape=new THREE.Shape(points.map(([a,b])=>new THREE.Vector2(side*a,b)));
+    const wing=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.027,bevelEnabled:false}),materials.get(paint));
+    wing.rotation.x=Math.PI/2;wing.position.y=y+.02;jet.add(wing);
+   }
+   const pod=side*.098;
+   box(jet,pod,-.025,.18,.119,.13,.69,paint);
+   box(jet,pod,-.025,-.17,.099,.1,.018,charcoal);
+   tube(jet,pod,-.025,.542,.068,.12,steel,10,.84).rotation.x=Math.PI/2;
+   tube(jet,pod,-.025,.605,.05,.011,0x171a1b).rotation.x=Math.PI/2;
+   const fin=box(jet,pod,.161,.446,.029,.276,.132,steel);
+   fin.rotation.set(.48,0,-side*.29);
+   box(jet,side*.143,.272,.505,.039,.039,.14,brass);
+   box(jet,side*.677,.01,.25,.05,.034,.106,side>0?0x6bb497:0xd83b22);
+   tube(jet,pod,-.132,.15,.055,.04,charcoal).rotation.z=Math.PI/2;
   }
  }
  const x=-1.5,z=.03;
@@ -143,23 +158,35 @@ function field(g,root){
  for(const i of [-1,1])box(g,x+i*.214,.394,z,.088,.012,.75,cream);
  box(g,x,.394,z,.446,.012,.082,cream);
  const heli=new THREE.Group();
- tube(heli,0,.23,0,.21,.68,0x4b573c,10,.75).rotation.x=Math.PI/2;
- box(heli,0,.28,.28,.32,.21,.19,0x2e5260);
- box(heli,0,.25,-.44,.095,.106,.59,0x566446);
- box(heli,0,.35,-.69,.044,.29,.14,brass);
+ ellipsoid(heli,0,.25,.012,.201,.179,.411,0x516044);
+ ellipsoid(heli,0,.276,.207,.188,.144,.247,0x234054);
+ ellipsoid(heli,0,.305,.241,.173,.134,.192,glass);
+ box(heli,0,.35,.366,.019,.2,.025,steel).rotation.x=-.63;
+ tube(heli,0,.29,-.494,.085,.622,0x667452,10,.35).rotation.x=-1.46;
+ box(heli,0,.421,-.776,.035,.306,.128,0x47543d).rotation.x=-.29;
+ box(heli,0,.55,-.812,.048,.051,.121,brass);
+ box(heli,0,.321,-.63,.393,.025,.085,steel);
+ for(const sign of [-1,1]){
+  ellipsoid(heli,sign*.086,.396,-.077,.072,.067,.181,steel);
+  box(heli,sign*.186,.29,.012,.025,.114,.145,0x182f37);
+  tube(heli,sign*.09,.4,-.247,.047,.1,charcoal).rotation.x=Math.PI/2;
+ }
  for(const i of [-1,1]){
   box(heli,i*.171,.031,0,.033,.043,.56,charcoal);
   box(heli,i*.171,.116,0,.033,.16,.055,steel);
  }
  tube(heli,0,.46,0,.037,.21,charcoal);
- const cabin=copyModel(heli),blades=new THREE.Group();
+ const cabin=copyModel(heli),blades=new THREE.Group();cabin.name='medevac';
  box(blades,0,0,0,1.51,.023,.082,charcoal);box(blades,0,0,0,.082,.023,1.51,charcoal);
- const rotor=copyModel(blades);rotor.position.y=.58;cabin.add(rotor);root.add(cabin);
+ const tail=new THREE.Group();box(tail,0,0,0,.022,.264,.031,charcoal);box(tail,0,0,0,.022,.031,.264,charcoal);
+ tail.name='tailRotor';tail.position.set(.044,.437,-.765);cabin.add(tail);
+ const rotor=copyModel(blades);rotor.name='mainRotor';rotor.position.y=.58;cabin.add(rotor);root.add(cabin);
  cabin.position.set(x,.41,z);
  updaters.push(t=>{
   const p=(t+root.id*.41)%18,up=Math.max(0,Math.min(1,(p-3)/3,(13-p)/3));
   cabin.position.y=.41+up*up*(3-2*up)*1.67;
-  rotor.rotation.y=t*12;
+  cabin.position.x=x+.08*Math.sin(t*1.6)*up;cabin.rotation.z=.037*Math.sin(t*2.5)*up;
+  tail.rotation.x=t*26;rotor.rotation.y=t*12;
  });
 }
 export function facility(kind){

@@ -84,7 +84,7 @@ groundGeo.rotateX(-Math.PI / 2);
   groundGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   groundGeo.computeVertexNormals();
 }
-const ground = new THREE.Mesh(
+export const ground = new THREE.Mesh(
   groundGeo,
   new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false })
 );

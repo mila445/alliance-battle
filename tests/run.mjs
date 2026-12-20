@@ -358,6 +358,11 @@ try {
   for(const k of ['range','airfield','factory']){
    await show(k);await capture(k);
   }
+  report.checks.push({name:'v2 rotating airfield helicopter',ok:await page.evaluate(async()=>{
+   const {scene}=await import('/js/core.js');
+   const rotor=scene.getObjectByName('mainRotor');
+   return !!rotor&&!!scene.getObjectByName('tailRotor')&&Number.isFinite(rotor.rotation.y);
+  })});
   await press('tab hire');await capture('vehicles');
   await press('tab medical');await capture('ambulance');
   await show('clan');await press('tab invite');
@@ -428,6 +433,17 @@ try {
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');
  if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+ // Separate camera for the landscape clips. Restore the real camera immediately.
+ for(const [key,x,y,z,aim] of [['salvage',12,8,39,8],['sand',-2,5,36,-2]]){
+  const jpeg=await page.evaluate(async({x,y,z,aim})=>{
+   const {scene,renderer,camera}=await import('/js/core.js');
+   const lens=camera.clone();lens.position.set(x,y,z);lens.lookAt(aim,0,30);
+   renderer.render(scene,lens);
+   const url=renderer.domElement.toDataURL('image/jpeg',.91);
+   renderer.render(scene,camera);return url;
+  },{x,y,z,aim});
+  fs.writeFileSync(path.join(OUT,'sector-'+key+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
+ }
  // Only the browser fixture gets demo marches. No mock data reaches the server.
  await page.route('**/v2',async route=>{
   const response=await route.fetch(),body=await response.json();
