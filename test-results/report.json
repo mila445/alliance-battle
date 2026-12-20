@@ -1,12 +1,8 @@
 {
-  "startedAt": "2026-12-20T08:54:52.851Z",
-  "consoleErrors": [
-    "[error] Failed to load resource: the server responded with a status of 503 ()"
-  ],
+  "startedAt": "2026-12-20T09:09:31.008Z",
+  "consoleErrors": [],
   "pageErrors": [],
-  "failedRequests": [
-    "https://alliance-battle.mi-la.workers.dev/v2 — HTTP 503"
-  ],
+  "failedRequests": [],
   "checks": [
     {
       "name": "canvas appeared",
@@ -298,19 +294,23 @@
     {
       "name": "v2 region pan updates coordinates",
       "ok": true
+    },
+    {
+      "name": "v2 relocation locked during march",
+      "ok": true
     }
   ],
   "mobile": {
     "preset": "low",
-    "peak": 206,
+    "peak": 209,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 40,
-    "ms": 4024,
-    "fps": 9.94,
-    "calls": 203,
-    "triangles": 221892,
+    "frames": 54,
+    "ms": 4006,
+    "fps": 13.48,
+    "calls": 205,
+    "triangles": 221826,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -321,15 +321,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 205,
+    "peak": 207,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 28,
-    "ms": 4105,
-    "fps": 6.82,
-    "calls": 201,
-    "triangles": 240580,
+    "frames": 40,
+    "ms": 4082,
+    "fps": 9.8,
+    "calls": 197,
+    "triangles": 239956,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -338,6 +338,6 @@
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T08:58:55.553Z",
+  "finishedAt": "2026-12-20T09:12:19.050Z",
   "ok": true
 }
