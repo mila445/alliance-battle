@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T07:35:16.608Z",
+  "startedAt": "2026-12-20T07:45:04.094Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -152,6 +152,14 @@
       "ok": true
     },
     {
+      "name": "v2 region lazy load and shared renderer",
+      "ok": true
+    },
+    {
+      "name": "v2 back to base",
+      "ok": true
+    },
+    {
       "name": "v2 HQ 30 duration",
       "ok": true
     },
@@ -262,6 +270,14 @@
     {
       "name": "v2 march progress and recon",
       "ok": true
+    },
+    {
+      "name": "v2 occupied point without attack control",
+      "ok": true
+    },
+    {
+      "name": "v2 minimap and scout sliders",
+      "ok": true
     }
   ],
   "mobile": {
@@ -269,17 +285,17 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 36,
-    "ms": 4035,
-    "fps": 8.92,
-    "calls": 1548,
-    "triangles": 282666,
+    "frames": 42,
+    "ms": 4083,
+    "fps": 10.29,
+    "calls": 1543,
+    "triangles": 282446,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T07:38:14.067Z",
+  "finishedAt": "2026-12-20T07:47:45.236Z",
   "ok": true
 }
