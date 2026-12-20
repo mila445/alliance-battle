@@ -30,7 +30,28 @@ let state,send,chosen,lastLayout,grid;
 const tip=document.querySelector('#hint'),tool=document.querySelector('#build');
 const rotate=document.createElement('button');
 rotate.hidden=true;rotate.textContent='↻ 90°';tool.before(rotate);
+// Щит: прозрачный голубой купол из сот над базой (одна сфера, текстура рисуется один раз).
+let dome;
+function shieldDome(s){
+ if(!(s.shield>s.now)){if(dome)dome.visible=false;return}
+ if(!dome){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.strokeStyle='#d8f6ff';g.lineWidth=3;
+  for(let y=0;y<10;y++)for(let x=0;x<9;x++){
+   const cx=x*30+(y%2)*15,cy=y*26,r=15;g.beginPath();
+   for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}
+   g.closePath();g.stroke();
+  }
+  const map=new THREE.CanvasTexture(c);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(6,3);
+  const material=new THREE.MeshBasicMaterial({color:0x7fd6ff,map,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide});
+  dome=new THREE.Mesh(new THREE.SphereGeometry(1,40,14,0,Math.PI*2,0,Math.PI/2),material);
+  dome.renderOrder=5;scene.add(dome);
+  updaters.push(t=>{if(dome.visible)material.opacity=.22+.06*Math.sin(t*1.3)});
+ }
+ const R=(s.radius||5)*5*1.55;dome.scale.set(R,R*.62,R);dome.visible=true;
+}
 export function sync(s,submit){
+ shieldDome(s);
  if(state)for(const p of Object.values(s.sites)){
   if(state.sites[p.k]&&p.l>state.sites[p.k].l)bursts.set(p.k,0);
  }

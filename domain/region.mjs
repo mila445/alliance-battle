@@ -94,6 +94,17 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
  }
  function deliver(s,m,t){
   for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
+  if(m.raidLoot){
+   // Возврат после атаки базы: добыча нескольких ресурсов, склад не переполняется (сталь — целиком).
+   const got={};
+   for(const [k,n] of Object.entries(m.raidLoot)){
+    const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
+    s.res[k]+=add;got[k]=add;
+   }
+   s.marches.splice(s.marches.indexOf(m),1);
+   report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{});
+   return;
+  }
   const k=m.type;let delivered=m.loot||0;
   if(k==='tokens'){
    const day=Math.floor(t/86400000);
@@ -138,7 +149,10 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    const target={sites:{intel:{k:'intel',l}},res:{food:l*g.res,energy:l*g.res,fuel:l*g.res},
     army:{rifle:l*g.rifle,shield:l*g.shield,...(l>=g.factory?{'10459':l*g.vehicle}:{})}};
    if(r.shared)check(b.info);
-   const result=scout(s,b.info||target,a.army,t);result.title+=' · '+b.name;result.base=b.name;return;
+   const result=scout(s,b.info||target,a.army,t);result.title+=' · '+b.name;result.base=b.name;
+   // «Посмотреть базу» открывается только после удачной разведки и показывает то, что она открыла.
+   if(result.ratio>=c.reveal)s.seen={...s.seen,[b.id]:{t,name:b.name,l:b.l,ratio:result.ratio,text:result.text,army:result.army||null}};
+   return;
   }
   const p=r.points.find(p=>p.id===a.target&&p.tier===tier(s));
   check(p&&!p.busy&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');

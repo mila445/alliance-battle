@@ -17,7 +17,10 @@ CREATE INDEX IF NOT EXISTS releases ON sites(due);
 CREATE INDEX IF NOT EXISTS renewal ON sites(respawn);
 CREATE TABLE IF NOT EXISTS trips(owner TEXT,uid INTEGER,site TEXT,arrival INTEGER,departure INTEGER,home INTEGER,data TEXT,PRIMARY KEY(owner,uid));
 CREATE INDEX IF NOT EXISTS homecoming ON trips(home);
-CREATE TABLE IF NOT EXISTS receipts(pid TEXT PRIMARY KEY,ticket TEXT,result TEXT);`;
+CREATE TABLE IF NOT EXISTS receipts(pid TEXT PRIMARY KEY,ticket TEXT,result TEXT);
+CREATE TABLE IF NOT EXISTS doors(pid TEXT PRIMARY KEY,door TEXT);
+CREATE TABLE IF NOT EXISTS raids(attacker TEXT,uid INTEGER,target TEXT,arrival INTEGER,name TEXT,data TEXT,PRIMARY KEY(attacker,uid));
+CREATE INDEX IF NOT EXISTS raid_target ON raids(target);`;
 export function regional(storage,d,t){
  const sql=storage.sql;
  sql.exec(schema.trim());
@@ -25,6 +28,16 @@ export function regional(storage,d,t){
  const first=(...args)=>rows(...args)[0];
  return storage.transactionSync(()=>{
   const pid=d.pid;
+  // Атаки баз: адрес Player DO цели и входящие марши для тревоги защитника.
+  if(d.op==='door'){
+   const base=first('SELECT id,x,y,name,shield,might FROM bases WHERE id=?',d.target);
+   return {door:first('SELECT door FROM doors WHERE pid=?',d.target)?.door||null,base:base||null};
+  }
+  if(d.op==='raid'){
+   sql.exec('INSERT OR REPLACE INTO raids VALUES(?,?,?,?,?,?)',pid,d.uid,d.target,d.arrival,d.name,JSON.stringify(d.data||{}));
+   return {ok:true};
+  }
+  if(d.op==='raidDone'){sql.exec('DELETE FROM raids WHERE attacker=? AND uid=?',pid,d.uid);return {ok:true}}
   if(d.ticket){
    const old=first('SELECT result FROM receipts WHERE pid=? AND ticket=?',pid,d.ticket);
    if(old)return JSON.parse(old.result);
@@ -79,6 +92,7 @@ export function regional(storage,d,t){
   }
   for(const p of rows('SELECT * FROM sites WHERE respawn<=?',t))add(p.tier,p.type,p);
   sql.exec('DELETE FROM trips WHERE home<=?',t);
+  sql.exec('DELETE FROM raids WHERE arrival<?',t-3600000);
   let me=first('SELECT * FROM bases WHERE id=?',pid);
   function receipt(result){
    sql.exec('INSERT OR REPLACE INTO receipts VALUES(?,?,?)',pid,d.ticket,JSON.stringify(result));return result;
@@ -102,6 +116,7 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify(m));
    return receipt({ok:true});
   }
+  if(d.door)sql.exec('INSERT OR REPLACE INTO doors VALUES(?,?)',pid,d.door);
   const level=tier(d.l),at=me||locate(level,true);
   sql.exec(`INSERT INTO bases VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
     tier=excluded.tier,name=excluded.name,l=excluded.l,might=excluded.might,shield=excluded.shield,info=excluded.info`,
@@ -119,6 +134,7 @@ export function regional(storage,d,t){
    WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,level,...bounds,pid)
    .map(({id,x,y,type,tier,rev,data,occupant,owner,due})=>({id,x,y,type,tier,rev,...JSON.parse(data),occupant,busy:!!owner,due}));
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
-  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,pending:[],moved:at.moved||0};
+  const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));
+  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,pending:[],moved:at.moved||0,incoming};
  });
 }

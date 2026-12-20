@@ -17,6 +17,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  let data=state,objects=[],chunks=[],land,signature,labels=[],mini,frame,last=-100;
  let size=data.map.size,requested=0;
  const low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
+ let menuAt=null;
+ const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  const point=new T.Vector3();
  function update(s){
@@ -119,6 +121,19 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    const [dx,dz]=offset(i*w/2,j*h/2);ctx.lineTo((x+dx)*factor,(z+dz)*factor);
   }
   ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
+  // Щит: прозрачный голубой купол из сот над базой.
+  for(const p of objects){
+   if(!(p.shield>now)&&!(p.mine&&data.shield>now))continue;
+   const [a,b]=project(p,1),r=Math.max(9,4.2*h/span);
+   const g=ctx.createRadialGradient(a,b-r*.3,r*.2,a,b,r);g.addColorStop(0,'#9fe8ff22');g.addColorStop(1,'#5fc8ff66');
+   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(a,b-r*.25,r,r*.8,0,Math.PI,0);ctx.lineTo(a+r,b);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#bff2ff88';ctx.lineWidth=1;
+   for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(a+i*r/3,b);ctx.lineTo(a+i*r/3.3,b-r*.95+Math.abs(i)*r*.18);ctx.stroke()}
+  }
+  if(menuAt){
+   const [a,b]=project(menuAt,4);
+   menu.style.left=Math.min(w-90,Math.max(90,a))+'px';menu.style.top=Math.max(110,b-30)+'px';
+  }
   ctx.font='bold 13px monospace';badge('X: '+Math.round(x)+'  Y: '+Math.round(z),w/2,h-25,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
@@ -161,7 +176,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  canvas.onpointercancel=e=>{fingers.delete(e.pointerId);tap=null};
  canvas.onpointerup=e=>{
   fingers.delete(e.pointerId);if(!tap)return;
-  const {a,b}=tap;tap=null;
+  const {a,b}=tap;tap=null;menuAt=null;menu.hidden=true;
   const u=a-w+mini+10,v=b-h+mini+24;
   if(u>=0&&v>=0&&u<=mini&&v<=mini){center(u/mini*size,v/mini*size);return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
@@ -174,7 +189,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  };
  canvas.onwheel=e=>{e.preventDefault();span=Math.max(14,Math.min(142,span*Math.exp(e.deltaY*.001)))};
  update(state);draw(performance.now());
- return {update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>{center(p.x,p.y);span=31},close(){
-  cancelAnimationFrame(frame);remove(land);canvas.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+ return {menu(p,html){menuAt=p;menu.innerHTML=html||'';menu.hidden=!p},update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>{center(p.x,p.y);span=31},close(){
+  cancelAnimationFrame(frame);remove(land);canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

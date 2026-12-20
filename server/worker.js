@@ -3,7 +3,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, projectTrip } from '../domain/engine.mjs';
+import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
 import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
@@ -37,14 +37,17 @@ function compact(s){
  if(s.map?.shared)s.map={shared:true,me:s.map.me,points:activeSites(s),bases:[],pending:[]};
  return s;
 }
-async function refreshRegion(env,s,body){
+async function refreshRegion(env,s,body,door){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
-  might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,
+  might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
   info:{army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
  }
+ // Входящие атаки других игроков — вражеские марши для тревоги и запрета щита.
+ s.marches=s.marches.filter(m=>!m.raidIn).concat((map.incoming||[]).map(r=>({enemy:true,raidIn:true,uid:'in:'+r.attacker+':'+r.uid,start:r.data.start||r.arrival-60000,end:r.arrival,name:r.name,from:r.data.from,army:r.data.army||{}})));
+ delete map.incoming;
  s.map=map;
 }
 // Save the proposed debit before reserving a site. A lost RPC response replays
@@ -101,7 +104,20 @@ export class Player extends Legacy {
       this.hits.push(now);
     }
     if(path==='/')return super.fetch(req);
+    if(path==='/raid'){
+      const raid=await req.json();
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const db=this.ctx.storage;let s=await db.get(slot);
+        if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
+        if(!s)return fail('unavailable');
+        const now=Date.now();settle(s,now);
+        const result=defend(s,raid,now);
+        await db.put(slot,compact(s));
+        return reply({ok:true,result});
+      });
+    }
     const data=await req.json();
+    if(path==='/base')await this.resolveRaids();
     if(path==='/base'&&data.body.op==='help'){
       const s=await this.ctx.storage.get(slot);
       const {body,id}=data;
@@ -114,6 +130,20 @@ export class Player extends Legacy {
     return this.ctx.blockConcurrencyWhile(()=>this.base(data,path));
   }
 
+  // Бой у чужой базы считает её хозяин; вызываем его вне своего замка, чтобы встречные атаки не зависли.
+  async resolveRaids(){
+    const s=await this.ctx.storage.get(slot),now=Date.now();
+    this.raidResults??={};
+    for(const m of s?.marches||[]){
+      if(m.kind!=='raid'||m.end>now||this.raidResults[m.uid])continue;
+      try{
+        const info=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
+        if(!info.door){this.raidResults[m.uid]={shielded:true};continue}
+        const r=await call(this.env,info.door,'raid',{from:s.pid,uid:m.uid,army:m.army,tech:m.tech,might:m.might,name:s.name||'AB-'+s.pid.slice(0,5)});
+        const d=await r.json();if(d.ok)this.raidResults[m.uid]=d.result;
+      }catch{/* defender unavailable: retry on the next request */}
+    }
+  }
   async schedule(s,state,now){
     if(!this.env.BOT_TOKEN||!s.recipient||this.env.SEND_NOTICES!=='true')return;
     const t=s.notify&&nextAlert(s,state,now);
@@ -166,12 +196,18 @@ export class Player extends Legacy {
     }
     const {op}=body;
     if(op==='profile'&&valid(body.name))s.name=body.name.trim();
-    if(shared)await refreshRegion(this.env,s,body);
+    // Итоги боёв у баз, посчитанные защитниками до захода в замок.
+    for(const [uid,result] of Object.entries(this.raidResults||{})){
+      const m=s.marches.find(m=>m.kind==='raid'&&m.uid===+uid);
+      if(m){raidEnd(s,m,result,m.end);try{await regionCall(this.env,{op:'raidDone',pid:s.pid,uid:+uid})}catch{}}
+    }
+    this.raidResults={};
+    if(shared)await refreshRegion(this.env,s,body,id);
     if(op==='window'){
       const map=view(s).map;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
-    const command=op==='march'||op==='recall'||op==='relocate'||(op==='boost'&&body.id?.startsWith('march:'));
+    const command=op==='march'||op==='recall'||op==='relocate'||(op==='boost'&&body.id?.startsWith('march:')&&!!s.marches.find(m=>m.uid===body.uid)?.to);
     if(!shared&&op==='relocate')return fail('locked');
     const prior=shared&&command?compact(structuredClone(s)):null;
     const previousTrip=prior?.marches.find(m=>m.uid===body.uid);
@@ -193,6 +229,14 @@ export class Player extends Legacy {
       s.clan=result.clan;
     }else if(op==='help'){
       assisted(s);
+    }else if(op==='raid'){
+      // Атака базы: цель и её щит берём из общего мира, бой посчитает Player DO защитника по прибытии.
+      if(!shared)return fail('locked');
+      const info=await regionCall(this.env,{op:'door',pid:s.pid,target:body.base});
+      if(!info.base||!info.door)return fail('unavailable');
+      let m;
+      try{m=raidStart(s,body,now,info.base)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
+      await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,army:m.army}});
     }else if(!['rank','alliances'].includes(op)){
       try{act(s,body,now)}catch(e){
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
@@ -222,7 +266,7 @@ export class Player extends Legacy {
       const {result}=await resolvePending(this.env,db,prior);
       if(result.error)return fail(result.error);
       if(result.moved)s.moved=result.moved;
-      await refreshRegion(this.env,s,body);
+      await refreshRegion(this.env,s,body,id);
     }
     remind(s,now);
     const state=view(s);
@@ -245,6 +289,7 @@ export class Player extends Legacy {
     return reply({ok:true,state,link});
   }
 }
+const state0Name=s=>s.name||'AB-'+s.pid.slice(0,5);
 const valid=name=>typeof name==='string'&&/^[\p{L}\p{N} _.-]{2,22}$/u.test(name.trim());
 async function hmac(key, msg) {
   const k = await crypto.subtle.importKey('raw', typeof key === 'string' ? new TextEncoder().encode(key) : key,

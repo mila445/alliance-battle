@@ -260,3 +260,6 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 .regionMode #ops #sheet h2{font-size:18px;color:#ffdda0}
 #ops #sheet .convoy [data-c^="locate "]{float:right;min-height:26px;padding:2px 6px;font-size:11px}
 #ops .convoy progress{clear:both}
+#ops #baseMenu{position:fixed;z-index:6;transform:translate(-50%,-100%);display:flex;gap:4px;padding:5px;border:1px solid #d9bb7a99;border-radius:10px;background:#0f1d25d8;box-shadow:0 4px 14px #0008}
+#ops #baseMenu[hidden]{display:none}
+#ops #baseMenu button{min-height:36px;padding:4px 8px;font-size:12px;white-space:nowrap}
