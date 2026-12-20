@@ -66,7 +66,7 @@ function tire(low){
   }
  });
 }
-const soldier=()=>shape('soldier',a=>{
+const soldier=(detail=false)=>shape(detail?'infantry':'soldier',a=>{
  for(const i of [-1,1]){
   a(box,dark,i*.097,.18,i*.06,.14,.38,.17,.17*i);
   a(box,green,i*.206,.54,.06,.105,.3,.126,-.34);
@@ -76,6 +76,15 @@ const soldier=()=>shape('soldier',a=>{
  a(ball,0xbf8960,0,.8,0,.14,.16,.14);
  a(tube,green,0,.91,0,.18,.14,.18);
  a(box,black,.16,.6,.27,.075,.075,.62);
+ if(detail){
+  a(box,glass,0,.836,.115,.235,.084,.078);
+  a(box,dark,0,.94,.12,.32,.044,.14);
+  a(box,steel,.16,.64,.57,.05,.05,.25);
+  for(const i of [-1,1]){
+   a(box,dark,i*.097,.056,i*.06+.027,.16,.11,.24);
+   a(box,green,i*.09,.51,.142,.12,.16,.07);
+  }
+ }
 });
 const armor=()=>shape('armor',a=>{
  a(box,green,0,.25,0,1,.34,1.5);a(tube,green,0,.51,0,.37,.29,.37);
@@ -125,8 +134,8 @@ export function mapUnits(world){
    if(!p.strength||Math.hypot(p.x-x,p.y-z)>range)continue;
    pose(p.x,p.top,p.y,0,1);
    const count=low?1:Math.min(4,p.strength);
-   for(let i=0;i<count;i++)put(soldier(),mat,(i-1.5)*.65,.16,2.47,.86,.86,.86,0,i*.25-.35);
-   if(p.guard&&Object.keys(p.guard).some(id=>roster.find(u=>u.id===id)?.kind==='vehicles'))put(armor(),mat,2.56,.16,.44,.86);
+   for(let i=0;i<count;i++)put(soldier(high),mat,(i-(count-1)/2)*.75,.32,3.37,1,1,1,0,i*.25-.35);
+   if(p.guard&&Object.keys(p.guard).some(id=>roster.find(u=>u.id===id)?.kind==='vehicles'))put(armor(),mat,3.1,.32,3.14,.7);
   }
   for(const q of list){
    if(Math.hypot(q.x-x,q.y-z)>range)continue;
@@ -155,7 +164,7 @@ export function mapUnits(world){
      const units=Object.entries(q.m.army||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).slice(0,4);
      units.forEach(([id,n],j)=>{
       const u=roster.find(u=>u.id===id);
-      const model=u?.kind==='vehicles'?armor():u?.kind==='air'?drone():soldier();
+      const model=u?.kind==='vehicles'?armor():u?.kind==='air'?drone():soldier(high);
       put(model,mat,j%2?1.23:-1.23,u?.kind==='air'?2.5:.1+.07*Math.abs(Math.sin(t*8+j)),-1.5-1.65*Math.floor(j/2),.88);
      });
     }

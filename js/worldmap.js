@@ -1,3 +1,4 @@
+import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
 import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
 import {CONFIG as C} from './map-config.js';
@@ -5,6 +6,18 @@ import {landscape,tracks,warm,models,decorate,lights,remove} from './region-mode
 import {tr} from './i18n.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
+const icons=new Map();
+function drawIcon(ctx,key,x,y,size){
+ let img=icons.get(key);
+ if(!img){
+  img=document.createElement('img');icons.set(key,img);
+  const svg=art(key).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" ');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+ }
+ if(img.naturalWidth)ctx.drawImage(img,x-size/2,y-size/2,size,size);
+}
+const rank=p=>C.stages.filter(l=>p.l>=l).length;
+const scaleFor=p=>p.type?C.siteScale:C.baseScale[rank(p)];
 const clamp=(n,m)=>Math.min(m,Math.max(0,n));
 const tau=Math.PI*2,tilt=.78;
 // Keep a bounded cache across a return to the base. Geometry is local to each id.
@@ -18,7 +31,7 @@ function release(o){
   const first=cache.keys().next().value;remove(cache.get(first).group);cache.delete(first);
  }
 }
-export function openRegion(root,state,target,title,select,clock,loadWindow){
+export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
  const baseFilter=renderer.shadowMap.type;
@@ -113,11 +126,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   for(const o of nodes.values())if(o.group&&o.p.type&&o.p.strength)posts.push({...o.p,top:o.y});
   convoy.update(vehicles,posts,data.roster||[],t,scaleMode,x,z,span);
  }
- const keyFor=p=>[scaleMode,p.id,p.type,p.l,p.tier,!!p.guarded||!!p.guard,!!p.occupied,!!p.mine].join('/');
+ const keyFor=p=>[scaleMode,p.id,p.type,p.l,p.tier,p.emblem,!!p.occupant,!!p.guarded||!!p.guard,!!p.occupied,!!p.mine].join('/');
  function update(s){
   data=s;
   if(size!==s.map.size){size=s.map.size;height=landscape(world,size)}
-  const rows=[{...s.map.me,mine:true,id:'me'},...s.map.points,...s.map.bases];
+  const rows=[{...s.map.me,emblem:s.clan?.emblem,mine:true,id:'me'},...s.map.points,...s.map.bases];
   const wanted=new Set();
   let changed=false;
   for(const p of rows){
@@ -129,14 +142,16 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
     changed=true;
     // Sample the pad footprint, independently of any other object in the window.
     o.y=-1;
-    for(let i=-3;i<=3;i+=1.5)for(let j=-3;j<=3;j+=1.5)o.y=Math.max(o.y,height(p.x+i,p.y+j));
+    const radius=scaleFor(p)*2.5;
+    for(let i=-radius;i<=radius;i+=radius/2)for(let j=-radius;j<=radius;j+=radius/2)o.y=Math.max(o.y,height(p.x+i,p.y+j));
     o.y+=.08;
     if(o.group)o.group.position.set(p.x,o.y,p.y);
    }
    o.p=p;o.leaving=false;
   }
   for(const [id,o] of nodes)if(!wanted.has(id)&&!o.leaving){o.leaving=true;changed=true}
-  if(changed){modelRev++;miniDirty=true}
+  if(changed)modelRev++;
+  miniDirty=true;
   objects=rows;
   if(menuAt&&!wanted.has(menuAt.id)){menuAt=null;menu.hidden=true}
  }
@@ -144,7 +159,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   const {p,key}=o;
   const reuse=cache.get(key);cache.delete(key);
   o.group=reuse?.group||new T.Group();o.anim=reuse?.anim||[];
-  if(!reuse)models(o.group,[{...p,x:0,y:0}],o.anim,low,high);
+  if(!reuse)models(o.group,[{...p,mark:motifs[p.emblem],x:0,y:0}],o.anim,low,high);
   o.group.position.set(p.x,o.y,p.y);world.add(o.group);
  }
  function build(t){
@@ -190,7 +205,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
-   o.group.scale.setScalar(Math.max(.001,1-(1-o.alpha)**3));
+   o.group.scale.setScalar(scaleFor(o.p)*Math.max(.001,1-(1-o.alpha)**3));
    for(const fn of o.anim)fn(t);
   }
   for(const c of tiles.values())if(c.alpha<1){
@@ -245,7 +260,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    if(ty>82&&tx>=0&&tx<=w)tags.push(['◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),tx,ty,ink]);
   }
   labels=[];
+  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop;
   const busy=[];
+  for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
+  for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
   const priority=p=>p.mine?2:fades.get(p.id)?.visible?1:0;
   for(const p of [...objects].sort((a,b)=>priority(b)-priority(a))){
    const node=nodes.get(p.id);if(!node?.group)continue;
@@ -253,11 +271,12 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    if(a<0||b<68||a>w||b>h)continue;
    const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
-   const owner=p.occupied?own.name||data.name:p.occupant;
-   const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+(owner?' · '+owner:''):'';
-   const height=p.type==='energy'?4.4:p.l||p.type==='steel'||p.occupied?3.4:2.15;
+   const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
+   const status=p.type?(owner||tr('Свободна')):'';
+   const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
+   const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?3.12+rank(p)*.42:p.type==='steel'?3.28:2.76);
    const cy=b-14-height*h/span;
-   const width=Math.max(widthOf(text),troops?widthOf(troops):0);
+   const width=Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
    const cx=Math.min(w-width/2-5,Math.max(width/2+5,a));
    const old=fades.get(p.id),kept=old?.visible;
    const visible=cy>(kept?86:96)&&(p.mine||span<(kept?110:102))&&!busy.some(([i,j,d])=>
@@ -268,7 +287,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
     busy.push([cx,cy,width]);
     if(troops&&cy>111&&span<85)busy.push([cx,cy-20,width]);
    }
-   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);
+   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
+    if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
     if(troops&&cy>111&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
@@ -282,9 +302,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
     badge(label,cx,cy,ink);busy.push([cx,cy,width]);break;
    }
   }
-  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=h-side-24;
+
   const factor=side/size;
-  const key=[side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
+  const decoded=Array.from(icons.values()).filter(i=>i.naturalWidth).length;
+  if(canvas.dataset.icons!==String(decoded))canvas.dataset.icons=String(decoded);
+  const key=[decoded,side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
   if(miniDirty||miniKey!==key){
    miniKey=key;miniDirty=false;
    if(miniCanvas.width!==side*2)miniCanvas.width=miniCanvas.height=side*2;
@@ -293,19 +315,21 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    mc.strokeStyle='#f6d297';mc.strokeRect(.5,.5,side-1,side-1);
    for(const p of [...data.map.bases,...data.map.points,...units,own]){
     const a=p.x*factor,b=p.y*factor;
-    if(p.type){
-     mc.save();mc.translate(a,b);mc.rotate(Math.PI/4);mc.fillStyle=colors[p.type];mc.fillRect(-2.6,-2.6,5.2,5.2);mc.restore();
+    if(p.type||p.l||p===own){
+     const r=p===own?6:p.type?5:3;
+     mc.beginPath();mc.arc(a,b,r,0,tau);
+     mc.fillStyle=p===own||p.occupied?'#008670':p.occupant?'#bc4428':'#0b151e';mc.fill();
+     mc.strokeStyle=p===own||p.occupied?'#48ffcc':p.occupant?'#ff7550':'#928168';mc.stroke();
+     drawIcon(mc,p.type||'hq',a,b,2*r);
     }else{
-     mc.beginPath();mc.arc(a,b,p===own?4:2,0,tau);mc.fillStyle=p===own?'#37ffbf':p.l?'#f1e0c2':'#00dbff';mc.fill();
+     mc.beginPath();mc.arc(a,b,1.7,0,tau);mc.fillStyle=p.m?.enemy?'#ff6041':'#00dbff';mc.fill();
     }
    }
-   mc.beginPath();
-   for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-    const [dx,dz]=offset(i*w/2,j*h/2);mc.lineTo((x+dx)*factor,(z+dz)*factor);
-   }
-   mc.closePath();mc.strokeStyle='#fff';mc.stroke();
+   const bh=Math.min(side*.27,Math.max(8,span*factor)),bw=Math.max(6,bh*w/h);
+   mc.save();mc.translate(x*factor,z*factor);mc.rotate(-yaw);
+   mc.strokeStyle='#122028';mc.lineWidth=2.6;mc.strokeRect(-bw/2,-bh/2,bw,bh);
+   mc.strokeStyle='#fff';mc.lineWidth=1.1;mc.strokeRect(-bw/2,-bh/2,bw,bh);mc.restore();
   }
-  ctx.drawImage(miniCanvas,left,top,side,side);
   // Щит: прозрачный голубой купол из сот над базой.
   for(const p of objects){
    if(!(p.shield>now)&&!(p.mine&&data.shield>now))continue;
@@ -325,7 +349,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    }
    ctx.restore();
   }
-  ctx.font='bold 13px monospace';badge('X: '+Math.round(x)+'  Y: '+Math.round(z),w/2,h-25,'#fff3cb');
+  ctx.drawImage(miniCanvas,left,top,side,side);
+  ctx.font='bold 12px monospace';badge('X:'+Math.round(x)+' Y:'+Math.round(z),left+side/2,top+13+side,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
  const fingers=new Map();
@@ -404,6 +429,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
   canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);tap=fingers.size===1?gesture():null;
  };
  canvas.onpointermove=e=>{
+  if(root.querySelector('#sheet.open, nav.expanded')){canvas.onpointercancel(e);return}
   if(!fingers.has(e.pointerId))return;
   const prev=gesture();fingers.set(e.pointerId,[e.clientX,e.clientY]);const now=gesture();
   if(tap&&Math.hypot(now.a-tap.a,now.b-tap.b)>6)tap=null;
@@ -420,13 +446,14 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  canvas.onpointercancel=e=>{fingers.delete(e.pointerId);vx=vz=0;tap=null};
  canvas.onpointerup=e=>{
   fingers.delete(e.pointerId);if(performance.now()-dragAt>100||tap)vx=vz=0;
+  if(root.querySelector('#sheet.open, nav.expanded')){tap=null;return}
   if(!tap)return;
   const {a,b}=tap;tap=null;menuAt=null;menu.hidden=true;
-  const u=a-w+mini+10,v=b-h+mini+24;
+  const u=a-w+mini+10,v=b-C.miniTop;
   if(u>=0&&v>=0&&u<=mini&&v<=mini){fly({x:u/mini*size,y:v/mini*size});return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
-  if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*h/span)))select(hit.p);
+  if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*scaleFor(hit.p)*h/span)))select(hit.p);
   else{
    const [dx,dz]=offset(a-w/2,b-h/2);
    select({x:Math.round(clamp(x+dx,size)),y:Math.round(clamp(z+dz,size))});

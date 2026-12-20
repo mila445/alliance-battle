@@ -1,3 +1,4 @@
+import {syncTurrets} from "./perimeter.js";
 import {rebuildBatches} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
@@ -52,6 +53,7 @@ function shieldDome(s){
 }
 export function sync(s,submit){
  shieldDome(s);
+ syncTurrets(s);
  if(state)for(const p of Object.values(s.sites)){
   if(state.sites[p.k]&&p.l>state.sites[p.k].l)bursts.set(p.k,0);
  }

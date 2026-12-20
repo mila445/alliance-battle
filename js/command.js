@@ -538,7 +538,7 @@ function content(){
  return '';
 }
 let closing;
-$('#shade').onclick=()=>go('');
+$('#shade').onclick=()=>$('nav').classList.contains('expanded')?expand(false):go('');
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!root.querySelector('dialog[open]'))go('')});
 function render(keep=true){
  clearTimeout(closing);
@@ -602,7 +602,7 @@ root.oninput=e=>{
 function expand(on){
  $('nav').classList.toggle('expanded',on);
  $('#nav').setAttribute('aria-expanded',String(on));
- if(on)sound('menu');
+ if(on){region?.menu(null);sound('menu')}
 }
 $('#nav').onclick=()=>expand(!$('nav').classList.contains('expanded'));
 root.onchange=e=>{if(e.target.dataset.volume)sound(({music:'intro',fx:'build',ui:'click'})[e.target.dataset.volume])};
@@ -650,7 +650,7 @@ root.addEventListener('click',async e=>{
   try{
    const {openRegion}=await import('./worldmap.js');
    region=openRegion(root,s,at||s.map.me,regionName,p=>p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,
-    center=>{if(!pending&&!page&&!offline)send({op:'window',center})});
+    center=>{if(!pending&&!page&&!offline)send({op:'window',center})},motifs);
    status(false);
   }catch(err){console.error(err);toast(tr('Не удалось загрузить карту'))}
   finally{loadingMap=false}

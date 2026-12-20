@@ -289,3 +289,6 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #sheet .convoy button,.regionMode #ops #sheet button{min-height:44px}
 #ops #sheet .quality:has([data-c="quality medium"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){.regionMode #ops #baseMenu button{animation-duration:1ms!important;animation-delay:0s!important}}
+#ops:has(nav.expanded):not(:has(#sheet.open)) #shade{visibility:visible;opacity:1;z-index:7;pointer-events:auto;touch-action:none;transition-delay:0s}
+#ops #shade{pointer-events:auto;touch-action:none}
+#ops #nav,#ops #tools button{min-height:44px}

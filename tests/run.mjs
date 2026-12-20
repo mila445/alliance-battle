@@ -387,6 +387,10 @@ try {
  const lazyMap=await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>/worldmap|region-models/.test(r.name)));
  await press('map');await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1600);
  await capture('region');
+ await page.locator('#nav').click();await settleUI();
+ const blocked=await page.evaluate(()=>document.elementFromPoint(innerWidth-6,innerHeight-14)?.id==='shade');
+ await page.mouse.click(369,726);await settleUI();
+ report.checks.push({name:'v2 map menu blocks land taps',ok:blocked&&!await page.locator('nav.expanded,#sheet.open,#baseMenu:not([hidden])').count()});
  report.checks.push({name:'v2 region lazy load and shared renderer',ok:lazyMap&&await page.evaluate(async()=>{
   const {scene}=await import('/js/core.js');
   return scene.userData.region&&document.querySelectorAll('header [data-stock]').length===5;
@@ -613,6 +617,7 @@ try {
    Object.assign(body.state,snapshot);
    const t=body.state.now;
    const site=snapshot.map.points.find(p=>p.type==='steel');
+   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l}));
    site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
    body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
    const from=body.state.map.me;
@@ -623,11 +628,23 @@ try {
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});
+ const tower=await page.evaluate(async()=>{
+  const {scene,renderer,camera}=await import('/js/core.js');
+  const group=scene.getObjectByName('perimeter-turrets');
+  const lens=camera.clone();lens.position.set(31,6,38);lens.lookAt(29,1.7,29);
+  renderer.render(scene,lens);
+  const src=renderer.domElement.toDataURL('image/jpeg',.91);
+  renderer.render(scene,camera);
+  return {src,count:group?.userData.count,draws:group?.children.length};
+ });
+ fs.writeFileSync(path.join(OUT,'sector-turret.jpg'),Buffer.from(tower.src.split(',')[1],'base64'));
+ report.checks.push({name:'v2 four turret sockets in two batches',ok:tower.count===4&&tower.draws===2});
  await show('intel');await press('tab marches');await capture('marches-sample');
  report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===4&&await page.locator('.convoy .drone').count()===1});
  await page.locator('[data-c="locate 71"]').first().evaluate(el=>el.click());
  await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);
  await capture('region-steel');
+ report.checks.push({name:'v2 minimap resource icons decoded',ok:await page.locator('#atlas').getAttribute('data-icons')==='6'});
  await page.mouse.click(187,360);await settleUI();
  await capture('region-actions');
  const ring=page.locator('#baseMenu:not([hidden]) button');
@@ -636,7 +653,7 @@ try {
  report.checks.push({name:'v2 occupied point without attack control',ok:(await page.locator('#sheet').innerText()).includes('Время захвата')&&!(await page.locator('[data-c^="march "]').count())});
  await capture('region-site');await press('close');await settleUI();
  const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
- await page.mouse.click(375-side-10+side*neighbor.x/200,740-side-24+side*neighbor.y/200);
+ await page.mouse.click(375-side-10+side*neighbor.x/200,mapConfig.miniTop+side*neighbor.y/200);
  await page.waitForTimeout(1000);await capture('region-base');
  await page.mouse.click(187,355);await page.waitForTimeout(400);
  report.checks.push({name:'v2 base menu over enemy',ok:await page.locator('#baseMenu:not([hidden]) [data-c^="go region:attack:"]').count()===1});
@@ -652,14 +669,14 @@ try {
  await press('close');await settleUI();
  for(const type of ['fuel','energy','food','tokens']){
   const p=snapshot.map.points.find(q=>q.type===type);
-  await page.mouse.click(375-side-10+side*p.x/200,740-side-24+side*p.y/200);
+  await page.mouse.click(375-side-10+side*p.x/200,mapConfig.miniTop+side*p.y/200);
   await page.waitForTimeout(650);await capture('region-'+type);
  }
  const center=()=>page.locator('#atlas').getAttribute('data-center');
  const startCenter=await center();
  await page.mouse.move(170,310);await page.mouse.down();await page.mouse.move(255,410,{steps:5});await page.mouse.up();await settleUI();
  report.checks.push({name:'v2 region pan updates coordinates',ok:await center()!==startCenter});
- await page.mouse.click(375-side-10+side*.95,740-side-24+side*.95);
+ await page.mouse.click(375-side-10+side*.95,mapConfig.miniTop+side*.95);
  await page.waitForTimeout(950);await page.mouse.click(187,370);await settleUI();
  await capture('relocation');
  report.checks.push({name:'v2 relocation locked during march',ok:(await page.locator('#sheet').innerText()).includes('Нельзя переехать сейчас')&&!await page.locator('[data-c^="relocate "]').count()});
