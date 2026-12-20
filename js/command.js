@@ -22,8 +22,9 @@ const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}retur
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
 const duration=n=>{n=Math.max(0,Math.ceil(n));return n>=3600?Math.floor(n/3600)+' '+tr('ч')+' '+Math.floor(n%3600/60)+' '+tr('мин'):Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const item=id=>name(kind(id))+(id.includes(':')?' '+duration(+id.split(':')[1]):'');
-const entries=o=>Object.entries(o).map(([k,n])=>item(k)+' '+fmt(n)).join(' · ');
+const entries=o=>Object.entries(o).map(([k,n])=>['fuel','food','energy','steel','tokens'].includes(k)?'<span class="price" title="'+name(k)+'" aria-label="'+name(k)+' '+fmt(n)+'">'+art(k)+fmt(n)+'</span>':item(k)+' '+fmt(n)).join(' ');
 const colors=['#b4bfc6','#da9166','#d4e4fa','#90df74','#4ee4b6','#60c8ff','#8e99ff','#c089ff','#ff80b8','#ffc24b','#ff6348'];
+const vipBadge=()=>'<strong class="tier" style="--tone:'+colors[s.vip]+';--pace:'+(8-s.vip*.44)+'s;--angle:'+(90+s.vip*9)+'deg">VIP '+s.vip+'</strong>';
 let crestIndex=0;
 const motifs=[
  'M10 8L19 14L24 11L29 14L38 8L34 25L24 37L14 25ZM15 18L22 23L17 23ZM33 18L26 23L31 23ZM21 28H27L24 32Z',
@@ -271,7 +272,7 @@ function inventory(){
 }
 function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
- return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>VIP '+s.vip+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
+ return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+'</div>'+
  ['music','fx'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':'Эффекты')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','high'].map((q,i)=>btn(tr(['Авто','Экономная','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
@@ -328,7 +329,7 @@ function total(row){
  let el=row.previousElementSibling;
  if(!el?.classList.contains('sum')){el=document.createElement('small');el.className='sum';row.before(el)}
  const cost=Object.fromEntries(Object.entries(unit.price).map(([r,v])=>[r,n*v]));
- el.textContent=tr('Всего')+' · '+entries(cost)+' · '+duration(n*unit.seconds);
+ el.innerHTML=tr('Всего')+' · '+entries(cost)+' · '+duration(n*unit.seconds);
  el.style.color=Object.entries(cost).some(([r,v])=>v>s.res[r])?'#ff957b':'#a4edce';
 }
 function bunkerLimits(){
@@ -484,6 +485,6 @@ function refreshCounters(){
  }
 }
 function drawBar(){
- header.innerHTML=btn('<i class="portrait" style="--vip:'+['#bdcad1','#cbd5d9','#cbd5d9','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b><strong style="color:'+['#aaa','#ccc','#ccc','#93db8f','#93db8f','#7acfff','#7acfff','#da99ff','#da99ff','#ffcb64','#ff7d72'][s.vip]+'">VIP '+s.vip+'</strong><span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ header.innerHTML=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
 }
