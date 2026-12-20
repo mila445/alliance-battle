@@ -191,3 +191,10 @@ js/sector.js — подписи и цель рендера превью. js/repl
 - domain/engine.mjs — node.current/after, steps[].coming и builderDays для интерфейса. Тарифы, операции магазина и списания остаются серверными.
 - js/sound.js — отдельные шины ab_music и ab_fx, запуск через первое доступное взаимодействие. audio/LICENSE.txt — источники. tests/views.mjs и tests/run.mjs — проверки и снимки sector-*.jpg.
 Индикаторы уведомлений имеют отдельный класс .opsAlert. Класс .signal занят загрузкой в index.html.
+
+### Правки 3 · Интерфейс и сцена ?base=2
+
+- js/command.js и command.css — карусели, SVG-эмблемы, VIP, цены и уведомления. server/world.mjs проверяет лимит и хранит эмблемы, server/worker.js отмечает поступления.
+- domain/engine.mjs — ускорители march, радар получает start и end в миллисекундах, scout для разведки, числовой uid для своих маршей. В tests/run.mjs есть отдельный пример для снимка без отправки войск.
+- js/sector.js и js/main.js — ракурс модели и видимость подписей. js/replicas.js — авиация аэродрома. js/terrain.js — процедурный песок.
+- js/delivery.js — догрузка карточек после первого ответа. При экономии трафика карточки загружаются по запросу. js/clan.js — облегчённые ящики. Звуки и ab_gfx сохранены.

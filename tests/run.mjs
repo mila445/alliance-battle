@@ -297,6 +297,7 @@ try {
   });
   report.checks.push({name:'v2 counter widths '+width,ok:fit});
  }
+ report.checks.push({name:'v2 no large crate downloads',ok:await page.evaluate(()=>!performance.getEntriesByType('resource').some(e=>e.name.includes('prop-crate')))});
  const freeField=await page.evaluate(()=>{
   const marks=[...document.querySelectorAll('#ops .opsAlert')];
   return marks.length>=2&&marks.every(el=>el.getBoundingClientRect().width<25&&getComputedStyle(el).pointerEvents==='none')&&

@@ -1,3 +1,4 @@
+import {warmCards} from './delivery.js';
 import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
@@ -70,7 +71,7 @@ async function send(action){
  }finally{pending=false}
  if(!data.ok){sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;return false}
  const first=!s;
- if(first)startAudio();
+ if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.map(picture)))}
  else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)sound(data.state.log.at(-1)?.op==='build'?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
  else if(['claim','login','open','buy'].includes(action.op))sound('reward');
@@ -97,14 +98,14 @@ async function send(action){
  for(const [id,n] of inputs){const row=Array.from(sheet.querySelectorAll('.qty')).find(r=>r.dataset.id===id);if(row)set(row,n)}
  return true;
 }
-const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+units.map(u=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div>';
+const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+units.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div>';
 function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k))).join('')}
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 function hiring(k){
  const cards=s.catalog[k].filter(u=>Boolean(u.med)===(tab==='medical'));
  return '<div class="carousel">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><p>'+(tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ')+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><p>'+(tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ')+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }

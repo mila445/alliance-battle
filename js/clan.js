@@ -182,6 +182,14 @@ function louver(w, h, x, y, z, rotY = 0) {
 }
 // модель из набора; tint — перекрасить под военный цвет
 function fitGLB(name, size, x, y, z, rotDeg = 0, parent = fort, tint = null) {
+  // Avoid two texture-heavy crate downloads in the new base.
+  if(name.includes('prop-crate')&&new URLSearchParams(location.search).get('base')==='2'){
+    const part=new THREE.Group();part.position.set(x,y,z);part.scale.setScalar(size);
+    part.rotation.y=THREE.MathUtils.degToRad(rotDeg);parent.add(part);
+    B(.98,.73,.82,0,.37,0,new THREE.MeshStandardMaterial({color:tint}),part);
+    for(const offset of [-.32,.32])B(.08,.77,.85,offset,.39,0,graphL,part);
+    return;
+  }
   loadGLB(name).then(m => {
     if (tint !== null) {
       m.traverse(o => {

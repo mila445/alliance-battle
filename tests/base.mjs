@@ -107,3 +107,10 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  assert(view(d).steps.some(task=>task.reward['march:60']));
  assert(view(d).marches[0].scout&&!view(d).marches[0].uid);
 }
+
+import {deliveryMode} from '../js/delivery.js';
+assert.equal(deliveryMode({type:'wifi'},[],0),'wide');
+assert.equal(deliveryMode({type:'cellular'},[],0),'paced');
+assert.equal(deliveryMode({type:'wifi',saveData:true},[],0),'demand');
+assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:101}],2200),'wide');
+assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:1001}],4500),'paced');
