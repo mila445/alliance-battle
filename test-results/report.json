@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T07:50:40.440Z",
+  "startedAt": "2026-12-20T08:39:08.090Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -248,6 +248,14 @@
       "ok": true
     },
     {
+      "name": "v2 mobile low draw calls and FPS",
+      "ok": true
+    },
+    {
+      "name": "v2 mobile high draw calls and FPS",
+      "ok": true
+    },
+    {
       "name": "v2 motion on all 6 pumps, 6 turbines, 24 soldiers and shared light",
       "ok": true
     },
@@ -286,20 +294,38 @@
   ],
   "mobile": {
     "preset": "low",
+    "peak": 205,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 45,
-    "ms": 4097,
-    "fps": 10.98,
-    "calls": 1543,
-    "triangles": 282782,
+    "frames": 31,
+    "ms": 4119,
+    "fps": 7.53,
+    "calls": 201,
+    "triangles": 282678,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T07:53:24.755Z",
+  "high": {
+    "preset": "high",
+    "peak": 206,
+    "backend": "SwiftShader",
+    "width": 375,
+    "height": 740,
+    "frames": 25,
+    "ms": 4081,
+    "fps": 6.13,
+    "calls": 201,
+    "triangles": 301436,
+    "frozen": [],
+    "tracked": 37,
+    "wrecks": 56,
+    "mines": 96,
+    "signs": 16
+  },
+  "finishedAt": "2026-12-20T08:43:13.892Z",
   "ok": true
 }
