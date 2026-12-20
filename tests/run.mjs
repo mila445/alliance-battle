@@ -4,6 +4,7 @@
 // Про камеру: левая кнопка ДВИГАЕТ базу, поворот — правой. На виртуальной
 // видеокарте сцена идёт пару кадров в секунду, поэтому клик по штабу делаем ДО
 // того, как сдвинем базу, и ровно в центр экрана.
+import {migrate,settle,view} from '../domain/engine.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -341,7 +342,7 @@ try {
  await capture('voenkomat');
  const press=cmd=>page.locator('[data-c="'+cmd+'"]').first().evaluate(el=>el.click());
  await press('tab medical');
- report.checks.push({name:'v2 medic tab',ok:await page.locator('#sheet .unit').count()===1});
+ report.checks.push({name:'v2 medic tab',ok:await page.locator('#sheet .unit').count()===1&&(await page.locator('#sheet .unit').innerText()).includes('Лечение: 2')});
  await capture('medicine');
  await page.locator('[data-c="tab hire"]').evaluate(e=>e.click());
  await page.waitForSelector('#sheet .unit');
@@ -353,7 +354,29 @@ try {
  await page.locator('#sheet .unit img').first().evaluate(el=>el.click());
  report.checks.push({name:'v2 portrait',ok:await page.locator('dialog.portraitZoom[open]').count()===1});
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
- if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+ await show('hq');await capture('hq-live');
+ report.checks.push({name:'v2 real base and steel',ok:await page.evaluate(()=>
+  !document.querySelector('#ops header').innerText.includes('ТЕСТ')&&
+  document.querySelector('#ops header section button:last-child [data-stock]')?.dataset.stock==='steel'&&
+  !document.querySelector('[data-c^="boost tokens"]'))});
+ await press('go tasks');await capture('tasks-live');
+ await press('close');await settleUI();
+ // Exercise late-game windows in a local fixture without changing a live player's progress.
+ const late=migrate(null,Date.now(),true);late.demo=false;
+ for(const p of Object.values(late.sites))p.l=29;
+ late.res.steel=1000;late.goal=28;
+ settle(late,late.t);
+ const snapshot=view(late);
+ await page.route('**/v2',async route=>{
+  const response=await route.fetch(),body=await response.json();
+  if(body.state)Object.assign(body.state,snapshot,{now:Date.now()});
+  await route.fulfill({response,json:body});
+ });
+ await page.reload({timeout:60000});
+ await page.waitForSelector('#ops header button',{timeout:45000});
+ {
+  await show('hq');await capture('hq-timer');
+  report.checks.push({name:'v2 HQ 30 duration',ok:(await page.locator('#sheet').innerText()).includes('14 д')});
   await show('kitchen:0');await capture('kitchen');
   report.checks.push({name:'v2 proportional building preview',ok:await page.locator('#model canvas').evaluate(c=>Math.abs(c.clientWidth/c.clientHeight-c.width/c.height)<.02)});
   for(const k of ['range','airfield','factory']){
@@ -429,11 +452,11 @@ try {
  await press('tab speedups');await capture('speedups');
  const speeds=await page.locator('.products article').count();
  await press('tab goods');await capture('resources');
- report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===32&&await page.locator('.products article').count()===3});
+ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===32&&await page.locator('.products article').count()===4&&await page.locator('[data-c="buy steel"]').count()===1});
  await press('go bag');await capture('bag');
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');
- if((await page.locator('#ops header').innerText()).includes('ТЕСТ')){
+ {
  // Separate camera for the landscape clips. Restore the real camera immediately.
  for(const [key,x,y,z,aim] of [['salvage',12,8,39,8],['sand',-2,5,36,-2]]){
   const jpeg=await page.evaluate(async({x,y,z,aim})=>{
@@ -449,6 +472,7 @@ try {
  await page.route('**/v2',async route=>{
   const response=await route.fetch(),body=await response.json();
   if(body.state){
+   Object.assign(body.state,snapshot);
    const t=body.state.now;
    body.state.marches=[{enemy:true,start:t-220000,end:t+150000},{start:t-180000,end:t+600000,army:{rifle:3}},{scout:true,start:t-420000,end:t+120000,army:{}}];
   }

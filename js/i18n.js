@@ -1,5 +1,15 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'д':['д','d'],'с':['с','s'],
+ 'Медики не дают бойцам погибнуть на поле боя':['Медики не дають бійцям загинути на полі бою','Medics save soldiers on the battlefield'],
+ 'Купить ускорители':['Купити прискорювачі','Buy speedups'],
+ 'Для покупок в магазине':['Для покупок у магазині','For shop purchases'],
+ 'Для техники, авиации и исследований':['Для техніки, авіації та досліджень','For vehicles, aircraft and research'],
+ 'Осталось сегодня':['Залишилося сьогодні','Left today'],
+ 'Лимит партии':['Ліміт партії','Batch limit'],
+ 'Улучшите штаб до уровня':['Покращте штаб до рівня','Upgrade HQ to level'],
+ 'Улучшите кухню до уровня 2.':['Покращте кухню до рівня 2.','Upgrade the kitchen to level 2.'],
+ 'Улучшите склад до уровня 2.':['Покращте склад до рівня 2.','Upgrade the warehouse to level 2.'],
  'Марш на вас':['Марш на вас','Incoming march'],'Разведка':['Розвідка','Recon'],'Ускоряет марш':['Прискорює марш','Shortens a march'],'мин':['хв','min'],
 
  'Участники':['Учасники','Members'],'Эмблема':['Емблема','Emblem'],

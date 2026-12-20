@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {migrate,act,view,help,settle,casualties,CONFIG,cells,fits} from '../domain/engine.mjs';
+import {migrate,act,view,help,settle,casualties,battleLosses,CONFIG,cells,fits} from '../domain/engine.mjs';
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);
@@ -24,21 +24,23 @@ for(const p of Object.values(s.sites))assert(fits(s,p),p.k);
 assert.equal(view(s).space.troops.max,300);
 assert.equal(view(s).space.vehicles.max,30);
 assert.equal(view(s).space.air.max,12);
+s.res.steel=500;
+s.sites.voenkomat.l=8;s.sites['voenkomat:1'].l=3;s.sites.factory.l=13;
 for(const [k,id,n] of [['voenkomat','rifle',100],['voenkomat:1','shield',50],['factory','10459',30],['hangar','10453',12]]){
  doIt({op:'hire',k,id,n});
  assert.throws(()=>doIt({op:'hire',k,id,n}),/busy/);
 }
 assert.throws(()=>doIt({op:'hire',k:'factory:1',id:'10459',n:1}),/limit/);
-advance(800000);
+advance(2500000);
 assert.equal(s.army.rifle,100);
-assert.equal(casualties(s,'rifle',20),20);
-doIt({op:'heal',k:'hospital',id:'rifle',n:15});
-assert.equal(s.wounded.rifle,20);
-advance(16000);assert.equal(s.wounded.rifle,5);assert.equal(s.army.rifle,95);
+s.army['10446']=5;assert.equal(casualties(s,'rifle',20),10);
+doIt({op:'heal',k:'hospital',id:'rifle',n:5});
+assert.equal(s.wounded.rifle,10);
+advance(16000);assert.equal(s.wounded.rifle,5);assert.equal(s.army.rifle,85);
 const choice={res:{fuel:600,food:0,energy:0},army:{rifle:10,'10459':10}};
-doIt({op:'reserve',choice});assert.equal(s.army.rifle,85);assert.equal(s.safe.army['10459'],10);
+doIt({op:'reserve',choice});assert.equal(s.army.rifle,75);assert.equal(s.safe.army['10459'],10);
 assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10}}}));
-doIt({op:'release'});assert.equal(s.army.rifle,95);
+doIt({op:'release'});assert.equal(s.army.rifle,85);
 doIt({op:'study',k:'research',id:'economy:fuel:0'});
 advance(31000);assert.equal(view(s).income.fuel,606);
 doIt({op:'build',k:'warehouse'});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
@@ -114,3 +116,73 @@ assert.equal(deliveryMode({type:'cellular'},[],0),'paced');
 assert.equal(deliveryMode({type:'wifi',saveData:true},[],0),'demand');
 assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:101}],2200),'wide');
 assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:1001}],4500),'paced');
+
+{
+ assert.equal(CONFIG.SHOWCASE,false);
+ const base=fresh(true);base.demo=false;base.sites.hq.l=30;
+ const sites=Object.values(base.sites);
+ assert.equal(100-CONFIG.blocked.length-sites.flatMap(p=>cells(p)).length>=6,true);
+ for(const [b,n] of Object.entries({voenkomat:4,factory:3,hangar:3})){
+  assert.equal(sites.filter(p=>p.k.split(':')[0]===b).length,n);
+ }
+ const previous={};
+ for(let l=1;l<30;l++){
+  for(const p of sites)p.l=l;
+  for(const [k,plan] of Object.entries(view(base).plans)){
+   assert(plan.seconds>(previous[k]||0),k+' '+l);
+   assert(!('steel' in plan.price));previous[k]=plan.seconds;
+  }
+ }
+ assert.equal(previous.hq,14*86400);
+ base.res.steel=5000;
+ for(const p of sites)p.l=30;
+ const {catalog,tech}=view(base);
+ for(const [k,offers] of Object.entries(catalog))for(const u of offers){
+  assert.equal(u.seconds,25);
+  assert.equal(u.batch,k.startsWith('voenkomat')?320:k.startsWith('factory')?64:u.med?160:31);
+  assert.equal(!!u.price.steel,!u.med&&u.kind!=='troops');
+ }
+ for(const n of tech)assert.equal(!!n.price.steel,/^(vehicles|air):/.test(n.id));
+ base.spent=500;base.tech['troops:speed:0']=5;
+ for(const k of ['voenkomat','voenkomat:1','voenkomat:2','voenkomat:3']){
+  base.sites[k].l=1;
+  const hire=n=>act(base,{op:'hire',k,id:'rifle',n},t);
+  assert.equal(view(base).catalog[k][0].maxHire,30);
+  assert.throws(()=>hire(31),/limit/);hire(30);
+  assert.equal(base.jobs.at(-1).end-t,750000);
+ }
+ const uid=base.jobs[0].uid;
+ base.bag.tokens=5;
+ assert.throws(()=>act(base,{op:'boost',id:'tokens',uid},t));
+ assert.equal(base.jobs[0].end-t,750000);
+ base.bag['troops:60']=1;act(base,{op:'boost',id:'troops:60',uid},t);
+ assert.equal(base.jobs[0].end-t,690000);
+ assert.equal(base.jobs[1].end-t,750000);
+}
+{
+ const base=fresh(false);base.tokens=360;
+ const buy=()=>act(base,{op:'buy',id:'steel'},base.t);
+ for(let i=0;i<5;i++)buy();
+ assert.throws(buy,/limit/);assert.equal(base.tokens,60);
+ assert.equal(view(base).shop.steel.left,0);
+ act(base,{op:'open',id:'steel',n:500},t);
+ assert.equal(base.res.steel,500);
+ settle(base,t+86400000);buy();assert.equal(base.tokens,0);
+ base.sites.hq.l=9;assert(!view(base).steps.some(x=>x.reward.steel));
+ base.sites.hq.l=10;base.goal=9;
+ assert.equal(view(base).steps.find(x=>x.goal).reward.steel,40);
+ assert(view(base).steps.filter(x=>x.key).every(x=>x.reward.steel===10));
+ assert(!CONFIG.dailyReward.steel);
+}
+{
+ const base=fresh(false);base.army={rifle:100};
+ assert.equal(casualties(base,'rifle',10),0);
+ base.army['10446']=2;
+ assert.equal(battleLosses(base,{rifle:7}),3);
+ const march={rifle:20,shield:20,'10453':1};
+ assert.equal(battleLosses(base,{rifle:2,shield:18},march),5);
+ assert.deepEqual(base.wounded,{rifle:5,shield:3});
+ assert.equal(base.army.rifle,83);
+ assert.equal(march.rifle,18);
+}
+console.log('OK: growth, queues, steel costs and limits, battle rescue budgets');

@@ -9,6 +9,7 @@ globalThis.fetch=async(url,req)=>{
  calls.push([url.split('/').at(-1),JSON.parse(req.body)]);
  return Response.json({ok:true,result:'https://t.me/$example'});
 };
+CONFIG.SHOWCASE=true;
 assert.equal(prices(env),null);
 CONFIG.SHOWCASE=false;
 assert.equal(prices({...env,XTR_PRICES:'[]'}),null);

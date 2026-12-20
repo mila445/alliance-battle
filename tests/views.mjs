@@ -10,7 +10,7 @@ import {migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
-const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture',
+const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',
  section('const plain=', 'let guest=')+
  section('const group=', 'const channel=')+
  section('function details(', 'let closing')+
@@ -21,7 +21,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  settle(state,state.t);
  const s={...view(state),pid:'test',name:'test'};
  function test(page,tab=''){
-  const html=run(art,{music:80,fx:70,ui:65},"auto",true,tr,lang,languages,s,page,tab,u=>u.id);
+  const html=run(art,{music:80,fx:70,ui:65},"auto",true,tr,lang,languages,s,page,tab,u=>u.id,()=>s.now);
   if(lang==='en')assert.doesNotMatch(html.replace(/Русский|Українська/g,''),/[а-яё]/i,page+' '+tab);
   assert(html.length>0&&!/NaN|undefined|\[object Object\]/.test(html),page+' '+tab);
   return html;
@@ -39,6 +39,15 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  assert.match(test('shop','goods'),/buy fuel/);
  s.bag.food=3;assert.match(test('bag','food'),/open food/);
  for(const k of Object.keys(s.catalog))test(k,'hire');
+ assert.match(test('shop','goods'),/buy steel/);
+ assert(test('voenkomat','medical').includes(tr('Лечение')+': 2'));
+ assert(test('tasks').includes('class="price"'));
+ s.jobs.push({uid:91,k:'hq',op:'build',type:'build',start:s.now,end:s.now+60000});
+ assert.match(test('hq'),/boost any:60 91/);
+ assert.doesNotMatch(test('hq'),/boost tokens/);
+ s.bag['any:60']=0;
+ assert.match(test('hq'),/data-c="speedShop"/);
+ s.jobs.pop();
  if(demo){
   assert.equal((test('alliances').match(/class="badge"/g)||[]).length,10);
   assert(test('voenkomat','hire').includes('carousel'));
