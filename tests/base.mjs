@@ -28,6 +28,7 @@ s.res.steel=50000;
 s.sites.voenkomat.l=8;s.sites['voenkomat:1'].l=3;s.sites.factory.l=13;
 for(const [k,id,n] of [['voenkomat','rifle',100],['voenkomat:1','shield',50],['factory','10459',30],['hangar','10453',12]]){
  doIt({op:'hire',k,id,n});
+ assert.equal(s.jobs.at(-1).end-t,CONFIG.demoTime*1000);
  assert.throws(()=>doIt({op:'hire',k,id,n}),/busy/);
 }
 assert.throws(()=>doIt({op:'hire',k:'factory:1',id:'10459',n:1}),/limit/);
@@ -138,10 +139,13 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  for(const p of sites)p.l=30;
  const {catalog,tech}=view(base);
  for(const [k,offers] of Object.entries(catalog))for(const u of offers){
-  assert.equal(u.seconds,25);
+  const [first,last,min,max]=({troops:[1,10,25,60],vehicles:[10,22,60,180],air:[20,30,180,300],scouts:[1,20,25,60]})[u.kind];
+  assert.equal(u.seconds,5*Math.round((min+(max-min)*(u.vk-first)/(last-first))/5),u.name);
   assert.equal(u.batch,k.startsWith('voenkomat')?320:k.startsWith('factory')?64:k==='intel'?65:u.med?160:31);
   assert.equal(!!u.price.steel,!u.med&&['vehicles','air'].includes(u.kind));
  }
+ const times=Object.fromEntries(Object.values(catalog).flat().map(u=>[u.id,u.seconds]));
+ for(const [id,seconds] of Object.entries({rifle:25,night:60,10459:60,10474:160,10739:180,10764:300,drone1:25,10446:35,10451:80,10453:180,uav3:180}))assert.equal(times[id],seconds,id);
  for(const n of tech)assert.equal(!!n.price.steel,/^(vehicles|air):/.test(n.id));
  base.spent=500;base.tech['troops:speed:0']=5;
  for(const k of ['voenkomat','voenkomat:1','voenkomat:2','voenkomat:3']){
@@ -257,7 +261,9 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  hire('10743');hire('10738','hangar:1');
  assert.equal(d.res.steel,steel-150-200);
  assert.equal(d.jobs[0].type,'air');
- settle(d,t+25000);
+ assert.deepEqual(d.jobs.map(j=>j.end-t),[205000,215000]);
+ settle(d,t+214999);assert.equal(d.jobs.length,1);
+ settle(d,t+215000);
  assert.deepEqual(view(d).stats,[2250,0,2260,0]);
  assert.equal(view(d).space.air.used,2);
  console.log('OK: aviation unlocks, prices, stats, cargo, independent production');

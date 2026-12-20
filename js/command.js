@@ -56,13 +56,13 @@ const errors=()=>({payment:tr("Ошибка оплаты"),rate:tr('Слишко
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
-const duration=n=>{
+const duration=(n,limit=2)=>{
  n=Math.max(0,Math.ceil(n));
  const parts=[[86400,'д'],[3600,'ч'],[60,'мин'],[1,'с']],out=[];
  for(const [scale,key] of parts){
   const value=Math.floor(n/scale);n%=scale;
   if(value)out.push(value+' '+tr(key));
-  if(out.length===2)break;
+  if(out.length===limit)break;
  }
  return out.join(' ')||'0 '+tr('с');
 };
@@ -449,7 +449,9 @@ function total(row){
  let el=row.previousElementSibling;
  if(!el?.classList.contains('sum')){el=document.createElement('small');el.className='sum';row.before(el)}
  const cost=Object.fromEntries(Object.entries(unit.price).map(([r,v])=>[r,n*v]));
- el.innerHTML=tr('Всего')+' · '+entries(cost)+' · '+duration(n*unit.seconds);
+ const seconds=n*unit.seconds;
+ const demo=tab!=='wounded'&&s.hireLimit&&seconds>s.hireLimit?' · '+tr('ТЕСТ')+' '+duration(s.hireLimit):'';
+ el.innerHTML=tr('Всего')+' · '+entries(cost)+' · '+duration(seconds,3)+demo;
  el.style.color=Object.entries(cost).some(([r,v])=>v>s.res[r])?'#ff957b':'#a4edce';
 }
 function bunkerLimits(){
@@ -623,5 +625,5 @@ function refreshCounters(){
 }
 function drawBar(){
  header.innerHTML=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
- '<section>'+['fuel','energy','food','tokens','steel'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
+ '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
 }

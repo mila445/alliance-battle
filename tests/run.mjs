@@ -348,6 +348,12 @@ try {
  await page.waitForSelector('#sheet .unit');
  report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===6});
  await capture('recruit');
+ const rifle=page.locator('#sheet .unit').first();
+ const quantity=async n=>rifle.locator('input[type=range]').evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event('input',{bubbles:true}))},n);
+ await quantity(2);
+ const sum=await rifle.locator('.sum').innerText();
+ report.checks.push({name:'v2 recruitment unit and batch time',ok:(await rifle.innerText()).includes('25 с за 1')&&sum.includes('50 с')&&sum.includes('ТЕСТ 30 с')});
+ await capture('recruit-batch');await quantity(1);
  await press('slide 1');await page.waitForTimeout(700);
  report.checks.push({name:'v2 carousel advances one portrait',ok:await page.locator('.carousel').evaluate(e=>Math.abs(e.scrollLeft-e.clientWidth)<3)});
  await capture('recruit-next');await press('slide 0');await page.waitForTimeout(600);
@@ -356,7 +362,7 @@ try {
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  await show('hq');await capture('hq-live');
  report.checks.push({name:'v2 real base and steel',ok:await page.evaluate(()=>
-  !!document.querySelector('#ops header [data-stock="steel"]')&&
+  Array.from(document.querySelectorAll('#ops header [data-stock]'),el=>el.dataset.stock).join(',')==='fuel,energy,food,steel,tokens'&&
   !document.querySelector('[data-c^="boost tokens"]'))});
  await press('go tasks');await capture('tasks-live');
  await press('close');await settleUI();
@@ -581,4 +587,3 @@ fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2))
 
 console.log(JSON.stringify(report, null, 2));
 process.exitCode = report.ok ? 0 : 1;
-

@@ -69,7 +69,8 @@ export const CONFIG={
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
  healOrder:['troops','vehicles','air'],coachLevels:[5,7,10,20],
- hireSeconds:25,batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
+ hireTime:{troops:[25,60],vehicles:[60,180],air:[180,300],scouts:[25,60]},
+ batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
  // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
  scout:{radar:20,reveal:[1,2,4],loss:.2},
  medical:{base:2,growth:1.6,maxFraction:.5},
@@ -109,7 +110,8 @@ const lerp=([a,b],f)=>round((a+(b-a)*Math.min(1,Math.max(0,f)))/5)*5;
 function steelCost(kind,f){return lerp(C.steelUnit[kind],f)}
 for(const [b,list] of entry(sources))list.forEach((u,i)=>{
  u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air',intel:'scouts'})[b];
- u.seconds=C.hireSeconds;
+ const first=Math.min(...C.levels[b]),last=Math.max(...C.levels[b]);
+ u.seconds=lerp(C.hireTime[u.kind],(u.vk-first)/Math.max(1,last-first));
  u.treatmentBase=C.rate[Object.keys(sources).indexOf(b)]*(i+1);
  u.stats??=[0,0,0,0];u.med=medical.includes(u);
  if(u.med)u.healing=C.medical.base*C.medical.growth**medical.indexOf(u);
@@ -447,7 +449,9 @@ export function act(s,a,t){
   pay(s,offer.price,amount);
   if(!site)s.sites[k]={...p,l:0};
   if(op==='study')event(s,'studyStart');
-  s.jobs.push({...job,start:t,end:t+1000*offer.seconds*amount,uid:++s.seq});return;
+  const seconds=offer.seconds*amount;
+  const duration=op==='hire'&&s.demo?Math.min(C.demoTime,seconds):seconds;
+  s.jobs.push({...job,start:t,end:t+1000*duration,uid:++s.seq});return;
  }
  if(op==='reserve'){reserve(s,a.choice);return}
  if(op==='release'){reserve(s,{res:stock(0)});return}
@@ -551,7 +555,7 @@ export function view(s){
   });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,sites:s.sites,demo:s.demo,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(u);
   return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
@@ -562,4 +566,3 @@ export function view(s){
  shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,coach:s.coach||{skip:false,seen:[]},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }
-
