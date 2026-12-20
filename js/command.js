@@ -16,7 +16,7 @@ const names=()=>({report:tr('Сводка'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Койки'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
-const desc=()=>({hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Готовит санитарную авиацию. Боевые самолёты появятся позже.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
+const desc=()=>({hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Выпускает самолёты, вертолёты и санитарную авиацию.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
 const errors=()=>({payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
@@ -80,7 +80,7 @@ async function send(action){
  }finally{pending=false}
  if(!data.ok){sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;return false}
  const first=!s;
- if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.map(picture)))}
+ if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.filter(u=>!u.category).map(picture)))}
  else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
  else if(['claim','login','open','buy'].includes(action.op))sound('reward');
@@ -112,10 +112,12 @@ function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 const fmtHealing=n=>Number(n.toFixed(2)).toLocaleString(lang);
 function hiring(k){
- const cards=s.catalog[k].filter(u=>Boolean(u.med)===(tab==='medical'));
+ const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':!u.med&&u.category!=='rotor');
  return '<div class="carousel">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><p>'+(u.med?tr('Медики не дают бойцам погибнуть на поле боя')+' · '+tr('Лечение')+': '+fmtHealing(u.healing):tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ')+'</p><p>'+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  const traits=u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
+   u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ');
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><p>'+(u.med?tr('Медики не дают бойцам погибнуть на поле боя')+' · '+tr('Лечение')+': '+fmtHealing(u.healing):tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+traits+'</p><p>'+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }
@@ -237,11 +239,11 @@ function building(){
  const b=kind(page),p=s.sites[page],plan=s.plans[page],job=s.jobs.find(j=>j.k===page);
  const second=s.catalog[page]?'hire':({hq:'army',bunker:'reserve',research:'research',hospital:'wounded',clan:'invite',intel:'marches'})[b];
  const list=s.catalog[page];
- const options=[['info',tr('Обзор')]];
- if(list){
+ const options=b==='hangar'?[['hire',tr('Авиация')],['rotor',tr('Вертолёты')],['medical',tr('Медики')]]:[['info',tr('Обзор')]];
+ if(b!=='hangar'&&list){
   if(list.some(u=>!u.med))options.push(['hire',tr(b==='factory'?'Боевая техника':'Бойцы')]);
   if(list.some(u=>u.med))options.push(['medical',tr('Медицина')]);
- }else if(second)options.push([second,name(second)]);
+ }else if(b!=='hangar'&&second)options.push([second,name(second)]);
  const tabs=options.length>1?'<div class="switchTabs">'+options.map(([k,text])=>btn(text,'tab '+k,(tab||'info')===k)).join('')+'</div>':'';
  let out='';
  if(job){
@@ -249,7 +251,7 @@ function building(){
   const actions=boosts.map(k=>btn(item(k)+' × '+s.bag[k],'boost '+k+' '+job.uid)).join('');
   out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',actions||btn(tr('Купить ускорители'),'speedShop'));
  }
- if(tab==='hire'||tab==='medical')return tabs+out+hiring(page);
+ if(['hire','rotor','medical'].includes(tab))return tabs+out+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
  if(tab==='army')return tabs+out+army();
  if(tab==='reserve')return tabs+out+bunker();
  if(tab==='research')return tabs+out+tree();
@@ -257,12 +259,12 @@ function building(){
  if(tab==='marches')return tabs+out+radar();
  if(tab==='wounded')return tabs+out+'<p>'+tr('Коек')+' '+s.beds+'</p>'+(s.roster.filter(u=>s.wounded[u.id]).map(u=>panel(tr(u.name),'<p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal??s.wounded[u.id])+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||tr('Пусто'));
  const locked=plan.need.length>0;
- const upcoming=s.catalog[page]?.find(u=>!u.available);
+ const upcoming=s.catalog[page]?.find(u=>!u.available&&(b!=='hangar'||!u.med));
  const buildingJob=job?.op==='build'?job:null;
  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
  const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
  return tabs+out+plate+'<p>'+desc()[b]+'</p>'+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
- (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'')+(b==='hangar'?'<p>🔒 '+tr('Боевая авиация')+' · '+tr('скоро')+'</p>':'');
+ (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
 }
 
 const mark=active=>'<i class="opsAlert '+(active?'lit':'')+'">!</i>';
@@ -354,7 +356,7 @@ function times(){
  for(const bar of sheet.querySelectorAll('progress[data-start]'))bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
  if(s)sheet.querySelectorAll('time').forEach(el=>el.textContent=el.closest('.convoy')?Math.max(0,Math.ceil((+el.dataset.end-clock())/60000))+' '+tr('мин'):duration((+el.dataset.end-clock())/1000))}
 function total(row){
- if(tab!=='hire'&&tab!=='medical'&&tab!=='wounded')return;
+ if(!['hire','rotor','medical','wounded'].includes(tab))return;
  const id=row.dataset.id,unit=tab!=='wounded'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];
  if(!unit)return;
  const n=+row.firstChild.value;

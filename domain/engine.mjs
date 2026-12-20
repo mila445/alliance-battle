@@ -40,6 +40,20 @@ const sources={voenkomat:infantry,factory:vehicles,hangar:air};
 const branches={economy:['fuel','energy','food','storage','tanks','construction'],troops:['damage','armor','march','cargo','speed','beds'],vehicles:['damage','armor','march','cargo','speed'],air:['damage','cargo']};
 const dayMs=86400000;
 export const CONFIG={
+ // id, уровень ангара, модель, роль, атака, груз, базовое топливо (до unitScale).
+ aviation:[
+  ['10739',20,'ВП-07 «Стриж»','Винтовой истребитель',1650,300,4200],
+  ['10740',21,'ВП-17 «Акула»','Винтовой истребитель',1950,350,4800],
+  ['10743',22,'Т-703 «Кабан»','Берут в атаку, когда нужно вывезти много добычи',0,2100,5300],
+  ['10738',23,'УВ-32 «Шершень»','Ударный вертолёт',2250,160,5600,'rotor'],
+  ['10741',24,'Ск-37 «Беркут»','Реактивный истребитель',2600,180,6400],
+  ['10742',25,'Ск-37М «Кречет»','Реактивный истребитель',2950,200,7200],
+  ['10744',26,'Б-47 «Гроза»','Бомбардировщик',3300,240,8100],
+  ['10761',27,'НИ-1 «Филин»','Ночной истребитель № 001',3650,260,9100],
+  ['10763',28,'НИ-2 «Призрак»','Ночной истребитель № 002',4000,280,10200],
+  ['10764',30,'СБ-992 «Титан»','Стратегический бомбардировщик',4400,320,11500]
+ ],
+ airCost:{energy:.75,food:.25},
  clanLimit:60,emblems:10,
  SHOWCASE:false,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
@@ -73,6 +87,12 @@ export const CONFIG={
  dailyGifts:[{food:200},{'any:60':1},{tokens:3},{energy:500},{'build:300':1},{fuel:800},{'any:28800':1,tokens:20}]
 };
 const C=CONFIG,entry=Object.entries,vals=Object.values,round=Math.round,floor=Math.floor;
+// Keep the ambulance first in the internal list to preserve its treatment time.
+for(const [id,level,name,role,attack,cargo,fuel,category='plane'] of C.aviation){
+ C.levels.hangar.push(level);
+ air.push({id,name,role,category,stats:[attack,0,cargo,0],
+  cost:{fuel,energy:round(fuel*C.airCost.energy),food:round(fuel*C.airCost.food)}});
+}
 function steelCost(i){return Math.min(C.steelUnit[2],C.steelUnit[0]+i*C.steelUnit[1])}
 for(const [b,list] of entry(sources))list.forEach((u,i)=>{
  u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
@@ -80,7 +100,7 @@ for(const [b,list] of entry(sources))list.forEach((u,i)=>{
  u.treatmentBase=C.rate[Object.keys(sources).indexOf(b)]*(i+1);
  u.stats??=[0,0,0,0];u.med=medical.includes(u);
  if(u.med)u.healing=C.medical.base*C.medical.growth**medical.indexOf(u);
- u.steel=b==='voenkomat'||u.med?0:steelCost(i);
+ u.steel=b==='voenkomat'||u.med?0:steelCost(b==='hangar'?i-1:i);
 });
 const units=Object.values(sources).flat(),byId=Object.fromEntries(units.map(u=>[u.id,u]));
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;

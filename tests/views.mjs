@@ -49,6 +49,13 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  assert.match(test('hq'),/data-c="speedShop"/);
  s.jobs.pop();
  if(demo){
+  const hangar=test('hangar');
+  assert.match(hangar,/tab rotor/);
+  assert.equal((test('hangar','hire').match(/class="unit /g)||[]).length,9);
+  assert.match(test('hangar','hire'),/002/);
+  assert.match(test('hangar','rotor'),/hire 10738/);
+  assert.match(test('hangar','medical'),/hire 10453/);
+  assert.doesNotMatch(test('hangar','medical'),/hire 107/);
   assert.equal((test('alliances').match(/class="badge"/g)||[]).length,10);
   assert(test('voenkomat','hire').includes('carousel'));
   assert(test('intel','marches').includes(tr('Маршей нет')));

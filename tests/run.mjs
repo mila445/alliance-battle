@@ -389,6 +389,25 @@ try {
   })});
   await press('tab hire');await capture('vehicles');
   await press('tab medical');await capture('ambulance');
+  await show('hangar');await capture('hangar');
+  await press('tab hire');
+  const airCards=page.locator('#sheet .carousel .unit');
+  const loaded=async i=>airCards.nth(i).locator('img').evaluate(async img=>{
+   img.loading='eager';await img.decode();return img.naturalHeight===512&&img.naturalWidth===341;
+  });
+  const planesOK=await Promise.all(Array.from({length:9},(_,i)=>loaded(i)));
+  await capture('swift');
+  report.checks.push({name:'v2 nine aircraft and level 30 lock',ok:planesOK.every(Boolean)&&await airCards.count()===9&&await page.locator('.unit.lock').count()===1});
+  for(const [index,key] of [[2,'cargo'],[7,'phantom'],[8,'titan']]){
+   await page.locator('#sheet .carousel').evaluate((rail,i)=>rail.scrollLeft=rail.clientWidth*i,index);
+   await capture(key);
+  }
+  report.checks.push({name:'v2 cargo and night identifiers',ok:(await airCards.nth(2).innerText()).includes('Атака 0')&&(await airCards.nth(7).innerText()).includes('002')&&(await airCards.nth(8).innerText()).includes('Титан')});
+  await press('tab rotor');
+  const rotorOK=await airCards.count()===1&&await loaded(0)&&await page.locator('[data-c="hire 10738"]').count()===1;
+  await capture('hornet');
+  await press('tab medical');await capture('air-medical');
+  report.checks.push({name:'v2 helicopter separated from air medics',ok:rotorOK&&await airCards.count()===1&&await page.locator('[data-c="hire 10453"]').count()===1});
   await show('clan');await press('tab invite');
   await page.waitForTimeout(1200);
   await capture('alliance');

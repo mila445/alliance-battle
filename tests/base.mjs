@@ -186,3 +186,39 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert.equal(march.rifle,18);
 }
 console.log('OK: growth, queues, steel costs and limits, battle rescue budgets');
+
+{
+ const base=fresh(false);
+ base.sites.hq.l=19;
+ assert.deepEqual(view(base).offers.hangar.need,['hq']);
+ base.sites.hq.l=20;
+ assert.deepEqual(view(base).offers.hangar.need,[]);
+ const d=fresh(true);d.demo=false;d.sites.hq.l=30;d.res.steel=5000;
+ const ids=['10739','10740','10743','10738','10741','10742','10744','10761','10763','10764'];
+ const levels=[20,21,22,23,24,25,26,27,28,30];
+ for(let l=19;l<=30;l++){
+  d.sites.hangar.l=l;
+  const cards=view(d).catalog.hangar.filter(u=>!u.med);
+  assert.deepEqual(cards.map(u=>u.id),ids);
+  assert.deepEqual(cards.map(u=>u.available),levels.map(level=>l>=level));
+  assert(cards.every(u=>u.stats[1]===0&&u.stats[3]===0&&u.price.steel&&u.price.food&&u.price.fuel&&u.price.energy));
+ }
+ const {roster}=view(d),tanks=roster.filter(u=>u.kind==='vehicles');
+ const best=Math.max(...tanks.map(u=>u.stats[0]));
+ const planes=roster.filter(u=>u.category),combat=planes.filter(u=>u.id!=='10743');
+ assert.equal(combat[0].stats[0],1.5*best);
+ assert.equal(combat.at(-1).stats[0],4*best);
+ assert(combat.every((u,i)=>u.stats[0]>(i?combat[i-1].stats[0]:best)));
+ assert.deepEqual(planes[2].stats,[0,0,5*Math.max(...roster.filter(u=>u.id!=='10743').map(u=>u.stats[2])),0]);
+ const hire=(id,k='hangar')=>act(d,{op:'hire',k,id,n:1},t);
+ d.sites.hangar.l=29;assert.throws(()=>hire('10764'),/locked/);
+ d.sites.hangar.l=30;d.sites['hangar:1'].l=23;
+ const steel=d.res.steel;
+ hire('10743');hire('10738','hangar:1');
+ assert.equal(d.res.steel,steel-16-19);
+ assert.equal(d.jobs[0].type,'air');
+ settle(d,t+25000);
+ assert.deepEqual(view(d).stats,[2250,0,2260,0]);
+ assert.equal(view(d).space.air.used,2);
+ console.log('OK: aviation unlocks, prices, stats, cargo, independent production');
+}
