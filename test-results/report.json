@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T07:45:04.094Z",
+  "startedAt": "2026-12-20T07:50:40.440Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -278,6 +278,10 @@
     {
       "name": "v2 minimap and scout sliders",
       "ok": true
+    },
+    {
+      "name": "v2 region pan updates coordinates",
+      "ok": true
     }
   ],
   "mobile": {
@@ -285,17 +289,17 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 42,
-    "ms": 4083,
-    "fps": 10.29,
+    "frames": 45,
+    "ms": 4097,
+    "fps": 10.98,
     "calls": 1543,
-    "triangles": 282446,
+    "triangles": 282782,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T07:47:45.236Z",
+  "finishedAt": "2026-12-20T07:53:24.755Z",
   "ok": true
 }
