@@ -1,0 +1,120 @@
+// Only used by base 2. Keep original hierarchies for animation, picking and portraits.
+// Combine opaque parts with matching surface parameters, baking tint into vertex RGB.
+import {THREE as T,scene} from './core.js';
+
+function keyFor(mesh){
+ const m=mesh.material,g=mesh.geometry;
+ if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||mesh.morphTargetInfluences||
+    !(m.isMeshStandardMaterial||m.isMeshBasicMaterial)||m.transparent||m.map||
+    m.alphaMap||m.normalMap||m.bumpMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||
+    m.envMap||m.alphaTest||!g.attributes.normal||g.drawRange.count!==Infinity)return;
+ const surface=m.emissive?.getHex()?m.uuid:[m.type,m.metalness,m.roughness,m.flatShading,
+  m.side,m.polygonOffset,m.polygonOffsetFactor,m.polygonOffsetUnits,m.depthWrite,m.depthTest].join();
+ return [surface,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join('/');
+}
+
+const frustum=new T.Frustum(),projection=new T.Matrix4();
+const vector=new T.Vector3(),normal=new T.Matrix3(),rgb=new T.Color();
+function assemble(parts){
+ const first=parts[0],material=first.material.clone(),geometry=new T.BufferGeometry();
+ material.vertexColors=true;material.color.setHex(0xffffff);
+ let vertices=0,indices=0;
+ const rows=parts.map(node=>{
+  const g=node.geometry,count=g.attributes.position.count;
+  const row={node,g,source:node.material,offset:vertices,count,world:new T.Matrix4(),
+   start:indices,length:g.index?.count??count,tint:new T.Color(),painted:false,shown:null};
+  vertices+=count;indices+=g.index?.count??count;
+  return row;
+ });
+ const elements=vertices>65535?new Uint32Array(indices):new Uint16Array(indices);
+ let cursor=0;
+ for(const {g,count,offset} of rows){
+  const index=g.index;
+  for(let i=0,n=index?.count??count;i<n;i++)elements[cursor++]=offset+(index?index.getX(i):i);
+ }
+ const index=new T.BufferAttribute(elements.slice(),1).setUsage(T.DynamicDrawUsage);
+ geometry.setIndex(index);
+ function attribute(name){
+  const attr=new T.BufferAttribute(new Float32Array(vertices*3),3).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute(name,attr);return attr;
+ }
+ const position=attribute('position'),normals=attribute('normal'),color=attribute('color');
+ const batch=new T.Mesh(geometry,material);
+ batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;
+ // The index below selects visible pieces, so a stale sphere must not cull the batch.
+ batch.frustumCulled=false;batch.name='BaseBatch';scene.add(batch);
+ function update(){
+  if(material.emissive){
+   material.emissive.copy(rows[0].source.emissive);
+   material.emissiveIntensity=rows[0].source.emissiveIntensity;
+  }
+  let reindex=false;
+  for(const row of rows){
+   const {node,g,source,count,offset,world,tint}=row;
+   // Fading tanks and switched beacon materials temporarily draw through their originals.
+   let shown=node.material===source&&source.visible&&!source.transparent&&node.geometry===g;
+   for(let p=node;shown&&p!==scene;p=p.parent)shown=!!p?.visible;
+   row.batched=shown;
+   if(shown){
+    node.layers.mask=0;
+    // On high graphics keep offscreen shadow casters in the light pass.
+    if(!node.castShadow||scene.userData.lowPower)shown=frustum.intersectsObject(node);
+   }
+   if(shown!==row.shown)reindex=true;
+   const a=g.attributes;
+   if(shown&&(!row.painted||!tint.equals(source.color)||row.colors!==a.color?.version)){
+    row.painted=true;tint.copy(source.color);row.colors=a.color?.version;
+    for(let i=0;i<count;i++){
+     const c=source.vertexColors&&a.color?rgb.fromBufferAttribute(a.color,i).multiply(tint):tint;
+     color.setXYZ(offset+i,c.r,c.g,c.b);
+    }
+    color.addUpdateRange(offset*3,count*3);
+   }
+   if(row.shown===shown&&(!shown||world.equals(node.matrixWorld)&&row.version===a.position.version))continue;
+   row.shown=shown;
+   if(shown){
+    world.copy(node.matrixWorld);row.version=a.position.version;normal.getNormalMatrix(world);
+    for(let i=0;i<count;i++){
+     vector.fromBufferAttribute(a.position,i).applyMatrix4(world).toArray(position.array,3*(i+offset));
+     vector.fromBufferAttribute(a.normal,i).applyNormalMatrix(normal).toArray(normals.array,3*(i+offset));
+    }
+    normals.addUpdateRange(offset*3,count*3);
+    position.addUpdateRange(offset*3,count*3);
+   }
+  }
+  if(reindex){
+   let at=0;
+   for(const {shown,start,length} of rows)if(shown){
+    index.array.set(elements.subarray(start,start+length),at);at+=length;
+   }
+   geometry.setDrawRange(0,at);batch.visible=at>0;index.needsUpdate=true;
+  }
+  for(const attr of [position,normals,color]){
+   if(!attr.updateRanges.length)continue;
+   if(attr.updateRanges.length>12)attr.clearUpdateRanges();
+   attr.needsUpdate=true;
+  }
+ }
+ return {update,restore(){for(const {node,batched} of rows)if(batched)node.layers.mask=1},
+  dispose(){scene.remove(batch);geometry.dispose();material.dispose()}};
+}
+
+let batches=[];
+export function rebuildBatches(buildings){
+ for(const b of batches)b.dispose();
+ const groups=new Map();
+ for(const {holder} of buildings)holder.traverse(node=>{
+  if(node.layers.mask!==1)return;
+  const key=keyFor(node);if(!key)return;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(node);
+ });
+ batches=[...groups.values()].filter(parts=>parts.length>1).map(assemble);
+}
+// Three.js calls these hooks after updating world matrices and around the main pass.
+// Other scenes, including animated portraits and the region, keep their own objects.
+scene.onBeforeRender=(_renderer,_scene,camera)=>{
+ frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ for(const b of batches)b.update();
+};
+scene.onAfterRender=()=>{for(const b of batches)b.restore()};

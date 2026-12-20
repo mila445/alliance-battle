@@ -1,3 +1,4 @@
+import {rebuildBatches} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
 import { icon } from './topbar.js';
@@ -56,7 +57,7 @@ export function sync(s,submit){
   g.position.x+=b.x;g.position.z+=b.z;
   sites.push(b);
  }
- rebuild();
+ rebuild();rebuildBatches(sites);
 }
 const size=k=>k==='hq'?2:1;
 function free(k,x,z){

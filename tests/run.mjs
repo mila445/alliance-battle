@@ -499,7 +499,7 @@ try {
  {
  await press('close');await settleUI();
  // Measure rendered base frames, not RAF callbacks or the offscreen portrait.
- report.mobile=await page.evaluate(async()=>{
+ const measureBase=async preset=>page.evaluate(async preset=>{
   const {scene,renderer,setGraphics,quality}=await import('/js/core.js');
   const {BUILDINGS}=await import('/js/labels.js');
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -516,22 +516,34 @@ try {
    values.lamps=scene.getObjectByName('mineLights').material.color.r;
    return values;
   };
-  setGraphics('low',false);
+  setGraphics(preset,false);
   try{
    for(let i=0;i<4;i++)await frame();
+   let peak=0;
    const samples=[sample()],start=performance.now(),first=renderer.info.render.frame;
-   do{await frame();samples.push(sample())}
+   do{await frame();samples.push(sample());peak=Math.max(peak,renderer.info.render.calls)}
    while(performance.now()-start<4000||samples.length<9);
    const ms=performance.now()-start,frames=renderer.info.render.frame-first;
    const keys=Object.keys(samples[0]);
    const frozen=keys.filter(k=>!samples.some(s=>Math.abs(s[k]-samples[0][k])>.0001));
    const yard=scene.getObjectByName('Graveyard');
-   return {preset:'low',backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
+   return {preset,peak,backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
     fps:+(frames*1000/ms).toFixed(2),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     frozen,tracked:keys.length,wrecks:yard.getObjectByProperty('isLOD',true).levels[0].object.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.count,0),
     mines:yard.getObjectByName('mines').count,signs:yard.getObjectByName('warnings').count};
   }finally{setGraphics(quality,false)}
- });
+ },preset);
+ for(const preset of ['low','high']){
+  await page.evaluate(async preset=>(await import('/js/core.js')).setGraphics(preset,false),preset);
+  await capture('performance-'+preset);
+ }
+ await page.evaluate(async()=>{const core=await import('/js/core.js');core.setGraphics(localStorage.ab_gfx||'auto',false)});
+ report.mobile=await measureBase('low');
+ report.high=await measureBase('high');
+ for(const [sample,limit] of [[report.mobile,300],[report.high,600]]){
+  report.checks.push({name:'v2 mobile '+sample.preset+' draw calls and FPS',
+   ok:sample.calls>0&&sample.peak<=limit&&sample.fps>0&&Number.isFinite(sample.fps)&&!sample.frozen.length});
+ }
  report.checks.push({name:'v2 motion on all 6 pumps, 6 turbines, 24 soldiers and shared light',ok:report.mobile.tracked===37&&!report.mobile.frozen.length&&report.mobile.frames>0});
  report.checks.push({name:'v2 instanced yard and warnings',ok:report.mobile.wrecks===56&&report.mobile.mines===96&&report.mobile.signs===16});
  for(const [id,shot] of [['pump:5','pump-motion'],['wind:5','wind-motion'],['barracks:2','patrol']]){

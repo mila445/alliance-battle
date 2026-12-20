@@ -46,6 +46,20 @@ jobs:
       - name: Run browser test
         run: node tests/run.mjs
 
+      - name: Check mobile rendering budgets
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const report=JSON.parse(fs.readFileSync('test-results/report.json'));
+          for(const [profile,limit] of [[report.mobile,300],[report.high,600]]){
+            if(!profile || !(profile.peak > 0 && profile.peak <= limit && profile.fps > 0)) throw Error(JSON.stringify(profile));
+            const line = profile.preset+' · '+profile.peak+'/'+limit+' peak calls · '+profile.fps+' FPS ('+profile.backend+')';
+            console.log(line);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,line+'\n\n');
+          }
+          JS
+
       - name: Close-up shots
         run: node tests/preview.mjs
         continue-on-error: true
