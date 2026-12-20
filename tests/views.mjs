@@ -46,7 +46,11 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  assert.match(test('hq'),/boost any:60 91/);
  assert.doesNotMatch(test('hq'),/boost tokens/);
  s.bag['any:60']=0;
- assert.match(test('hq'),/data-c="speedShop"/);
+ assert.match(test('hq'),/data-c="speedShop build"/);
+ assert.match(test('shop','goods'),/buy fuel 2/);assert.match(test('shop','goods'),/buy steel 2/);
+ assert.match(test('shop','speedups'),/buy march:86400/);
+ if(demo)assert.match(test('hospital','priority'),/order 0 1/);
+ if(!demo){assert.match(test('sites'),/go look:/);assert(test('look:hangar').length)}
  s.jobs.pop();
  if(demo){
   const hangar=test('hangar');
@@ -70,6 +74,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert.match(test('bunker','reserve'),/type="range"/);
   assert.match(test('voenkomat','hire'),/hire shield/);
   assert.match(test('bunker','reserve'),/capacity/);
+  s.army={'10739':2};assert.match(test('bunker','reserve'),/10739/);s.army={};
   assert.match(test('research','research'),/data-c="branch vehicles"/);
  }
 }

@@ -24,7 +24,7 @@ for(const p of Object.values(s.sites))assert(fits(s,p),p.k);
 assert.equal(view(s).space.troops.max,300);
 assert.equal(view(s).space.vehicles.max,30);
 assert.equal(view(s).space.air.max,12);
-s.res.steel=500;
+s.res.steel=50000;
 s.sites.voenkomat.l=8;s.sites['voenkomat:1'].l=3;s.sites.factory.l=13;
 for(const [k,id,n] of [['voenkomat','rifle',100],['voenkomat:1','shield',50],['factory','10459',30],['hangar','10453',12]]){
  doIt({op:'hire',k,id,n});
@@ -118,7 +118,7 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
 assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:1001}],4500),'paced');
 
 {
- assert.equal(CONFIG.SHOWCASE,false);
+ assert.equal(CONFIG.SHOWCASE,true);
  const base=fresh(true);base.demo=false;base.sites.hq.l=30;
  const sites=Object.values(base.sites);
  assert.equal(100-CONFIG.blocked.length-sites.flatMap(p=>cells(p)).length>=6,true);
@@ -134,7 +134,7 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
   }
  }
  assert.equal(previous.hq,14*86400);
- base.res.steel=5000;
+ base.res.steel=500000;
  for(const p of sites)p.l=30;
  const {catalog,tech}=view(base);
  for(const [k,offers] of Object.entries(catalog))for(const u of offers){
@@ -160,22 +160,32 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert.equal(base.jobs[1].end-t,750000);
 }
 {
- const base=fresh(false);base.tokens=360;
- const buy=()=>act(base,{op:'buy',id:'steel'},base.t);
- for(let i=0;i<5;i++)buy();
- assert.throws(buy,/limit/);assert.equal(base.tokens,60);
- assert.equal(view(base).shop.steel.left,0);
+ // Сталь в магазине без лимита, но дорого; пачки ресурсов растут со складом и штабом.
+ const base=fresh(false);base.tokens=12800;
+ const buy=size=>act(base,{op:'buy',id:'steel',size},base.t);
+ for(let i=0;i<6;i++)buy(0);
+ buy(1);buy(2);assert.equal(base.tokens,0);assert.equal(base.bag.steel,6*500+2000+10000);
+ assert.throws(()=>buy(3));assert.throws(()=>buy('1'));
  act(base,{op:'open',id:'steel',n:500},t);
  assert.equal(base.res.steel,500);
- settle(base,t+86400000);buy();assert.equal(base.tokens,0);
+ const packs=view(base).shop.goods.fuel;
+ assert.deepEqual(packs.map(p=>p.price),[40,90,160]);
+ assert(packs.every((p,i)=>!i||p.n>packs[i-1].n));
+ base.sites.hq.l=20;assert.deepEqual(view(base).shop.goods.fuel.map(p=>p.price),[160,360,640]);
+ base.tokens=160;act(base,{op:'buy',id:'fuel',size:0},t);assert.equal(base.bag.fuel,packs[0].n);
+ assert.equal(CONFIG.durations.at(-1),86400);
  base.sites.hq.l=9;assert(!view(base).steps.some(x=>x.reward.steel));
  base.sites.hq.l=10;base.goal=9;
- assert.equal(view(base).steps.find(x=>x.goal).reward.steel,40);
- assert(view(base).steps.filter(x=>x.key).every(x=>x.reward.steel===10));
+ assert.equal(view(base).steps.find(x=>x.goal).reward.steel,200);
+ assert(view(base).steps.filter(x=>x.key).every(x=>x.reward.steel===50));
  assert(!CONFIG.dailyReward.steel);
+ // В режиме показа ресурсы, сталь и жетоны не кончаются.
+ const d=fresh(true);d.res.steel=0;d.tokens=0;settle(d,t+1000);
+ assert(d.res.steel>=CONFIG.demoStock&&d.tokens>=CONFIG.demoTokens);
 }
 {
  const base=fresh(false);base.army={rifle:100};
+ base.sites.hospital={k:'hospital',l:5,x:4.5,z:4.5,r:0};
  assert.equal(casualties(base,'rifle',10),0);
  base.army['10446']=2;
  assert.equal(battleLosses(base,{rifle:7}),3);
@@ -185,7 +195,19 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert.equal(base.army.rifle,83);
  assert.equal(march.rifle,18);
 }
-console.log('OK: growth, queues, steel costs and limits, battle rescue budgets');
+{
+ // Койки и приоритет госпиталя: при нехватке мест первыми ложатся типы из приоритета.
+ const base=fresh(false);base.army={rifle:100,'10459':10,'10446':100};
+ base.sites.hospital={k:'hospital',l:1,x:4.5,z:4.5,r:0};
+ base.wounded={rifle:55};
+ act(base,{op:'priority',order:['vehicles','troops','air']},t);
+ assert.equal(battleLosses(base,{rifle:20,'10459':10}),5);
+ assert.equal(base.wounded['10459'],5);assert.equal(base.wounded.rifle,55);
+ assert.throws(()=>act(base,{op:'priority',order:['troops','troops','air']},t));
+ const r=fresh(false);r.sites.hangar={k:'hangar',l:20,x:4.5,z:4.5,r:0};r.army={'10739':3};
+ act(r,{op:'reserve',choice:{res:{fuel:0,food:0,energy:0},army:{'10739':0}}},t);
+}
+console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority');
 
 {
  const base=fresh(false);
@@ -193,7 +215,7 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets')
  assert.deepEqual(view(base).offers.hangar.need,['hq']);
  base.sites.hq.l=20;
  assert.deepEqual(view(base).offers.hangar.need,[]);
- const d=fresh(true);d.demo=false;d.sites.hq.l=30;d.res.steel=5000;
+ const d=fresh(true);d.demo=false;d.sites.hq.l=30;d.res.steel=500000;
  const ids=['10739','10740','10743','10738','10741','10742','10744','10761','10763','10764'];
  const levels=[20,21,22,23,24,25,26,27,28,30];
  for(let l=19;l<=30;l++){
@@ -215,7 +237,7 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets')
  d.sites.hangar.l=30;d.sites['hangar:1'].l=23;
  const steel=d.res.steel;
  hire('10743');hire('10738','hangar:1');
- assert.equal(d.res.steel,steel-16-19);
+ assert.equal(d.res.steel,steel-150-200);
  assert.equal(d.jobs[0].type,'air');
  settle(d,t+25000);
  assert.deepEqual(view(d).stats,[2250,0,2260,0]);

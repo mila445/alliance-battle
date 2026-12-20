@@ -55,14 +55,17 @@ export const CONFIG={
  ],
  airCost:{energy:.75,food:.25},
  clanLimit:60,emblems:10,
- SHOWCASE:false,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
+ SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
- resourcePack:1000,resourceFee:10,collectDelay:60,builderDays:2,shieldIntro:320,
+ // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
+ resourcePacks:{share:[.1,.25,.5],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
- steel:{hq:10,daily:10,goal:40,pack:100,price:60,limit:5},
+ steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
+ healOrder:['troops','vehicles','air'],
  hireSeconds:25,batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5]},
  medical:{base:2,growth:1.6,maxFraction:.5},
- steelUnit:[10,3,40],healDivisor:[4,3],recruitGrowth:1.1,
+ // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
+ steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
  timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.4,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
@@ -78,7 +81,7 @@ export const CONFIG={
  growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
- packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800],fees:[1,5,50,350],types:['any','build','research','troops','vehicles','air','heal','march'],
+ packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1300],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan','research','studyStart','study'],
  power:[10,0.5,50],rate:[2,10,10],maxHelp:10,helpPart:.01,minHelp:60,
@@ -93,14 +96,17 @@ for(const [id,level,name,role,attack,cargo,fuel,category='plane'] of C.aviation)
  air.push({id,name,role,category,stats:[attack,0,cargo,0],
   cost:{fuel,energy:round(fuel*C.airCost.energy),food:round(fuel*C.airCost.food)}});
 }
-function steelCost(i){return Math.min(C.steelUnit[2],C.steelUnit[0]+i*C.steelUnit[1])}
+const lerp=([a,b],f)=>round((a+(b-a)*Math.min(1,Math.max(0,f)))/5)*5;
+function steelCost(kind,f){return lerp(C.steelUnit[kind],f)}
 for(const [b,list] of entry(sources))list.forEach((u,i)=>{
  u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
  u.seconds=C.hireSeconds;
  u.treatmentBase=C.rate[Object.keys(sources).indexOf(b)]*(i+1);
  u.stats??=[0,0,0,0];u.med=medical.includes(u);
  if(u.med)u.healing=C.medical.base*C.medical.growth**medical.indexOf(u);
- u.steel=b==='voenkomat'||u.med?0:steelCost(b==='hangar'?i-1:i);
+ if(b==='voenkomat'||u.med)u.steel=0;
+ else if(u.id==='10743')u.steel=C.steelUnit.kaban;
+ else{const combat=list.filter(x=>!medical.includes(x));u.steel=steelCost(b==='hangar'?'air':'vehicles',combat.indexOf(u)/(combat.length-1))}
 });
 const units=Object.values(sources).flat(),byId=Object.fromEntries(units.map(u=>[u.id,u]));
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
@@ -236,15 +242,20 @@ export function settle(s,t){
   const j=s.jobs.shift();reset(s,j.end);accrue(s,j.end);complete(s,j);
  }
  reset(s,t);accrue(s,t);
+ // Режим показа: ресурсы, сталь и жетоны не кончаются.
+ if(s.demo){for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock);s.res.steel=Math.max(s.res.steel||0,C.demoStock);s.tokens=Math.max(s.tokens,C.demoTokens)}
 }
 // Resolve one side once, sharing the rescue budget across every unit type.
 // Pass the actual marching army for an attack. Defenders exclude reserves and marches.
 export function battleLosses(s,losses,army=s.army){
- const rows=entry(losses);
+ const order=s.healOrder||C.healOrder;
+ const rows=entry(losses).sort(([a],[b])=>order.indexOf(byId[a]?.kind)-order.indexOf(byId[b]?.kind));
  for(const [id,n] of rows)check(own(byId,id)&&positive(n)&&n<=(army[id]||0));
  const points=medical.reduce((sum,u)=>sum+u.healing*(army[u.id]||0),0);
  const total=rows.reduce((sum,[,n])=>sum+n,0);
- let remaining=floor(Math.min(total*C.medical.maxFraction,points));
+ // Раненым нужны свободные койки госпиталя; при нехватке первыми ложатся типы из s.healOrder.
+ const free=Math.max(0,metrics(s).beds-vals(s.wounded).reduce((a,b)=>a+b,0));
+ let remaining=floor(Math.min(total*C.medical.maxFraction,points,free));
  const saved=remaining;
  for(const [id,n] of rows){
   const wounded=Math.min(n,remaining);
@@ -302,7 +313,7 @@ function node(s,id){
  const lock=l>=C.tech.levels?'max':order?'previous':s.demo?'':((b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0])||(b==='air'&&s.sites.hq.l<C.unlock.hangar[0]))?'hq':highest(s,'research')<required?'research':'';
  const current=bonus(s,b,name);
  const price=stock(round(C.tech.price*C.techCostGrowth**(required-1)));
- if(C.STEEL_ENABLED&&['vehicles','air'].includes(b))price.steel=steelCost(required-1);
+ if(C.STEEL_ENABLED&&['vehicles','air'].includes(b))price.steel=steelCost(b,(required-1)/(C.tech.tiers*C.tech.levels-1));
  return {id,l,required,lock,current,after:current+(lock==='max'?0:C.tech.bonus),price,seconds:time(s,C.tech.seconds*C.techTimeGrowth**(required-1),'research')};
 }
 function recruit(s,k,u){
@@ -320,6 +331,11 @@ function pay(s,price,n=1){
  for(const [r,c] of entry(price))check(s.res[r]>=c*n,'funds');
  for(const [r,c] of entry(price))s.res[r]-=c*n;
 }
+function resourcePacks(s){
+ const P=C.resourcePacks,caps=metrics(s).caps,h=s.sites.hq?.l||1;
+ const factor=P.tiers.reduce((f,[level,x])=>h>=level?x:f,1);
+ return Object.fromEntries(goods.map(r=>[r,P.share.map((share,i)=>({n:Math.max(100,round(caps[r]*share/100)*100),price:P.price[i]*factor}))]));
+}
 function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
 function reserve(s,input){
  const cap=metrics(s).hide;
@@ -329,7 +345,7 @@ function reserve(s,input){
   check(Number.isSafeInteger(v)&&v>=0&&v<=total&&v<=Math.max(cap.res,s.safe.res[r]),'limit');
   safe.res[r]=v;
  }
- for(const {id} of [...infantry,...vehicles]){
+ for(const {id} of units){
   const v=input?.army?.[id]??0;
   check(Number.isSafeInteger(v)&&v>=0&&v<=(s.army[id]||0)+(s.safe.army[id]||0),'limit');
   safe.army[id]=v;
@@ -425,11 +441,15 @@ export function act(s,a,t){
   s.bag[id]-=used;return;
  }
  if(op==='buy'){
+  const size=a.size??0;check(Number.isInteger(size));
   if(id==='steel'&&C.STEEL_ENABLED){
-   check((s.daily.steelBuys||0)<C.steel.limit,'limit');
-   spend(s,C.steel.price);count(s.daily,'steelBuys');count(s.bag,id,C.steel.pack);return;
+   const pack=C.steel.packs[size];check(pack);
+   spend(s,pack[1]);count(s.bag,id,pack[0]);return;
   }
-  if(goods.includes(id)){spend(s,C.resourceFee);count(s.bag,id,C.resourcePack);return}
+  if(goods.includes(id)){
+   const pack=resourcePacks(s)[id]?.[size];check(pack);
+   spend(s,pack.price);count(s.bag,id,pack.n);return;
+  }
   check(typeof id==='string');const [kind,d]=id.split(':');const index=C.durations.indexOf(+d);
   check(C.types.includes(kind)&&index>=0&&id===kind+':'+Number(d));
   spend(s,C.fees[index]);count(s.bag,id);return;
@@ -447,6 +467,11 @@ export function act(s,a,t){
   check(id===kind+':'+Number(d)&&(kind==='any'||kind===j.type)&&C.durations.includes(+d));
   s.bag[id]--;j.end=Math.max(t,j.end-Number(d)*1000);
   event(s,'boost');settle(s,t);return;
+ }
+ if(op==='priority'){
+  const order=a.order;
+  check(Array.isArray(order)&&order.length===C.healOrder.length&&C.healOrder.every(k=>order.includes(k)));
+  s.healOrder=[...order];return;
  }
  if(op==='notify'){s.notify=!!a.enabled;if(!s.notify)s.notices=[];return}
  check(false);
@@ -483,7 +508,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{steel:{...C.steel,left:C.steel.limit-(s.daily.steelBuys||0)},types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip,resource:C.resourcePack,price:C.resourceFee},
+ shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }
 

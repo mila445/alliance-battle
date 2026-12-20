@@ -356,7 +356,6 @@ try {
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
  await show('hq');await capture('hq-live');
  report.checks.push({name:'v2 real base and steel',ok:await page.evaluate(()=>
-  !document.querySelector('#ops header').innerText.includes('ТЕСТ')&&
   document.querySelector('#ops header section button:last-child [data-stock]')?.dataset.stock==='steel'&&
   !document.querySelector('[data-c^="boost tokens"]'))});
  await press('go tasks');await capture('tasks-live');
@@ -478,7 +477,7 @@ try {
  await press('tab speedups');await capture('speedups');
  const speeds=await page.locator('.products article').count();
  await press('tab goods');await capture('resources');
- report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===32&&await page.locator('.products article').count()===4&&await page.locator('[data-c="buy steel"]').count()===1});
+ report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===40&&await page.locator('.products article').count()===12&&await page.locator('[data-c^="buy steel"]').count()===3});
  await press('go bag');await capture('bag');
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');

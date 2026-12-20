@@ -5,8 +5,10 @@ registerHooks({resolve(id,ctx,next){
  if(id==='cloudflare:workers')return {shortCircuit:true,url:'data:text/javascript,export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}'};
  return next(id,ctx);
 }});
-const {default:worker,Player}=await import('../server/worker.js');
+// Шлюз проверяем на боевой базе, даже когда для показа включён SHOWCASE.
 const {CONFIG}=await import('../domain/engine.mjs');
+CONFIG.SHOWCASE=false;
+const {default:worker,Player}=await import('../server/worker.js');
 const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){

@@ -1,5 +1,13 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+'Малая':['Мала','Small'],
+'Средняя':['Середня','Medium'],
+'Большая':['Велика','Large'],
+'Пачки растут вместе со складом':['Пачки ростуть разом зі складом','Packs grow with your storage'],
+'Приоритет':['Пріоритет','Priority'],
+'Когда коек не хватает, раненые первыми ложатся по этому порядку.':['Коли ліжок бракує, поранені лягають першими в цьому порядку.','When beds run short, the wounded are admitted in this order.'],
+'Откроется при штабе':['Відкриється при штабі','Unlocks at HQ'],
+'Обзор':['Огляд','Overview'],
  "Выпускает самолёты, вертолёты и санитарную авиацию.": [
   "Випускає літаки, вертольоти й санітарну авіацію.",
   "Produces aircraft, helicopters and air ambulances."
