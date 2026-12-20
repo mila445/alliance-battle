@@ -612,7 +612,9 @@ try {
  const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
  await page.mouse.click(375-side-10+side*neighbor.x/200,740-side-24+side*neighbor.y/200);
  await page.waitForTimeout(1000);await capture('region-base');
- await page.mouse.click(187,355);await settleUI();
+ await page.mouse.click(187,355);await page.waitForTimeout(400);
+ report.checks.push({name:'v2 base menu over enemy',ok:await page.locator('#baseMenu:not([hidden]) [data-c^="go region:attack:"]').count()===1});
+ await page.locator('#baseMenu [data-c="go region:'+neighbor.id+'"]').first().evaluate(el=>el.click());await settleUI();
  report.checks.push({name:'v2 minimap and scout sliders',ok:await page.locator('#sheet .qty').count()===2&&await page.locator('[data-c="recon b0"]').count()===1});
  await capture('region-scout');await press('close');await settleUI();
  for(const type of ['fuel','energy','food','tokens']){

@@ -14,7 +14,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
  scene.userData.region=true;document.body.classList.add('regionMode');
- let data=state,objects=[],chunks=[],land,signature,labels=[],mini,frame,last=-100;
+ // Новое окно мира строится в фоне (next), старое видно до готовности — без мигания при движении.
+ const fades=new Map();
+ let data=state,objects=[],chunks=[],land,next=null,signature,labels=[],mini,frame,last=-100;
  let size=data.map.size,requested=0;
  const low=scene.userData.lowPower||/2g|3g/.test(navigator.connection?.effectiveType||'');
  let menuAt=null;
@@ -23,23 +25,38 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
  const point=new T.Vector3();
  function update(s){
   data=s;size=s.map.size;
-  const next=JSON.stringify([size,s.map.me,s.map.bases,s.map.points.map(p=>[p.id,!!p.guard,p.occupied,p.busy,p.occupant])]);
-  if(next===signature)return;
-  signature=next;
-  if(land)remove(land);
+  const sig=JSON.stringify([size,s.map.me,s.map.bases,s.map.points.map(p=>[p.id,!!p.guard,p.occupied,p.busy,p.occupant])]);
+  if(sig===signature)return;
+  signature=sig;
   objects=[{...s.map.me,mine:true,id:'me'},...s.map.points,...s.map.bases];
-  land=new T.Group();world.add(land);
-  const height=landscape(land,size,objects);
-  chunks=[];
+  const group=new T.Group();group.visible=false;world.add(group);
+  const height=landscape(group,size,objects);
+  const list=[];
   const origin=s.map.center||{x:size/2,y:size/2},range=s.map.window?100:size;
   for(let a=Math.max(0,Math.floor((origin.x-range)/25)*25);a<Math.min(size,origin.x+range);a+=25)
   for(let b=Math.max(0,Math.floor((origin.y-range)/25)*25);b<Math.min(size,origin.y+range);b+=25){
-   const list=objects.filter(o=>Math.min(Math.ceil(size/25)-1,Math.floor(o.x/25))===a/25&&Math.min(Math.ceil(size/25)-1,Math.floor(o.y/25))===b/25);
-   chunks.push({a,b,list,height});
+   const inside=objects.filter(o=>Math.min(Math.ceil(size/25)-1,Math.floor(o.x/25))===a/25&&Math.min(Math.ceil(size/25)-1,Math.floor(o.y/25))===b/25);
+   list.push({a,b,list:inside,height});
   }
+  if(next)remove(next.group);
+  next={group,chunks:list};
+  if(!land)swap();
+ }
+ function swap(){
+  if(land)remove(land);
+  land=next.group;chunks=next.chunks;land.visible=true;next=null;
  }
  function build(t){
   const bound=Math.hypot(span*w/h,span/tilt)/2+19;
+  if(next){
+   // Готовим ближние куски нового окна по несколько за кадр, потом подменяем разом.
+   let made=0;
+   for(const c of next.chunks){
+    c.distance=Math.hypot(c.a+12.5-x,c.b+12.5-z);
+    if(c.distance<bound&&!c.group&&made<3){c.group=new T.Group();next.group.add(c.group);c.anim=[];c.detail=false;models(c.group,c.list,c.anim,low);made++}
+   }
+   if(next.chunks.every(c=>c.distance>=bound||c.group))swap();
+  }
   for(const c of chunks){
    c.distance=Math.hypot(c.a+12.5-x,c.b+12.5-z);
    if(c.group&&c.distance>bound+14){remove(c.group);c.group=null}
@@ -100,9 +117,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow){
    const width=ctx.measureText(text).width+14;
    const cx=Math.min(w-width/2-2,Math.max(width/2+2,a));
    const visible=cy>92&&(p.mine||span<105)&&!busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<24);
-   if(visible){
-    busy.push([cx,cy,width]);badge(text,cx,cy,color);
-   }else dot(a,b,3.4,color);
+   // Плавное появление подписей вместо мигания: у каждой своя прозрачность.
+   const key=p.id||'me',was=fades.get(key)??+visible,fade=was+((+visible)-was)*.18;fades.set(key,fade);p.fade=fade;
+   if(visible)busy.push([cx,cy,width]);
+   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx,cy,color);ctx.globalAlpha=1}
+   if(p.fade<.96){ctx.globalAlpha=1-p.fade;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
   }
   const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=h-side-24;

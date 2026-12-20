@@ -273,7 +273,7 @@ function status(first){
  channel.innerHTML=btn(mark(ready)+ribbon+' ▾','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
  $('#nav').innerHTML='☰'+mark(Object.values(alerts).some(Boolean));
  $('#nav').setAttribute('aria-label',name('menu'));
- $('#planet').innerHTML=region?tr('База'):art('map');
+ $('#planet').innerHTML=region?art('base','M5 21L12 14L19 21M7 19V24H17V19M10 24V20H14V24')+'<small>'+tr('База')+'</small>':art('map')+'<small>'+tr('Мир')+'</small>';
  $('#planet').setAttribute('aria-label',tr(region?'База':'Карта'));
  coach();
  $('#tools').innerHTML=['bag','shop','army','rank','alliances','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
@@ -450,7 +450,7 @@ function shop(){
 }
 function inventory(){
  const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0),id=ids.includes(tab)?tab:ids[0];
- const slots=ids.map(k=>btn((kind(k)==='shield'?'<span class="dome">🛡</span>':art(k))+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
+ const slots=ids.map(k=>btn(art(k)+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
  const grid='<div class="slots">'+slots+'<i></i>'.repeat(Math.max(0,8-ids.length))+'</div>';
  if(!id)return grid+tr('Пусто');
  const use=tr('Использовать');

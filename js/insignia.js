@@ -29,15 +29,25 @@ const shapes={
  food:'M5 17L16 9H32L43 17V39H5ZM20 17V24H13V31H20V37H28V31H35V24H28V17Z'
 };
 let serial=0;
+// Щиты: бронза (10 мин, 1 ч), серебро (10 ч, 1 день), золото (3 дня, неделя).
+function shieldArt(sec,id){
+ const [light,mid,low]=sec<=3600?['#ffd2a1','#c07a3c','#5c3414']:sec<=86400?['#ffffff','#b9c6d2','#4d5a66']:['#fff8c2','#f8c159','#945116'];
+ return '<svg aria-hidden="true" class="crest shield" viewBox="0 0 48 48"><defs><linearGradient id="'+id+'" x2="35%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".35" stop-color="'+light+'"/><stop offset=".6" stop-color="'+mid+'"/><stop offset="1" stop-color="'+low+'"/></linearGradient></defs>'+
+  '<path d="M24 3L42 9V22Q41 37 24 45Q7 37 6 22V9Z" fill="url(#'+id+')" stroke="#182029" stroke-width="1.6"/>'+
+  '<path d="M24 8L37 12.5V22Q36.5 33 24 39.5Q11.5 33 11 22V12.5Z" fill="#7fd6ff" fill-opacity=".28" stroke="#182029" stroke-width="1"/>'+
+  '<path d="M24 14L27 21H34L28.5 25.5L30.5 33L24 28.5L17.5 33L19.5 25.5L14 21H21Z" fill="url(#'+id+')" stroke="#182029" stroke-width="1"/>'+
+  '<path d="M9 10L24 5V12L12 15Z" fill="#fff" opacity=".22"/></svg>';
+}
 export function art(key,line=''){
  const [k,t]=key.split(':'),id='metal'+serial++,metal='url(#'+id+')';
+ if(k==='shield'&&t)return shieldArt(+t,id);
  const gold=['tokens','rank','login','energy'].includes(k)||!!t;
  const [light,mid,low]=gold?['#fff8c2','#f8c159','#945116']:['#f4ffff',({fuel:'#f88951',food:'#a0ce79',heal:'#ff7772',research:'#64ceff'})[k]||'#a9c4d3','#465665'];
  const paint='<linearGradient id="'+id+'" x2="30%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".32" stop-color="'+light+'"/><stop offset=".53" stop-color="'+mid+'"/><stop offset=".55" stop-color="'+low+'"/><stop offset="1" stop-color="'+mid+'"/></linearGradient>';
  const face='<path fill-rule="evenodd" stroke="#182029" stroke-width="1.3" d="'+(shapes[k]||shapes.any)+'"/>';
  const body=k==='tokens'?'<path d="M23 16C-6 -2 44 0 26 15" fill="none" stroke="#fed57e" stroke-width="3.3" stroke-dasharray=".6 3.4" stroke-linecap="round"/><g transform="rotate(21 23 26)"><rect x="11" y="10" width="25" height="34" rx="8" stroke="#fcda78" stroke-width="1.6"/><rect x="14" y="13" width="19" height="28" rx="6" fill="none" stroke="#9c5d1e"/><circle cx="23" cy="16" r="2" fill="#362917"/><path fill="#7e400d" stroke="#ffea90" d="M23 20L26 26L33 27L28 31L29 38L23 34L17 38L18 31L13 27L20 26Z"/></g>':
  k==='steel'?'<path d="M2 30L8 16L32 8L43 11L47 26L19 40Z" stroke="#c6d1da"/><path fill="#fff" d="M8 16L32 8L43 11L18 21Z"/><path fill="#344351" d="M2 30L8 16L18 21L19 40Z"/><path fill="#879ead" d="M5 29L9 19L16 22L17 35Z"/><path fill="#fff9" d="M23 20L29 18L27 35L21 38Z"/>':
- k==='map'?'<circle cx="24" cy="24" r="21" fill="#275570" stroke="#c8dce2" stroke-width="2"/><path d="M6 15L19 5L27 11L22 18L12 19L18 24L25 25L15 40L13 28L6 23ZM30 10L43 18L39 29L29 28L26 18Z" fill="#94b581"/><path d="M5 24H43M24 3Q3 24 24 45Q45 24 24 3" fill="none" stroke="#fff5"/><path d="M27 29H45V43H27ZM31 29V26A5 5 0 0 1 41 26V29" stroke="#1d2326" stroke-width="2"/>':
+ k==='map'?'<circle cx="24" cy="24" r="21" fill="#1f5d7c" stroke="#e6cf93" stroke-width="2.4"/><circle cx="24" cy="24" r="21" fill="url(#'+id+'g)" opacity=".45"/><path d="M8 15L19 6L27 11L23 18L13 19L18 24L26 26L16 41L13 29L6 24ZM31 9L42 17L39 29L30 28L27 18Z" fill="#9cc488" stroke="#2b4a36" stroke-width=".8"/><path d="M3 24H45M24 3V45M24 3Q8 24 24 45Q40 24 24 3M7 13H41M7 35H41" fill="none" stroke="#fff6" stroke-width=".9"/><path d="M33 31L38 33L33 35Z" fill="#ff5a4a"/><path d="M33 31V41" stroke="#f3e6c4" stroke-width="1.4"/><radialGradient id="'+id+'g" cx="35%" cy="30%"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>':
  t?'<circle cx="19" cy="20" r="16" fill="#142934" stroke="'+metal+'" stroke-width="4"/><path d="M19 9V20L12 25M13 3H25" fill="none" stroke="white" stroke-width="3"/><g transform="translate(15 16) scale(.73)">'+face+'</g>':
  line?'<g transform="scale(2)" stroke="'+metal+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="'+line+'"/></g>':face;
  return '<svg aria-hidden="true" class="crest '+k+'" viewBox="0 0 48 48"><defs>'+paint+'</defs><g fill="'+metal+'">'+body+'</g></svg>';

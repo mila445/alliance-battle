@@ -264,3 +264,7 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #baseMenu[hidden]{display:none}
 #ops #baseMenu button{min-height:36px;padding:4px 8px;font-size:12px;white-space:nowrap}
 #ops .slots .dome{font-size:26px;line-height:1.3;filter:drop-shadow(0 0 4px #7fd6ff)}
+/* Кнопка «Мир»: глобус с подписью, без замка */
+#ops #planet{width:46px;height:46px;border:2px solid #e6cf93;background:radial-gradient(circle at 35% 30%,#2c6a86,#10232c);box-shadow:0 0 0 2px #131a1d,0 3px 10px #0008,inset 0 0 8px #7fd6ff44}
+#ops #planet svg{width:40px}
+#ops #planet small{bottom:-9px;left:50%;width:auto;transform:translateX(-50%);padding:0 5px;font-size:9px;font-weight:700;letter-spacing:.04em;background:#1b2a30;border:1px solid #e6cf93;color:#ffe3a6}

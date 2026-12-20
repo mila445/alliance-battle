@@ -1,5 +1,6 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Мир":["Світ", "World"],
 "Щит в рюкзаке":["Щит у рюкзаку", "Shield is in your backpack"],
 "Щит включается, только когда нет маршей, захватов и атак на вас.":["Щит вмикається, лише коли немає маршів, захоплень і атак на вас.", "A shield can be turned on only with no marches, captures or attacks on you."],
 "Закрывает базу от атак и разведки":["Закриває базу від атак і розвідки", "Protects the base from attacks and scouting"],
