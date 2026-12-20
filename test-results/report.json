@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T20:50:55.451Z",
+  "startedAt": "2026-12-20T02:23:08.106Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -112,6 +112,10 @@
       "ok": true
     },
     {
+      "name": "v2 no large crate downloads",
+      "ok": true
+    },
+    {
       "name": "v2 notification badges leave base tappable",
       "ok": true
     },
@@ -132,7 +136,23 @@
       "ok": true
     },
     {
+      "name": "v2 carousel advances one portrait",
+      "ok": true
+    },
+    {
       "name": "v2 portrait",
+      "ok": true
+    },
+    {
+      "name": "v2 proportional building preview",
+      "ok": true
+    },
+    {
+      "name": "v2 rotating airfield helicopter",
+      "ok": true
+    },
+    {
+      "name": "v2 ten selectable badges",
       "ok": true
     },
     {
@@ -180,14 +200,22 @@
       "ok": true
     },
     {
+      "name": "v2 badge placement",
+      "ok": true
+    },
+    {
       "name": "v2 shop catalogue",
       "ok": true
     },
     {
       "name": "v2 inventory grid",
       "ok": true
+    },
+    {
+      "name": "v2 march progress and recon",
+      "ok": true
     }
   ],
-  "finishedAt": "2026-12-19T20:54:18.162Z",
+  "finishedAt": "2026-12-20T02:25:22.071Z",
   "ok": true
 }
