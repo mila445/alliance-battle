@@ -1,0 +1,154 @@
+// Регион изолирован от хранилища игрока. seed постоянен, rng продолжается после перезапуска.
+const calls=['Беркут','Гроза','Ястреб','Север','Вихрь','Рубеж','Кедр','Факел','Туман','Алмаз','Кобра','Гранит','Вектор'];
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const xy=({x,y})=>({x,y});
+function rand(r){
+ r.rng=(Math.imul(1664525,r.rng)+1013904223)>>>0;
+ return r.rng/4294967296;
+}
+const pick=(r,a,b)=>a+Math.floor(rand(r)*(b-a+1));
+const call=r=>calls[pick(r,0,calls.length-1)]+'-'+pick(r,10,99);
+function position(r,c,tier,base,previous){
+ const [x,y]=c.centers[tier-1],[min,max]=base?c.baseRadius:c.pointRadius;
+ const occupied=[...r.bases,...r.points,r.me,previous].filter(Boolean);
+ for(let i=0;i<2000;i++){
+  const p={x:x+pick(r,-max,max),y:y+pick(r,-max,max)},d=distance(p,{x,y});
+  if(d>=min&&d<=max&&p.x>=0&&p.y>=0&&p.x<=c.size&&p.y<=c.size&&occupied.every(q=>distance(p,q)>=c.gap))return p;
+ }
+ throw Error('regionfull');
+}
+function spawn(r,c,tier,type,previous){
+ const total=c.yields[tier-1][type],guard=rand(r)<c.guardChance?
+  Object.fromEntries(Object.entries(c.guards[tier-1]).map(([id,n])=>[id,Math.round(n*(1+c.variance*(2*rand(r)-1)))])):null;
+ r.points.push({id:'p'+ ++r.seq,type,tier,...position(r,c,tier,false,previous),total,left:total,guard,owner:guard?call(r):null});
+}
+export function createRegion(c,tier,seed){
+ const r={seed,rng:seed,seq:0,bases:[],points:[],pending:[]};
+ r.me={tier,...position(r,c,tier,true)};
+ for(let i=0;i<c.npc;i++){
+  const j=i%c.tiers.length,l=pick(r,(c.tiers[j-1]||0)+1,c.tiers[j]);
+  let name=call(r);while(r.bases.some(b=>b.name===name))name=call(r);
+  r.bases.push({id:'b'+i,name,l,tier:j+1,might:l*l*c.npcPower,...position(r,c,j+1,true)});
+ }
+ c.tiers.forEach((_,j)=>{
+  const n=r.bases.filter(b=>b.tier===j+1).length+Number(tier===j+1);
+  for(const type of Object.keys(c.yields[j])){
+   const count=Math.max(1,Math.round(n/(type==='tokens'?c.perToken:c.perResource)));
+   for(let i=0;i<count;i++)spawn(r,c,j+1,type);
+  }
+ });
+ return r;
+}
+export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
+ const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
+ function ensure(s){
+  const level=tier(s);
+  s.map??=createRegion(c,level,Math.floor(Math.random()*4294967296));
+  if(s.map.me.tier!==level)s.map.me={tier:level,...position(s.map,c,level,true)};
+  return s.map;
+ }
+ const point=(s,m)=>s.map.points.find(p=>p.id===m.to);
+ const hold=(s,p)=>s.demo?c.demoHold:c.hold[p.type==='tokens'?'tokens':'res'];
+ function eta(s,p,speed=metrics(s).stats[3]){
+  return Math.min(s.demo?c.demoMarch:Infinity,Math.max(1,Math.ceil(distance(s.map.me,p)*c.secPerCoord*(1-speed/100))));
+ }
+ const stat=(s,army,i)=>Object.entries(army).reduce((a,[id,n])=>{
+  const u=byId[id];return a+n*u.stats[i]*(1+bonus(s,u.kind,['damage','armor','cargo'][i]));
+ },0);
+ function amount(s,m,t){
+  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(s,m.army,2)));
+  return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.end-m.start)))};
+ }
+ function report(s,t,m,title,text,extra={}){
+  s.reports=[...s.reports.slice(-19),{t,title,text,at:m.at,type:m.type,...extra}];
+ }
+ function back(s,m,t){
+  if(m.kind==='camp'){
+   const p=point(s,m);
+   m.loot=amount(s,m,t).gathered;p.left-=m.loot;
+   if(p.left<=p.total*c.depleted){
+    s.map.points.splice(s.map.points.indexOf(p),1);
+    s.map.pending.push({tier:p.tier,type:p.type,...xy(p),end:t+c.respawn*1000});
+   }
+  }
+  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000});
+ }
+ function arrive(s,m,t){
+  const p=point(s,m);
+  if(p.guard){
+   const attack=stat(s,m.army,0);
+   let defense=0;
+   for(const [id,n] of Object.entries(p.guard)){
+    const [a,d]=byId[id].stats;defense+=n*(d+c.guardAttack*a);
+   }
+   const win=attack>defense,rate=c.loss*(win?defense/attack:1);
+   const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,Math.floor(n*rate)]).filter(([,n])=>n));
+   const saved=battleLosses(s,losses,m.army);
+   report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved});
+   if(!win)return back(s,m,t);
+   p.guard=p.owner=null;
+  }
+  Object.assign(m,{kind:'camp',start:t,end:t+1000*hold(s,p)});
+ }
+ function deliver(s,m,t){
+  for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
+  const k=m.type;let delivered=m.loot||0;
+  if(k==='tokens')s.tokens+=delivered;
+  else{
+   if(k!=='steel')delivered=Math.min(delivered,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
+   s.res[k]+=delivered;
+  }
+  s.marches.splice(s.marches.indexOf(m),1);
+  report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered});
+ }
+ function next(s){
+  let first=null;
+  for(const m of s.marches)if(!m.enemy&&['attack','camp','return'].includes(m.kind)&&(!first||m.end<first.end))first=m;
+  for(const p of s.map.pending)if(!first||p.end<first.end)first=p;
+  return first;
+ }
+ function advance(s,m){
+  if(m.kind==='attack')arrive(s,m,m.end);
+  else if(m.kind==='camp')back(s,m,m.end);
+  else if(m.kind==='return')deliver(s,m,m.end);
+  else{
+   s.map.pending.splice(s.map.pending.indexOf(m),1);
+   spawn(s.map,c,m.tier,m.type,m);
+  }
+ }
+ function act(s,a,t){
+  const r=ensure(s);
+  if(a.op==='recall'){
+   const m=s.marches.find(m=>!m.enemy&&m.uid===a.uid&&m.kind==='camp');
+   check(m);return back(s,m,t);
+  }
+  check(a.army&&typeof a.army==='object'&&!Array.isArray(a.army));
+  const rows=Object.entries(a.army);
+  check(rows.length&&rows.every(([id,n])=>Object.hasOwn(byId,id)&&Number.isSafeInteger(n)&&n>0&&n<=s.army[id]),'limit');
+  if(a.op==='scout'){
+   const b=r.bases.find(b=>b.id===a.base);check(b);
+   const l=b.l,g=c.neighbor;
+   const target={sites:{intel:{k:'intel',l}},res:{food:l*g.res,energy:l*g.res,fuel:l*g.res},
+    army:{rifle:l*g.rifle,shield:l*g.shield,...(l>=g.factory?{'10459':l*g.vehicle}:{})}};
+   const result=scout(s,target,a.army,t);result.title+=' · '+b.name;result.base=b.name;return;
+  }
+  const p=r.points.find(p=>p.id===a.target&&p.tier===tier(s));
+  check(p&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
+  check(rows.every(([id])=>!byId[id].scout)&&rows.some(([id])=>!byId[id].med));
+  const seconds=eta(s,p);
+  for(const [id,n] of rows)s.army[id]-=n;
+  s.marches.push({uid:++s.seq,kind:'attack',to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+ }
+ function view(s){
+  const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};
+  const speed=metrics(s).stats[3];
+  const travel=p=>({distance:Math.round(distance(me,p)*10)/10,eta:eta(s,p,speed)});
+  const points=[];
+  for(const p of r.points){
+   const march=s.marches.find(m=>!m.enemy&&m.to===p.id&&m.kind!=='return');
+   if(p.tier===me.tier||march)points.push({...p,...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:march?.kind==='camp'});
+  }
+  return {size:c.size,tier:me.tier,me,bases:r.bases.map(b=>({...b,...travel(b)})),points,yields:c.yields};
+ }
+ return {ensure,act,view,next,advance,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
+}

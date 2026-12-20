@@ -268,3 +268,69 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  assert.equal(view(d).space.air.used,2);
  console.log('OK: aviation unlocks, prices, stats, cargo, independent production');
 }
+
+{
+ const {createRegion}=await import('../domain/region.mjs');
+ const c=CONFIG.map;
+ for(let seed=0;seed<100;seed++){
+  const r=createRegion(c,seed%3+1,seed);
+  assert.equal(r.bases.length,26);
+  assert.deepEqual(r,createRegion(c,seed%3+1,seed));
+  const objects=[r.me,...r.bases,...r.points];
+  objects.forEach((p,i)=>{
+   const [x,y]=c.centers[p.tier-1],d=Math.hypot(x-p.x,y-p.y);
+   assert(p.type?d>=8&&d<=48:d>=6&&d<=32);
+   for(const q of objects.slice(i+1))assert(Math.hypot(q.x-p.x,q.y-p.y)>=7);
+  });
+ }
+ const base=fresh(false);base.sites.hospital={k:'hospital',l:1,x:4,z:4,r:0};base.map=createRegion(c,1,123);
+ const region=view(base).map;
+ assert.deepEqual(migrate(structuredClone(base),t,false).map,base.map);
+ for(const k of Object.keys(c.yields[0]))assert.equal(region.points.filter(p=>p.type===k).length,k==='tokens'?2:3);
+ assert(region.points.every(p=>p.tier===1));
+ base.army={rifle:1000,'10446':5,'10468':10,drone5:20};
+ const b=region.bases.find(b=>b.l<=5);
+ act(base,{op:'scout',base:b.id,army:{drone5:20}},t);
+ assert(base.reports.at(-1).title.includes(b.name));
+ const p=base.map.points.find(p=>p.type==='steel'),send=(s,army,target=p.id)=>act(s,{op:'march',target,army},t);
+ for(const army of [{},{rifle:0},{rifle:1.2},{rifle:1001},{10446:1},{drone5:1},{fake:1}])assert.throws(()=>send(base,army));
+ assert.throws(()=>send(base,{rifle:1},b.id));
+ assert.throws(()=>send(base,{rifle:1},base.map.points.find(p=>p.tier===2).id));
+ p.guard={rifle:60,shield:30};p.owner='Беркут-27';
+ const lost=structuredClone(base);send(lost,{rifle:10});settle(lost,lost.marches[0].end);
+ assert.equal(lost.marches[0].kind,'return');assert.equal(lost.marches[0].army.rifle,5);
+ const d=structuredClone(base);d.demo=true;send(d,{rifle:10});assert.equal(d.marches[0].end-t,40000);
+ d.bag['march:60']=1;act(d,{op:'boost',uid:d.marches[0].uid,id:'march:60'},t);assert.equal(d.marches[0].kind,'return');
+ const free=structuredClone(base);free.map.points.find(q=>q.id===p.id).guard=null;
+ const small=structuredClone(free);send(small,{10468:1});
+ settle(small,small.marches[0].end);settle(small,small.marches[0].end);
+ assert.equal(small.marches[0].loot,420);
+ const coins=structuredClone(base),token=coins.map.points.find(q=>q.type==='tokens');
+ token.guard=null;send(coins,{rifle:1},token.id);
+ const offline=structuredClone(coins);settle(offline,t+86400000);
+ assert.equal(offline.tokens,100);assert.equal(offline.marches.length,0);
+ settle(coins,coins.marches[0].end);assert.equal(coins.marches[0].end-coins.t,21600000);
+ settle(coins,coins.marches[0].end);assert.equal(coins.marches[0].loot,100);
+ assert(!coins.map.points.some(q=>q.id===token.id));
+ const due=coins.t+1800000;settle(coins,due-1);assert.equal(coins.map.pending.length,1);
+ settle(coins,due);assert.equal(coins.map.pending.length,0);
+ assert.notDeepEqual([coins.map.points.at(-1).x,coins.map.points.at(-1).y],[token.x,token.y]);
+ const used=view(base).space.troops.used;
+ send(base,{rifle:800,10446:5,10468:10});
+ assert.equal(view(base).space.troops.used,used);assert.throws(()=>send(base,{rifle:1}));
+ const m=base.marches[0];settle(base,m.end);
+ assert.equal(m.kind,'camp');assert.equal(base.reports.at(-1).win,true);
+ assert(base.reports.at(-1).saved>0);assert.equal(p.guard,null);
+ base.sites.hq.l=11;settle(base,base.t+5400000);
+ assert.equal(view(base).marches[0].gathered,300);
+ assert(view(base).map.points.every(q=>q.tier===2||q.id===p.id));
+ base.bag['march:60']=1;const speed=()=>act(base,{op:'boost',uid:m.uid,id:'march:60'},base.t);
+ assert.throws(speed);assert.equal(base.bag['march:60'],1);
+ act(base,{op:'recall',uid:m.uid},base.t);
+ assert.equal(m.loot,300);assert.equal(p.left,300);
+ assert(view(base).map.points.every(q=>q.tier===2));
+ const end=m.end;speed();assert.equal(m.end,end-60000);
+ settle(base,m.end);assert.equal(base.res.steel,300);assert.equal(base.marches.length,0);
+ assert.equal(base.reports.at(-1).title,'Добыча доставлена');
+ console.log('OK: seeded region, scouting, combat, camp, recall, loot, respawn, offline events and tiers');
+}

@@ -1,3 +1,4 @@
+import {region} from './region.mjs';
 // Модель базы. Время и внешние события передаёт только Worker.
 const UNITS = [
   { id: 'rifle',  name: 'Стрелок',        vk: 1,  cost: { food: 40,  fuel: 10,  energy: 10 } },
@@ -72,6 +73,15 @@ export const CONFIG={
  hireTime:{troops:[25,60],vehicles:[60,180],air:[180,300],scouts:[25,60]},
  batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
  // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
+ map:{
+  size:200,secPerCoord:300,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
+  centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:7,
+  perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
+  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,
+  yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
+  guardChance:.5,variance:.4,guardAttack:.5,loss:.5,
+  guards:[{rifle:60,shield:30},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
+ },
  scout:{radar:20,reveal:[1,2,4],loss:.2},
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
@@ -250,8 +260,14 @@ function complete(s,j){
 }
 export function settle(s,t){
  s.jobs.sort((a,b)=>a.end-b.end);
- while(s.jobs.length&&s.jobs[0].end<=t){
-  const j=s.jobs.shift();reset(s,j.end);accrue(s,j.end);complete(s,j);
+ world.ensure(s);
+ for(;;){
+  const m=world.next(s),j=s.jobs[0];
+  const end=Math.min(m?.end??Infinity,j?.end??Infinity);
+  if(end>t)break;
+  reset(s,end);accrue(s,end);
+  if(j?.end===end){complete(s,s.jobs.shift());world.ensure(s)}
+  else world.advance(s,m);
  }
  reset(s,t);accrue(s,t);
  // Режим показа: ресурсы, сталь и жетоны не кончаются.
@@ -413,9 +429,11 @@ function tasks(s){
  }
  return steps;
 }
+const world=region(C.map,{byId,bonus,metrics,battleLosses,check,scout});
 export function act(s,a,t){
  const {op,k,id,n}=a;const site=own(s.sites,k)?s.sites[k]:null;
  if(op==='state')return;
+ if(op==='march'||op==='recall'||(op==='scout'&&a.base!=null))return world.act(s,a,t);
  if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
   const spec=all.find(o=>o.k===k);check(spec);
   const b=spec.b;
@@ -493,10 +511,10 @@ export function act(s,a,t){
  }
  if(op==='boost'){
   if(typeof id==='string'&&id.startsWith('march:')){
-   const m=s.marches.find(x=>!x.enemy&&Number.isSafeInteger(x.uid)&&x.uid===a.uid&&x.end>t);
+   const m=s.marches.find(x=>!x.enemy&&x.kind!=='camp'&&Number.isSafeInteger(x.uid)&&x.uid===a.uid&&x.end>t);
    const seconds=Number(id.slice(6));
    check(m&&C.durations.includes(seconds)&&id==='march:'+seconds&&own(s.bag,id)&&s.bag[id]>0);
-   s.bag[id]--;m.end=Math.max(t,m.end-seconds*1000);event(s,'boost');return;
+   s.bag[id]--;m.end=Math.max(t,m.end-seconds*1000);event(s,'boost');settle(s,t);return;
   }
   const j=s.jobs.find(x=>x.uid===a.uid);check(j&&j.end>t);
   check(own(s.bag,id)&&s.bag[id]>0);
@@ -506,7 +524,7 @@ export function act(s,a,t){
   event(s,'boost');settle(s,t);return;
  }
  if(op==='scout'){
-  // Пока нет карты — учебная цель: радар на уровне штаба игрока.
+  // Учебная цель: радар на уровне штаба игрока.
   check(a.drill===true);
   const l=s.sites.hq.l,target={sites:{intel:{k:'intel',l}},res:stock(l*5000),army:{rifle:l*40,shield:l*20,...(l>=10?{'10459':l*3}:{})}};
   const sent=Object.fromEntries(units.filter(u=>u.scout&&s.army[u.id]>0).map(u=>[u.id,s.army[u.id]]));
@@ -532,7 +550,7 @@ export function act(s,a,t){
  check(false);
 }
 function detect(s,m){
- if(!m.enemy)return m;
+ if(!m.enemy)return world.summary(s,m);
  const l=highest(s,'intel'),data={enemy:true,start:m.start,end:m.end,scout:!!m.scout};
  const total=vals(m.army||{}).reduce((a,b)=>a+b,0);
  if(l>=10)data.approx=Math.ceil(total/10)*10;
@@ -561,7 +579,7 @@ export function view(s){
   return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
  })),
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
- marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
+ map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
  shop:{steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,coach:s.coach||{skip:false,seen:[]},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
