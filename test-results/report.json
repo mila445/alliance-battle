@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T13:01:07.884Z",
+  "startedAt": "2026-12-20T13:26:25.551Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -284,6 +284,10 @@
       "ok": true
     },
     {
+      "name": "v2 occupied site actions",
+      "ok": true
+    },
+    {
       "name": "v2 occupied point without attack control",
       "ok": true
     },
@@ -296,11 +300,27 @@
       "ok": true
     },
     {
+      "name": "v2 attack portraits and forecast",
+      "ok": true
+    },
+    {
       "name": "v2 region pan updates coordinates",
       "ok": true
     },
     {
       "name": "v2 relocation locked during march",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality low",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality medium",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality high",
       "ok": true
     },
     {
@@ -322,11 +342,11 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 32,
-    "ms": 4080,
-    "fps": 7.84,
-    "calls": 205,
-    "triangles": 223862,
+    "frames": 27,
+    "ms": 4036,
+    "fps": 6.69,
+    "calls": 208,
+    "triangles": 223378,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -341,11 +361,11 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 22,
-    "ms": 4066,
-    "fps": 5.41,
-    "calls": 205,
-    "triangles": 242984,
+    "frames": 18,
+    "ms": 4088,
+    "fps": 4.4,
+    "calls": 207,
+    "triangles": 242662,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -359,22 +379,22 @@
       "preset": "low",
       "windows": 16,
       "frames": 602,
-      "calls": 57,
-      "triangles": 68786,
+      "calls": 54,
+      "triangles": 68138,
       "mean": 50,
-      "p95": 51,
-      "long": 183,
+      "p95": 50.6,
+      "long": 202,
       "before": {
-        "geometries": 1560,
-        "textures": 14
+        "geometries": 1574,
+        "textures": 18
       },
       "after": {
-        "geometries": 1562,
-        "textures": 14
+        "geometries": 1576,
+        "textures": 18
       },
       "returned": {
-        "geometries": 1561,
-        "textures": 14
+        "geometries": 1575,
+        "textures": 18
       },
       "rate": 1,
       "seconds": 30,
@@ -382,24 +402,24 @@
     },
     {
       "preset": "low",
-      "windows": 15,
-      "frames": 901,
-      "calls": 82,
-      "triangles": 70816,
-      "mean": 33.39,
+      "windows": 16,
+      "frames": 903,
+      "calls": 57,
+      "triangles": 66354,
+      "mean": 33.33,
       "p95": 33.6,
       "long": 0,
       "before": {
-        "geometries": 1561,
-        "textures": 15
+        "geometries": 1575,
+        "textures": 19
       },
       "after": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1575,
+        "textures": 19
       },
       "returned": {
-        "geometries": 1562,
-        "textures": 16
+        "geometries": 1575,
+        "textures": 19
       },
       "rate": 1,
       "seconds": 30,
@@ -410,21 +430,21 @@
       "windows": 4,
       "frames": 180,
       "calls": 37,
-      "triangles": 74884,
+      "triangles": 75028,
       "mean": 33.33,
       "p95": 33.6,
-      "long": 0,
+      "long": 1,
       "before": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1576,
+        "textures": 19
       },
       "after": {
-        "geometries": 1564,
-        "textures": 16
+        "geometries": 1577,
+        "textures": 19
       },
       "returned": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1576,
+        "textures": 19
       },
       "rate": 1,
       "seconds": 6,
@@ -433,23 +453,23 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 250,
-      "calls": 40,
-      "triangles": 80740,
-      "mean": 24.12,
-      "p95": 29.2,
-      "long": 0,
+      "frames": 81,
+      "calls": 44,
+      "triangles": 81780,
+      "mean": 74.7,
+      "p95": 89.1,
+      "long": 81,
       "before": {
-        "geometries": 1563,
-        "textures": 17
+        "geometries": 1577,
+        "textures": 22
       },
       "after": {
-        "geometries": 1564,
-        "textures": 17
+        "geometries": 1577,
+        "textures": 21
       },
       "returned": {
-        "geometries": 1563,
-        "textures": 17
+        "geometries": 1576,
+        "textures": 21
       },
       "rate": 1,
       "seconds": 6,
@@ -458,23 +478,23 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 117,
+      "frames": 115,
       "calls": 34,
       "triangles": 63652,
-      "mean": 50.99,
-      "p95": 51.8,
-      "long": 52,
+      "mean": 52.17,
+      "p95": 51.3,
+      "long": 54,
       "before": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1577,
+        "textures": 20
       },
       "after": {
-        "geometries": 1564,
-        "textures": 16
+        "geometries": 1578,
+        "textures": 20
       },
       "returned": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1577,
+        "textures": 20
       },
       "rate": 4,
       "seconds": 6,
@@ -483,29 +503,29 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 174,
-      "calls": 40,
-      "triangles": 66556,
-      "mean": 34.5,
-      "p95": 43,
-      "long": 4,
+      "frames": 170,
+      "calls": 33,
+      "triangles": 62416,
+      "mean": 35.22,
+      "p95": 48,
+      "long": 5,
       "before": {
-        "geometries": 1562,
-        "textures": 16
+        "geometries": 1576,
+        "textures": 20
       },
       "after": {
-        "geometries": 1563,
-        "textures": 16
+        "geometries": 1577,
+        "textures": 20
       },
       "returned": {
-        "geometries": 1562,
-        "textures": 16
+        "geometries": 1576,
+        "textures": 20
       },
       "rate": 4,
       "seconds": 6,
       "baseline": false
     }
   ],
-  "finishedAt": "2026-12-20T13:07:05.588Z",
+  "finishedAt": "2026-12-20T13:33:12.270Z",
   "ok": true
 }
