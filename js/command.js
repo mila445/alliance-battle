@@ -12,7 +12,7 @@ root.innerHTML='<div id="coach" hidden></div><header></header><nav><button id="n
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names=()=>({report:tr('Сводка'),hammer:tr('Стройка'),walls:tr('Стены и турели'),
+const names=()=>({report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Койки'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
@@ -153,6 +153,11 @@ async function send(action){
 }
 const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+(units.length?'':'<p>'+tr('Пусто')+'</p>')+units.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div>';
 const held=u=>(s.army[u.id]||0)+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0);
+// Сила разведки складывается со всех разведчиков и сравнивается с радаром цели: 20 × уровень².
+function scouting(){
+ const power=s.roster.filter(u=>u.scout).reduce((p,u)=>p+(s.army[u.id]||0)*u.scout,0);
+ return panel('📡 '+tr('Сила разведки')+' '+fmt(power),'<p>'+tr('Защита цели = 20 × (радар)². Сила ≥ защиты — видны ресурсы, ×2 — численность армии, ×4 — точный состав. Слабее защиты — теряется 20% разведчиков.')+'</p>'+detail(tr('Цели появятся на карте. Пока можно провести учебную разведку: радар цели равен уровню вашего штаба.'))+btn(tr('Учебная разведка'),'scout',!power));
+}
 function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k&&held(u)>0))).join('')}
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 const fmtHealing=n=>Number(n.toFixed(2)).toLocaleString(lang);
@@ -160,14 +165,14 @@ function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':!u.med&&u.category!=='rotor');
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  const traits=u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
+  const traits=u.scout?tr('Разведка')+' '+fmt(u.scout)+(u.steel?' · '+name('steel')+' '+u.steel:''):u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
    u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ');
   return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><p>'+(u.med?tr('Медики не дают бойцам погибнуть на поле боя')+' · '+tr('Лечение')+': '+fmtHealing(u.healing):tr(u.role)||role()[u.id]||tr('Броня, урон и перевозка груза.'))+'</p><p>'+traits+'</p><p>'+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }
 // Тип войск виден, только когда его здание построено (в режиме показа — всё).
-const opened=k=>s.demo||k==='troops'||Object.keys(s.sites).some(x=>kind(x)===({vehicles:'factory',air:'hangar'})[k]);
+const opened=k=>s.demo||k==='troops'||Object.keys(s.sites).some(x=>kind(x)===({vehicles:'factory',air:'hangar',scouts:'intel'})[k]);
 function bunker(){
  return '<b id="capacity"></b><p>'+tr('На каждый ресурс до')+' '+fmt(s.hide.res)+' · '+tr('бойцов всего')+' '+s.hide.army+'</p>'+
  Object.keys(s.safe.res).map(r=>panel(name(r),qty(r,Math.floor(Math.max(s.safe.res[r],Math.min(s.hide.res,s.res[r]+s.safe.res[r]))),s.safe.res[r]))).join('')+
@@ -220,7 +225,7 @@ function coach(){
   const guide=story()[task.id];
   html='<b>'+tr('Обучение')+' · '+(task.i+1)+' / '+(task.i+1+(task.coming?.length||0))+'</b><p>'+guide[1]+'</p><p>'+(why()[task.id]||'')+'</p>'+btn(tr('Показать')+' ▼','guide '+guide[0])+btn(tr('Пропустить'),'coach skip');
  }else{
-  const level=Object.keys(opens).map(Number).find(l=>s.sites.hq.l>=l&&!(s.coach?.seen||[]).includes(l));
+  const level=Object.keys(opens).map(Number).reverse().find(l=>s.sites.hq.l>=l&&!(s.coach?.seen||[]).includes(l));
   if(level&&!s.demo)html='<b>'+tr('Штаб')+' '+level+' · '+tr('Новые здания')+'</b>'+opens[level].map(b=>'<p><b>'+name(b)+'</b> — '+desc()[b]+'</p>').join('')+btn(tr('Обзор'),'go look:'+opens[level][0])+btn(tr('Понятно'),'coach seen '+level);
  }
  el.innerHTML=html;el.hidden=!html||!!page||document.body.classList.contains('editing');
@@ -308,11 +313,11 @@ function building(){
  const b=kind(page),p=s.sites[page],plan=s.plans[page],job=s.jobs.find(j=>j.k===page);
  const second=s.catalog[page]?'hire':({hq:'army',bunker:'reserve',research:'research',hospital:'wounded',clan:'invite',intel:'marches'})[b];
  const list=s.catalog[page];
- const options=b==='hangar'?[['hire',tr('Авиация')],['rotor',tr('Вертолёты')],['medical',tr('Медики')]]:[['info',tr('Обзор')]];
- if(b!=='hangar'&&list){
+ const options=b==='hangar'?[['hire',tr('Авиация')],['rotor',tr('Вертолёты')],['medical',tr('Медики')]]:b==='intel'?[['info',tr('Обзор')],['marches',name('marches')],['hire',tr('Разведчики')]]:[['info',tr('Обзор')]];
+ if(b!=='hangar'&&b!=='intel'&&list){
   if(list.some(u=>!u.med))options.push(['hire',tr(b==='factory'?'Боевая техника':'Бойцы')]);
   if(list.some(u=>u.med))options.push(['medical',tr('Медицина')]);
- }else if(b!=='hangar'&&second)options.push([second,name(second)]);
+ }else if(b!=='hangar'&&b!=='intel'&&second)options.push([second,name(second)]);
  if(b==='hospital')options.push(['priority',tr('Приоритет')]);
  const tabs=options.length>1?'<div class="switchTabs">'+options.map(([k,text])=>btn(text,'tab '+k,(tab||'info')===k)).join('')+'</div>':'';
  let out='';
@@ -321,7 +326,7 @@ function building(){
   const actions=boosts.map(k=>btn(tr('Использовать')+' · '+item(k)+' × '+s.bag[k],'boost '+k+' '+job.uid)).join('');
   out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',actions+btn(tr('Купить ускорители'),'speedShop '+job.type));
  }
- if(['hire','rotor','medical'].includes(tab))return tabs+out+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
+ if(['hire','rotor','medical'].includes(tab))return tabs+out+(b==='intel'?scouting():'')+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
  if(tab==='army')return tabs+out+army();
  if(tab==='reserve')return tabs+out+bunker();
  if(tab==='research')return tabs+out+tree();
@@ -563,6 +568,7 @@ root.addEventListener('click',async e=>{
  if(op==='create'||op==='profile')a.name=$('#title').value;
  if(op==='invoice')a.index=Number(id);
  if(op==='buy'&&value!=null)a.size=Number(value);
+ if(op==='scout'){a.drill=true;if(await send(a)){tab='marches';render(false)}return}
  if(op==='notify')a.enabled=!s.notify;
  if(['hire','heal','open'].includes(op))a.n=+el.closest('article').querySelector('input[type=number]').value;
  if(op==='reserve'){

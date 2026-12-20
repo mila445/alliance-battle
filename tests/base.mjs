@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {migrate,act,view,help,settle,casualties,battleLosses,CONFIG,cells,fits} from '../domain/engine.mjs';
+import {migrate,act,view,help,settle,casualties,battleLosses,scout,CONFIG,cells,fits} from '../domain/engine.mjs';
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);
@@ -139,8 +139,8 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  const {catalog,tech}=view(base);
  for(const [k,offers] of Object.entries(catalog))for(const u of offers){
   assert.equal(u.seconds,25);
-  assert.equal(u.batch,k.startsWith('voenkomat')?320:k.startsWith('factory')?64:u.med?160:31);
-  assert.equal(!!u.price.steel,!u.med&&u.kind!=='troops');
+  assert.equal(u.batch,k.startsWith('voenkomat')?320:k.startsWith('factory')?64:k==='intel'?65:u.med?160:31);
+  assert.equal(!!u.price.steel,!u.med&&['vehicles','air'].includes(u.kind));
  }
  for(const n of tech)assert.equal(!!n.price.steel,/^(vehicles|air):/.test(n.id));
  base.spent=500;base.tech['troops:speed:0']=5;
@@ -211,8 +211,21 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  const c=fresh(false);
  act(c,{op:'coach',seen:5},t);assert.throws(()=>act(c,{op:'coach',seen:5},t));assert.throws(()=>act(c,{op:'coach',seen:6},t));
  act(c,{op:'coach',skip:true},t);assert.deepEqual(view(c).coach,{skip:true,seen:[5]});
+ act(c,{op:'coach',seen:20},t);assert.deepEqual(view(c).coach.seen,[5,7,10,20]);
 }
-console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority, coach');
+{
+ // Разведка: очки складываются, защита = 20 × радар²; ≥1 ресурсы, ≥2 численность, ≥4 состав, <1 потеря 20%.
+ const me=fresh(false);me.army={drone1:10,uav1:4};
+ const target={sites:{intel:{k:'intel',l:3}},res:{fuel:100,energy:200,food:300},army:{rifle:500,shield:100}};
+ let rep=scout(me,target,{drone1:10},t);
+ assert.equal(rep.defense,180);assert(rep.text.includes('не удалась'));assert.equal(me.army.drone1,8);
+ rep=scout(me,target,{uav1:4},t);assert(rep.text.includes('Ресурсы: 100 / 200 / 300')&&rep.text.includes('Армия: 600')&&!rep.army);
+ me.army.uav1=8;rep=scout(me,target,{uav1:8},t);assert.deepEqual(rep.army,target.army);
+ assert.throws(()=>scout(me,target,{rifle:1},t));assert.throws(()=>scout(me,target,{uav1:99},t));
+ assert.equal(view(me).reports.length,3);
+ const d=fresh(true);d.army={drone5:50};act(d,{op:'scout',drill:true},t);assert.equal(d.reports.at(-1).power,2000);
+}
+console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority, coach, scouting');
 
 {
  const base=fresh(false);

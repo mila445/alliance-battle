@@ -250,3 +250,4 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops .hammerMenu button{display:grid;text-align:left;padding:12px;min-height:60px}
 #ops .hammerMenu small{color:#b9c5c8;font-weight:400}
 @media(prefers-reduced-transparency:reduce){#ops #sheet,#ops #sheet.open{background:#141f25}#ops #coach{background:#0f1d25}}
+#ops:has(nav.expanded) #coach{display:none}

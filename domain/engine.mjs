@@ -30,13 +30,20 @@ const medical=[
  {id:'10453',name:'Санавиация',vk:6,kind:'vehicles',role:'Медицинский вертолёт',cost:{food:180,fuel:480,energy:320}}
 ];
 
+// Разведчики: дроны в радаре (без стали), БПЛА на танковом заводе (со сталью). scout — очки разведки.
+const drones=[
+ ['drone1','Д-1 «Муха»',1,5,30],['drone2','Д-2 «Оса»',5,10,60],['drone3','Д-3 «Сокол»',10,18,120],['drone4','Д-4 «Орлан»',15,28,200],['drone5','Д-5 «Сова»',20,40,320]
+].map(([id,name,vk,scout,p])=>({id,name,vk,scout,role:'Дрон-разведчик',cost:{fuel:p,energy:p,food:Math.round(p/2)}}));
+const uavs=[
+ ['uav1','БПЛА-1 «Разведчик»',14,100,60,900],['uav2','БПЛА-2 «Глаз»',18,200,100,1500],['uav3','БПЛА-3 «Страж»',22,300,150,2200]
+].map(([id,name,vk,scout,steel,p])=>({id,name,vk,scout,fixedSteel:steel,role:'БПЛА-разведчик',cost:{fuel:p,energy:Math.round(p*.75),food:Math.round(p*.25)}}));
 const infantry=[UNITS[0],UNITS[1],medical[0],...UNITS.slice(2)];
-const vehicles=[...fleet,medical[1]],air=[medical[2]];
+const vehicles=[...fleet,medical[1],...uavs],air=[medical[2]];
 const goods=['fuel','energy','food'],prod={pump:'fuel',wind:'energy',kitchen:'food'};
 const start={"hq":[0,0],"barracks":[2.5,0.5],"voenkomat":[-2.5,4.5],"bunker":[0.5,-3.5],"warehouse":[-2.5,2.5],"clan":[-0.5,-2.5],"research":[1.5,-2.5],"intel":[2.5,-1.5],"factory":[-2.5,0.5],"hangar":[2.5,2.5],"hospital":[-2.5,-1.5],"pump:0":[-0.5,2.5],"pump:1":[1.5,2.5],"pump:2":[-0.5,4.5],"tank":[1.5,4.5],"kitchen:0":[4.5,0.5],"kitchen:1":[4.5,-1.5],"kitchen:2":[4.5,2.5],"wind:0":[-4.5,2.5],"wind:1":[-4.5,0.5],"wind:2":[-4.5,-1.5]};
 const kinds=['hq','warehouse','tank','pump','wind','kitchen','voenkomat','barracks','clan','bunker','gun','intel','hospital','research','factory','range','hangar','airfield'];
 const cycle=['barracks','voenkomat','intel','clan','hospital','warehouse','factory','bunker'];
-const sources={voenkomat:infantry,factory:vehicles,hangar:air};
+const sources={voenkomat:infantry,factory:vehicles,hangar:air,intel:drones};
 const branches={economy:['fuel','energy','food','storage','tanks','construction'],troops:['damage','armor','march','cargo','speed','beds'],vehicles:['damage','armor','march','cargo','speed'],air:['damage','cargo']};
 const dayMs=86400000;
 export const CONFIG={
@@ -62,7 +69,9 @@ export const CONFIG={
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
  healOrder:['troops','vehicles','air'],coachLevels:[5,7,10,20],
- hireSeconds:25,batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5]},
+ hireSeconds:25,batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
+ // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
+ scout:{radar:20,reveal:[1,2,4],loss:.2},
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
@@ -75,8 +84,8 @@ export const CONFIG={
  // Время в секундах до целевого уровня штаба.
  hqTime:[0,60,120,240,660,1920,3900,7920,15960,24300,32760,41460,50340,63660,77340,95580,114240,142200,179760,218100,275580,334260,394140,455220,517500,580980,704280,830040,958140,1209600],
  hqNeeds:Array.from({length:30},(_,i)=>i===0?[]:i<7?['warehouse']:['research',cycle[(i-7)%cycle.length]]),
- slots:{troops:['barracks',100,1.2],vehicles:['range',10,1.18],air:['airfield',6,1.18]},
- levels:{voenkomat:[1,3,4,5,7,9,10],factory:[10,11,12,13,14,15,16,17,18,19,20,12],hangar:[20]},
+ slots:{troops:['barracks',100,1.2],vehicles:['range',10,1.18],air:['airfield',6,1.18],scouts:['intel',20,1.15]},
+ levels:{voenkomat:[1,3,4,5,7,9,10],factory:[10,11,12,13,14,15,16,17,18,19,20,12,14,18,22],hangar:[20],intel:[1,5,10,15,20]},
  price:{hq:1000,barracks:600,warehouse:800,voenkomat:800,bunker:800,factory:900,default:600,production:400},
  growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
@@ -84,7 +93,7 @@ export const CONFIG={
  packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1300],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan','research','studyStart','study'],
- power:[10,0.5,50],rate:[2,10,10],maxHelp:10,helpPart:.01,minHelp:60,
+ power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
  tech:{tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
  dailyGifts:[{food:200},{'any:60':1},{tokens:3},{energy:500},{'build:300':1},{fuel:800},{'any:28800':1,tokens:20}]
@@ -99,14 +108,15 @@ for(const [id,level,name,role,attack,cargo,fuel,category='plane'] of C.aviation)
 const lerp=([a,b],f)=>round((a+(b-a)*Math.min(1,Math.max(0,f)))/5)*5;
 function steelCost(kind,f){return lerp(C.steelUnit[kind],f)}
 for(const [b,list] of entry(sources))list.forEach((u,i)=>{
- u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
+ u.vk=C.levels[b][i];u.kind=({voenkomat:'troops',factory:'vehicles',hangar:'air',intel:'scouts'})[b];
  u.seconds=C.hireSeconds;
  u.treatmentBase=C.rate[Object.keys(sources).indexOf(b)]*(i+1);
  u.stats??=[0,0,0,0];u.med=medical.includes(u);
  if(u.med)u.healing=C.medical.base*C.medical.growth**medical.indexOf(u);
- if(b==='voenkomat'||u.med)u.steel=0;
+ if(b==='voenkomat'||b==='intel'||u.med)u.steel=0;
+ else if(u.fixedSteel)u.steel=u.fixedSteel;
  else if(u.id==='10743')u.steel=C.steelUnit.kaban;
- else{const combat=list.filter(x=>!medical.includes(x));u.steel=steelCost(b==='hangar'?'air':'vehicles',combat.indexOf(u)/(combat.length-1))}
+ else{const combat=list.filter(x=>!medical.includes(x)&&!x.scout);u.steel=steelCost(b==='hangar'?'air':'vehicles',combat.indexOf(u)/(combat.length-1))}
 });
 const units=Object.values(sources).flat(),byId=Object.fromEntries(units.map(u=>[u.id,u]));
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
@@ -264,6 +274,29 @@ export function battleLosses(s,losses,army=s.army){
   remaining-=wounded;
  }
  return saved;
+}
+// Разведка цели: sent — {id:число} разведчиков из армии. Цель — состояние другой базы (или учебная).
+export function scout(s,target,sent,t){
+ const rows=entry(sent).filter(([,n])=>n>0);
+ check(rows.length>0);
+ for(const [id,n] of rows)check(own(byId,id)&&byId[id].scout&&positive(n)&&n<=(s.army[id]||0),'limit');
+ const power=rows.reduce((p,[id,n])=>p+n*byId[id].scout,0);
+ const radar=Math.max(1,highest(target,'intel'));
+ const defense=C.scout.radar*radar*radar,ratio=power/defense;
+ const report={t,title:'Разведка',power,defense,ratio:Math.round(ratio*100)/100,scout:true};
+ if(ratio<C.scout.reveal[0]){
+  let lost=0;
+  for(const [id,n] of rows){const k=Math.max(1,floor(n*C.scout.loss));s.army[id]-=k;lost+=k}
+  report.text='Разведка не удалась · потеряно '+lost;
+ }else{
+  const parts=['Ресурсы: '+goods.map(r=>round(target.res?.[r]||0)).join(' / ')];
+  const total=vals(target.army||{}).reduce((a,b)=>a+b,0);
+  if(ratio>=C.scout.reveal[1])parts.push('Армия: '+total);
+  if(ratio>=C.scout.reveal[2])report.army={...target.army};
+  report.text=parts.join(' · ');
+ }
+ s.reports=[...s.reports.slice(-19),report];
+ return report;
 }
 export function casualties(s,id,n,army=s.army){
  if(!own(byId,id)||!positive(n)||n>(army[id]||0))return 0;
@@ -468,11 +501,22 @@ export function act(s,a,t){
   s.bag[id]--;j.end=Math.max(t,j.end-Number(d)*1000);
   event(s,'boost');settle(s,t);return;
  }
+ if(op==='scout'){
+  // Пока нет карты — учебная цель: радар на уровне штаба игрока.
+  check(a.drill===true);
+  const l=s.sites.hq.l,target={sites:{intel:{k:'intel',l}},res:stock(l*5000),army:{rifle:l*40,shield:l*20,...(l>=10?{'10459':l*3}:{})}};
+  const sent=Object.fromEntries(units.filter(u=>u.scout&&s.army[u.id]>0).map(u=>[u.id,s.army[u.id]]));
+  scout(s,target,sent,t);return;
+ }
  if(op==='coach'){
   // Обучение: skip выключает подсказки, seen отмечает показанное открытие новых зданий.
   s.coach??={skip:false,seen:[]};
   if(a.skip===true)s.coach.skip=true;
-  else{check(C.coachLevels.includes(a.seen)&&!s.coach.seen.includes(a.seen));s.coach.seen.push(a.seen)}
+  else{
+   // Отметка уровня закрывает и все более ранние открытия, чтобы опытному игроку не сыпались старые подсказки.
+   const fresh=C.coachLevels.filter(l=>l<=a.seen&&!s.coach.seen.includes(l));
+   check(C.coachLevels.includes(a.seen)&&fresh.length);s.coach.seen.push(...fresh);
+  }
   return;
  }
  if(op==='priority'){
