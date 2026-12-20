@@ -465,7 +465,7 @@ try {
   try{
    const files=['intro', 'click', 'tick', 'open', 'close', 'maximize', 'menu', 'confirmation', 'error', 'reward', 'finish', 'build', 'hire', 'research', 'intel', 'clan', 'hq', 'barracks', 'voenkomat', 'factory', 'hangar', 'tank', 'airfield', 'range', 'gun', 'bunker', 'warehouse', 'kitchen', 'hospital', 'pump', 'wind'];
    const clips=await Promise.all(files.map(async key=>context.decodeAudioData(await (await fetch('/audio/'+key+'.mp3')).arrayBuffer())));
-   return disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0&&c.numberOfChannels===1)&&clips[0].duration>=3&&clips[0].duration<4;
+   return clips.at(-1).duration>=5.99&&clips.at(-1).duration<6.01&&disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0&&c.numberOfChannels===1)&&clips[0].duration>=3&&clips[0].duration<4;
   }finally{await context.close()}
  });
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
@@ -483,15 +483,63 @@ try {
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
  await press('go tasks');await capture('tasks');
  {
+ await press('close');await settleUI();
+ // Measure rendered base frames, not RAF callbacks or the offscreen portrait.
+ report.mobile=await page.evaluate(async()=>{
+  const {scene,renderer,setGraphics,quality}=await import('/js/core.js');
+  const {BUILDINGS}=await import('/js/labels.js');
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const sample=()=>{
+   const values={};
+   for(const {key,holder} of BUILDINGS){
+    if(key.startsWith('wind:'))values[key]=holder.getObjectByName('windRotor').rotation.z;
+    if(key.startsWith('pump:'))values[key]=holder.getObjectByName('crank').rotation.z;
+    if(key.startsWith('barracks')){
+     const patrol=holder.getObjectByName('patrol');
+     for(let i=0;i<patrol.count;i++)values[key+'-'+i]=patrol.instanceMatrix.array[16*i+12];
+    }
+   }
+   values.lamps=scene.getObjectByName('mineLights').material.color.r;
+   return values;
+  };
+  setGraphics('low',false);
+  try{
+   for(let i=0;i<4;i++)await frame();
+   const samples=[sample()],start=performance.now(),first=renderer.info.render.frame;
+   do{await frame();samples.push(sample())}
+   while(performance.now()-start<4000||samples.length<9);
+   const ms=performance.now()-start,frames=renderer.info.render.frame-first;
+   const keys=Object.keys(samples[0]);
+   const frozen=keys.filter(k=>!samples.some(s=>Math.abs(s[k]-samples[0][k])>.0001));
+   const yard=scene.getObjectByName('Graveyard');
+   return {preset:'low',backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
+    fps:+(frames*1000/ms).toFixed(2),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    frozen,tracked:keys.length,wrecks:yard.children.filter(m=>m.name.startsWith('hull')&&m.isInstancedMesh).reduce((a,m)=>a+m.count,0),
+    mines:yard.getObjectByName('mines').count,signs:yard.getObjectByName('warnings').count};
+  }finally{setGraphics(quality,false)}
+ });
+ report.checks.push({name:'v2 motion on all 6 pumps, 6 turbines, 24 soldiers and shared light',ok:report.mobile.tracked===37&&!report.mobile.frozen.length&&report.mobile.frames>0});
+ report.checks.push({name:'v2 instanced yard and warnings',ok:report.mobile.wrecks===56&&report.mobile.mines===96&&report.mobile.signs===16});
+ for(const [id,shot] of [['pump:5','pump-motion'],['wind:5','wind-motion'],['barracks:2','patrol']]){
+  await show(id);await page.waitForSelector('#model canvas');
+  const changed=await page.evaluate(async()=>{
+   const canvas=document.querySelector('#model canvas');
+   const a=canvas.toDataURL();
+   for(let i=0;i<6;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+   return canvas.toDataURL()!==a;
+  });
+  report.checks.push({name:'v2 animated portrait '+id,ok:changed});
+  await capture(shot);
+ }
  // Separate camera for the landscape clips. Restore the real camera immediately.
- for(const [key,x,y,z,aim] of [['salvage',12,8,39,8],['sand',-2,5,36,-2]]){
-  const jpeg=await page.evaluate(async({x,y,z,aim})=>{
+ for(const [key,x,y,z,aim,depth] of [['salvage',13,8,26,8,38],['sand',-2,5,36,-2,30],['mines',8,2.5,26,8,31],['wrecks',18,23,15,5,38]]){
+  const jpeg=await page.evaluate(async({x,y,z,aim,depth})=>{
    const {scene,renderer,camera}=await import('/js/core.js');
-   const lens=camera.clone();lens.position.set(x,y,z);lens.lookAt(aim,0,30);
+   const lens=camera.clone();lens.position.set(x,y,z);lens.lookAt(aim,1,depth);
    renderer.render(scene,lens);
    const url=renderer.domElement.toDataURL('image/jpeg',.91);
    renderer.render(scene,camera);return url;
-  },{x,y,z,aim});
+  },{x,y,z,aim,depth});
   fs.writeFileSync(path.join(OUT,'sector-'+key+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
  }
  // Only the browser fixture gets demo marches. No mock data reaches the server.

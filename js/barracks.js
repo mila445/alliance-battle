@@ -443,6 +443,7 @@ for (let i = 0; i < RUNNERS; i++) {
 // АНИМАЦИЯ
 // ==========================================================
 updaters.push(t => {
+  if(scene.userData.sectorV2)return;
   // все бегут с одной угловой скоростью, поэтому никогда не сталкиваются
   const speed = 0.4;
   for (const s of runners) {
@@ -468,3 +469,47 @@ updaters.push(t => {
     reds[i].material = Math.sin(t * 2.6 + i * 2.3) > 0 ? mRed : mRedOff;
   }
 });
+
+// Reuse the existing body and pivot geometry, three draws per squad.
+export function drill(group,offset){
+ const batches=[bodyGeo,armGeo,legGeo].map((geometry,i)=>{
+  const batch=new THREE.InstancedMesh(geometry,mSoldier,RUNNERS*(i?2:1));
+  batch.name=['patrol','arms','legs'][i];
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  batch.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.45,TC),5.6);
+  group.add(batch);
+  return batch;
+ });
+ const root=new THREE.Object3D(),limb=new THREE.Object3D();
+ root.scale.setScalar(1.15);
+ return time=>{
+  for(let i=0;i<RUNNERS;i++){
+   const lane=LANES[i%2],angle=offset+i*2*Math.PI/RUNNERS+time*.4;
+   const stride=time*4.6+i*2.3,swing=.38*Math.sin(stride);
+   root.position.set(Math.cos(angle)*lane,Y0+.04*Math.abs(Math.cos(stride)),TC+Math.sin(angle)*lane);
+   root.rotation.set(.04,-angle,0,'YXZ');root.updateMatrix();
+   batches[0].setMatrixAt(i,root.matrix);
+   for(let j=0;j<2;j++){
+    const side=j?1:-1;
+    for(let part=1;part<=2;part++){
+     limb.position.set(side*(part===1 ? .37 : .15),part===1?1.68:.97,0);
+     limb.rotation.x=side*swing*(part===1?-.8:1);
+     limb.updateMatrix();
+     batches[part].setMatrixAt(2*i+j,limb.matrix.premultiply(root.matrix));
+    }
+   }
+  }
+  for(const batch of batches)batch.instanceMatrix.needsUpdate=true;
+ };
+}
+export function paradeGround(){
+ const group=new THREE.Group();
+ for(const node of barracks.children){
+  if(node.userData.limbs)continue;
+  const part=node.clone();
+  if(node===flag)part.name='flag';
+  if(node===searchlight)part.name='lamp';
+  group.add(part);
+ }
+ return group;
+}

@@ -9,6 +9,7 @@ import { loadGLB } from './models.js';
 // ---------- свалка разбитых танков за периметром ----------
 // Полоса вокруг базы (до ~5 м за краем клеток) оставлена пустой под будущие стены.
 // Все корпуса склеены в три меша по материалу — для телефона это три вызова отрисовки.
+if(new URLSearchParams(location.search).get('base')!=='2'){
 const junkMat = {
   steel: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.75 }),
   rust: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.95 }),
@@ -86,6 +87,8 @@ for (const kind of Object.keys(junk)) {
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   scene.add(shadowed(new THREE.Mesh(out, junkMat[kind])));
+}
+
 }
 
 // ---------- дрон: кружит только над крышей штаба ----------

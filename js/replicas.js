@@ -7,7 +7,8 @@ export function copyModel(holder){
   holder.updateWorldMatrix(true,true);
   const inv=holder.matrixWorld.clone().invert(),parts=[];
   let count=0;
-  holder.traverseVisible(m=>{
+  // A hidden prototype can still supply visible parts for a new building.
+  for(const child of holder.children)child.traverseVisible(m=>{
    if(!m.isMesh||m.isInstancedMesh||!m.geometry.attributes.position||!m.material.color||m.material.opacity<.5)return;
    const g=m.geometry;
    count+=g.index?.count??g.attributes.position.count;

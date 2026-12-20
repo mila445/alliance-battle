@@ -20,8 +20,8 @@ globalThis.window={AudioContext:class{
  createGain(){return Object.assign(new AudioNode(),{gain:{
   setTargetAtTime(v){this.value=v},setValueAtTime(){},linearRampToValueAtTime(){}
  }})}
- createBufferSource(){return new AudioNode()}
- async decodeAudioData(key){return key}
+ createBufferSource(){return Object.assign(new AudioNode(),{playbackRate:{}})}
+ async decodeAudioData(key){return key==="wind"?{id:key,duration:6}:key}
 }};
 const {volume,setVolume,startAudio,sound,toggleSound}=await import('../js/sound.js');
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -31,12 +31,13 @@ assert.deepEqual(requests.slice().sort(),'build click close confirmation error f
 startAudio();startAudio();await settle();
 assert.equal(loops(),1);
 assert.equal(voices.size,2);
+assert.equal([...voices].find(v=>v.loop).playbackRate.value,2/3);
 assert(!requests.includes('hq'));
 await sound('hq');await sound('hq');await sound('click');
 assert.equal(requests.filter(k=>k==='hq').length,1);
 setVolume('ui',20);
 assert.equal(prefs.ab_ui,'20');
-const bus=key=>[...voices].find(v=>v.buffer===key).to.to.gain.value;
+const bus=key=>[...voices].find(v=>(v.buffer.id??v.buffer)===key).to.to.gain.value;
 assert.equal(bus('click'),.2);
 assert.equal(bus('hq'),.61);
 assert.equal(bus('wind'),.72);

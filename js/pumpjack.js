@@ -261,10 +261,7 @@ function setLink(arm, ax, ay, bx, by) {
   arm.scale.y = len / arm.userData.L0;
 }
 
-updaters.push(t => {
-  for (const p of pumpjacks) {
-    const a = p.userData.anim;
-    const phi = t * 1.25 + p.userData.phase;
+export function posePump(a,phi) {
     const ang = Math.sin(phi) * AMP;
 
     a.beam.rotation.z = ang;
@@ -278,5 +275,8 @@ updaters.push(t => {
     for (const arm of a.arms) setLink(arm, px, py, rx, ry);
 
     a.rod.position.y = ROD_RADIUS * s;
-  }
+}
+updaters.push(t => {
+  if(scene.userData.sectorV2)return;
+  for(const p of pumpjacks)posePump(p.userData.anim,t*1.25+p.userData.phase);
 });

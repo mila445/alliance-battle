@@ -1,3 +1,4 @@
+import './graveyard.js';
 import {tr} from './i18n.js';
 import { icon } from './topbar.js';
 import { THREE,scene,camera,renderer,updaters } from './core.js';
@@ -6,9 +7,23 @@ import { rebuild } from './arrange.js';
 scene.userData.sectorV2=true;
 const home=scene.userData.home=sites.find(b=>b.key==='hq');
 
+import {movingModel} from './motion.js';
 import {copyModel,facility} from './replicas.js';
 const models=[...sites], originals=new Map();
 for(const b of models)originals.set(b.key,{...b,pos:b.holder.position.clone()});
+const templates=new Map();
+for(const b of models){
+ const kind=b.key.split(':')[0];
+ if(!['wind','pump','barracks'].includes(kind))continue;
+ const source=b.holder;
+ templates.set(b.key,source);
+ scene.remove(source);
+ b.holder=movingModel(source,b.key);
+ scene.add(b.holder);
+}
+updaters.push(t=>{
+ for(const b of sites)b.holder?.animateParts?.(t);
+});
 const type=k=>k.split(':')[0];
 let state,send,chosen,lastLayout,grid;
 const tip=document.querySelector('#hint'),tool=document.querySelector('#build');
@@ -28,7 +43,8 @@ export function sync(s,submit){
   let b=models.find(b=>b.key===k);
   if(!b){
    const proto=[originals.get(kind),originals.get(kind+':0')].find(p=>p?.holder);
-   const holder=proto?copyModel(proto.holder):facility(kind);
+   const source=templates.get(kind)||templates.get(kind+':0');
+   const holder=source?movingModel(source,k):proto?copyModel(proto.holder):facility(kind);
    b={holder,key:k,r:2.8};
    originals.set(k,proto||{pos:new THREE.Vector3(),x:0,z:0});
    models.push(b);scene.add(holder);
@@ -172,7 +188,9 @@ export function preview(key){
  if(!b?.holder)return;
  if(current?.key===key&&current.frame)return current.canvas;
  current?.dispose();
- const root=new THREE.Scene(),model=b.holder.clone();
+ const source=templates.get(key)||templates.get(type(key))||templates.get(type(key)+':0');
+ const root=new THREE.Scene(),model=source?movingModel(source,key):b.holder.clone();
+ if(source)model.rotation.copy(b.holder.rotation);
  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
  model.position.sub(center);
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.8));
@@ -188,7 +206,7 @@ export function preview(key){
  const pixels=new Uint8Array(W*H*4),frame=context.createImageData(W,H);
  const start=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let previous=-100;
- current={key,canvas,frame:0,dispose(){cancelAnimationFrame(this.frame);this.frame=0;target.dispose()}};
+ current={key,canvas,frame:0,dispose(){cancelAnimationFrame(this.frame);this.frame=0;target.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
  const self=current;
  function draw(t){
   if(self!==current)return;
@@ -196,6 +214,7 @@ export function preview(key){
   self.frame=requestAnimationFrame(draw);
   if((still&&previous>=0)||t-previous<(scene.userData.lowPower?110:56)||document.hidden)return;
   previous=t;
+  model.animateParts?.(t/1000);
   const a=.65+(t-start)*.00024;
   cam.position.set(24*Math.sin(a),24*Math.tan(pitch),24*Math.cos(a));cam.lookAt(0,0,0);
   const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();

@@ -32,7 +32,7 @@ function prepare(key){
  return cache.get(key);
 }
 let breeze,epoch=0,siteRequest=0;
-const levels={wind:.053,intro:.38,hospital:.29,tick:.24,click:.38,open:.42,close:.42,menu:.42,error:.45};
+const levels={wind:.023,intro:.38,hospital:.29,tick:.24,click:.38,open:.42,close:.42,menu:.42,error:.45};
 export async function sound(key){
  if(!key||(key==='wind'&&breeze))return;
  const loop=key==='wind',music=loop||key==='intro',isUI=ui.has(key);
@@ -53,6 +53,8 @@ export async function sound(key){
  player.connect(gain).connect(buses[music?'music':isUI?'ui':'fx']);
  if(loop){
   breeze=player;
+  // Six seconds encoded at 32 kbps, one quiet nine-second cycle in game.
+  player.playbackRate.value=clip.duration/9;
   gain.gain.setValueAtTime(0,context.currentTime);
   gain.gain.linearRampToValueAtTime(levels.wind,context.currentTime+.45);
  }else playing.add(player);
