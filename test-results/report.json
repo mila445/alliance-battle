@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-20T08:39:08.090Z",
+  "startedAt": "2026-12-20T08:47:16.309Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -260,6 +260,10 @@
       "ok": true
     },
     {
+      "name": "v2 terrain and perimeter frustum culling",
+      "ok": true
+    },
+    {
       "name": "v2 instanced yard and warnings",
       "ok": true
     },
@@ -294,15 +298,17 @@
   ],
   "mobile": {
     "preset": "low",
-    "peak": 205,
+    "peak": 207,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 31,
-    "ms": 4119,
-    "fps": 7.53,
-    "calls": 201,
-    "triangles": 282678,
+    "frames": 40,
+    "ms": 4016,
+    "fps": 9.96,
+    "calls": 206,
+    "triangles": 221940,
+    "visibleMines": 23,
+    "terrainTriangles": 3800,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
@@ -311,21 +317,23 @@
   },
   "high": {
     "preset": "high",
-    "peak": 206,
+    "peak": 208,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 25,
-    "ms": 4081,
-    "fps": 6.13,
-    "calls": 201,
-    "triangles": 301436,
+    "frames": 27,
+    "ms": 4027,
+    "fps": 6.71,
+    "calls": 204,
+    "triangles": 241014,
+    "visibleMines": 23,
+    "terrainTriangles": 3800,
     "frozen": [],
     "tracked": 37,
     "wrecks": 56,
     "mines": 96,
     "signs": 16
   },
-  "finishedAt": "2026-12-20T08:43:13.892Z",
+  "finishedAt": "2026-12-20T08:50:53.342Z",
   "ok": true
 }
