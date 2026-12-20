@@ -345,7 +345,10 @@ try {
  await page.locator('[data-c="tab hire"]').evaluate(e=>e.click());
  await page.waitForSelector('#sheet .unit');
  report.checks.push({name:'v2 infantry',ok:await page.locator('#sheet .unit').count()===6});
- await page.screenshot({path:path.join(OUT,'sector-recruit.jpg'),quality:78});
+ await capture('recruit');
+ await press('slide 1');await page.waitForTimeout(700);
+ report.checks.push({name:'v2 carousel advances one portrait',ok:await page.locator('.carousel').evaluate(e=>Math.abs(e.scrollLeft-e.clientWidth)<3)});
+ await capture('recruit-next');await press('slide 0');await page.waitForTimeout(600);
  await page.locator('#sheet .unit img').first().evaluate(el=>el.click());
  report.checks.push({name:'v2 portrait',ok:await page.locator('dialog.portraitZoom[open]').count()===1});
  await page.locator('dialog.portraitZoom button').evaluate(el=>el.click());
@@ -355,6 +358,13 @@ try {
   }
   await press('tab hire');await capture('vehicles');
   await press('tab medical');await capture('ambulance');
+  await show('clan');await press('tab invite');
+  await page.waitForTimeout(1200);
+  await capture('alliance');
+  if(await page.locator('.emblems').count()){
+   await press('emblem 6');await capture('emblems');
+   report.checks.push({name:'v2 ten selectable badges',ok:await page.locator('.emblems svg').count()===10&&await page.locator('[data-c="emblem 6"]').getAttribute('aria-pressed')==='true'});
+  }
   for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
    await show(k);
    await page.locator('[data-c="tab '+tab+'"]').evaluate(e=>e.click());

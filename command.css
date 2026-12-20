@@ -164,3 +164,25 @@
 /* Боевая мощь: золотые буквы вместо клинков */
 .bm{font-weight:800;letter-spacing:.04em;background:linear-gradient(180deg,#fff1b8,#e0b14a 55%,#a8761e);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:2px}
 #node .techHint{opacity:.85;font-size:.92em;line-height:1.35;margin:4px 0 6px}
+
+#ops .carousel{display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:none}
+#ops #sheet .carousel .unit{flex:none;width:100%;display:block;margin:7px 0 0;padding:9px;text-align:center;scroll-snap-align:start;scroll-snap-stop:always;background:radial-gradient(ellipse at 50% 25%,#455764,#19242c 55%,#10171a)}
+#ops .unit.lock{filter:none}
+#ops .lock img{filter:grayscale(.88) brightness(.75)}
+#ops .unit p{font-size:13px;margin:5px 0}
+#ops .slide img{height:clamp(135px,30dvh,295px);object-fit:contain}
+#ops .slide button{font-size:24px;width:36px;padding:0}
+#ops .unit [data-c^="hire"]{width:97%}
+#ops #sheet .badge{width:42px;vertical-align:middle;margin-right:5px}
+#ops .banner{text-align:center;font-weight:700;margin:10px auto;color:#ffda90}
+#ops #sheet .banner .badge{width:84px}
+#ops .emblems{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:8px 0 12px}
+#ops #sheet .emblems button{padding:3px}
+#ops #sheet .emblems .badge{margin:0;width:100%}
+#ops #sheet .emblems [aria-pressed=true]{background:#614c2c;border-color:#ffe49e;box-shadow:0 0 6px #ffd27577}
+#ops #sheet .carousel .slide button{line-height:1;min-height:44px}
+#ops #sheet .unit small{font-variant-numeric:tabular-nums}
+#ops #sheet .carousel .slide button:disabled{visibility:hidden}
+#ops .carousel .unit .sum{display:block}
+#ops #sheet .emblems+input{width:min(58%,225px)}
+#ops #sheet.open.socialPanel{inset:50% auto auto 50%;transform:translate(-50%,-50%);animation:none;max-height:85dvh}

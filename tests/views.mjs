@@ -38,6 +38,8 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  s.bag.food=3;assert.match(test('bag','food'),/open food/);
  for(const k of Object.keys(s.catalog))test(k,'hire');
  if(demo){
+  assert.equal((test('alliances').match(/class="badge"/g)||[]).length,10);
+  assert(test('voenkomat','hire').includes('carousel'));
   assert(test('intel','marches').includes(tr('Маршей нет')));
   s.marches=[{enemy:true,end:state.t+10000,army:{rifle:null},name:'<tag>'}];
   s.reports=[{t:state.t,title:'<tag>',army:{shield:3}}];

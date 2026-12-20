@@ -121,7 +121,7 @@ export class Player extends Legacy {
     }else if(['create','join'].includes(op)){
       if(s.clan||!s.sites.clan?.l)return fail('locked');
       if(op==='create'&&!valid(body.name))return fail('name');
-      const result=await world(this.env,{op,id,pid:s.pid,name:body.name?.trim(),key:body.key});
+      const result=await world(this.env,{op,id,pid:s.pid,name:body.name?.trim(),key:body.key,emblem:body.emblem});
       if(result.error)return fail(result.error);
       s.clan=result.clan;
     }else if(op==='help'){

@@ -1,5 +1,8 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+ 'Участники':['Учасники','Members'],'Эмблема':['Емблема','Emblem'],
+ 'Откроется на уровне':['Відкриється на рівні','Unlocks at level'],
+
  'Все качалки добывают больше топлива. Топливо идёт на технику, улучшения и найм.':['Усі качалки видобувають більше пального. Пальне йде на техніку, покращення та найм.','All pumps produce more fuel. Fuel goes to vehicles, upgrades and recruiting.'],
  'Все ветряки дают больше энергии. Энергия нужна для улучшений, найма и исследований.':['Усі вітряки дають більше енергії. Енергія потрібна для покращень, найму та досліджень.','All wind turbines produce more energy. Energy pays for upgrades, recruiting and research.'],
  'Все кухни готовят больше еды. Еда нужна для найма и лечения бойцов.':['Усі кухні готують більше їжі. Їжа потрібна для найму й лікування бійців.','All kitchens cook more food. Food pays for recruiting and healing.'],
