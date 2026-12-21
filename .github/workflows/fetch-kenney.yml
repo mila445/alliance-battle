@@ -1,4 +1,4 @@
-name: Fetch Kenney models and sounds
+name: Fetch Kenney models and CC0 sounds
 
 on:
   workflow_dispatch:
