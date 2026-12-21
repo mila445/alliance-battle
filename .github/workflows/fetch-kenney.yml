@@ -45,4 +45,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install playwright && python3 -m playwright install chromium
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
       - run: python3 tools/kenney14.py
+      - run: |
+          git config user.name "game-test-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add audio14
+          git diff --cached --quiet || git commit -m "Original Kenney cues normalized to Opus [skip ci]"
+          git push
