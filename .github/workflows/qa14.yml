@@ -2,6 +2,7 @@ name: QA14
 on:
   push:
     branches: [astra-14-qa]
+    paths-ignore: [".github/workflows/fetch-kenney.yml", "tools/kenney14.py"]
 permissions:
   contents: read
 jobs:
