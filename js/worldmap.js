@@ -1,3 +1,4 @@
+import {shields} from './map-shield.js';
 import {desert} from './desert.js';
 import {resourceSites,siteTypes} from './resource-sites.js';
 import {fortresses} from './fortress.js';
@@ -43,7 +44,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
- const forts=fortresses(world),sites=resourceSites(world),scenery=desert(world);
+ const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world);
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -186,7 +187,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
-  forts.begin(t);sites.begin(t);
+  forts.begin(t);sites.begin(t);domes.begin(t,low?0:high?2:1);const serverNow=clock();
   const cs=Math.cos(yaw),sn=Math.sin(yaw);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
@@ -200,7 +201,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const close=span<C.fortFull&&distance<C.fortRadius;
      const detail=low?0:high&&close?2:span<C.fortMedium&&distance<C.fortRadius*1.55?1:0;
      if(!o.p.l)sites.show(o.p,o.p.x,o.y,o.p.y,scale,detail,data.map.me.name||data.name,high);
-     else forts.show(o.p,o.p.x,o.y,o.p.y,scale,detail,motifs[o.p.emblem],high);
+     else {
+      forts.show(o.p,o.p.x,o.y,o.p.y,scale,detail,motifs[o.p.emblem],high);
+      if(o.p.shield>serverNow||(o.p.mine&&data.shield>serverNow))domes.show(o.p.x,o.y,o.p.y,scale);
+     }
     }
    }else{
     o.group.scale.setScalar(scale);
@@ -208,7 +212,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    }
   }
   scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size);
-  forts.end();sites.end();
+  forts.end();sites.end();domes.end();
   lights(t);
  }
  function project(p,y=0){
@@ -397,15 +401,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const D=overviewSize(),okey=key+':'+D;
    if(overviewKey!==okey){overviewKey=okey;const q=Math.min(2,devicePixelRatio||1);overviewCanvas.width=overviewCanvas.height=Math.round(D*q);const oc=overviewCanvas.getContext('2d');oc.setTransform(q,0,0,q,0,0);oc.clearRect(0,0,D,D);paint(oc,D,size/2,size/2,size/2+4)}
   }
-  // Щит: прозрачный голубой купол из сот над базой.
-  for(const p of objects){
-   if(!(p.shield>now)&&!(p.mine&&data.shield>now))continue;
-   const [a,b]=project(p,1),r=Math.max(9,4.2*h/span);
-   const g=ctx.createRadialGradient(a,b-r*.3,r*.2,a,b,r);g.addColorStop(0,'#9fe8ff22');g.addColorStop(1,'#5fc8ff66');
-   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(a,b-r*.25,r,r*.8,0,Math.PI,0);ctx.lineTo(a+r,b);ctx.closePath();ctx.fill();
-   ctx.strokeStyle='#bff2ff88';ctx.lineWidth=1;
-   for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(a+i*r/3,b);ctx.lineTo(a+i*r/3.3,b-r*.95+Math.abs(i)*r*.18);ctx.stroke()}
-  }
   positionMenu();
   if(high){
    ctx.save();ctx.globalCompositeOperation='lighter';
@@ -556,6 +551,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }

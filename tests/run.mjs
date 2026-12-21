@@ -636,7 +636,7 @@ try {
    Object.assign(body.state,snapshot);
    const t=body.state.now;
    const site=snapshot.map.points.find(p=>p.type==='steel');
-   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:Array.from({length:40},(_,i)=>i).filter(i=>i%10),slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
+   body.state.shield=0;body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:Array.from({length:40},(_,i)=>i).filter(i=>i%10),slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
    site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
    body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
    const from=body.state.map.me;
@@ -783,7 +783,7 @@ try {
   const canvas=document.createElement('canvas');canvas.width=canvas.height=dim;
   const ctx=canvas.getContext('2d'),pixels=new Uint8Array(dim*dim*4),img=ctx.createImageData(dim,dim);
   const old=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
-  const pictures={},counts=[],detailCounts=[];
+  let shieldOK=false;const pictures={},counts=[],detailCounts=[];
   function capture(key){
    renderer.render(stage,lens);
    renderer.readRenderTargetPixels(rt,0,0,dim,dim,pixels);
@@ -812,6 +812,12 @@ try {
      }
     }
    }
+   const {shields}=await import('/js/map-shield.js'),domes=shields(stage);
+   domes.begin(1,2);domes.show(0,0,0,1);domes.end();
+   const shieldParts=stage.children.filter(m=>m.isInstancedMesh&&m.visible&&m.material.transparent&&!m.material.depthWrite);
+   shieldOK=shieldParts.length===2&&shieldParts.every(m=>m.count===1);
+   lens.zoom=.74;lens.updateProjectionMatrix();capture('shield');domes.dispose();
+   lens.zoom=1;lens.updateProjectionMatrix();
    forts.begin(2);
    for(let i=0;i<12;i++)forts.show({l:22,tier:2},i*8,0,0,1,2);
    forts.end();
@@ -912,7 +918,7 @@ try {
     const a=sand.geometry.userData.axis,row=(a.length-1)*6,r=sand.geometry.drawRange;
     sceneryOK&&=a[r.start/row]<80&&a[(r.start+r.count)/row]>320;
    }finally{wild.dispose();sand.removeFromParent()}
-   return {ok,counts,detailCounts,pictures,sitesOK,triangles,sceneryOK,density,present};
+   return {ok,shieldOK,counts,detailCounts,pictures,sitesOK,triangles,sceneryOK,density,present};
   }finally{
    renderer.setRenderTarget(old);renderer.shadowMap.enabled=shadows;
    rt.dispose();forts.dispose();floor.geometry.dispose();floor.material.dispose();sun.shadow.dispose();
@@ -921,6 +927,7 @@ try {
  });
  for(const [name,bytes] of Object.entries(fortressTest.pictures))
   fs.writeFileSync(path.join(OUT,(name.startsWith('landscape')?'region-':'region-model-')+name+'.jpg'),Buffer.from(bytes,'base64'));
+ report.checks.push({name:'v2 prompt 10 dome',ok:fortressTest.shieldOK});
  report.checks.push({name:'v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances',ok:fortressTest.ok,triangles:fortressTest.counts,detail:fortressTest.detailCounts});
  report.checks.push({name:'v2 prompt 9 resource sites · pump linkage, flags, crane, 3 LOD, 22 instances and smoke limit',ok:fortressTest.sitesOK,triangles:fortressTest.triangles});
  report.checks.push({name:'v2 prompt 9 desert · oasis, savanna, paths, density, flat pads, clearance and horizon',ok:fortressTest.sceneryOK,density:fortressTest.density,present:fortressTest.present});
