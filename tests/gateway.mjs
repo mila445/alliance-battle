@@ -311,3 +311,18 @@ assert.equal(player(a).get('base2').marches.find(q=>q.uid===r3.uid).kind,'return
 console.log('OK: simultaneous raids and response lost after combat');
 CONFIG.MAINTENANCE=true;assert.equal((await request(a,'state')).error,'maintenance');
 console.log('OK: Worker, isolation, recruitment, ranking, alliance, assistance, throttling and maintenance');
+CONFIG.MAINTENANCE=false;
+// A successful raid publishes the cooldown without waiting for defender login.
+edit(b,s=>{
+ s.registeredAt=now-20*86400000;s.shield=0;s.graceUntil=0;
+ s.army={rifle:10};s.res={fuel:600,energy:600,food:600,steel:0};
+});
+const response=await def.fetch(new Request('https://local/raid',{method:'POST',body:JSON.stringify({
+ uid:90001,from:'test-raid',name:'test',tech:{},army:{rifle:10000},might:1
+})}));
+assert((await response.json()).result.win);
+const cooldown=player(b).get('base2').graceUntil;
+assert.equal(cooldown,now+7200000);
+assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shield');
+assert.equal((await request(b,'state')).state.graceUntil,cooldown);
+console.log('OK: post-raid timer and regional dispatch guard');

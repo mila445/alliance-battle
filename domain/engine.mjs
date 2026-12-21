@@ -243,7 +243,10 @@ const gift=(s,items)=>{for(const [k,n] of entry(items))count(s.bag,k,n)};
 const event=(s,k,n=1)=>{count(s.progress,k,n);count(s.daily.count,k,n)};
 function reset(s,t){
  const d=date(t);if(s.day===d)return;
- const available=Object.keys(C.daily).filter(k=>(k!=='study'||s.sites.research?.l)&&(k!=='assist'||s.clan)),tasks=[];
+ // A newly built laboratory has no usable nodes until its first tier.
+ const running=s.jobs.find(j=>j.op==='study');
+ const study=running?date(running.end)===d:s.sites.research?.l>=C.tech.labs[0]&&trees.some(id=>!node(s,id).lock);
+ const available=Object.keys(C.daily).filter(k=>(k!=='study'||study)&&(k!=='assist'||s.clan)),tasks=[];
  // Два задания без расхода предметов, затем случайное доступное.
  while(tasks.length<3){
   const pool=tasks.length<2?available.filter(k=>k!=='boost'):available;

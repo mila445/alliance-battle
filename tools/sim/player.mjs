@@ -325,7 +325,7 @@ function player(id){
    if(job('voenkomat')?.op==='hire'&&s.jobs.filter(j=>j.op==='build').length>=v.builders&&s.tokens<2&&Math.min(...s.jobs.map(j=>j.end))-s.t>H/strict)fault('nothing')
    if(index===visits-1){
     rewards()
-    if(s.daily.tasks.includes('assist')&&!s.clan||s.daily.tasks.includes('study')&&!s.sites.research?.l)fault('task')
+    if(s.daily.tasks.includes('assist')&&!s.clan||s.daily.tasks.includes('study')&&!(s.sites.research?.l>=C.tech.labs[0]))fault('task')
     if(Object.entries(s.bag).some(([k,n])=>k.startsWith('shield:')&&n>=4/strict)&&s.marches.length)fault('bag')
     if(s.t-lastEvent>=D/strict)fault('bored')
    }

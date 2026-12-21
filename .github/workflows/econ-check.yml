@@ -7,13 +7,25 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --no-package-lock playwright three@0.160.0
+      - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
-      - run: node tests/economy-browser.mjs
-      - run: node tests/run.mjs
+      - name: Verify final deployment and all six historical timers
+        run: |
+          node tests/base.mjs
+          node tests/views.mjs
+          node tests/gateway.mjs
+          node tests/economy-browser.mjs
+          for rev in 47197d915459fdb7f143ea8286ee0725055340c2 72d398ee5f49a2fb9e58e21690be3433ef6b2798 549fe339b67121ef176d09f122c73b44cead7b9a 03449f0e7982736659122fa4abc18c766ac26815 c9e38d329cffa8dbae72d75d1815452a2c97e4f4 7e66d8a3373dd42bc3523a4d62114f4a39173de4; do
+            echo "$rev"
+            git show "$rev:domain/engine.mjs" > domain/engine.mjs
+            git show "$rev:js/command.js" > js/command.js
+            node tests/economy-browser.mjs
+          done

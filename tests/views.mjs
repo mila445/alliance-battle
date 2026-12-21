@@ -89,6 +89,12 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   const camp=test('intel','marches');
   assert(camp.includes('recall 41')&&camp.includes('locate 41')&&!camp.includes('boost march:60'));
   assert(test('hq').includes(tr('Войска на карте')));
+  s.graceUntil=state.t+7200000;
+  const shielded=test('hq');
+  assert(shielded.includes(tr('Передышка после налёта'))&&shielded.includes('data-end="'+s.graceUntil+'"'));
+  neighbor.graceUntil=s.graceUntil;
+  assert(test('region:attack:'+neighbor.id).includes(tr('Передышка после налёта')));
+  delete neighbor.graceUntil;delete s.graceUntil;
   s.marches=[{enemy:true,end:state.t+10000,army:{rifle:null},name:'<tag>'}];
   s.reports=[{t:state.t,title:'<tag>',army:{shield:3}}];
   s.marches.push({scout:true,end:state.t+120000,army:{}});

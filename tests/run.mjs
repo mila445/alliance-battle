@@ -440,7 +440,10 @@ try {
  await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
  {
   await show('hq');await capture('hq-timer');
-  report.checks.push({name:'v2 HQ 30 duration',ok:(await page.locator('#sheet').innerText()).includes('14 д')});
+  const seconds30=Math.ceil(CONFIG.hqTime[29]*CONFIG.pace.late);
+  const days30=Math.floor(seconds30/86400),hours30=Math.floor(seconds30%86400/3600);
+  const duration30=days30+' д'+(hours30?' '+hours30+' ч':'');
+  report.checks.push({name:'v2 HQ 30 duration',ok:snapshot.plans.hq.seconds===seconds30&&(await page.locator('#sheet').innerText()).includes(duration30)});
   await show('kitchen:0');await capture('kitchen');
   report.checks.push({name:'v2 proportional building preview',ok:await page.locator('#model canvas').evaluate(c=>Math.abs(c.clientWidth/c.clientHeight-c.width/c.height)<.02)});
   for(const k of ['range','airfield','factory']){

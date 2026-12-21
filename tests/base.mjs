@@ -449,3 +449,42 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   }
  }
 }
+{
+ const x=fresh(true)
+ x.demo=false;x.spent=15000
+ for(const site of Object.values(x.sites))site.l=30
+ for(const branch of ['troops','vehicles','air'])x.tech[branch+':speed:0']=10
+ for(const [k,list] of Object.entries(view(x).catalog))for(const u of list){
+  const copy=structuredClone(x)
+  act(copy,{op:'hire',k,id:u.id,n:3},t)
+  assert.equal(copy.jobs[0].end-t,1000*Math.ceil(3*u.baseSeconds/1.3),u.id)
+ }
+ const a=fresh(false)
+ a.army.rifle=20;a.graceUntil=t+7200000;a.map.me={x:0,y:0,tier:1}
+ const dest={x:1,y:2,id:'target',name:'T',graceUntil:t+1}
+ assert.throws(()=>raidStart(a,{army:{rifle:3}},t,dest),/shield/)
+ raidStart(a,{army:{rifle:3}},t+2,dest)
+ assert.equal(a.graceUntil,t+7200000)
+ assert.equal(view(a).graceUntil,a.graceUntil)
+ const old=fresh(false)
+ delete old.registeredAt;delete old.graceUntil
+ const prior=structuredClone(old)
+ migrate(old,t+5000,false)
+ assert.equal(old.registeredAt,t)
+ for(const key of Object.keys(prior))assert.deepEqual(old[key],prior[key])
+ console.log('OK: recruitment, grace protection and previous saves')
+}
+{
+ const x=fresh(false)
+ x.sites.hq.l=8;x.sites.research={k:'research',l:4}
+ for(let day=1;day<=15;day++){
+  settle(x,t+day*86400000)
+  assert(!x.daily.tasks.includes('study'))
+ }
+ x.sites.research.l=5
+ x.jobs.push({op:'study',type:'research',id:'economy:fuel:0',k:'research',end:t+40*86400000})
+ for(let day=16;day<=30;day++){
+  settle(x,t+day*86400000)
+  assert(!x.daily.tasks.includes('study'))
+ }
+}
