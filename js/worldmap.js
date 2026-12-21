@@ -1,3 +1,4 @@
+import {fortresses} from './fortress.js';
 import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
 import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
@@ -39,6 +40,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
+ const forts=fortresses(world);
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -164,7 +166,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const {p,key}=o;
   const reuse=cache.get(key);cache.delete(key);
   o.group=reuse?.group||new T.Group();o.anim=reuse?.anim||[];
-  if(!reuse)models(o.group,[{...p,mark:motifs[p.emblem],x:0,y:0}],o.anim,low,high);
+  if(!reuse&&!p.l)models(o.group,[{...p,mark:motifs[p.emblem],x:0,y:0}],o.anim,low,high);
   o.group.position.set(p.x,o.y,p.y);world.add(o.group);
  }
  function build(t){
@@ -208,14 +210,27 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
+  forts.begin(t);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
    o.group.scale.setScalar(scaleFor(o.p)*Math.max(.001,1-(1-o.alpha)**3));
+   if(o.p.l){
+    // Cull individual instances before putting them into a shared draw.
+    const dx=o.p.x-x,dz=o.p.y-z;
+    const lateral=dx*Math.cos(yaw)-dz*Math.sin(yaw),depth=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+    if(Math.abs(lateral)<=span*w/h/2+5&&Math.abs(depth)*tilt<=span/2+7){
+     const distance=Math.hypot(dx,dz);
+     const close=span<C.fortFull&&distance<C.fortRadius;
+     const detail=low?0:high&&close?2:span<C.fortMedium&&distance<C.fortRadius*1.55?1:0;
+     forts.show(o.p,o.p.x,o.y,o.p.y,o.group.scale.x,detail,motifs[o.p.emblem],high);
+    }
+   }
    for(const fn of o.anim)fn(t);
   }
   for(const c of tiles.values())if(c.alpha<1){
    c.alpha=clamp(c.alpha+dt/C.fadeMs,1);c.group.scale.y=c.alpha;
   }
+  forts.end();
   lights(t);
  }
  function project(p,y=0){
@@ -279,7 +294,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
    const status=p.type?(owner||tr('Свободна')):'';
    const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
-   const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?3.12+rank(p)*.42:p.type==='steel'?3.28:2.76);
+   const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?4.57+rank(p)*.14:p.type==='steel'?3.28:2.76);
    const width=Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
    const old=fades.get(p.id),kept=old?.visible;
    const row=troops&&span<85?20:0;
@@ -536,7 +551,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
  };
  canvas.onwheel=e=>{e.preventDefault();if(menuAt||root.querySelector('#sheet.open, nav.expanded'))return;flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
- graphics();warm(renderer,world,camera);
+ graphics();
+ // Prime the colour attributes and the cloth shader before the first pan.
+ forts.begin(0);forts.show(data.map.me,0,0,0,1,0);forts.end();
+ warm(renderer,world,camera);
+ forts.begin(0);forts.end();
  if(target!==state.map.me){x=state.map.me.x;z=state.map.me.y;fly(target,31)}
  draw(performance.now());
  return {menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
@@ -544,6 +563,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   for(const o of nodes.values())if(o.group)release(o);
   for(const c of tiles.values())remove(c.group);
   if(roads)remove(roads);
-  clearTimeout(hide);convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+  clearTimeout(hide);forts.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }

@@ -355,7 +355,7 @@ let primed=false;
 export function warm(renderer,world,camera){
  if(primed)return;
  const preview=new T.Group();
- models(preview,[{l:20,tier:3},...['food','fuel','tokens','steel','energy'].map(type=>({type,guard:true}))].map(p=>({...p,x:0,y:0})),[],false);
+ models(preview,['food','fuel','tokens','steel','energy'].map(type=>({type,guard:true})).map(p=>({...p,x:0,y:0})),[],false);
  world.add(preview);renderer.compile(world,camera);remove(preview);primed=true;
 }
 export function remove(group){

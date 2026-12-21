@@ -736,6 +736,68 @@ try {
   await press('map');await settleUI();
  }
  await page.evaluate(async()=>{const core=await import('/js/core.js');core.setGraphics(localStorage.ab_gfx||'auto',false)});
+ // Render the real instanced map prototype, with the same shader at every tier.
+ const fortressTest=await page.evaluate(async()=>{
+  const {THREE:T,renderer,scene,camera}=await import('/js/core.js');
+  const {fortresses}=await import('/js/fortress.js');
+  const {CONFIG:C}=await import('/js/map-config.js');
+  const stage=new T.Scene(),forts=fortresses(stage);
+  stage.background=new T.Color(0xe7b071);
+  const floor=new T.Mesh(new T.PlaneGeometry(35,35),new T.MeshLambertMaterial({color:0xeab776}));
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;stage.add(floor);
+  const sun=new T.DirectionalLight(0xffefd9,2.1);sun.position.set(-7,11,5);
+  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0002;
+  stage.add(sun,new T.HemisphereLight(0xfff6e5,0xb49072,1.68));
+  const lens=new T.OrthographicCamera(-3.49,3.49,3.49,-3.49,.1,60);
+  lens.position.set(.94,10.5,12.8);lens.lookAt(0,1.45,0);
+  const dim=896,rt=new T.WebGLRenderTarget(dim,dim,{colorSpace:T.SRGBColorSpace,samples:4});
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=dim;
+  const ctx=canvas.getContext('2d'),pixels=new Uint8Array(dim*dim*4),img=ctx.createImageData(dim,dim);
+  const old=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
+  const pictures={},counts=[],detailCounts=[];
+  function capture(key){
+   renderer.render(stage,lens);
+   renderer.readRenderTargetPixels(rt,0,0,dim,dim,pixels);
+   for(let j=0;j<dim;j++)img.data.set(pixels.subarray(j*dim*4,(j+1)*dim*4),(dim-j-1)*dim*4);
+   ctx.putImageData(img,0,0);
+   pictures[key]=canvas.toDataURL('image/jpeg',.94).split(',')[1];
+  }
+  let ok=true;
+  try{
+   renderer.setRenderTarget(rt);renderer.shadowMap.enabled=true;
+   for(const l of [1,...C.stages]){
+    for(const detail of [0,1,2]){
+     forts.begin(1.5);forts.show({l,mine:true},0,0,0,1,detail,'',true);forts.end();
+     const m=stage.children.find(o=>o.isInstancedMesh&&o.visible);
+     const g=m.geometry,fx=g.attributes.action;
+     const codes=new Set(Array.from({length:fx.count},(_,i)=>fx.getX(i)));
+     ok&&=m.count===1&&Number.isFinite(g.boundingSphere.radius)&&codes.has(5);
+     if(detail===2){
+      counts.push(g.index.count/3);
+      ok&&=codes.has(4)===(l>=C.stages[0])&&codes.has(2)===(l>=C.stages[1]);
+      capture(l===C.stages.at(-1)?'base':'base-'+l);
+     }
+     if(l===C.stages.at(-1)){
+      detailCounts.push(g.index.count/3);
+      if(detail<2)capture(detail?'base-medium':'base-low');
+     }
+    }
+   }
+   forts.begin(2);
+   for(let i=0;i<12;i++)forts.show({l:22,tier:2},i*8,0,0,1,2);
+   forts.end();
+   const active=stage.children.filter(o=>o.isInstancedMesh&&o.visible);
+   ok&&=active.length===1&&active[0].count===12&&detailCounts[0]<detailCounts[1]&&detailCounts[1]<detailCounts[2];
+   return {ok,counts,detailCounts,pictures};
+  }finally{
+   renderer.setRenderTarget(old);renderer.shadowMap.enabled=shadows;
+   rt.dispose();forts.dispose();floor.geometry.dispose();floor.material.dispose();sun.shadow.dispose();
+   renderer.render(scene,camera);
+  }
+ });
+ for(const [name,bytes] of Object.entries(fortressTest.pictures))
+  fs.writeFileSync(path.join(OUT,'region-model-'+name+'.jpg'),Buffer.from(bytes,'base64'));
+ report.checks.push({name:'v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances',ok:fortressTest.ok,triangles:fortressTest.counts,detail:fortressTest.detailCounts});
  const cdp=await page.context().newCDPSession(page);
  const fixture=createRegion(CONFIG.map,1,mapConfig.seed);
  fixture.size=CONFIG.map.size;fixture.me.l=1;
