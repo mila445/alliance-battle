@@ -830,7 +830,55 @@ try {
     sites.end();
     sitesOK&&=stage.getObjectByName('site-steel2').count===22&&stage.getObjectByName('site-smoke').count===C.particles;
    }finally{sites.dispose()}
-   return {ok,counts,detailCounts,pictures,sitesOK,triangles};
+   floor.removeFromParent();
+   const {landscape,visibleGround}=await import('/js/region-models.js');
+   const {desert}=await import('/js/desert.js');
+   const {layout,clearOf,radii}=await import('/js/desert-layout.js');
+   const terrain=landscape(stage,200),wild=desert(stage);
+   const sand=stage.getObjectByName('region-sand');
+   let sceneryOK=!!sand&&sand.geometry.attributes.position.count<=161*161;
+   const density=[],present=[];
+   const pond=layout(3,3).find(o=>o.kind==='pond');
+   stage.fog=new T.Fog(0xe4bd8a,171,194);stage.add(sun.target);
+   const snapshots=(key,x,z,span,quality,yaw=.22,rows=[],rev=1)=>{
+    const reach=span*.5;
+    Object.assign(lens,{left:-reach,right:reach,bottom:-reach,top:reach,far:400});
+    lens.position.set(x+160*Math.sqrt(1-.78**2)*Math.sin(yaw),160*.78,z+160*Math.sqrt(1-.78**2)*Math.cos(yaw));
+    lens.lookAt(x,0,z);lens.updateProjectionMatrix();
+    stage.fog.near=160+span*.18;stage.fog.far=160+span*.58;
+    sun.position.set(x-43,65,z+24);sun.target.position.set(x,0,z);
+    Object.assign(sun.shadow.camera,{left:-30,right:30,bottom:-30,top:30,far:185});
+    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.055;
+    visibleGround(z,reach*(Math.abs(Math.cos(yaw))/.78+Math.abs(Math.sin(yaw))));
+    wild.draw(x,z,span,span,yaw,quality,rows,3.75,rev,200);
+    if(key)capture(key);
+    return stage.children.filter(m=>m.visible&&m.name.startsWith('desert-'));
+   };
+   try{
+    for(const d of [0,1,2]){
+     const list=snapshots(d===2?'landscape':'',pond.x+6,pond.z-6,34,d,.2);
+     density.push(list.reduce((a,m)=>a+m.count,0));
+     sceneryOK&&=list.every(m=>m.isInstancedMesh&&m.count>0&&Number.isFinite(m.geometry.boundingSphere.radius));
+     if(d===2)present.push(...list.map(m=>m.name.slice(7)));
+    }
+    sceneryOK&&=density[0]<density[1]&&density[1]<density[2]&&['pond','path','grass','shrub'].every(k=>present.includes(k));
+    snapshots('landscape-oasis',pond.x,pond.z,11,2,-.25);
+    const pads=[{type:'steel',x:pond.x,y:pond.z},{l:20,x:pond.x+9,y:pond.z-9}];
+    const around=snapshots('',pond.x,pond.z,29,2,.22,pads,2);
+    const m=new T.Matrix4();
+    for(const mesh of around)for(let j=0;j<mesh.count;j++){
+     mesh.getMatrixAt(j,m);
+     const kind=mesh.name.slice(7),s=new T.Vector3().setFromMatrixScale(m).x;
+     sceneryOK&&=!!radii[kind]&&clearOf({x:m.elements[12],z:m.elements[14],scale:s,kind},pads);
+    }
+    sceneryOK&&=pads.every(p=>terrain(p.x,p.y)===0)&&!around.some(q=>q.name==='desert-pond');
+    const green=snapshots('landscape-savanna',17,19,27,2,.27,[],3);
+    sceneryOK&&=green.some(q=>q.name==='desert-acacia')&&green.some(q=>q.name==='desert-ridge');
+    snapshots('landscape-edge',200,200,142,2,-.71,[],4);
+    const a=sand.geometry.userData.axis,row=(a.length-1)*6,r=sand.geometry.drawRange;
+    sceneryOK&&=a[r.start/row]<80&&a[(r.start+r.count)/row]>320;
+   }finally{wild.dispose();sand.removeFromParent()}
+   return {ok,counts,detailCounts,pictures,sitesOK,triangles,sceneryOK,density,present};
   }finally{
    renderer.setRenderTarget(old);renderer.shadowMap.enabled=shadows;
    rt.dispose();forts.dispose();floor.geometry.dispose();floor.material.dispose();sun.shadow.dispose();
@@ -838,9 +886,10 @@ try {
   }
  });
  for(const [name,bytes] of Object.entries(fortressTest.pictures))
-  fs.writeFileSync(path.join(OUT,'region-model-'+name+'.jpg'),Buffer.from(bytes,'base64'));
+  fs.writeFileSync(path.join(OUT,(name.startsWith('landscape')?'region-':'region-model-')+name+'.jpg'),Buffer.from(bytes,'base64'));
  report.checks.push({name:'v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances',ok:fortressTest.ok,triangles:fortressTest.counts,detail:fortressTest.detailCounts});
  report.checks.push({name:'v2 prompt 9 resource sites · pump linkage, flags, crane, 3 LOD, 22 instances and smoke limit',ok:fortressTest.sitesOK,triangles:fortressTest.triangles});
+ report.checks.push({name:'v2 prompt 9 desert · oasis, savanna, paths, density, flat pads, clearance and horizon',ok:fortressTest.sceneryOK,density:fortressTest.density,present:fortressTest.present});
  const cdp=await page.context().newCDPSession(page);
  const fixture=createRegion(CONFIG.map,1,mapConfig.seed);
  fixture.size=CONFIG.map.size;fixture.me.l=1;

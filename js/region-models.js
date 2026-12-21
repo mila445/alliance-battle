@@ -1,3 +1,4 @@
+import {grassland,sandPixels} from './desert-layout.js';
 // Единица сцены соответствует одной координате региона.
 import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
@@ -16,11 +17,24 @@ const shine=new T.MeshBasicMaterial(),blink=new T.MeshBasicMaterial();
 const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
 const dune=(x,z)=>.6*sin(x*.18+z*.08)+.46*sin(z*.4+sin(x*.19))+.2*cos(x*.56+z*.3);
 // Geometry depends on the world seed, never on a player's current window.
-const height=(x,z)=>.52*dune(x+C.seed,z-C.seed);
+// Dune shading lives on the sand texture. Keep the playable surface level
+// so adjacent foundations always rest on the same plane.
+const height=()=>0;
+let sandMap;
+function sandTexture(){
+ if(sandMap)return sandMap;
+ const side=512;
+ sandMap=new T.DataTexture(sandPixels(side,C.seed),side,side);
+ sandMap.colorSpace=T.SRGBColorSpace;
+ sandMap.wrapS=sandMap.wrapT=T.RepeatWrapping;
+ sandMap.magFilter=T.LinearFilter;sandMap.minFilter=T.LinearMipmapLinearFilter;
+ sandMap.generateMipmaps=true;sandMap.needsUpdate=true;
+ return sandMap;
+}
 let terrainCache;
 export function landscape(scene,size){
  if(!terrainCache||terrainCache.size!==size){
-  if(terrainCache){terrainCache.mesh.geometry.dispose();terrainCache.mesh.material.dispose()}
+  if(terrainCache){terrainCache.mesh.removeFromParent();terrainCache.mesh.geometry.dispose();terrainCache.mesh.material.dispose()}
   terrainCache={size,mesh:sand(size)};
  }
  terrainCache.mesh.receiveShadow=true;scene.add(terrainCache.mesh);
@@ -35,18 +49,20 @@ function sand(size){
  }
  const terrain=new T.PlaneGeometry(1,1,axis.length-1,axis.length-1);
  terrain.userData.axis=axis;
- const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
- const h=height;
+ const pos=terrain.attributes.position,uv=terrain.attributes.uv,colors=[];
+ const color=new T.Color(),dry=new T.Color(.99,1.067,1.249),savanna=new T.Color(.521,1.156,.642),far=new T.Color(.663,.564,.557);
  for(let i=0;i<pos.count;i++){
-  const x=axis[i%axis.length],z=axis[Math.floor(i/axis.length)],rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),3,46);
-  const y=h(x,z)+rim*(6+2.4*sin(.22*x+.06*z)+3*sin(.21*z-.09*x)+1.3*sin(.56*x+.26*z));
-  pos.setXYZ(i,x,y,z);
-  color.setHex(0xd69b60).lerp(crest,.4+.31*h(x,z)+.15*sin(x*.3+z*.1)+.08*sin(z*2+x));
-  color.lerp(new T.Color(0x95604b),rim*.85);
+  const x=axis[i%axis.length],z=axis[Math.floor(i/axis.length)];
+  const rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),24,65);
+  const y=rim*(6+2.4*sin(.22*x+.06*z)+3*sin(.21*z-.09*x)+1.3*sin(.56*x+.26*z)+.52*dune(x+C.seed,z-C.seed));
+  pos.setXYZ(i,x,y,z);uv.setXY(i,x/68,z/68);
+  color.copy(dry).lerp(savanna,grassland(x,z)).lerp(far,rim*.84);
   colors.push(color.r,color.g,color.b);
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
- return new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true}));
+ const mesh=new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true,map:sandTexture()}));
+ mesh.name='region-sand';
+ return mesh;
 }
 // PlaneGeometry indexes consecutive strips from z-min to z-max. Keep the
 // original geometry and normals, skipping strips entirely outside the camera.

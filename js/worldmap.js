@@ -1,10 +1,11 @@
+import {desert} from './desert.js';
 import {resourceSites,siteTypes} from './resource-sites.js';
 import {fortresses} from './fortress.js';
 import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
 import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
 import {CONFIG as C} from './map-config.js';
-import {landscape,visibleGround,tracks,warm,models,decorate,lights,remove} from './region-models.js';
+import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
@@ -42,7 +43,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
- const forts=fortresses(world),sites=resourceSites(world);
+ const forts=fortresses(world),sites=resourceSites(world),scenery=desert(world);
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -56,8 +57,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
  scene.userData.region=true;document.body.classList.add('regionMode');
- const fades=new Map(),widths=new Map(),nodes=new Map(),tiles=new Map();
- let data=state,objects=[],labels=[],mini,frame,last=-100,roadKey='',roads;
+ const fades=new Map(),widths=new Map(),nodes=new Map();
+ let data=state,objects=[],labels=[],mini,frame,last=-100;
  const miniCanvas=document.createElement('canvas');
  let miniKey='',miniDirty=true,modelRev=0,dt=16;
  let size=data.map.size,requested=-Infinity;
@@ -66,7 +67,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
- const point=new T.Vector3(),edge=C.chunk;
+ const point=new T.Vector3();
  const priorityRows=[[],[],[],[],[]];
  let height=landscape(world,size);
  let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100;
@@ -78,8 +79,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   renderer.shadowMap.type=high?T.BasicShadowMap:baseFilter;
   shadowTime=-Infinity;
   canvas.dataset.mode=scaleMode;sun.castShadow=high;sun.intensity=high?2.25:low?1.95:1.7;
-  for(const c of tiles.values())remove(c.group);
-  tiles.clear();w=0;sites.prepare(high?2:low?0:1);
+  w=0;sites.prepare(high?2:low?0:1);
   update(data);
  }
  function adapt(ms){
@@ -150,11 +150,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(!o){o={key,alpha:0};nodes.set(p.id,o)}
    if(o.p?.x!==p.x||o.p?.y!==p.y||o.leaving){
     changed=true;
-    // Sample the pad footprint, independently of any other object in the window.
-    o.y=-1;
-    const radius=scaleFor(p)*2.5;
-    for(let i=-radius;i<=radius;i+=radius/2)for(let j=-radius;j<=radius;j+=radius/2)o.y=Math.max(o.y,height(p.x+i,p.y+j));
-    o.y+=.08;
+    o.y=height(p.x,p.y)+.024;
     if(o.group&&!o.instanced)o.group.position.set(p.x,o.y,p.y);
    }
    o.p=p;o.leaving=false;
@@ -188,32 +184,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(distance>bound+15&&o.group){release(o);o.group=null;o.alpha=0}
    if(!o.group&&!o.leaving&&distance<bound+6)jobs.push({distance,run:()=>make(o)});
   }
-  if(roadKey!==modelRev)jobs.push({distance:12,run:()=>{
-   roadKey=modelRev;
-   if(roads)remove(roads);
-   roads=new T.Group();tracks(roads,objects);world.add(roads);
-  }});
-  const range=Math.min(bound+edge,C.near+edge);
-  for(const [key,c] of tiles){
-   const d=Math.hypot(c.a+edge/2-x,c.b+edge/2-z);
-   if(d>range+edge){remove(c.group);tiles.delete(key)}
-  }
-  for(let a=Math.floor((x-range)/edge)*edge;a<x+range;a+=edge)
-  for(let b=Math.floor((z-range)/edge)*edge;b<z+range;b+=edge){
-   const distance=Math.hypot(a+edge/2-x,b+edge/2-z);
-   if(distance>range)continue;
-   const key=a+','+b,c=tiles.get(key);
-   if(c?.rev===modelRev)continue;
-   const local=objects.filter(p=>p.x>a-8&&p.x<a+edge+8&&p.y>b-8&&p.y<b+edge+8);
-   const sig=local.map(p=>p.x+':'+p.y).sort().join('/');
-   if(c?.sig===sig){c.rev=modelRev;continue}
-   jobs.push({distance:distance+16,run:()=>{
-    if(c)remove(c.group);
-    const group=new T.Group();
-    decorate(group,a,b,height,local,low,high);world.add(group);
-    tiles.set(key,{group,a,b,sig,rev:modelRev,alpha:c?.alpha||0});
-   }});
-  }
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
   forts.begin(t);sites.begin(t);
@@ -237,9 +207,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
     for(const fn of o.anim)fn(t);
    }
   }
-  for(const c of tiles.values())if(c.alpha<1){
-   c.alpha=clamp(c.alpha+dt/C.fadeMs,1);c.group.scale.y=c.alpha;
-  }
+  scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size);
   forts.end();sites.end();
   lights(t);
  }
@@ -579,8 +547,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  return {menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
-  for(const c of tiles.values())remove(c.group);
-  if(roads)remove(roads);
+  scenery.dispose();
   clearTimeout(hide);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
  }};
 }
