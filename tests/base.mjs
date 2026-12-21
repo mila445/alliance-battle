@@ -474,3 +474,17 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
  for(const key of Object.keys(prior))assert.deepEqual(old[key],prior[key])
  console.log('OK: recruitment, grace protection and previous saves')
 }
+{
+ const x=fresh(false)
+ x.sites.hq.l=8;x.sites.research={k:'research',l:4}
+ for(let day=1;day<=15;day++){
+  settle(x,t+day*86400000)
+  assert(!x.daily.tasks.includes('study'))
+ }
+ x.sites.research.l=5
+ x.jobs.push({op:'study',type:'research',id:'economy:fuel:0',k:'research',end:t+40*86400000})
+ for(let day=16;day<=30;day++){
+  settle(x,t+day*86400000)
+  assert(!x.daily.tasks.includes('study'))
+ }
+}
