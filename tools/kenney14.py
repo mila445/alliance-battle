@@ -37,7 +37,7 @@ for key,item in sounds.items():
  with wave.open(tmp) as f: seconds=f.getnframes()/f.getframerate()
  def loud(path,filters=''):
   log=run('-i',str(path),'-af',filters+'loudnorm=I=-16:print_format=json','-f','null','-')
-  return float(json.loads(log[log.rindex('{'):])['input_i'])
+  return float(json.loads(log[log.rindex('{'):log.rindex('}')+1])['input_i'])
  fade=f'afade=t=out:st={max(0,seconds-.025)}:d=0.025,'
  gain=-16-loud(tmp,fade+'apad=pad_dur=0.4,')
  dest=folder/(key+'.ogg')
