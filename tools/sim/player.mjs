@@ -30,6 +30,8 @@ function player(id){
  settle(s,T)
  let v=view(s),day=1,changed=false,wall='',since=0,lastVisit=0,lastHit=-100,missed=0
  let armyBudget=500,scienceBudget=0,debt=0,reason='offline',hireReason='offline',lastEvent=T,nextRaid=4,labSince=0
+ const readyArmy=()=>sum(s.army)+s.marches.reduce((n,m)=>n+sum(m.army),0)
+ const recovering=[],recovery=[]
  const a={},journal=[],snap={},times={},add=(k,n=1)=>a[k]=(a[k]||0)+n
  const baseTime=Object.fromEntries(v.catalog.voenkomat.map(u=>[u.id,u.seconds]))
  const hq=()=>s.sites.hq.l,job=k=>s.jobs.find(j=>j.k===k)
@@ -89,6 +91,12 @@ function player(id){
     if(lost>1e-5)add('caps.'+r)
    }
    for(const j of done)finish(j)
+   if(recovering.length&&done.some(j=>['hire','heal'].includes(j.op))){
+    for(let i=recovering.length-1;i>=0;i--)if(readyArmy()>=recovering[i].size){
+     const [r]=recovering.splice(i,1)
+     recovery.push((end-r.t)/H)
+    }
+   }
    if(done.length){bag();if(done.some(j=>j.op==='build'))reason='offline';if(done.some(j=>j.k==='voenkomat'))hireReason='offline'}
    if(end===s.builderUntil)changed=true
    if(changed)refresh()
@@ -209,7 +217,7 @@ function player(id){
     const units=v.catalog.voenkomat.filter(x=>x.available)
     const u=!s.progress.rifles?units[0]:units.find(x=>x.med&&s.sites.hospital?.l&&(s.army[x.id]||0)<10)||units.filter(x=>!x.med).at(-1)
     const n=Math.min(Math.floor(armyBudget/u.price.food),room,u.batch,u.med?5:20,...Object.entries(u.price).filter(([,c])=>c).map(([k,c])=>Math.floor(s.res[k]/(c* (s.progress.rifles?5:1)))))
-    if(n>0){armyBudget-=n*u.price.food;doIt('hire',{k:'voenkomat',id:u.id,n});if(v.vip>=Math.ceil(2/strict)&&u.seconds===baseTime[u.id])fault('bonus')}
+    if(n>0){armyBudget-=n*u.price.food;doIt('hire',{k:'voenkomat',id:u.id,n});if(v.vip>=Math.ceil(2/strict)&&Math.ceil(u.baseSeconds*u.batch*100/u.percent)===baseTime[u.id]*u.batch)fault('bonus')}
     else hireReason='budget'
    }
   }
@@ -230,9 +238,10 @@ function player(id){
   }else labSince=0
  }
  function raid(){
-  const stock=sum(s.res),army=sum(s.army)
+  const stock=sum(s.res),army=sum(s.army),size=readyArmy()
   const r=defend(s,{from:'npc',name:'NPC',uid:day,tech:{},army:{rifle:Math.max(100,Math.ceil(1.5*resistance(s)/v.estimate.units.rifle[0]))},might:basePower(s)*1.3},s.t)
   if(!r.win)return
+  if(day<=days&&sum(r.defenderLosses))recovering.push({size,t:s.t})
   lastEvent=s.t;add('raids');loss({losses:r.defenderLosses,saved:r.saved})
   for(const [k,n] of Object.entries(r.loot))add('loot.'+k,n)
   if(Math.max(sum(r.loot)/(stock||1),sum(r.defenderLosses)/(army||1))>=.2/strict){
@@ -327,9 +336,10 @@ function player(id){
   if(a.lost-lost>0.001)add("overflowDays")
   if(visits&&a.lost-lost>Math.max(1,(a.potential-possible)*.25/strict))fault('cap')
   if([1,3,7,14,30,60,90,120,150,180,days].includes(day)&&day<=days)snapshot()
+  if(day===days){a.recoveryPending=recovering.length;recovering.length=0}
   if(day>=days&&(hq()===30||type===6&&day>=14&&!s.jobs.length))break
  }
- return {id,times,snap,journal,stop:Math.min(day,limit),final:hq(),next:choice()?.k}
+ return {id,times,snap,journal,recovery,pending:a.recoveryPending,stop:Math.min(day,limit),final:hq(),next:choice()?.k}
 }
 parentPort.on('message',id=>{
  const data=player(id)
