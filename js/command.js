@@ -207,6 +207,10 @@ async function send(action){
    sheet.classList.add('open');sheet.innerHTML='<h2>'+tr('БАЗА НА ОБСЛУЖИВАНИИ')+'</h2><p>'+tr('Штаб проводит работы. Скоро вернёмся')+'</p>'+btn(tr('Повторить'),'refresh');
   }else toast(tr('Нет связи с сервером'));
   return false;
+  if(data?.ok&&action.op==='claim'&&page==='tasks'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const card=[...sheet.querySelectorAll('[data-task]')].find(el=>el.dataset.task===action.id);
+   if(card)await card.animate([{opacity:1,height:card.offsetHeight+'px'},{opacity:0,height:'0px',margin:0,padding:0}],{duration:240,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
+  }
  }finally{pending=false}
  if(!data.ok){
   sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;
@@ -555,12 +559,21 @@ function content(){
  case 'army':return army();
  case 'bag':return inventory();
  case 'login':return s.dailyGifts.map((g,i)=>panel(tr('День')+' '+(i+1),'<p>'+entries(g)+'</p>'+(s.login&&i===s.streak%7?btn(tr('Забрать'),'login'):i<s.streak?'✓':''))).join('')+'<p>'+tr('Редкий командир')+' · '+tr('в разработке')+'</p>';
- case 'tasks':return s.steps.map(x=>{
- const guide=x.i!=null?story()[x.id]:null;
- const building=guide?kind(guide[0]):x.goal?'hq':({recruit:'voenkomat',study:'research',assist:'clan'})[x.key];
- const title=guide?guide[1]:x.goal?tr('Улучшите штаб до уровня')+' '+x.goal:name(x.key||x.id);
- return panel(art(building||({collect:'fuel',boost:'any',upgrade:'build'})[x.key]||'tasks')+' '+title,'<p>'+(x.need?x.n+' / '+x.need+' · ':'')+entries(x.reward)+'</p>'+detail(why()[x.key==='study'?'study2':x.key||(x.goal?'goal':x.id)])+(guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(x.claimed?tr('Получено'):tr('Забрать'),'claim '+x.id,!x.done||x.claimed))+(x.coming||[]).map(id=>'<p>'+tr('Далее')+' · '+story()[id][1]+'</p>').join(''));
- }).join('');
+ case 'tasks':{
+  const visible=s.steps.filter(x=>!x.claimed).sort((a,b)=>Number(b.done)-Number(a.done));
+  const banner=visible.some(x=>x.done)?'<div class="available">'+art('login')+tr('Доступно к получению')+'</div>':'';
+  return banner+visible.map(x=>{
+   const guide=x.i!=null?story()[x.id]:null;
+   const building=guide?kind(guide[0]):({recruit:'voenkomat',study:'research',assist:'clan',collect:'pump',boost:'factory'})[x.key]||'hq';
+   const summary=guide?guide[1].split('. '):[];
+   const title=guide?summary[0].replace(/\.$/,''):x.goal?tr('Улучшите штаб до уровня')+' '+x.goal:name(x.key||x.id);
+   const body=why()[x.key==='study'?'study2':x.key||(x.goal?'goal':x.id)];
+   const objective=summary.slice(1).join('. ')||(x.need?x.n+' / '+x.need:x.goal?tr('Штаб')+' '+s.sites.hq.l+' → '+x.goal:name(building));
+   const action=guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(tr('Забрать'),'claim '+x.id,!x.done);
+   const trail=x.done&&x.coming?.length?'<ol>'+x.coming.map((id,i)=>'<li>'+(i?'':tr('Далее')+' · ')+story()[id][1]+'</li>').join('')+'</ol>':'';
+   return '<article class="mission alloy'+(x.done?' complete':'')+'" data-task="'+x.id+'"><img alt="" data-site-thumb="'+building+'"><div><b>'+title+'</b><p>'+objective+'</p><div class="loot">'+entries(x.reward)+'</div></div><footer>'+detail(body)+action.replace('<button','<button class="brass"')+'</footer>'+trail+'</article>';
+  }).join('')||tr('Пусто');
+ }
  case 'shop':return shop();
  case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
@@ -585,7 +598,11 @@ function render(keep=true){
  const bagScroll=page==='bag'?sheet.querySelector('.slots')?.scrollTop:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
- sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
+  const url=thumb(img.dataset.siteThumb)||thumb('hq');
+  if(url)img.src=url;
+ }
  if(bagScroll&&sheet.querySelector('.slots'))sheet.querySelector('.slots').scrollTop=bagScroll;
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}

@@ -430,3 +430,23 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .bagUse>button{display:block;margin:6px auto 0;width:92%;font-size:16px}
 #ops .bagUse .qty{margin-top:6px}
 #ops .bagUse input[type=number]{width:23%;text-align:center}
+
+#ops #sheet[data-screen=tasks] .available{display:flex;gap:9px;align-items:center;justify-content:center;color:#ffebbb;font-weight:bold;border:1px solid #b68b44;border-radius:6px;padding:4px;background:linear-gradient(105deg,#10191e,#664825,#111a21)}
+#ops .available svg{width:24px}
+#ops #sheet .mission{display:grid;grid-template-columns:27% minmax(0,1fr);gap:7px 10px;position:relative;margin:8px 0 0;padding:10px;border-radius:10px;border-color:#6f8188;overflow:hidden}
+#ops #sheet .mission.complete{border:2px solid #ffcf67;box-shadow:inset 0 0 8px #ffcc5230,0 1px 4px #0009}
+#ops .mission.complete:after{content:'✓';position:absolute;top:7px;right:6px;border:2px solid #81ebbb;color:#81ebbb;border-radius:8px;line-height:17px;width:17px;text-align:center}
+#ops .mission img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border:1px solid #62727a;border-radius:9px;background:radial-gradient(#334247,#090f13);align-self:center}
+#ops #sheet .mission b{display:block;color:#ffda87;font-size:clamp(14px,4vw,17px);line-height:1.18}
+#ops .mission.complete b{padding-right:20px}
+#ops #sheet .mission p{font-size:13px;color:#b9c8d1;margin:4px 0}
+#ops .mission .loot{display:flex;gap:3px 8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#fff1cb}
+#ops .mission footer{grid-column:1/-1;display:flex;align-items:start;gap:7px;justify-content:space-between;border-top:1px solid #7b8d9055;padding-top:5px}
+#ops .mission footer button{padding:3px 12px;min-width:91px;margin:0}
+#ops .mission details.more{padding:0;margin:0;border:0;background:none}
+#ops .mission details.more summary{color:#97efff;padding:11px 0}
+#ops .mission ol{grid-column:1/-1;margin:3px 0 0 9px;padding:0 0 0 16px;border-left:1px solid #849291;font-size:12px;list-style:none;color:#b5bfc5}
+#ops .mission li{position:relative;margin-bottom:4px}
+#ops .mission li:before{content:'';position:absolute;left:-21px;top:4px;width:6px;height:6px;border:2px solid;border-radius:50%;background:#142129}
+#ops .mission li:first-child{color:white}
+#ops .mission li:first-child:before{color:#77eefd;box-shadow:0 0 8px #58fff5}

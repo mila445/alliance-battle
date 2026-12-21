@@ -425,6 +425,13 @@ try {
  const snapshot=view(late);
  snapshot.bag={food:3560,'any:28800':1,'build:28800':6,energy:4810,'any:300':3,'build:300':1,fuel:2810,tokens:4,'shield:600':1,'shield:3600':1,'shield:36000':1,'shield:259200':1};
  await page.route('**/v2',async route=>{
+  const cmd=route.request().postDataJSON();
+  if(cmd?.op==='claim'){
+   const claimed=snapshot.steps.find(x=>x.id===cmd.id&&x.done);
+   if(!claimed)throw Error('bad claim');
+   claimed.claimed=true;
+   return route.fulfill({json:{ok:true,state:snapshot},headers:{'access-control-allow-origin':'*'}});
+  }
   const response=await route.fetch(),body=await response.json();
   if(body.state)Object.assign(body.state,snapshot,{now:Date.now()});
   await route.fulfill({response,json:body});
@@ -554,6 +561,13 @@ try {
  await press('filter shield');const bagShields=await page.locator('.slots .shield').count();
  report.checks.push({name:'v2 prompt 11 backpack filters and maximum',ok:bagQuantity==='3560'&&bagSpeed===4&&bagShields===4});
  await press('go tasks');await capture('tasks');
+ const mission=page.locator('.mission.complete').first();
+ const claimKey=await mission.getAttribute('data-task');
+ const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===192));
+ await mission.locator('summary').click();await capture('task-details');
+ await press('claim '+claimKey);await page.waitForTimeout(750);
+ report.checks.push({name:'v2 prompt 11 task thumbnails and claim',ok:modelsReady&&!await page.locator('[data-task="'+claimKey+'"]').count()});
+ await capture('task-claimed');
  {
  await press('close');await settleUI();
  // Measure rendered base frames, not RAF callbacks or the offscreen portrait.
