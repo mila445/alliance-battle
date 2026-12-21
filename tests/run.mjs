@@ -423,6 +423,7 @@ try {
  late.map=createRegion(CONFIG.map,3,mapConfig.seed);
  settle(late,late.t);
  const snapshot=view(late);
+ snapshot.bag={food:3560,'any:28800':1,'build:28800':6,energy:4810,'any:300':3,'build:300':1,fuel:2810,tokens:4,'shield:600':1,'shield:3600':1,'shield:36000':1,'shield:259200':1};
  await page.route('**/v2',async route=>{
   const response=await route.fetch(),body=await response.json();
   if(body.state)Object.assign(body.state,snapshot,{now:Date.now()});
@@ -547,6 +548,11 @@ try {
  report.checks.push({name:'v2 shop catalogue',ok:packs>0&&speeds===40&&await page.locator('.products article').count()===13&&await page.locator('[data-c="buy relocate"]').count()===1&&await page.locator('[data-c^="buy steel"]').count()===3});
  await press('go bag');await capture('bag');
  report.checks.push({name:'v2 inventory grid',ok:await page.locator('.slots>*').count()>=8});
+ await press('filter resources');await press('tab food');await press('max');
+ const bagQuantity=await page.locator('#sheet .qty input[type=number]').inputValue();
+ await press('filter speed');const bagSpeed=await page.locator('.slots button').count();
+ await press('filter shield');const bagShields=await page.locator('.slots .shield').count();
+ report.checks.push({name:'v2 prompt 11 backpack filters and maximum',ok:bagQuantity==='3560'&&bagSpeed===4&&bagShields===4});
  await press('go tasks');await capture('tasks');
  {
  await press('close');await settleUI();

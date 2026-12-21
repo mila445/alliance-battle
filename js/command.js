@@ -488,14 +488,18 @@ function shop(){
  if(active==='speedups')return head+q.types.map(k=>'<h3 data-type="'+k+'">'+name(k)+'</h3>'+grid(q.durations.map((d,i)=>card(k+':'+d,duration(d),paid(q.fees[i]),'buy '+k+':'+d)))).join('');
  return head+'<p>Telegram Stars '+(q.first?' · '+tr('Первая покупка')+' ×2':'')+'</p>'+grid(q.packs.map((n,i)=>card('tokens',fmt(n)+(q.bonus[i]?' +'+q.bonus[i]+'%':''),q.prices?'★ '+q.prices[i]:tr('скоро'),'invoice '+i,!q.prices)));
 }
+let bagGroup='all';
 function inventory(){
- const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0),id=ids.includes(tab)?tab:ids[0];
+ const groups=[['all','Все','tiles'],['resources','Ресурсы','boxes'],['speed','Ускорители','any:60'],['shield','Щиты','shield:36000']];
+ const filters='<div class="bagFilters">'+groups.map(([key,title,img])=>btn(art(img)+'<span>'+tr(title)+'</span>','filter '+key).replace('<button','<button aria-pressed="'+(bagGroup===key)+'"')).join('')+'</div>';
+ const groupOf=k=>kind(k)==='shield'?'shield':k.includes(':')?'speed':['fuel','steel','food','energy','tokens'].includes(k)?'resources':'other';
+ const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0&&(bagGroup==='all'||groupOf(k)===bagGroup)),id=ids.includes(tab)?tab:ids[0];
  const slots=ids.map(k=>btn(art(k)+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
- const grid='<div class="slots">'+slots+'<i></i>'.repeat(Math.max(0,8-ids.length))+'</div>';
+ const grid=filters+'<div class="slots">'+slots+'<i></i>'.repeat(Math.max(8,Math.ceil(ids.length/4)*4)-ids.length)+'</div>';
  if(!id)return grid+tr('Пусто');
  const use=tr('Использовать');
  const action=id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.marches.length?'<p>'+tr('Щит включается, только когда нет маршей, захватов и атак на вас.')+'</p>':'')+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
- return grid+panel(item(id)+' × '+fmt(s.bag[id]),'<p>'+explain(id)+'</p>'+action);
+ return grid+'<article class="bagUse alloy"><div>'+art(id)+'<section><b>'+item(id)+' × '+fmt(s.bag[id])+'</b><span>'+explain(id)+'</span></section></div>'+action.replaceAll('<button data-c="open ','<button class="brass" data-c="open ').replaceAll('<button data-c="boost ','<button class="brass" data-c="boost ').replaceAll('<button data-c="shieldOn ','<button class="brass" data-c="shieldOn ')+'</article>';
 }
 function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
@@ -577,14 +581,17 @@ function render(keep=true){
   closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(false)}},180);
   return;
  }
+ sheet.dataset.screen=page;
+ const bagScroll=page==='bag'?sheet.querySelector('.slots')?.scrollTop:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
- sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ if(bagScroll&&sheet.querySelector('.slots'))sheet.querySelector('.slots').scrollTop=bagScroll;
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();estimate();
 }
-function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='bag')bagGroup='all';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
@@ -749,6 +756,7 @@ root.addEventListener('click',async e=>{
   if(id==='skip'){if(await send({op:'coach',skip:true}))coach();return}
   if(id==='seen'){if(await send({op:'coach',seen:+value}))coach();return}
  }
+ if(op==='filter'&&page==='bag'){bagGroup=id;tab='';sound('tick');render(false);return}
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
