@@ -1,6 +1,0 @@
-diff --git a/NOTES.md b/NOTES.md
---- a/NOTES.md
-+++ b/NOTES.md
-@@ -292 +292,2 @@
-   - Тесты: tapMini теперь открывает обзор и тапает в нём; проверка «v2 round minimap opens world overview», снимок region-overview.
-+  - Внимание: после «Apply patches» автотест часто не запускается сам (тест идёт на состоянии до патча) — для проверки нужен следующий push.
