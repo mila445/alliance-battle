@@ -1,8 +1,12 @@
 {
-  "startedAt": "2026-12-21T09:41:39.990Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-21T10:57:57.390Z",
+  "consoleErrors": [
+    "[error] Failed to load resource: the server responded with a status of 503 ()"
+  ],
   "pageErrors": [],
-  "failedRequests": [],
+  "failedRequests": [
+    "https://alliance-battle.mi-la.workers.dev/api — HTTP 503"
+  ],
   "checks": [
     {
       "name": "canvas appeared",
@@ -15,7 +19,7 @@
     },
     {
       "name": "HQ panel",
-      "ok": true
+      "ok": false
     },
     {
       "name": "loading screen cleared",
@@ -31,12 +35,83 @@
     },
     {
       "name": "upgrade price",
-      "ok": true
+      "ok": false
     },
     {
       "name": "21 mobile panels and tabs",
-      "ok": true,
-      "value": []
+      "ok": false,
+      "value": [
+        "hq",
+        "hq upgrade",
+        "army",
+        "hq tab",
+        "barracks",
+        "barracks upgrade",
+        "barracks capacity",
+        "voenkomat",
+        "voenkomat upgrade",
+        "voenkomat tab",
+        "bunker",
+        "bunker upgrade",
+        "reserve",
+        "bunker tab",
+        "warehouse",
+        "warehouse upgrade",
+        "warehouse tab",
+        "clan",
+        "clan upgrade",
+        "clan",
+        "clan tab",
+        "research",
+        "research upgrade",
+        "research tab",
+        "intel",
+        "intel upgrade",
+        "intel tab",
+        "factory",
+        "factory upgrade",
+        "next vehicle",
+        "factory locks",
+        "factory tab",
+        "hangar",
+        "hangar upgrade",
+        "hangar tab",
+        "hospital",
+        "hospital upgrade",
+        "medical catalog",
+        "wounded",
+        "hospital tab",
+        "pump:0",
+        "pump:0 upgrade",
+        "pump:0 tab",
+        "pump:1",
+        "pump:1 upgrade",
+        "pump:1 tab",
+        "pump:2",
+        "pump:2 upgrade",
+        "pump:2 tab",
+        "tank",
+        "tank upgrade",
+        "tank tab",
+        "kitchen:0",
+        "kitchen:0 upgrade",
+        "kitchen:0 tab",
+        "kitchen:1",
+        "kitchen:1 upgrade",
+        "kitchen:1 tab",
+        "kitchen:2",
+        "kitchen:2 upgrade",
+        "kitchen:2 tab",
+        "wind:0",
+        "wind:0 upgrade",
+        "wind:0 tab",
+        "wind:1",
+        "wind:1 upgrade",
+        "wind:1 tab",
+        "wind:2",
+        "wind:2 upgrade",
+        "wind:2 tab"
+      ]
     },
     {
       "name": "vehicle catalog",
@@ -296,13 +371,9 @@
       "ok": true
     },
     {
-      "name": "v2 prompt 10 perimeter · one tap, short corner path, swipe",
+      "name": "v2 prompt 11 touch build four towers and full fence",
       "ok": true,
-      "actual": [
-        "39",
-        "0,1,2,39",
-        "8,9,10,11,12,13"
-      ]
+      "built": 40
     },
     {
       "name": "v2 four gun towers with gunners and fence",
@@ -488,15 +559,15 @@
   ],
   "mobile": {
     "preset": "low",
-    "peak": 206,
+    "peak": 209,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 37,
-    "ms": 4034,
-    "fps": 9.17,
-    "calls": 206,
-    "triangles": 224186,
+    "frames": 42,
+    "ms": 4015,
+    "fps": 10.46,
+    "calls": 205,
+    "triangles": 221948,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -507,15 +578,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 211,
+    "peak": 207,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 26,
-    "ms": 4043,
-    "fps": 6.43,
-    "calls": 207,
-    "triangles": 242874,
+    "frames": 31,
+    "ms": 4055,
+    "fps": 7.64,
+    "calls": 199,
+    "triangles": 240542,
     "visibleMines": 23,
     "terrainTriangles": 3800,
     "frozen": [],
@@ -527,23 +598,23 @@
   "mapMotion": [
     {
       "preset": "low",
-      "windows": 16,
-      "frames": 602,
-      "calls": 54,
-      "triangles": 68138,
+      "windows": 12,
+      "frames": 601,
+      "calls": 53,
+      "triangles": 67660,
       "mean": 50,
-      "p95": 52.1,
-      "long": 180,
+      "p95": 50.4,
+      "long": 225,
       "before": {
-        "geometries": 1686,
+        "geometries": 1752,
         "textures": 18
       },
       "after": {
-        "geometries": 1688,
+        "geometries": 1754,
         "textures": 18
       },
       "returned": {
-        "geometries": 1687,
+        "geometries": 1753,
         "textures": 18
       },
       "rate": 1,
@@ -555,20 +626,20 @@
       "windows": 16,
       "frames": 902,
       "calls": 13,
-      "triangles": 31582,
+      "triangles": 31612,
       "mean": 33.33,
-      "p95": 33.5,
+      "p95": 33.6,
       "long": 0,
       "before": {
-        "geometries": 1686,
+        "geometries": 1752,
         "textures": 21
       },
       "after": {
-        "geometries": 1687,
+        "geometries": 1753,
         "textures": 22
       },
       "returned": {
-        "geometries": 1687,
+        "geometries": 1753,
         "textures": 22
       },
       "rate": 1,
@@ -582,18 +653,18 @@
       "calls": 37,
       "triangles": 75028,
       "mean": 33.33,
-      "p95": 34.4,
+      "p95": 34.9,
       "long": 0,
       "before": {
-        "geometries": 1688,
+        "geometries": 1754,
         "textures": 18
       },
       "after": {
-        "geometries": 1689,
+        "geometries": 1755,
         "textures": 18
       },
       "returned": {
-        "geometries": 1688,
+        "geometries": 1754,
         "textures": 18
       },
       "rate": 1,
@@ -603,22 +674,22 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 231,
+      "frames": 275,
       "calls": 14,
-      "triangles": 45959,
-      "mean": 26.11,
-      "p95": 33.7,
+      "triangles": 46133,
+      "mean": 21.93,
+      "p95": 29.5,
       "long": 0,
       "before": {
-        "geometries": 1687,
+        "geometries": 1753,
         "textures": 22
       },
       "after": {
-        "geometries": 1691,
+        "geometries": 1757,
         "textures": 23
       },
       "returned": {
-        "geometries": 1691,
+        "geometries": 1757,
         "textures": 23
       },
       "rate": 1,
@@ -628,22 +699,22 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 118,
+      "frames": 119,
       "calls": 34,
       "triangles": 63832,
-      "mean": 50.71,
-      "p95": 51.3,
-      "long": 45,
+      "mean": 50.28,
+      "p95": 52.9,
+      "long": 51,
       "before": {
-        "geometries": 1691,
+        "geometries": 1757,
         "textures": 18
       },
       "after": {
-        "geometries": 1692,
+        "geometries": 1758,
         "textures": 18
       },
       "returned": {
-        "geometries": 1691,
+        "geometries": 1757,
         "textures": 18
       },
       "rate": 4,
@@ -653,22 +724,22 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 168,
+      "frames": 176,
       "calls": 13,
       "triangles": 19808,
-      "mean": 35.8,
-      "p95": 43.2,
-      "long": 0,
+      "mean": 34.19,
+      "p95": 38.3,
+      "long": 1,
       "before": {
-        "geometries": 1690,
+        "geometries": 1756,
         "textures": 21
       },
       "after": {
-        "geometries": 1690,
+        "geometries": 1756,
         "textures": 22
       },
       "returned": {
-        "geometries": 1690,
+        "geometries": 1756,
         "textures": 22
       },
       "rate": 4,
@@ -676,6 +747,6 @@
       "baseline": false
     }
   ],
-  "finishedAt": "2026-12-21T09:47:55.948Z",
-  "ok": true
+  "finishedAt": "2026-12-21T11:05:16.229Z",
+  "ok": false
 }
