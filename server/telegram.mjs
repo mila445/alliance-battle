@@ -13,6 +13,7 @@ export async function telegram(env,method,params){
   signal:AbortSignal.timeout(5000)
  });
  const data=await res.json();
+ if(res.status===403||data.error_code===403)throw Error('blocked');
  if(!res.ok||!data.ok)throw Error('telegram');
  return data.result;
 }
@@ -62,6 +63,11 @@ export async function webhook(req,env,rpc,publish){
     await telegram(env,'answerPreCheckoutQuery',{pre_checkout_query_id:q.id,ok,...(ok?{}:{error_message:translate('Действие недоступно',q.from.language_code)})});
    }else if(!res.ok)return new Response('payment pending',{status:503});
   }else if(m?.chat?.type==='private'){
+   if(/^\/(start|help)(?:@AllianceBattleGameBot)?(?: |$)/i.test(m.text||'')){
+    const code=(m.from.language_code||'').split('-')[0],lang=['ru','uk'].includes(code)?code:'en',tr=k=>translate(k,lang);
+    const text=/^\/help/i.test(m.text)?['Развивайте базу и собирайте армию.','Начните с заданий и улучшите штаб.','На карте захватывайте точки вместе с союзниками.'].map(tr).join('\n'):tr('Добро пожаловать в Alliance Battle!');
+    await telegram(env,'sendMessage',{chat_id:sender,text,reply_markup:{inline_keyboard:[[{text:tr('Играть'),web_app:{url:'https://mila445.github.io/alliance-battle/?base=2'}}]]}});
+   }
    if(m.text==='/paysupport'&&env.PAY_SUPPORT)await telegram(env,'sendMessage',{chat_id:sender,text:env.PAY_SUPPORT});
    if(m.text?.startsWith('/news ')&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){
     const text=m.text.slice(6).trim().slice(0,900);
@@ -71,7 +77,7 @@ export async function webhook(req,env,rpc,publish){
   return new Response('ok');
  }catch{return new Response('retry',{status:503})}
 }
-const messages={lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
+const messages={capture:'Сбор закончен, армия возвращается',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
 const kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function remind(s,now){
  if(s.notify&&s.streak&&s.lastDay===s.day-1&&s.warned!==s.day&&kyiv.format(now)>='21:00'){
@@ -80,16 +86,24 @@ export function remind(s,now){
 }
 function quiet(now){
  const hour=+kyiv.format(now).slice(0,2);
- return hour>=22||hour<8;
+ return hour<8;
 }
+const category=k=>({lost:'attack',repelled:'attack',protected:'attack',tank:'storage',warehouse:'storage'})[k]||k;
+const allowed=(s,n)=>s.noticePrefs?.[n.kind==='incoming'?'attack':category(n.kind)]!==false;
+const urgent=k=>['attack','incoming'].includes(k);
+const dueAt=(s,k)=>(s.sentAt?.[k]??-Infinity)+1800000;
 export async function deliver(s,env,now){
- if(!s.notify||!s.recipient||!env.BOT_TOKEN||env.SEND_NOTICES!=='true')return;
- const live=s.notices.filter(n=>n.kind==='incoming'?n.end>now:now-n.t<12*3600000&&messages[n.kind]);
- const lines=[...new Set(live.map(n=>n.kind==='incoming'?translate('До атаки на базу, мин',s.language)+' · '+Math.ceil((n.end-now)/60000):translate(messages[n.kind],s.language)))];
- const urgent=live.some(n=>['incoming','lost','repelled','protected'].includes(n.kind));
- if(!lines.length||(!urgent&&quiet(now))||now-(s.lastSent||0)<(urgent?30000:600000))return;
- await telegram(env,'sendMessage',{chat_id:s.recipient,text:lines.join('\n'),disable_notification:quiet(now)});
- s.notices=[];s.lastSent=now;
+ if(s.botBlocked||!s.notify||!s.recipient||!env.BOT_TOKEN||env.SEND_NOTICES!=='true')return;
+ s.notices=s.notices.filter(n=>allowed(s,n)&&(n.kind==='incoming'?n.end>now:now-n.t<43200000&&messages[n.kind]));
+ const ready=s.notices.filter(n=>dueAt(s,category(n.kind))<=now&&(urgent(category(n.kind))||!quiet(now)));
+ if(!ready.length)return;
+ const tr=k=>translate(k,s.language);
+ const lines=[...new Set(ready.map(n=>n.kind==='incoming'?tr('До атаки на базу, мин')+' · '+Math.ceil((n.end-now)/60000):
+  tr(messages[n.kind])+(n.who?' · '+n.who+' · '+tr('Потери')+' '+n.losses:'')))];
+ try{await telegram(env,'sendMessage',{chat_id:s.recipient,text:lines.join('\n'),disable_notification:quiet(now)})}
+ catch(e){if(e.message!=='blocked')throw e;s.botBlocked=true;s.notices=[];return}
+ for(const n of ready)(s.sentAt??={})[category(n.kind)]=now;
+ s.notices=s.notices.filter(n=>!ready.includes(n));s.lastSent=now;
 }
 export function nextAlert(s,state,now){
  const next=s.jobs.map(j=>j.end);
@@ -108,10 +122,10 @@ export function nextAlert(s,state,now){
   }
  }
  for(const n of s.notices){
-  const urgent=['incoming','lost','repelled','protected'].includes(n.kind);
+  if(!allowed(s,n))continue;
   if(n.kind==='incoming'?n.end<=now:now-n.t>=12*3600000)continue;
-  let due=Math.max(now+15000,(s.lastSent||0)+(urgent?30000:600000));
-  if(!urgent&&quiet(due)){
+  let due=Math.max(now+15000,dueAt(s,category(n.kind)));
+  if(!urgent(category(n.kind))&&quiet(due)){
    const [h,m]=kyiv.format(due).split(':').map(Number);
    due+=(((8-h+24)%24)*60-m)*60000;
   }

@@ -150,7 +150,7 @@ export class Player extends Legacy {
         const key=raid.from+':'+raid.uid,repeat=s.raided?.[key];
         const result=defend(s,raid,now);
         if(s.notify&&!repeat){
-          s.notices=[...s.notices.filter(n=>n.key!==key).slice(-15),{kind:result.shielded?'protected':result.win?'lost':'repelled',t:now}];
+          s.notices=[...s.notices.filter(n=>n.key!==key).slice(-15),{kind:result.shielded?'protected':result.win?'lost':'repelled',who:raid.name,losses:Object.values(result.defenderLosses||{}).reduce((a,b)=>a+b,0),t:now}];
         }
         await db.put(slot,compact(s));
         if(s.graceUntil>now||!s.lootLeft)await regionCall(this.env,{op:'grace',pid:s.pid,until:s.graceUntil||0,lootedDay:s.lootLeft===0?s.lootDay:null});
@@ -209,9 +209,9 @@ export class Player extends Legacy {
     return changed;
   }
   async schedule(s,state,now){
-    const notices=this.env.BOT_TOKEN&&s.recipient&&this.env.SEND_NOTICES==='true'&&s.notify;
+    const notices=!s.botBlocked&&this.env.BOT_TOKEN&&s.recipient&&this.env.SEND_NOTICES==='true'&&s.notify;
     let t=(notices&&nextAlert(s,state,now))||Infinity;
-    for(const m of s.marches)if(m.kind==='raid'||m.kind==='attack'&&m.challenge)
+    for(const m of s.marches)if(m.kind==='raid'||m.kind==='attack'&&(m.challenge||notices)||notices&&m.kind==='camp')
       t=Math.min(t,m.end<=now?now+C.raid.retryMs:m.end);
     if(this.env.BOT_TOKEN&&this.env.SEND_NOTICES==='true')for(const m of s.marches){
       if(m.kind==='raid'&&!m.warned&&m.end>now+16000)t=Math.min(t,Math.max(now+1000,m.end-600000));
@@ -399,6 +399,13 @@ export default {
     const url = new URL(req.url);
     if(url.pathname==='/__snapshot')return savePage(req,env);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    if(url.pathname==='/register-bot'){
+      if(req.method!=='POST'||!env.BOT_TOKEN||!env.WEBHOOK_SECRET||req.headers.get('Authorization')!=='Bearer '+env.WEBHOOK_SECRET)return fail('invalid',403);
+      try{
+       const ok=await telegram(env,'setWebhook',{url:'https://alliance-battle.mi-la.workers.dev/telegram',secret_token:env.WEBHOOK_SECRET,allowed_updates:['message','pre_checkout_query']});
+       return reply({ok},ok?200:502);
+      }catch{return fail('telegram',502)}
+    }
     if(url.pathname==='/telegram')return webhook(req,env,
       (id,data)=>call(env,id,'payment',{id,...data}),
       data=>call(env,'registry:'+slot,'publish',data));

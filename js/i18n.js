@@ -1,5 +1,12 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Играть":["Грати","Play"],
+"Добро пожаловать в Alliance Battle!":["Ласкаво просимо до Alliance Battle!","Welcome to Alliance Battle!"],
+"Развивайте базу и собирайте армию.":["Розвивайте базу та збирайте армію.","Develop your base and train an army."],
+"Начните с заданий и улучшите штаб.":["Почніть із завдань та покращте штаб.","Start with missions and upgrade HQ."],
+"На карте захватывайте точки вместе с союзниками.":["На карті захоплюйте точки разом із союзниками.","Capture sites on the map with allies."],
+"Сбор закончен, армия возвращается":["Збір завершено, армія повертається","Gathering complete, troops returning"],
+"Захват точки":["Захоплення точки","Site capture"],
 "В очередь":["У чергу","Queue"],
 "Далее":["Далі","Next"],
 "Очередь заполнена":["Черга заповнена","Queue full"],

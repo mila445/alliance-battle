@@ -1,0 +1,14 @@
+name: Register bot
+on: workflow_dispatch
+permissions: {}
+jobs:
+  register:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register the fixed game endpoint
+        env:
+          HOOK: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          test -n "$HOOK"
+          curl --fail --silent --show-error --max-time 15 -X POST -H "Authorization: Bearer $HOOK" https://alliance-battle.mi-la.workers.dev/register-bot

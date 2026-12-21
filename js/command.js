@@ -528,6 +528,7 @@ function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
  return '<div class="identity">'+portrait(s)+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
+ (s.notify?'<div class="toggleRow">'+Object.entries({build:'Стройка завершена',hire:'Войска наняты',storage:'Склад заполнен',attack:'На вас напали',capture:'Захват точки'}).map(([k,v])=>toggle('preference '+k,v,s.noticePrefs?.[k]!==false)).join('')+'</div>':'')+
  ['music','fx','ui'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
@@ -835,6 +836,7 @@ root.addEventListener('click',async e=>{
  if(op==='buy'&&value!=null)a.size=Number(value);
  if(op==='buy'&&id.startsWith('shield:')){if(await send(a)){go('bag');tab=id;render(false);toast(tr('Щит в рюкзаке'))}return}
  if(op==='scout'){a.drill=true;if(await send(a)){tab='marches';render(false)}return}
+ if(op==='preference')a.enabled=s.noticePrefs?.[id]===false;
  if(op==='notify')a.enabled=!s.notify;
  if(['hire','heal','open'].includes(op))a.n=+el.closest('article').querySelector('input[type=number]').value;
  if(op==='reserve'){

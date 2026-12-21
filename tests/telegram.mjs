@@ -38,15 +38,27 @@ assert.equal(calls.filter(([m])=>m==='publish').length,1);
 s.recipient='1';s.language='uk';s.streak=2;s.lastDay=s.day-1;
 remind(s,now);remind(s,now);assert.equal(s.notices.length,1);
 await deliver(s,env,now);assert.match(calls.at(-1)[1].text,/години/);
-s.notices.push({kind:'hire',t:now});await deliver(s,env,now+1000);assert.equal(s.notices.length,1);
+s.notices.push({kind:'hire',t:now});await deliver(s,env,now+1000);assert.equal(s.notices.length,0);s.notices.push({kind:'hire',t:now+1001});await deliver(s,env,now+2000);assert.equal(s.notices.length,1);
 assert(nextAlert(s,view(s),now)>now);
 s.notify=false;await deliver(s,env,now+700000);assert.equal(s.notices.length,1);
 console.log('OK: isolated test invoices, amount and sender checks, duplicate payments, owner news and opt-out');
 
-const night=Date.UTC(2026,11,19,21),alert={...s,notify:true,lastSent:0,notices:[{kind:'build',t:night}]};
+const night=Date.UTC(2026,11,19,22),alert={...s,notify:true,lastSent:0,notices:[{kind:'build',t:night}]};
 const sent=calls.length;
 await deliver(alert,env,night);assert.equal(calls.length,sent);
 alert.notices.push({kind:'incoming',t:night,end:night+600000});
 await deliver(alert,env,night);assert.equal(calls.length,sent+1);
 assert(calls.at(-1)[1].disable_notification);assert.match(calls.at(-1)[1].text,/10/);
 console.log('OK: quiet hours and grouped attack warning');
+assert.deepEqual(alert.notices.map(n=>n.kind),['build']);
+for(const [language_code,title] of [['ru','Играть'],['uk','Грати'],['fr','Play']]){
+ for(const text of ['/start','/help']){
+  await send({message:{from:{id:2,language_code},chat:{type:'private'},text}});
+  const message=calls.at(-1)[1],b=message.reply_markup.inline_keyboard[0][0];
+  assert.equal(b.text,title);assert(b.web_app.url.endsWith('?base=2'));
+  assert.equal(message.text.split('\n').length,text==='/help'?3:1);
+ }
+}
+globalThis.fetch=async()=>Response.json({error_code:403},{status:403});
+alert.notices=[{kind:'lost',t:night}];await deliver(alert,env,night);assert(alert.botBlocked);
+console.log('OK: private start, help, language, blocked bot');

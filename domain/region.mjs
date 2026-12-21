@@ -152,7 +152,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    delete m.brief;m.army=army;back(s,m,t);
   }
   else if(m.kind==='attack')arrive(s,m,m.end);
-  else if(m.kind==='camp')back(s,m,m.end);
+  else if(m.kind==='camp'){if(s.notify)s.notices=[...(s.notices||[]).slice(-15),{kind:'capture',t:m.end}];back(s,m,m.end)}
   else if(m.kind==='return')deliver(s,m,m.end);
   else{
    s.map.pending.splice(s.map.pending.indexOf(m),1);
