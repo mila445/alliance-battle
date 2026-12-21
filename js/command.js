@@ -306,8 +306,8 @@ function status(first){
  const changed=(key,value)=>localStorage.getItem(key+'-'+s.pid)!==String(value);
  const ready=s.steps.some(x=>x.done&&!x.claimed);
  const alerts={bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,rank:changed('rank',s.rankRevision),alliances:changed('alliances',s.allianceRevision),news:unread,login:s.login};
- const ribbon=task?(task.done?tr('Забрать награду'):story()[task.id][1]):tr('Задания');
- channel.innerHTML=btn(mark(ready)+ribbon+' ▾','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
+ const ribbon=task?(ready?tr('Забрать награду'):story()[task.id][1]):tr('Задания');
+ channel.innerHTML=btn(art('login')+'<span>'+plain(ribbon)+'</span><b>⌄</b>','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
  $('#nav').innerHTML='☰'+mark(Object.values(alerts).some(Boolean));
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':art('map')+'<small>'+tr('Мир')+'</small>';
@@ -630,7 +630,7 @@ root.oninput=e=>{
 function expand(on){
  $('nav').classList.toggle('expanded',on);
  $('#nav').setAttribute('aria-expanded',String(on));
- if(on){region?.menu(null);sound('menu')}
+ if(on){closeStrip();region?.menu(null);sound('menu')}
 }
 $('#nav').onclick=()=>expand(!$('nav').classList.contains('expanded'));
 root.onchange=e=>{if(e.target.dataset.volume)sound(({music:'intro',fx:'build',ui:'click'})[e.target.dataset.volume])};
@@ -835,7 +835,7 @@ function drawStrip(){
  for(const img of strip.querySelectorAll('[data-thumb]')){const k=img.dataset.thumb,url=k==='tower'||k==='fence'?wallThumb(k):thumb(k);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
  const cards=strip.querySelector('.cards');if(cards)cards.scrollLeft=left;
 }
-function openStrip(tab=stripTab){if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}
+function openStrip(tab=stripTab){expand(false);if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}
 function closeStrip(){if(wallState){wallState=null;}strip.hidden=true;document.body.classList.remove('stripOpen')}
 addEventListener('hammer',e=>{if(!strip.hidden&&!e.detail)closeStrip();else openStrip(e.detail||stripTab)});
 addEventListener('built',()=>{sound('build');drawStrip()});
@@ -898,6 +898,9 @@ function refreshCounters(){
 }
 let barKey='';
 function drawBar(){
+ const home=document.querySelector('#home');
+ if(home)home.innerHTML=art('relocate')+'<span>'+tr('К штабу')+'</span>';
+ document.querySelector('#build')?.setAttribute('aria-label',tr('Стройка'));
  const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
  // Не пересобираем панель, если поменялись только числа: иначе блеск жетонов и рамка VIP перезапускаются и мелькают.

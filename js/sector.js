@@ -207,7 +207,7 @@ export function annotate(name,clock,duration){
   }
   for(const a of list.sort((a,b)=>b.priority-a.priority)){
    const {x,y,j,p,k,kind,m,arrow}=a;
-   let label=(m.far?'':name(kind)+' ')+p.l;
+   let label=String(p.l);
    const timer=j?duration((j.end-clock())/1000):'';
    let width=Math.ceil(Math.max(17,ctx.measureText(label).width+10,ctx.measureText(timer).width+9)/2)*2;
    // Запас при наложении: видимая табличка терпит небольшое касание, скрытая ждёт чистого места — иначе соседние мигают.
@@ -221,8 +221,8 @@ export function annotate(name,clock,duration){
    if(m.visible)used.push({x,y,width,j});
    const A=m.a;ctx.globalAlpha=A;
    const left=x-width/2;
-   ctx.fillStyle='rgba(12,22,26,.63)';ctx.strokeStyle='rgba(230,203,146,.48)';
-   ctx.beginPath();ctx.roundRect(left+.5,y-12.5,width-1,j?32:16,5);ctx.fill();ctx.stroke();
+   ctx.fillStyle='rgba(12,22,26,.87)';ctx.strokeStyle='rgba(230,203,146,.86)';
+   ctx.beginPath();ctx.roundRect(left+.5,y-12.5,width-1,j?32:18,6);ctx.fill();ctx.stroke();
    ctx.fillStyle='#fff0c5';ctx.fillText(label,x,y);
    if(j){
     ctx.fillStyle=({build:'#338cf7c0',hire:'#23af69c0',study:'#9973e0c0',heal:'#d56354c0'})[j.op];

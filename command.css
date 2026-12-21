@@ -359,3 +359,40 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops #strip:has(.wallPanel) .tabs button{flex:auto}
 #ops #strip .wallPanel input{width:100%;height:42px;accent-color:#ffcc65;touch-action:pan-y}
 #ops #strip .wallPanel b{color:#ffda8b}
+
+/* Shared steel and brass treatment */
+body:has(#ops){--alloy:linear-gradient(167deg,#35454c 0%,#172429 42%,#0e191d 90%);--trim:#d8b36b;--warm:#ffe4ac;--side:max(2vw,50% - 290px)}
+#ops header,#ops #nav,#ops #tools button,#ops aside button,body:has(#ops) #ctrl #home,#ops .alloy,#ops #sheet.open{
+ background:var(--alloy);border:1px solid var(--trim);box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 3px #0008,0 2px 5px #0009; color:#fff4d9
+}
+#ops header{border-radius:10px;box-shadow:0 0 0 2px #181f22,0 4px 8px #0007,inset 0 1px #fff4}
+#ops header>button{display:flex;align-items:center;font-size:clamp(10px,3vw,14px);color:var(--warm);gap:clamp(4px,1.6vw,14px)}
+#ops header .tier{color:#62edfc}
+#ops header .callname{min-width:0;flex:1;text-align:left;text-overflow:ellipsis;overflow:hidden;font-size:inherit;color:white}
+#ops header small{border:1px solid #c49950;padding:2px 4px;border-radius:4px;color:#ffcd62}
+#ops header section button{border:1px solid #506165;display:flex;align-items:center;justify-content:center;gap:2px}
+#ops header section .crest{width:clamp(16px,5.1vw,25px)}
+#ops #nav{width:45px;color:#ffcf68;border-radius:9px;min-width:44px}
+#ops #tools{grid-template-columns:1fr;gap:5px;width:154px;background:linear-gradient(#dfb25e,#805521) 23px 0/3px 98% no-repeat;padding:5px 2px;transform:translateY(-8px) scaleY(.4);transition:transform .22s ease,opacity .2s,visibility 0s .22s}
+#ops nav.expanded #tools{transform:none;transition-delay:0s}
+#ops #tools button{width:100%;display:flex;align-items:center;gap:7px;min-height:44px;border-radius:22px;text-align:left;font-size:12px;padding:3px 18px 3px 10px}
+#ops #tools svg{margin:0;width:23px;flex:none}
+#ops #tools .opsAlert{right:5px;top:12px}
+#ops nav.expanded~aside{visibility:visible}
+#ops:has(nav.expanded) #shade{background:#0001}
+#ops nav.expanded{z-index:12}
+#ops aside{left:calc(var(--side) + 103px);width:calc(min(96vw,580px) - 103px - clamp(81px,25vw,109px))}
+#ops aside button{margin:0 0 3px;padding:2px 3px;font-size:clamp(10px,2.9vw,14px);width:100%;display:flex;align-items:center;justify-content:center;gap:4px}
+#ops aside button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ops aside svg,#ctrl #home svg{width:21px;flex:none}
+#ops aside b{color:#ffd380;font-size:17px}
+body:has(#ops) #ctrl #home{display:flex;align-items:center;justify-content:center;gap:3px;border-radius:9px;right:var(--side);padding:2px 4px;margin:0;width:calc(clamp(81px,25vw,109px) - 5px);font-size:clamp(10px,3vw,14px)}
+#ctrl #home svg{filter:sepia(1) saturate(2)}
+body:has(#ops):not(.editing) #ctrl #build,#ops .brass,#ops #sheet button.brass{background:linear-gradient(#ffedac,#ffc654 46%,#c88824);border:1px solid #ffdf8a;color:#2d1c07;font-weight:850;box-shadow:0 3px 6px #0009,inset 0 1px #fff8,inset 0 -2px #885417}
+body:has(#ops):not(.editing) #ctrl #build{font-size:26px;width:50px;padding:0}
+body:has(#ops nav.expanded) #ctrl{pointer-events:none}
+#ops #sheet.open{border-radius:15px}
+#ops #sheet h2,#ops #sheet h3{color:var(--warm)}
+#ops #sheet.open:before{content:"";position:absolute;inset:5px;pointer-events:none;background:radial-gradient(circle,#fff7cd 0,#ac7c38 42%,#101618 58%,transparent 70%) 0 0/8px 8px no-repeat;z-index:2}
+@media(max-width:355px){#ops aside svg{width:14px}#ops aside button{gap:1px}#ops aside b{font-size:11px}#ctrl #home svg{width:15px}}
+@media(prefers-reduced-motion:reduce){#ops #tools{transition:none}}
