@@ -1,5 +1,14 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Попросить помощь":["Попросити допомогу","Request help"],
+"Помочь всем":["Допомогти всім","Help all"],
+"Чат альянса":["Чат альянсу","Alliance chat"],
+"Сообщение":["Повідомлення","Message"],
+"Выгнать":["Виключити","Kick"],
+"Очки альянса":["Очки альянсу","Alliance points"],
+"Помощь":["Допомога","Help"],
+"Удалить сообщение":["Видалити повідомлення","Delete message"],
+"Отправить сообщение":["Надіслати повідомлення","Send message"],
 "Играть":["Грати","Play"],
 "Добро пожаловать в Alliance Battle!":["Ласкаво просимо до Alliance Battle!","Welcome to Alliance Battle!"],
 "Развивайте базу и собирайте армию.":["Розвивайте базу та збирайте армію.","Develop your base and train an army."],

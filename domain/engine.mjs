@@ -117,7 +117,7 @@ export const CONFIG={
  packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1150],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan'],
- power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
+ power:[10,0.5,50],rate:[2,10,10,4],maxHelp:15,helpPart:.01,minHelp:60,
  tech:{labs:[5,15,25],row:10,tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
  dailyGifts:[{food:200},{'any:60':1,'shield:600':1},{tokens:3},{energy:500,'shield:3600':1},{'build:300':1},{fuel:800,'shield:36000':1},{'any:28800':1,tokens:20,'shield:86400':1}]
@@ -307,10 +307,13 @@ export function settle(s,t){
  const d=date(t);
  if(d!==s.lootDay){
   const midnight=d*dayMs-(date(d*dayMs-10800000)===d?10800000:7200000);
-  if(s.t<midnight)settle(s,midnight-1);
+  if(s.t<midnight)advanceUntil(s,midnight-1);
   if(s.t<=midnight){accrue(s,midnight);resetLoot(s,midnight)}
   else resetLoot(s,t);
  }
+ advanceUntil(s,t);
+}
+function advanceUntil(s,t){
  s.jobs.sort((a,b)=>a.end-b.end);
  world.ensure(s);
  for(;;){
@@ -467,11 +470,15 @@ function reserve(s,input){
  for(const [id,n] of entry(safe.army))count(s.army,id,(s.safe.army[id]||0)-n);
  s.safe=safe;
 }
-export function assisted(s){event(s,"assist")}
+export function assisted(s){
+ if((s.daily.count.assist||0)<10)s.helpPoints=(s.helpPoints||0)+1;
+ event(s,"assist")
+}
+const helpLimit=s=>Math.min(C.maxHelp,5+Math.floor(((s.sites.clan?.l||1)-1)/2));
 export function help(s,job,ally,t){
  const j=s.jobs.find(j=>j.uid===job&&j.type==='build');
- if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=C.maxHelp)return false;
- j.helpers.push(ally);j.end=Math.max(t,j.end-Math.max(C.minHelp*1000,round((j.end-j.start)*C.helpPart)));
+ if(!j?.requested||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=helpLimit(s))return false;
+ j.helpers.push(ally);j.end=Math.max(t,j.end-Math.max(C.minHelp*1000,round((j.end-t)*C.helpPart)));
  settle(s,t);return true;
 }
 function tasks(s){
@@ -496,6 +503,10 @@ export const basePower=s=>metrics(s).might;
 export function act(s,a,t){
  const {op,k,id,n}=a;const site=own(s.sites,k)?s.sites[k]:null;
  if(op==='state'||op==='window')return;
+ if(op==='requestHelp'){
+  const j=s.jobs.find(j=>j.uid===a.uid&&j.type==='build');
+  check(s.clan&&j&&!j.requested,'unavailable');j.requested=true;return
+ }
  if(op==='cancelQueue'){
   const j=s.jobs.find(q=>q.next&&q.next.uid===a.uid);
   check(j,'locked');
@@ -796,7 +807,7 @@ export function view(s){
   const offer=treatment(u);
   return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
  })),
- jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
+ jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,helpLimit:helpLimit(s),helpPoints:s.helpPoints||0,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,noticePrefs:s.noticePrefs||{},news:C.NEWS,
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},

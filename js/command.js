@@ -193,6 +193,7 @@ let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false
 const clock=()=>s.now+performance.now()-stamp;
 annotate(name,clock,duration);
 function toast(msg){const el=$('output');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3000)}
+let lastChat=0;
 async function send(action){
  if(pending)return false;
  if(action.op==='build'&&s.jobs.filter(j=>j.op==='build').length>=s.builders){
@@ -200,6 +201,7 @@ async function send(action){
   if(!parent){toast(tr('Очередь заполнена'));return false}
   action.after=parent.uid;
  }
+ if(action.op==='alliances')lastChat=Date.now();
  pending=true;
  let data;
  try{
@@ -246,6 +248,7 @@ async function send(action){
  for(const point of s.map?.points||[])if(point.occupied)point.myPhoto=s.photo;
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
  drawBar();
+ if((page==='alliances'||tab==='invite')&&s.members)localStorage.setItem('alliances-'+s.pid,String(s.allianceRevision));
  const hit=s.reports?.findLast(r=>r.defense&&r.t>Number(localStorage.getItem('ab_hit_'+s.pid)||0));
  if(hit){
   localStorage.setItem('ab_hit_'+s.pid,String(hit.t));
@@ -400,7 +403,11 @@ function requirements(plan,p){
 }
 function social(){
  const members=s.members||[],limit=s.clanLimit??60;
- if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+btn(tr('Обновить'),'alliances')+(members.map(m=>panel(portrait(m)+plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join(''))).join('')||tr('Пусто'));
+ if(s.clan){
+  const admin=s.pid===s.leader;
+  const chat='<section class="alloy clanFeed"><h3>'+tr('Чат альянса')+'</h3><input id="speech" maxlength="200" placeholder="'+tr('Сообщение')+'">'+btn(tr('Отправить сообщение'),'say')+'<div class="posts">'+(s.messages||[]).map(m=>'<article>'+portrait(m)+' <b>'+plain(m.name)+'</b> · '+new Date(m.t).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})+'<p>'+plain(m.body)+'</p>'+(admin?btn(tr('Удалить сообщение'),'removePost '+m.seq):'')+'</article>').join('')+'</div></section>';
+  return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+' · '+tr('Очки альянса')+' '+(s.helpPoints||0)+'</div>'+chat+btn(tr('Помочь всем'),'helpAll',!members.some(m=>m.pid!==s.pid&&m.builds.length))+members.map(m=>panel(portrait(m)+plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+(admin?btn(tr('Выгнать'),'kick '+m.pid):''))).join('');
+ }
  return '<div class="banner">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+btn(tr('Создать'),'create')+btn(tr('Обновить'),'alliances')+((s.alliances||[]).map(a=>panel(crest(a.emblem)+plain(a.name)+' · '+a.n+' / '+limit,btn(tr('Вступить'),'join '+a.id,a.n>=limit))).join('')||'<p>'+tr('Пусто')+'</p>');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
@@ -459,6 +466,7 @@ function building(){
   const boosts=fitting(Object.keys(s.bag).filter(k=>s.bag[k]&&k.includes(':')&&['any',job.type].includes(kind(k))),job.end);
   const actions=boosts.map(k=>btn(tr('Использовать')+' · '+item(k)+' × '+s.bag[k],'boost '+k+' '+job.uid)).join('');
   out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',actions+btn(tr('Купить ускорители'),'speedShop '+job.type));
+  if(job.op==='build'&&s.clan)out+=job.requested?'<p>'+tr('Помощь')+' '+job.helps+' / '+s.helpLimit+'</p>':btn(tr('Попросить помощь'),'requestHelp '+job.uid);
   if(job.next)out+=queueTag(job.next);
  }
  if(['hire','rotor','medical'].includes(tab))return tabs+out+(b==='intel'?scouting():'')+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
@@ -618,7 +626,13 @@ function render(keep=true){
  const bagScroll=page==='bag'?sheet.querySelector('.slots')?.scrollTop:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
+ const draft=sheet.querySelector('#speech'),focused=draft&&document.activeElement===draft,scroll=sheet.querySelector('.posts')?.scrollTop;
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ const input=sheet.querySelector('#speech');
+ if(input&&draft){
+  input.value=draft.value;if(focused){input.focus({preventScroll:true});input.setSelectionRange(draft.selectionStart,draft.selectionEnd)}
+  sheet.querySelector('.posts').scrollTop=scroll||0;
+ }
  if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
   const url=thumb(img.dataset.siteThumb)||thumb('hq');
   if(url)img.src=url;
@@ -691,6 +705,21 @@ root.addEventListener('click',async e=>{
  }
  const el=e.target.closest('[data-c]');if(!el||pending)return;
  const [op,id,value]=el.dataset.c.split(' ');
+ if(op==='say'){
+  const text=$('#speech').value.trim();
+  if(text&&await send({op,text})&&$('#speech'))$('#speech').value='';
+  return
+ }
+ if(op==='kick'||op==='removePost'){
+  if(confirm(tr(op==='kick'?'Выгнать':'Удалить сообщение')+'?'))await send(op==='kick'?{op,target:id}:{op,seq:+id});return
+ }
+ if(op==='helpAll'){
+  for(const m of s.members||[])if(m.pid!==s.pid)for(const j of m.builds){
+   if(page!=='alliances'&&tab!=='invite')return;
+   await send({op:'help',target:m.pid,uid:j.uid});await new Promise(r=>setTimeout(r,350));
+  }
+  return
+ }
  if(op==='slide'){
   const rail=$('.carousel');
   rail.scrollTo({left:Number(id)*rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return
@@ -830,6 +859,7 @@ root.addEventListener('click',async e=>{
  if(op==='create')a.emblem=crestIndex;
  if(op==='join')a.key=id;
  if(op==='help')Object.assign(a,{target:id,uid:+value});
+ if(op==='requestHelp')a.uid=+id;
  if(op==='boost')a.uid=+value;
  if(op==='create'||op==='profile')a.name=$('#title').value;
  if(op==='invoice')a.index=Number(id);
@@ -844,7 +874,7 @@ root.addEventListener('click',async e=>{
   sheet.querySelectorAll('.qty').forEach(row=>{const k=row.dataset.id;a.choice[k in s.safe.res?'res':'army'][k]=+row.querySelector('input[type=number]').value});
  }
  if(await send(a)){
-  if(['join','create','help'].includes(op))await send({op:'alliances'});
+
   if(['hire','heal','study'].includes(op)){tab='';render(false)}
   if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
@@ -910,6 +940,7 @@ setInterval(()=>{
  if(document.hidden||pending)return;
  times();
  if(s&&!offline)refreshCounters();
+ if(s?.clan&&(page==='alliances'||page==='clan'&&tab==='invite')){if(Date.now()-lastChat>=5000)send({op:'alliances'});return}
  if((Date.now()>=next&&(!page||offline))||(!offline&&s&&(s.jobs.some(j=>j.end<=clock())||s.marches.some(m=>m.kind&&!m.enemy&&m.end<=clock()))))send({op:page==='rank'||page==='alliances'?page:'state'});
 },1000);
 function refreshShop(){

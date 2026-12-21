@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
+import {migrate,act,view,help,assisted,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);
@@ -44,13 +44,14 @@ assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10
 doIt({op:'release'});assert.equal(s.army.rifle,85);
 doIt({op:'study',k:'research',id:'economy:fuel:0'});
 advance(31000);assert(Math.abs(view(s).income.fuel-606*CONFIG.pace.output)<1e-8);
-doIt({op:'build',k:'warehouse'});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
+doIt({op:'build',k:'warehouse'});s.clan={id:'test'};doIt({op:'requestHelp',uid:s.seq});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
 doIt({op:'login'});assert.throws(()=>doIt({op:'login'}));advance(86400000);doIt({op:'login'});assert.equal(s.streak,2);
 advance(172800000);doIt({op:'login'});assert.equal(s.streak,1);
 s=fresh(false);s.sites.hq.l=12;s.res.food=2999;s.bag.food=30;doIt({op:'open',id:'food',n:30});assert.equal(s.bag.food,29);
 s.res.fuel=20000;s.res.energy=20000;s.res.food=20000;s.sites.barracks.l=10;
 doIt({op:'build',k:'barracks'});const uid=s.seq;
-for(let i=0;i<10;i++)assert(help(s,uid,String(i),t));
+s.clan={id:'test'};assert(!help(s,uid,'blocked',t));doIt({op:'requestHelp',uid});
+for(let i=0;i<5;i++)assert(help(s,uid,String(i),t));
 assert(!help(s,uid,'11',t));assert(!help(s,uid,'0',t));
 doIt({op:'boost',uid,id:'any:60'});assert.equal(s.bag['any:60'],1);
 const old={lv:{hq:1,warehouse:3,voenkomat:5,barracks:2,pump:[2,3,1]},res:{fuel:4000},safe:{res:{food:100,energy:0,fuel:0},army:{rifle:1}},army:{shield:22},t};
@@ -524,4 +525,11 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   assert(z.bag[type+':60'])
  }
  console.log('OK: queue prepayment, cancellation, offline, raid budgets and shop')
+}
+{
+ const x=fresh(false);
+ for(let i=0;i<12;i++)assisted(x);
+ assert.equal(x.helpPoints,10);
+ x.sites.clan={k:'clan',l:30,x:0,z:0};
+ assert.equal(view(x).helpLimit,15);
 }

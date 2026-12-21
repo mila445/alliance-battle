@@ -164,7 +164,7 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot);
       const {body,id}=data;
       if(!s?.clan||body.target===s.pid)return fail('locked');
-      const target=await world(this.env,{op:'help',target:body.target,clan:s.clan.id});
+      const target=await world(this.env,{op:'help',id,target:body.target,clan:s.clan.id});
       if(!target.id||target.id===id)return fail('unavailable');
       const done=await call(this.env,target.id,'assist',{ally:s.pid,clan:s.clan.id,uid:body.uid});
       if(!done.ok)return fail('unavailable');
@@ -301,6 +301,9 @@ export class Player extends Legacy {
       const result=await world(this.env,{op,id,pid:s.pid,name:body.name?.trim(),key:body.key,emblem:body.emblem});
       if(result.error)return fail(result.error);
       s.clan=result.clan;
+    }else if(['say','removePost','kick'].includes(op)){
+      const result=await world(this.env,{op,id,clan:s.clan?.id,text:body.text,target:body.target,seq:body.seq});
+      if(!result.ok)return fail(result.error||'invalid');
     }else if(op==='help'){
       assisted(s);
     }else if(op==='raid'){
@@ -359,10 +362,10 @@ export class Player extends Legacy {
     }
     state.pid=s.pid;state.photo=s.photo||'';state.name=s.name||'AB-'+s.pid.slice(0,5);
     await db.put(slot,compact(s));
-    const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
+    const builds=s.jobs.filter(j=>j.op==='build'&&j.requested&&j.helpers.length<state.helpLimit).map(({uid,k,end})=>({uid,k,end,requested:true}));
     // No callback to another player while the registry holds a transaction.
-    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,photo:state.photo,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify};
-    try{Object.assign(state,await world(this.env,data))}catch{state.socialOffline=true}
+    const data={op:'sync',list:['say','kick','removePost','help','join','create'].includes(op)?'alliances':op,id,pid:s.pid,name:state.name,photo:state.photo,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify};
+    try{Object.assign(state,await world(this.env,data));if(s.clan&&!state.clan){s.clan=null;await db.put(slot,compact(s))}}catch{state.socialOffline=true}
     return reply({ok:true,state,link});
   }
 }

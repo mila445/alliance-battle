@@ -167,7 +167,7 @@ function player(id){
   for(const k of C.hqNeeds[hq()+1]||[])addPlan(k)
   for(const k of ['pump:0','wind:0','kitchen:0'])addPlan(k,Math.min(15,hq()))
   for(const k of ['barracks','voenkomat','hospital'])addPlan(k,Math.min(10,hq()))
-  if(hq()===30)for(const k of ['pump:0','wind:0','kitchen:0','warehouse','hospital','barracks','voenkomat'].sort((a,b)=>s.sites[a].l-s.sites[b].l))addPlan(k,30)
+  if(hq()===30)for(const k of ['warehouse','hospital','barracks','voenkomat','research','clan','factory','hangar','bunker','intel'].sort((a,b)=>(s.sites[a]?.l||0)-(s.sites[b]?.l||0)))addPlan(k,30)
   for(const x of candidates){
    if(x.price.fuel>v.caps.fuel){
     const tank=[...Object.values(plans),v.offers.tank].filter(y=>ready(y)&&y.k.startsWith('tank')&&y.price.fuel<=v.caps.fuel).sort((a,b)=>a.seconds/(a.after[0]-(a.effect[0]||0))-b.seconds/(b.after[0]-(b.effect[0]||0)))[0]
@@ -211,7 +211,7 @@ function player(id){
    if(parent){add('queued');continue}
    const j=job(x.k)
    if(s.clan){
-    const n=2+Math.floor(social()*7)
+    doIt('requestHelp',{uid:j.uid});const n=2+Math.floor(social()*7)
     for(let i=0;i<n&&s.jobs.includes(j);i++){
      help(s,j.uid,'peer'+i,s.t)
      if(!s.jobs.includes(j)){finish(j);bag();refresh()}
