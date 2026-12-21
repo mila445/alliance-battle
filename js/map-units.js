@@ -1,5 +1,5 @@
 // One instanced draw per moving part, independent of the number of marches.
-import {THREE as T,scene} from './core.js';
+import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
 const box=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1);
 const green=0x66704b,dark=0x242926,steel=0x85867a,black=0x151816,glass=0x315465,light=0xffdf92;
@@ -117,18 +117,58 @@ const armor=()=>shape('armor',a=>{
  a(box,dark,0,.58,.68,.1,.1,1.16);
  for(const i of [-1,1])a(box,black,.48*i,.2,0,.21,.35,1.6);
 });
-function drone(){
- const source=scene.userData.mapDrone;
- if(!source)return shape('simple',a=>a(box,steel,0,0,0,1,.35,1));
- // Bake the existing base drone once in local coordinates, including its GLB transforms.
- return shape('drone'+source.children[0]?.id,a=>{
-  source.updateWorldMatrix(true,true);
-  const inv=source.matrixWorld.clone().invert();
-  source.traverse(o=>{
-   if(!o.isMesh||!o.geometry.attributes.normal)return;
-   const g=o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));
-   a(g,o.material.color||steel,0,0,0,1,1,1);g.dispose();
-  });
+function drone(simple=false){
+ return shape('recon'+simple,a=>{
+  const pearl=0xb2b6c5,slate=0x515563,olive=0x797e45,ice=0x58efff;
+  // Extrude the planform once per LOD, then bake into the shared mesh.
+  function panel(points,color,y,h,fin=0){
+   const outline=new T.Shape(points.map(([x,z])=>new T.Vector2(x,z)));
+   const g=new T.ExtrudeGeometry(outline,{depth:h,bevelEnabled:false});
+   if(fin)g.rotateY(-Math.PI/2).translate(fin+h/2,0,0);
+   else g.rotateX(Math.PI/2).translate(0,y,0);
+   a(g,color,0,0,0,1,1,1);g.dispose();
+  }
+  a(oct,pearl,0,0,.174,.289,1.699,.259,Math.PI/2);
+  a(oct,pearl,0,0,1.119,.157,.197,.251,Math.PI/2);
+  a(oct,slate,0,0,-.709,.202,.321,.17,Math.PI/2);
+  a(ball,dark,0,-.239,1.021,.174,.165,.174);
+  a(ball,0x129dfd,0,-.26,1.151,.092,.089,.085);
+  a(box,olive,0,.235,.47,.224,.035,.358);
+  if(!simple){
+   a(box,slate,0,.266,.47,.126,.036,.273);
+   a(tube,dark,0,.311,.027,.028,.184,.028);
+   a(tube,slate,0,.241,.027,.062,.085,.062);
+   a(oct,olive,0,0,-.623,.239,.14,.23,Math.PI/2);
+  }
+  for(const s of [-1,1]){
+   const wing=(c,y,h,pts)=>panel(pts.map(([x,z])=>[s*x,z]),c,y,h);
+   wing(pearl,.095,.163,[[.1,.49],[2.13,.083],[2.226,-.053],[2.189,-.318],[.161,-.486]]);
+   wing(slate,.102,.073,[[.252,.449],[2.13,.082],[2.22,-.065],[1.63,-.104],[.717,.057]]);
+   a(box,pearl,s*.825,.013,-.951,.144,.153,1.469);
+   a(box,olive,s*.825,.013,-1.21,.151,.161,.145);
+   panel([[-1.277,.073],[-1.533,.632],[-1.716,.662],[-1.684,.049]],slate,0,.093,s*.825);
+   a(box,s<0?0x41ff3c:0xff2321,s*2.19,.04,-.081,.091,.064,.124);
+   if(simple)continue;
+   for(const side of [-1,1]){
+    const x=s*.825+side*.049;
+    panel([[-1.658,.08],[-1.707,.647],[-1.449,.277],[-1.434,.084]],pearl,0,.008,x);
+    panel([[-1.674,.087],[-1.693,.389],[-1.501,.204],[-1.455,.086]],olive,0,.011,x);
+   }
+   wing(olive,.109,.012,[[.762,.338],[1.601,.174],[1.462,.04],[.985,.134]]);
+   for(const x of [1.871,1.986])a(box,ice,s*x,.113,-.098,.057,.013,.438);
+   a(box,slate,s*.825,.013,-1.357,.153,.16,.139);
+  }
+  if(!simple)for(const z of [.084,.183])for(const s of [-1,1])
+   a(box,0xffffff,-1.161+s*.061,.128,z,.16,.018,.039,0,.56*s);
+ });
+}
+function propeller(){
+ return shape('pusher',a=>{
+  a(tube,black,0,0,0,.093,.164,.093,Math.PI/2);
+  for(let i=0;i<4;i++){
+   const angle=i*Math.PI/2;
+   a(box,dark,-.263*Math.sin(angle),.263*Math.cos(angle),0,.083,.412,.037,0,0,angle+.12);
+  }
  });
 }
 export function mapUnits(world){
@@ -183,13 +223,18 @@ export function mapUnits(world){
    const dir=q.dir;
    pose(q.x,q.top,q.y,dir,q.scale);
    if(q.m.scout){
-    put(drone(),mat,0,2.9+.09*Math.sin(t*2),0,.86);
-    put(ball,dust,0,.07,0,1.17,.025,.78,0,0,0,0x48321f);
-    for(const i of [-1,1]){
-     for(const j of [-1,1])put(box,glow,i*.77,3.14,j*.77,.95,.04,.1,0,t*34*i,0,0xcee6ed);
-     if(!low)put(box,dust,i*.72,2.88,-1.64,.045,.04,1.8,0,0,0,0xc6f1ff);
+    if(high)put(ball,dust,0,.07,0,1.37,.025,.57,0,0,0,0x48321f);
+    body.position.y+=q.scale*(2.9+.087*Math.sin(t*2));
+    body.rotateZ(.052*Math.sin(t*1.59));body.rotateX(.031*Math.cos(t*2.1));body.updateMatrix();
+    put(drone(!high),mat,0,0,0);
+    put(propeller(),mat,0,0,-.921,1,1,1,0,0,t*38);
+    if(high){
+     put(ball,glow,0,-.255,1.209,.083,.083,.065,0,0,0,0x00baff);
+     for(const s of [-1,1]){
+      const r=.079+.027*Math.sin(t*3.42);
+      put(ball,glow,s*2.19,.051,-.076,r,.065,r,0,0,0,s<0?0x35ff41:0xff1919);
+     }
     }
-    put(ball,glow,0,3.18,-.6,.09+.04*Math.sin(t*5),.1,.1,0,0,0,0xff5738);
    }else{
     put(truck(!high),mat,0,.06+.032*Math.sin(11*t),0,1,1,1,.026*Math.sin(t*6),0,.018*Math.cos(t*5));
     for(const i of [-1,1]){
@@ -205,13 +250,13 @@ export function mapUnits(world){
      if(Math.hypot(q.x-x,q.y-z)<Math.min(22,range*.72)){
       for(let i=0;i<(high?4:2);i++){
        const phase=t*11+i*1.69;
-       put(soldier(true),running,i%2?1.211:-1.211,.028+.04*Math.abs(Math.sin(phase)),i<2?.551:-.683,.749);
+       put(soldier(true),running,i%2?1.483:-1.483,.028+.04*Math.abs(Math.sin(phase)),i<2?.551:-.683,.749);
       }
      }
      const units=Object.entries(q.m.army||{}).filter(([id,n])=>n>0&&['vehicles','air'].includes(roster.find(u=>u.id===id)?.kind)).sort((a,b)=>b[1]-a[1]).slice(0,4);
      units.forEach(([id,n],j)=>{
       const u=roster.find(u=>u.id===id);
-      const model=u?.kind==='vehicles'?armor():u?.kind==='air'?drone():soldier(high);
+      const model=u?.kind==='vehicles'?armor():drone(!high);
       put(model,mat,j%2?1.23:-1.23,u?.kind==='air'?2.5:.1+.07*Math.abs(Math.sin(t*8+j)),-2.1-1.65*Math.floor(j/2),.88);
      });
     }
