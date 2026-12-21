@@ -2,6 +2,7 @@ import urllib.request as http, html, re, zipfile, io, pathlib
 for pack in ['interface-sounds','ui-audio','impact-sounds','sci-fi-sounds','digital-audio']:
  try:
   doc=http.urlopen('https://kenney.nl/assets/'+pack,timeout=20).read().decode()
+  if pack=='interface-sounds': print([l.strip()[:400] for l in doc.splitlines() if 'download' in l.lower() or '.zip' in l][:16])
   links=re.findall(r'https://(?:www\.)?kenney\.nl/[^"\'<> ]+?\.zip',doc)
   print(pack,len(links),flush=True)
   if not links:continue
