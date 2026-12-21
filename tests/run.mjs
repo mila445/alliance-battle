@@ -796,7 +796,41 @@ try {
    forts.end();
    const active=stage.children.filter(o=>o.isInstancedMesh&&o.visible);
    ok&&=active.length===1&&active[0].count===12&&detailCounts[0]<detailCounts[1]&&detailCounts[1]<detailCounts[2];
-   return {ok,counts,detailCounts,pictures};
+   forts.begin(0);forts.end();
+   const {resourceSites,drive}=await import('/js/resource-sites.js');
+   const sites=resourceSites(stage),triangles={};
+   let sitesOK=true;
+   try{
+    for(let j=0;j<96;j++){
+     const [a,b,c]=drive(j*.042);
+     const dx=-1.18+.34*Math.cos(a)-1.38*Math.sin(c)-(.1-1.28*Math.cos(b));
+     const dy=.97+.34*Math.sin(a)+1.38*Math.cos(c)-(2.35-1.28*Math.sin(b));
+     sitesOK&&=Math.hypot(dx,dy)<.00001;
+    }
+    for(const [type,key] of Object.entries({fuel:'pump',food:'kitchen',steel:'steel',tokens:'bank'})){
+     const row=triangles[type]=[];
+     lens.position.set(3.208,11,12.8);lens.lookAt(0,type==='steel'?1.74:1.29,0);
+     for(const d of [0,1,2]){
+      sites.begin(type==='steel'?2:1.16);
+      sites.show({type},0,0,0,1,d,'',true);sites.end();
+      const m=stage.children.find(o=>o.name==='site-'+type+d&&o.visible);
+      row.push(m.geometry.index.count/3);
+      const attr=m.geometry.attributes.action;
+      const ids=new Set(Array.from({length:attr.count},(_,i)=>attr.getX(i)));
+      const required={fuel:[1,2,3,4,5],food:[5,6,7],steel:[5,6,8,9,10,11,12],tokens:[5,6]};
+      sitesOK&&=required[type].every(id=>ids.has(id))&&Number.isFinite(m.geometry.boundingSphere.radius);
+      if(d===2)capture(key);
+     }
+     sitesOK&&=row[0]<row[1]&&row[1]<row[2];
+    }
+    sites.begin(2.8);sites.show({type:'fuel',occupant:'Механик'},0,0,0,1,2,'',true);sites.end();
+    capture('pump-occupied');
+    sites.begin(3);
+    for(let i=0;i<22;i++)sites.show({type:'steel'},i*7,0,0,1,2);
+    sites.end();
+    sitesOK&&=stage.getObjectByName('site-steel2').count===22&&stage.getObjectByName('site-smoke').count===C.particles;
+   }finally{sites.dispose()}
+   return {ok,counts,detailCounts,pictures,sitesOK,triangles};
   }finally{
    renderer.setRenderTarget(old);renderer.shadowMap.enabled=shadows;
    rt.dispose();forts.dispose();floor.geometry.dispose();floor.material.dispose();sun.shadow.dispose();
@@ -806,6 +840,7 @@ try {
  for(const [name,bytes] of Object.entries(fortressTest.pictures))
   fs.writeFileSync(path.join(OUT,'region-model-'+name+'.jpg'),Buffer.from(bytes,'base64'));
  report.checks.push({name:'v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances',ok:fortressTest.ok,triangles:fortressTest.counts,detail:fortressTest.detailCounts});
+ report.checks.push({name:'v2 prompt 9 resource sites · pump linkage, flags, crane, 3 LOD, 22 instances and smoke limit',ok:fortressTest.sitesOK,triangles:fortressTest.triangles});
  const cdp=await page.context().newCDPSession(page);
  const fixture=createRegion(CONFIG.map,1,mapConfig.seed);
  fixture.size=CONFIG.map.size;fixture.me.l=1;

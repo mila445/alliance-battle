@@ -104,7 +104,8 @@ const geo=objects.get('region:base2').ctx.storage;
 const read=(q,...args)=>geo.sql.exec(q,...args).toArray();
 const player=id=>objects.get('g:'+id).ctx.storage;
 const edit=(id,fn)=>{const s=player(id).get('base2');fn(s);player(id).put('base2',s)};
-const pos=(await request(a,'state')).state.map.me;
+const pos=(await request(a,'state',{flagPhoto:'https://t.me/i/userpic/guest.jpg'})).state.map.me;
+assert(!read('SELECT info FROM bases').some(b=>JSON.parse(b.info).flagPhoto));
 const nearby=(await request(b,'window',{center:pos})).state.map;
 assert(nearby.bases.some(n=>n.name===pos.name));assert(nearby.bases.every(n=>!n.info));
 const site=read("SELECT * FROM sites WHERE type='tokens' AND tier=1")[0];
@@ -159,7 +160,7 @@ const recovered=(await request(winner,'state')).state;
 assert.equal(recovered.map.me.x,184);assert.equal(recovered.bag.relocate,0);
 assert.equal(player(winner).get('base2').pendingWorld,undefined);
 const {createHmac}=await import('node:crypto');
-const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345})});
+const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345,photo_url:"https://t.me/i/userpic/example.jpg"})});
 const secret=createHmac('sha256','WebAppData').update(botEnv.BOT_TOKEN).digest();
 params.set('hash',createHmac('sha256',secret).update([...params].map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
 async function device(guest,initData){
@@ -167,7 +168,10 @@ async function device(guest,initData){
  return r.json();
 }
 const signed=await device(a,String(params));
-assert(signed.ok);assert.equal(signed.state.pid,(await device(b,String(params))).state.pid);
+assert(signed.ok);
+assert.equal(JSON.parse(read('SELECT info FROM bases WHERE id=?',signed.state.pid)[0].info).flagPhoto,'https://t.me/i/userpic/example.jpg');
+assert(!JSON.stringify(signed.state.map).includes('example.jpg'));
+assert.equal(signed.state.pid,(await device(b,String(params))).state.pid);
 assert.equal((await device(a)).state.pid,player(a).get('base2').pid);
 params.set('user','{"id":12346}');assert(!(await device(a,String(params))).ok);
 console.log('OK: lost region response, Telegram identity and guest access');

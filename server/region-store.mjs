@@ -198,15 +198,18 @@ export function regional(storage,d,t){
   const bases=rows('SELECT id,name,x,y,tier,l,might,shield FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
   if(d.scout){
    const b=bases.find(b=>b.id===d.scout);
-   if(b)b.info=JSON.parse(first('SELECT info FROM bases WHERE id=?',b.id).info);
+   if(b){
+    b.info=JSON.parse(first('SELECT info FROM bases WHERE id=?',b.id).info);
+    if(b.info)delete b.info.flagPhoto;
+   }
   }
-  const points=rows(`SELECT s.*,b.name AS occupant,tr.data AS squad FROM sites s LEFT JOIN bases b ON b.id=s.owner LEFT JOIN trips tr ON tr.owner=s.owner AND tr.site=s.id AND tr.arrival<=? AND tr.departure>?
+  const points=rows(`SELECT s.*,b.name AS occupant,json_extract(b.info,'$.flagPhoto') AS occupantPhoto,tr.data AS squad FROM sites s LEFT JOIN bases b ON b.id=s.owner LEFT JOIN trips tr ON tr.owner=s.owner AND tr.site=s.id AND tr.arrival<=? AND tr.departure>?
    WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,t,t,level,...bounds,pid)
-   .map(({id,x,y,type,tier,rev,data,occupant,owner,due,squad})=>{
+   .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,owner,due,squad})=>{
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
     const pending=!!first('SELECT site FROM challenges WHERE site=?',id);
     const contestable=!!(post?.garrison&&owner!==pid&&!pending);
-    return {id,x,y,type,tier,rev,...info,garrison:post?.garrison||null,occupant:post?occupant:null,busy:!!owner||pending,contestable,due};
+    return {id,x,y,type,tier,rev,...info,garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner||pending,contestable,due};
    });
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
   const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));

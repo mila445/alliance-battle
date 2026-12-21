@@ -1,3 +1,4 @@
+import {modelKit} from './model-kit.js';
 // Map fortress. Build indexed, vertex-coloured geometry directly, without
 // creating several hundred temporary meshes per building or per window.
 import {THREE as T} from './core.js';
@@ -6,62 +7,12 @@ const {sin,cos,PI}=Math,tau=2*PI;
 const stone=0xb9ae98,cap=0x6d7a45,olive=0x5b6b3e,slate=0x3a3d3f,
  iron=0x63635e,steel=0x92928b,black=0x22272c,gold=0xf2b72e,white=0xfff4da,
  cyan=0x2ee6d0,glass=0x087981,amber=0xffc13d,lamp=0xfff2a6,red=0xff3445;
-const shapes=new Map(),rgb=new Map();
+const shapes=new Map();
 function geometry(rank,detail){
  const cacheKey=rank*3+detail;
  if(shapes.has(cacheKey))return shapes.get(cacheKey);
- const fine=detail===2,mid=detail>0;
- const pos=[],colors=[],motion=[],indices=[];
- let fx=[0,0,0,0],turn=0,ox=0,oz=0;
- const local=(x,z,a=0)=>{ox=x;oz=z;turn=a};
- const pt=(x,y,z)=>[ox+x*cos(turn)+z*sin(turn),y,oz+z*cos(turn)-x*sin(turn)];
- const lit=c=>[cyan,lamp,amber,red].includes(c);
- function face(c,points,light=1,fade=1){
-  const first=pos.length/3;
-  if(!rgb.has(c))rgb.set(c,new T.Color(c));
-  const color=rgb.get(c);
-  for(let i=0;i<points.length;i++){
-   const v=points[i],f=(lit(c)?1:light)*(i<2?fade:1);
-   pos.push(...v);colors.push(f*color.r,f*color.g,f*color.b);motion.push(...fx);
-   if(i>=2)indices.push(first,first+i-1,first+i);
-  }
- }
- // Successive polygons form sloped sides, chamfered corners and a lit lip.
- function shell(c,rings,top=true){
-  for(let n=1;n<rings.length;n++){
-   const a=rings[n-1],b=rings[n];
-   for(let i=0;i<a.length;i++){
-    const j=(i+1)%a.length,dx=a[j][0]-a[i][0],dz=a[j][2]-a[i][2];
-    const light=.77+.35*(dz*.79+dx*.55)/Math.max(.0001,Math.hypot(dx,dz));
-    face(c,[a[i],a[j],b[j],b[i]],n>1?1.26:light,n>1?1:.76);
-   }
-  }
-  if(top)face(c,rings.at(-1),1.13);
- }
- function box(c,x,y,z,w,h,d,bevel=0,base=1){
-  const cham=mid?Math.min(bevel,w*.32,d*.32):0;
-  function ring(Y,k){
-   const X=w*k/2,Z=d*k/2,b=cham*k;
-   const a=b?[[-X+b,Z],[X-b,Z],[X,Z-b],[X,-Z+b],[X-b,-Z],[-X+b,-Z],[-X,-Z+b],[-X,Z-b]]:
-    [[-X,Z],[X,Z],[X,-Z],[-X,-Z]];
-   return a.map(([i,j])=>pt(x+i,Y,z+j));
-  }
-  const lip=fine&&cham?Math.min(.038,h*.25):0;
-  const levels=[ring(y-h/2,base),ring(y+h/2-lip,1)];
-  if(lip)levels.push(ring(y+h/2,1-2*lip/Math.max(w,d)));
-  shell(c,levels);
- }
- function cyl(c,x,y,z,r,h,bottom=r,n=8){
-  const circle=(Y,R)=>Array.from({length:n},(_,i)=>{const a=(i-.5)*tau/n;return pt(x+R*sin(a),Y,z+R*cos(a))});
-  shell(c,[circle(y-h/2,bottom),circle(y+h/2,r)]);
- }
- function rod(c,a,b,r,n=5){
-  const A=new T.Vector3(...pt(...a)),B=new T.Vector3(...pt(...b)),v=B.clone().sub(A).normalize();
-  const u=new T.Vector3(0,Math.abs(v.y)>.95?0:1,Math.abs(v.y)>.95?1:0).cross(v).normalize();
-  const w=v.clone().cross(u);
-  const ring=p=>Array.from({length:n},(_,i)=>p.clone().addScaledVector(u,r*cos(tau*i/n)).addScaledVector(w,r*sin(tau*i/n)).toArray());
-  shell(c,[ring(A),ring(B)]);
- }
+ const kit=modelKit(detail);
+ const {fine,mid,pos,colors,indices,motion,face,shell,local,pt,box,cyl,rod}=kit;
  function railing(x,y,z,w){
   box(gold,x,y+.16,z,w,.03,.03);
   for(const s of [-1,0,1])box(gold,x+s*w*.49,y+.08,z,.028,.17,.028);
@@ -117,8 +68,8 @@ function geometry(rank,detail){
   cyl(olive,0,1.68,0,.292,.2,.46);
   cyl(cap,0,1.79,0,.297,.044);
   box(slate,0,1.86,0,.27,.14,.23,.036);
-  fx=[1,0,0,0];box(amber,0,1.937,0,.224,.04,.18);
-  box(lamp,0,1.961,0,.175,.015,.132);fx=[0,0,0,0];
+  kit.fx=[1,0,0,0];box(amber,0,1.937,0,.224,.04,.18);
+  box(lamp,0,1.961,0,.175,.015,.132);kit.fx=[0,0,0,0];
   if(mid)for(let i=0;i<8;i++){
    local(X,Z,i*PI/4);
    box(cyan,0,1.481,.331,.226,.146,.012);
@@ -137,7 +88,7 @@ function geometry(rank,detail){
  if(mid)for(let i=0;i<6;i++)box(slate,0,.37+i*.105,2.412,.94,.087,.024);
  box(iron,0,1.074,2.31,1.35,.23,.41,.058);
  box(black,0,1.08,2.526,.82,.115,.023);
- fx=[6,0,0,0];box(white,0,1.09,2.55,.68,.06,.028);fx=[0,0,0,0];
+ kit.fx=[6,0,0,0];box(white,0,1.09,2.55,.68,.06,.028);kit.fx=[0,0,0,0];
  box(black,0,.4,2.56,1.08,.115,.064);
  for(let i=0;i<7;i++){
   const x=i*.147-.535;
@@ -269,29 +220,29 @@ function geometry(rank,detail){
  if(rank>=2){
   cyl(black,.545,roof+.079,-.766,.16,.116,.194);
   cyl(steel,.545,roof+.196,-.766,.051,.214);
-  fx=[2,.545,-.766,0];
+  kit.fx=[2,.545,-.766,0];
   box(slate,.545,roof+.409,-.766,.654,.322,.092,.027);
   for(const s of [-1,1])for(let i=0;i<3;i++)
    box(cyan,.545+s*.165,roof+.329+i*.078,-.705,.24,.021,.017);
-  fx=[0,0,0,0];
+  kit.fx=[0,0,0,0];
  }
  function vent(x,z,y){
   box(steel,x,y+.079,z,.295,.156,.297,.016);
   cyl(black,x,y+.164,z,.124,.025);
   if(fine){
-   fx=[3,x,z,0];
+   kit.fx=[3,x,z,0];
    for(let i=0;i<5;i++){
     const a=tau*i/5;
     face(steel,[[x,y+.19,z],[x+.113*sin(a),y+.19,z+.113*cos(a)],[x+.093*sin(a+.77),y+.19,z+.093*cos(a+.77)]]);
    }
-   fx=[0,0,0,0];cyl(iron,x,y+.19,z,.029,.027);
+   kit.fx=[0,0,0,0];cyl(iron,x,y+.19,z,.029,.027);
   }
  }
  if(mid){vent(-1.596,.494,1.356);vent(-1.28,.494,1.356)}
  function dish(x,z,y,r){
   cyl(slate,x,y+.101,z,r*.46,.201,r*.63);
   cyl(steel,x,y+.214,z,r*.36,.048);
-  fx=[4,x,z,0];
+  kit.fx=[4,x,z,0];
   const center=[x,y+.375,z],n=new T.Vector3(.49,.72,.49).normalize();
   const u=new T.Vector3(.707,0,-.707),v=n.clone().cross(u);
   const rim=(R,h)=>Array.from({length:fine?18:9},(_,i)=>{
@@ -304,14 +255,14 @@ function geometry(rank,detail){
   const focus=center.map((c,k)=>c+n.getComponent(k)*r*.94);
   if(mid)for(let i=0;i<3;i++)rod(slate,rim(.64,.13)[i*(fine?6:3)],focus,.014);
   cyl(gold,focus[0],focus[1],focus[2],.053,.091);
-  fx=[0,0,0,0];
+  kit.fx=[0,0,0,0];
  }
  if(rank>0) dish(-1.643,-.269,1.351,.47);
  for(let i=0;i<Math.min(3,rank+1);i++){
   const x=-1.166+i*.144,y=top+.73+i*.19;
   cyl(slate,x,(1.24+y)/2,-1.363,.028,y-1.24);
   if(mid)cyl(iron,x,1.851,-1.363,.057,.84);
-  fx=[1,0,0,0];cyl(red,x,y,-1.363,.049,.11);fx=[0,0,0,0];
+  kit.fx=[1,0,0,0];cyl(red,x,y,-1.363,.049,.11);kit.fx=[0,0,0,0];
  }
  if(rank>=2){
   const X=1.48,Z=-1.41;
@@ -325,7 +276,7 @@ function geometry(rank,detail){
    }
   }
   if(fine)rod(steel,[X,2.53,Z+.095],[X+.1,2.545,Z+.217],.124,10);
-  fx=[1,0,0,0];cyl(red,X,2.88,Z,.059,.123);fx=[0,0,0,0];
+  kit.fx=[1,0,0,0];cyl(red,X,2.88,Z,.059,.123);kit.fx=[0,0,0,0];
   // Elevated octagonal landing deck and painted ring.
   const x=1.64,z=.004;
   cyl(olive,x,1.426,z,.845,.19,.767);
@@ -340,7 +291,7 @@ function geometry(rank,detail){
     local(x,z,i*PI/4);box(gold,0,1.617,.642,.206,.015,.06);
     if(i%2){
      cyl(black,0,1.657,.771,.061,.126);
-     fx=[1,0,0,0];cyl(cyan,0,1.777,.771,.039,.133);fx=[0,0,0,0];
+     kit.fx=[1,0,0,0];cyl(cyan,0,1.777,.771,.039,.133);kit.fx=[0,0,0,0];
     }
    }
    local(0,0);vent(1.925,-.935,1.353);
@@ -361,11 +312,7 @@ function geometry(rank,detail){
   }
   indices.push(k,k+1,k+2,k,k+2,k+3);
  }
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- geo.setAttribute('action',new T.Float32BufferAttribute(motion,4));
- geo.setIndex(indices);geo.computeBoundingSphere();
+ const geo=kit.finish();
  shapes.set(cacheKey,geo);
  return geo;
 }

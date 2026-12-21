@@ -57,10 +57,10 @@ function compact(s){
  if(s.map?.shared)s.map={shared:true,me:s.map.me,points:activeSites(s),bases:[],pending:[]};
  return s;
 }
-async function refreshRegion(env,s,body,door){
+async function refreshRegion(env,s,body,door,flagPhoto){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
   might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
-  info:{defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+  info:{flagPhoto,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
@@ -209,7 +209,7 @@ export class Player extends Legacy {
       await db.put(slot,s);await this.schedule(s,view(s),now);
     });
   }
-  async base({id,body,ally,clan,uid,chat,meta},path,raids){
+  async base({id,body,ally,clan,uid,chat,meta,flagPhoto},path,raids){
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
@@ -235,7 +235,7 @@ export class Player extends Legacy {
       await db.put(slot,s);
       await this.schedule(s,view(s),now);
     }
-    if(shared)await refreshRegion(this.env,s,body,id);
+    if(shared)await refreshRegion(this.env,s,body,id,flagPhoto);
     if(op==='window'){
       const map=view(s).map;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
@@ -303,7 +303,7 @@ export class Player extends Legacy {
       const {result}=await resolvePending(this.env,db,prior);
       if(result.error)return fail(result.error);
       if(result.moved)s.moved=result.moved;
-      await refreshRegion(this.env,s,body,id);
+      await refreshRegion(this.env,s,body,id,flagPhoto);
     }
     remind(s,now);
     const state=view(s);
@@ -389,7 +389,10 @@ export default {
         const info=JSON.parse(params.get('chat'));
         if(typeof info.title==='string')meta={title:info.title.slice(0,80),photo:/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(info.photo_url)?info.photo_url:''};
       }
-      return call(env,id,'base',{id,body,chat,meta});
+      // Only use the Telegram-signed profile field. Guests cannot supply flag URLs.
+      const photo=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}').photo_url:null;
+      const flagPhoto=typeof photo==='string'&&photo.length<=1024&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(photo)?photo:undefined;
+      return call(env,id,'base',{id,body,chat,meta,flagPhoto});
     }
     const stub = env.PLAYER.get(env.PLAYER.idFromName(id));
     const res = await stub.fetch('https://player/', { method: 'POST', body: JSON.stringify(body) });
@@ -398,4 +401,3 @@ export default {
     return out;
   }
 };
-
