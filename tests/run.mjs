@@ -74,6 +74,15 @@ if(fs.existsSync(pinned))await page.route('https://unpkg.com/three@0.160.0/build
  await route.fulfill({path:pinned,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
 });
 
+// The old /api requires Telegram in production. Run the unchanged legacy player locally.
+const legacySource=fs.readFileSync('server/legacy.js','utf8').replace("import { DurableObject } from 'cloudflare:workers';",'class DurableObject {constructor(ctx){this.ctx=ctx}}');
+const {Player:Legacy}=await import('data:text/javascript;base64,'+Buffer.from(legacySource).toString('base64'));
+const memory=new Map();
+const legacy=new Legacy({storage:{get:k=>structuredClone(memory.get(k)),put:(k,v)=>memory.set(k,structuredClone(v))}});
+await page.route('https://alliance-battle.mi-la.workers.dev/api',async route=>{
+ const r=await legacy.fetch(new Request('http://localhost/api',{method:'POST',body:route.request().postData()}));
+ await route.fulfill({status:r.status,contentType:'application/json',body:await r.text(),headers:{'Access-Control-Allow-Origin':'*'}});
+});
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
 try {
