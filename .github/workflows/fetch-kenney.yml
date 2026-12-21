@@ -44,4 +44,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: pip install playwright && python3 -m playwright install chromium
       - run: python3 tools/kenney14.py

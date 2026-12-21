@@ -1,14 +1,15 @@
+from playwright.sync_api import sync_playwright
+pw=sync_playwright().start()
+browser=pw.chromium.launch()
+page=browser.new_page()
 import urllib.request as http, html, re, zipfile, io, pathlib
 for pack in ['interface-sounds','ui-audio','impact-sounds','sci-fi-sounds','digital-audio']:
  try:
-  doc=http.urlopen('https://kenney.nl/assets/'+pack,timeout=20).read().decode()
-  if pack=='interface-sounds':print(re.findall(r'.{0,70}(?:download|\.zip).{0,150}',doc,re.I)[:12])
-  from urllib.parse import urljoin,urlparse
-  links=[urljoin('https://kenney.nl/',url) for url in re.findall(r'''["']([^"'<> ]+?\.zip(?:\?[^"']*)?)["']''',doc)]
-  links=[u for u in links if urlparse(u).hostname=='kenney.nl' or urlparse(u).hostname.endswith('.kenney.nl')]
-  print(pack,len(links),flush=True)
-  if not links:continue
-  z=zipfile.ZipFile(io.BytesIO(http.urlopen(html.unescape(links[0]),timeout=30).read()))
+  page.goto('https://kenney.nl/assets/'+pack,wait_until='domcontentloaded')
+  page.locator('.asset-download a[href="#inline-download"]').first.click(timeout=7000)
+  with page.expect_download(timeout=20000) as download:
+   page.locator('#donate-text').click(timeout=5000)
+  z=zipfile.ZipFile(download.value.path())
   target=pathlib.Path('/tmp/kenney')/pack
   target.mkdir(parents=True,exist_ok=True)
   names=[]
@@ -19,3 +20,5 @@ for pack in ['interface-sounds','ui-audio','impact-sounds','sci-fi-sounds','digi
     names.append(out.name)
   print(pack,sorted(names),flush=True)
  except Exception as error:print(pack,type(error).__name__,str(error)[:90])
+browser.close()
+pw.stop()
