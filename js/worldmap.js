@@ -7,6 +7,11 @@ import {tr} from './i18n.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
+// Радиус мини-карты в клетках мира: чем дальше камера, тем шире круг.
+let miniSpan=30,overview=false,overviewKey='';
+const overviewCanvas=document.createElement('canvas');
+function overviewSize(){return Math.round(Math.min(innerWidth*.9,innerHeight*.62,460))}
+function miniRange(){return Math.max(28,Math.min(90,miniSpan*2.4))}
 function drawIcon(ctx,key,x,y,size){
  let img=icons.get(key);
  if(!img){
@@ -327,28 +332,65 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const decoded=Array.from(icons.values()).filter(i=>i.naturalWidth).length;
   if(canvas.dataset.icons!==String(decoded))canvas.dataset.icons=String(decoded);
   const key=[decoded,side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
+  // Круглая мини-карта: вокруг центра экрана (а не весь мир), север вверху, компас на кольце,
+  // значки точек и баз, марши, рамка обзора; то, что за кругом (своя база, враги), — стрелками на кольце.
+  // Нажатие на мини-карту открывает большой круглый обзор всего мира; нажатие в обзоре — перелёт туда.
+  const paint=(mc,side,ox,oz,R)=>{
+   const k=(side/2-7)/R,cx=side/2,cy=side/2;
+   const inner=side/2-5,at=p=>[cx+(p.x-ox)*k,cy+(p.y-oz)*k];
+   mc.save();mc.beginPath();mc.arc(cx,cy,inner,0,tau);mc.clip();
+   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,'#3d5a52f0');bg.addColorStop(.7,'#1c2f31f0');bg.addColorStop(1,'#0e1a1cf5');
+   mc.fillStyle=bg;mc.fillRect(0,0,side,side);
+   // Песчаные пятна и сетка-дальномер.
+   mc.globalAlpha=.16;for(let gx=Math.floor((ox-R)/20)*20;gx<=ox+R;gx+=20)for(let gy=Math.floor((oz-R)/20)*20;gy<=oz+R;gy+=20){const q=Math.abs(Math.sin(gx*12.9898+gy*78.233))%1;if(q>.55){mc.fillStyle='#d9b77a';mc.beginPath();mc.arc(cx+(gx-ox)*k,cy+(gy-oz)*k,(6+q*8)*Math.min(1.6,k*2),0,tau);mc.fill()}}
+   mc.globalAlpha=1;mc.strokeStyle='#ffffff1c';mc.lineWidth=1;mc.setLineDash([3,4]);
+   for(const f of [.33,.66]){mc.beginPath();mc.arc(cx,cy,inner*f,0,tau);mc.stroke()}
+   mc.setLineDash([]);mc.beginPath();mc.moveTo(cx-inner,cy);mc.lineTo(cx+inner,cy);mc.moveTo(cx,cy-inner);mc.lineTo(cx,cy+inner);mc.stroke();
+   // Марши: пунктир к цели, точка отряда.
+   for(const p of units){const [a,b]=at(p),m=p.m||{};const to=m.to&&objects.find(o=>o.id===m.to);
+    if(to){const [ta,tb]=at(to);mc.strokeStyle=m.enemy?'#ff6a4d':'#56e3ff';mc.lineWidth=1.2;mc.setLineDash([3,3]);mc.beginPath();mc.moveTo(a,b);mc.lineTo(ta,tb);mc.stroke();mc.setLineDash([])}
+    mc.beginPath();mc.arc(a,b,2.4,0,tau);mc.fillStyle=m.enemy?'#ff6041':'#00dbff';mc.fill();mc.strokeStyle='#071216';mc.lineWidth=1;mc.stroke()}
+   for(const p of [...data.map.bases,...data.map.points,own]){
+    const [a,b]=at(p);if(Math.hypot(a-cx,b-cy)>inner+6)continue;
+    const r=p===own?6.5:p.type?5.2:3.6;
+    mc.beginPath();mc.arc(a,b,r,0,tau);
+    mc.fillStyle=p===own||p.occupied?'#0a7d68':p.occupant?'#a83a22':p.type?'#132029':'#22323a';mc.fill();
+    mc.lineWidth=p===own?2:1.2;mc.strokeStyle=p===own||p.occupied?'#62ffd6':p.occupant?'#ff8a66':p.type?(colors[p.type]||'#e5c891'):'#a99a80';mc.stroke();
+    if(p.type||p===own)drawIcon(mc,p.type||'hq',a,b,1.75*r);
+   }
+   // Рамка того, что сейчас на экране.
+   const bh=Math.min(inner*1.2,Math.max(10,span*k)),bw=Math.max(8,bh*w/h);
+   mc.save();mc.translate(cx+(x-ox)*k,cy+(z-oz)*k);mc.rotate(-yaw);
+   mc.fillStyle='#ffffff14';mc.strokeStyle='#ffffffd0';mc.lineWidth=1.2;
+   mc.beginPath();mc.roundRect?mc.roundRect(-bw/2,-bh/2,bw,bh,3):mc.rect(-bw/2,-bh/2,bw,bh);mc.fill();mc.stroke();mc.restore();
+   mc.restore();
+   // Кольцо: золотая окантовка, тёмный ободок, деления и стороны света (С — красным).
+   const ring=mc.createLinearGradient(0,0,side,side);ring.addColorStop(0,'#ffe2a0');ring.addColorStop(.5,'#b07b2c');ring.addColorStop(1,'#f6cf75');
+   mc.lineWidth=4;mc.strokeStyle='#0b1416';mc.beginPath();mc.arc(cx,cy,inner+2,0,tau);mc.stroke();
+   mc.lineWidth=2;mc.strokeStyle=ring;mc.beginPath();mc.arc(cx,cy,inner+3.5,0,tau);mc.stroke();
+   mc.strokeStyle='#f6d297aa';mc.lineWidth=1;
+   for(let d=0;d<24;d++){const a=d/24*tau,l=d%6?2:4;mc.beginPath();mc.moveTo(cx+Math.sin(a)*(inner-1),cy-Math.cos(a)*(inner-1));mc.lineTo(cx+Math.sin(a)*(inner-1-l),cy-Math.cos(a)*(inner-1-l));mc.stroke()}
+   mc.font='bold '+Math.round(Math.max(9,side/14))+'px system-ui';mc.textAlign='center';mc.textBaseline='middle';
+   const marks=[[tr('С'),0,'#ff5a4a'],[tr('В'),tau/4,'#f6e7c4'],[tr('Ю'),tau/2,'#f6e7c4'],[tr('З'),tau*.75,'#f6e7c4']];
+   for(const [t,a,c] of marks){const px=cx+Math.sin(a)*(inner+3.5),py=cy-Math.cos(a)*(inner+3.5);mc.fillStyle='#0b1416';mc.beginPath();mc.arc(px,py,6,0,tau);mc.fill();mc.fillStyle=c;mc.fillText(t,px,py+.5)}
+   // За пределами круга: своя база и чужие марши — стрелкой на кольце.
+   for(const p of [own,...units.filter(u=>u.m?.enemy)]){
+    const dx=(p.x-ox)*k,dy=(p.y-oz)*k,d=Math.hypot(dx,dy);if(d<=inner)continue;
+    const a=Math.atan2(dy,dx),px=cx+Math.cos(a)*(inner-7),py=cy+Math.sin(a)*(inner-7);
+    mc.save();mc.translate(px,py);mc.rotate(a);mc.fillStyle=p===own?'#62ffd6':'#ff6041';mc.strokeStyle='#071216';mc.lineWidth=1;
+    mc.beginPath();mc.moveTo(5,0);mc.lineTo(-3,-4);mc.lineTo(-1,0);mc.lineTo(-3,4);mc.closePath();mc.fill();mc.stroke();mc.restore();
+   }
+  };
+  miniSpan=span;
   if(miniDirty||miniKey!==key){
    miniKey=key;miniDirty=false;
    if(miniCanvas.width!==side*2)miniCanvas.width=miniCanvas.height=side*2;
    const mc=miniCanvas.getContext('2d');mc.setTransform(2,0,0,2,0,0);mc.clearRect(0,0,side,side);
-   mc.fillStyle='#16272bd1';mc.fillRect(0,0,side,side);
-   mc.strokeStyle='#f6d297';mc.strokeRect(.5,.5,side-1,side-1);
-   for(const p of [...data.map.bases,...data.map.points,...units,own]){
-    const a=p.x*factor,b=p.y*factor;
-    if(p.type||p.l||p===own){
-     const r=p===own?6:p.type?5:3;
-     mc.beginPath();mc.arc(a,b,r,0,tau);
-     mc.fillStyle=p===own||p.occupied?'#008670':p.occupant?'#bc4428':'#0b151e';mc.fill();
-     mc.strokeStyle=p===own||p.occupied?'#48ffcc':p.occupant?'#ff7550':'#928168';mc.stroke();
-     drawIcon(mc,p.type||'hq',a,b,2*r);
-    }else{
-     mc.beginPath();mc.arc(a,b,1.7,0,tau);mc.fillStyle=p.m?.enemy?'#ff6041':'#00dbff';mc.fill();
-    }
-   }
-   const bh=Math.min(side*.27,Math.max(8,span*factor)),bw=Math.max(6,bh*w/h);
-   mc.save();mc.translate(x*factor,z*factor);mc.rotate(-yaw);
-   mc.strokeStyle='#122028';mc.lineWidth=2.6;mc.strokeRect(-bw/2,-bh/2,bw,bh);
-   mc.strokeStyle='#fff';mc.lineWidth=1.1;mc.strokeRect(-bw/2,-bh/2,bw,bh);mc.restore();
+   paint(mc,side,x,z,miniRange());
+  }
+  if(overview){
+   const D=overviewSize(),okey=key+':'+D;
+   if(overviewKey!==okey){overviewKey=okey;const q=Math.min(2,devicePixelRatio||1);overviewCanvas.width=overviewCanvas.height=Math.round(D*q);const oc=overviewCanvas.getContext('2d');oc.setTransform(q,0,0,q,0,0);oc.clearRect(0,0,D,D);paint(oc,D,size/2,size/2,size/2+4)}
   }
   // Щит: прозрачный голубой купол из сот над базой.
   for(const p of objects){
@@ -370,6 +412,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    ctx.restore();
   }
   ctx.drawImage(miniCanvas,left,top,side,side);
+  canvas.dataset.overview=overview?'1':'';
+  if(overview){const D=overviewSize();ctx.fillStyle='#0009';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
   ctx.font='bold 12px monospace';badge('X:'+Math.round(x)+' Y:'+Math.round(z),left+side/2,top+13+side,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
@@ -469,16 +513,17 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   if(root.querySelector('#sheet.open, nav.expanded')){tap=null;return}
   if(!tap)return;
   const {a,b}=tap;tap=null;menuAt=null;menu.hidden=true;
-  const u=a-w+mini+10,v=b-C.miniTop;
-  if(u>=0&&v>=0&&u<=mini&&v<=mini){
-   const aim={x:u/mini*size,y:v/mini*size};
-   let closest=aim,dist=Math.min(3,size*2/mini);
-   for(const p of objects){
-    const d=Math.hypot(aim.x-p.x,aim.y-p.y);
-    if(d<dist){closest=p;dist=d}
-   }
+  if(overview){
+   const D=overviewSize(),f=(D/2-7)/(size/2+4),u=a-(w-D)/2-D/2,v=b-(h-D)/2-D/2;
+   overview=false;miniDirty=true;
+   if(Math.hypot(u,v)>D/2)return;
+   const aim={x:limit(size/2+u/f),y:limit(size/2+v/f)};
+   let closest=aim,dist=Math.max(2,6/f);
+   for(const p of objects){const d=Math.hypot(aim.x-p.x,aim.y-p.y);if(d<dist){closest=p;dist=d}}
    fly(closest);return;
   }
+  const u=a-w+mini+10,v=b-C.miniTop;
+  if(Math.hypot(u-mini/2,v-mini/2)<=mini/2){overview=true;overviewKey='';miniDirty=true;return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*scaleFor(hit.p)*h/span)))select(hit.p);

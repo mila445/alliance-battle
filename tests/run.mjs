@@ -678,10 +678,16 @@ try {
  await capture('region-site');await press('close');await settleUI();
  const neighbor=snapshot.map.bases[0],side=Math.round(375*.27);
  const tapMini=async p=>{
-  const x=375-side-10+side*p.x/snapshot.map.size,y=mapConfig.miniTop+side*p.y/snapshot.map.size;
-  await page.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.id==='atlas',{x,y},{timeout:5000});
-  await page.mouse.click(x,y);
+  // Круглая мини-карта: нажатие открывает обзор мира, нажатие в обзоре — перелёт.
+  const mx=375-side-10+side/2,my=mapConfig.miniTop+side/2;
+  await page.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.id==='atlas',{x:mx,y:my},{timeout:5000});
+  await page.mouse.click(mx,my);await page.waitForTimeout(250);
+  const vp=page.viewportSize(),D=Math.round(Math.min(vp.width*.9,vp.height*.62,460)),f=(D/2-7)/(snapshot.map.size/2+4);
+  await page.mouse.click(vp.width/2+(p.x-snapshot.map.size/2)*f,vp.height/2+(p.y-snapshot.map.size/2)*f);
  };
+ await page.mouse.click(375-side-10+side/2,mapConfig.miniTop+side/2);await page.waitForTimeout(300);await capture('region-overview');
+ report.checks.push({name:'v2 round minimap opens world overview',ok:await page.locator('#atlas').getAttribute('data-overview')==='1'});
+ await page.mouse.click(5,735);await page.waitForTimeout(200);
  await tapMini(neighbor);
  await page.waitForTimeout(1000);await capture('region-base');
  await page.mouse.click(187,355);await page.waitForTimeout(400);
@@ -715,7 +721,8 @@ try {
  const startCenter=await center();
  await page.mouse.move(170,310);await page.mouse.down();await page.mouse.move(255,410,{steps:5});await page.mouse.up();await settleUI();
  report.checks.push({name:'v2 region pan updates coordinates',ok:await center()!==startCenter});
- await page.mouse.click(375-side-10+side*.95,mapConfig.miniTop+side*.95);
+ await tapMini({x:snapshot.map.size*.95,y:snapshot.map.size*.95});
+ await capture('region-overview-closed');
  await page.waitForTimeout(950);await page.mouse.click(187,370);await settleUI();
  await capture('relocation');
  report.checks.push({name:'v2 relocation locked during march',ok:(await page.locator('#sheet').innerText()).includes('Нельзя переехать сейчас')&&!await page.locator('[data-c^="relocate "]').count()});

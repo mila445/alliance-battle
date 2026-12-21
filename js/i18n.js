@@ -1,5 +1,10 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Карта мира":["Мапа світу","World map"],
+"С":["Пн","N"],
+"В":["Сх","E"],
+"Ю":["Пд","S"],
+"З":["Зх","W"],
 "Все построены":["Усі збудовані","All built"],
 "Не построена":["Не збудована","Not built"],
 "Вышка":["Вежа","Tower"],
