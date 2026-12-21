@@ -636,7 +636,7 @@ try {
    Object.assign(body.state,snapshot);
    const t=body.state.now;
    const site=snapshot.map.points.find(p=>p.type==='steel');
-   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:[16,17,18,19,21,22,23,24,25],slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
+   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:Array.from({length:40},(_,i)=>i).filter(i=>i%10),slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
    site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
    body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
    const from=body.state.map.me;
@@ -656,8 +656,29 @@ try {
   renderer.render(scene,camera);
   lens.position.set(36,13,40);lens.lookAt(26,7,29);renderer.render(scene,lens);
   const near=renderer.domElement.toDataURL('image/jpeg',.91);renderer.render(scene,camera);
-  return {src,near,count:group?.userData.count,fence:group?.children[1]?.children.length,gunners:group?.children[0]?.children.filter(o=>o.isGroup).length};
+  const {slotPose,wallMode,endWallMode}=await import('/js/walls.js');
+  const {THREE:T}=await import('/js/core.js'),save=camera.clone(),E=slotPose(10).x;
+  const r=E+5,top=new T.OrthographicCamera(-r,r,r,-r,1,250);
+  top.position.set(0,120,12);top.lookAt(0,0,0);
+  const size=renderer.getSize(new T.Vector2());
+  renderer.setSize(900,900,false);renderer.render(scene,top);
+  const perimeter=renderer.domElement.toDataURL('image/jpeg',.94);
+  renderer.setSize(size.x,size.y,false);
+  camera.position.set(0,r*2.4/Math.min(1,camera.aspect),.01);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  function send(type,i){
+    const p=slotPose(i),v=new T.Vector3(p.x,0,p.z).project(camera);
+    renderer.domElement.dispatchEvent(new PointerEvent('pointer'+type,{bubbles:true,cancelable:true,pointerId:88,pointerType:'touch',clientX:(v.x+1)*innerWidth/2,clientY:(1-v.y)*innerHeight/2}));
+  }
+  let list;
+  function start(){wallMode('fence',{},ids=>list=ids.join(','))}
+  start();send('down',39);send('up',39);const single=list;
+  send('down',2);send('up',2);const taps=list;
+  start();send('down',8);send('move',12);send('up',13);const swipe=list;
+  endWallMode();camera.copy(save);renderer.render(scene,camera);
+  return {perimeter,single,taps,swipe,src,near,count:group?.userData.count,fence:group?.children[1]?.children.length,gunners:group?.children[0]?.children.filter(o=>o.isGroup).length};
  });
+ fs.writeFileSync(path.join(OUT,'sector-perimeter.jpg'),Buffer.from(tower.perimeter.split(',')[1],'base64'));
+ report.checks.push({name:'v2 prompt 10 perimeter · one tap, short corner path, swipe',ok:tower.single==='39'&&tower.taps==='0,1,2,39'&&tower.swipe==='8,9,10,11,12,13',actual:[tower.single,tower.taps,tower.swipe]});
  fs.writeFileSync(path.join(OUT,'sector-turret.jpg'),Buffer.from(tower.src.split(',')[1],'base64'));
  fs.writeFileSync(path.join(OUT,'sector-tower-near.jpg'),Buffer.from(tower.near.split(',')[1],'base64'));
  report.checks.push({name:'v2 four gun towers with gunners and fence',ok:tower.count===4&&tower.gunners===4&&tower.fence>=6});

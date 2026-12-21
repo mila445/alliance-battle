@@ -16,7 +16,7 @@ let edgeNow = 0;
 
 // Место i → точка на полосе, направление стороны и нормаль наружу.
 export function slotPose(i, E = edgeNow) {
-  const side = Math.floor(i / 10), f = (i % 10 + .5) / 10, L = 2 * E;
+  const side = Math.floor(i / 10), f = (i % 10) / 10, L = 2 * E;
   const p = [[-E + L * f, -E], [E, -E + L * f], [E - L * f, E], [-E, E - L * f]][side];
   const dir = [[1, 0], [0, 1], [-1, 0], [0, -1]][side], out = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
   return { x: p[0], z: p[1], dir, out, len: L / 10, side };
@@ -171,7 +171,7 @@ function flashTexture() {
 let fenceParts = null;
 function buildFence(low) {
   const stone = [box(1, .8, .55, 0, .4, 0)], post = [], dark = [], yellow = [], white = [];
-  // Столб-«игрек» на левом краю секции; правый край закрывает соседняя секция или вышка.
+  // Столб-«игрек» в узле между двумя пролётами.
   post.push(box(.12, 4.4, .12, -.5, 2.6, 0), bar(V(-.5, 4.7, 0), V(-.5, 5.5, -.45), .05, 4), bar(V(-.5, 4.7, 0), V(-.5, 5.5, .45), .05, 4));
   for (const y of [1.3, 2.6, 3.9]) white.push(new T.CylinderGeometry(.05, .07, .12, 8).rotateZ(Math.PI / 2).translate(-.43, y, 0));
   yellow.push(box(.24, .32, .18, -.5, 1.6, .16));
@@ -182,6 +182,7 @@ function buildFence(low) {
     const pts = []; for (let k = 0; k <= 72; k++) { const a = k / 72 * Math.PI * 2 * 9; pts.push(V(-.5 + k / 72, 5.25 + Math.sin(a) * .28, Math.cos(a) * .28)); }
     dark.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 140, .018, 3, false));
   }
+  for(const part of [...post,...white,...yellow]) part.translate(.5,0,0);
   return {
     stone: mergeGeometries(stone), post: mergeGeometries(post), dark: mergeGeometries(dark), yellow: mergeGeometries(yellow), white: mergeGeometries(white),
     net: new T.PlaneGeometry(1, 3.75).translate(0, 2.72, 0),
@@ -221,20 +222,34 @@ export function syncTurrets(s) {
     fenceParts ??= buildFence(low);
     sign ??= signMaterial();
     const list = [['stone', mat.stone], ['post', mat.steel], ['dark', mat.dark], ['yellow', mat.yellow], ['white', mat.white], ['net', chain]];
-    const signs = fence.filter((_, k) => k % 3 === 1);
-    for (const [k, m] of list) {
-      const mesh = new T.InstancedMesh(fenceParts[k], m, fence.length);
-      fence.forEach((at, i) => mesh.setMatrixAt(i, segment(at)));
-      mesh.castShadow = k !== 'net'; mesh.receiveShadow = true; fenceGroup.add(mesh);
+    // Каждый сохранённый номер владеет двумя половинами пролёта.
+    const spans=[], posts=[], signs=[], filled=new Set(fence), towers=new Set(active.map(t=>t.at));
+    for(const at of fence){
+      const p=slotPose(at);
+      posts.push(segment(p,0,1));
+      for(const step of [-1,1]){
+        const j=(at+step+SLOTS)%SLOTS, start=step===1?p:slotPose(j);
+        const length=towers.has(j)?p.len-1.8:p.len/2;
+        const offset=step===1?0:p.len-length;
+        spans.push(segment(start,offset+length/2,length));
+        if(!filled.has(j)&&!towers.has(j)) posts.push(segment(start,p.len/2,1));
+        if(step===1&&at%3===1) signs.push(segment(start,length/2,1,.08));
+      }
     }
-    if (signs.length) { const mesh = new T.InstancedMesh(fenceParts.sign, sign, signs.length); signs.forEach((at, i) => mesh.setMatrixAt(i, segment(at, true))); fenceGroup.add(mesh); }
+    for (const [k, m] of [...list,['sign',sign]]) {
+      const parts=k==='sign'?signs:['post','yellow','white'].includes(k)?posts:spans;
+      if(!parts.length)continue;
+      const mesh = new T.InstancedMesh(fenceParts[k],m,parts.length);
+      parts.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+      mesh.castShadow = k !== 'net' && k !== 'sign'; mesh.receiveShadow = true; fenceGroup.add(mesh);
+    }
   }
 }
-function segment(at, front = false) {
-  const p = slotPose(at), o = new T.Object3D();
-  o.position.set(p.x + (front ? p.out[0] * .3 : 0), 0, p.z + (front ? p.out[1] * .3 : 0));
-  o.rotation.y = -Math.atan2(p.dir[1], p.dir[0]); o.scale.set(front ? 1 : p.len, 1, 1);
-  o.updateMatrix(); return o.matrix.clone();
+function segment(p,d,width,out=0){
+  const o=new T.Object3D();
+  o.position.set(p.x+d*p.dir[0]+out*p.out[0],0,p.z+d*p.dir[1]+out*p.out[1]);
+  o.rotation.y=-Math.atan2(p.dir[1],p.dir[0]); o.scale.x=width;
+  o.updateMatrix();return o.matrix;
 }
 
 // Огонь: каждая вышка раз в 20 с стреляет ~3 с, вышки со сдвигом; в остальное время пулемёт медленно осматривает сектор.
@@ -275,13 +290,44 @@ export function wallMode(kind, s, onChange) {
     };
   } else {
     scene.userData.edit = () => {};
-    const el = document.querySelector('canvas');
-    const down = e => { const i = pick(e); if (i < 0 || busy.has(i)) return; painting = chosen.has(i) ? 'off' : 'on'; scene.userData.paint = true; apply(i); };
-    const move = e => { if (!painting) return; const i = pick(e); if (i >= 0 && !busy.has(i)) apply(i); };
-    const up = () => { painting = null; scene.userData.paint = false; };
-    const apply = i => { const had = chosen.has(i); if (painting === 'on' && !had) chosen.add(i); else if (painting === 'off' && had) chosen.delete(i); else return; paintTiles(s); onChange([...chosen].sort((a, b) => a - b)); };
-    el.addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    listener = () => { el.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+    const el=renderer.domElement, controller=new AbortController();
+    let anchor=null;
+    function draw(from,to,erase){
+      const delta=(to-from+SLOTS)%SLOTS, step=delta>SLOTS/2?-1:1;
+      for(let n=0;n<=Math.min(delta,SLOTS-delta);n++){
+        const i=(from+n*step+SLOTS)%SLOTS;
+        if(!busy.has(i)) erase?chosen.delete(i):chosen.add(i);
+      }
+      paintTiles(s);onChange([...chosen].sort((a,b)=>a-b));
+    }
+    function block(e){e.preventDefault();e.stopImmediatePropagation()}
+    function down(e){
+      if(painting)return block(e);
+      const i=pick(e);if(i<0)return;
+      block(e);scene.userData.paint=true;
+      if(el.hasPointerCapture(e.pointerId) || e.isTrusted)el.setPointerCapture(e.pointerId);
+      painting={id:e.pointerId,last:i,moved:false,erase:chosen.has(i)&&anchor===null};
+      if(anchor===i)painting.erase=true;
+      draw(i,i,painting.erase);
+    }
+    function move(e){
+      if(!painting||painting.id!==e.pointerId)return;
+      block(e);const i=pick(e);
+      if(i<0||i===painting.last)return;
+      draw(painting.last,i,painting.erase);painting.moved=true;painting.last=i;
+    }
+    function up(e){
+      if(!painting||painting.id!==e.pointerId)return;
+      if(e.type==='pointerup'){
+        move(e);
+        if(!painting.moved&&anchor!==null&&anchor!==painting.last)draw(anchor,painting.last,false);
+        anchor=painting.moved||anchor!==null||painting.erase?null:painting.last;
+      }else anchor=null;
+      painting=null;scene.userData.paint=false;
+    }
+    for(const [target,event,fn] of [[el,'pointerdown',down],[window,'pointermove',move],[window,'pointerup',up],[window,'pointercancel',up],[el,'lostpointercapture',up]])
+      target.addEventListener(event,fn,{capture:true,signal:controller.signal});
+    listener=()=>controller.abort();
   }
 }
 function showGhost(i) {
@@ -316,7 +362,7 @@ export function wallThumb(kind) {
   } else {
     fenceParts ??= buildFence(false); sign ??= signMaterial();
     for (let i = 0; i < 3; i++) for (const [k, m] of [['stone', mat.stone], ['post', mat.steel], ['dark', mat.dark], ['yellow', mat.yellow], ['white', mat.white], ['net', chain]]) {
-      const o = new T.Mesh(fenceParts[k], m); o.scale.x = 3; o.position.x = (i - 1) * 3; g.add(o);
+      const o = new T.Mesh(fenceParts[k], m); o.scale.x = ['post','yellow','white'].includes(k)?1:3; o.position.x = (i - 1) * 3; g.add(o);
     }
     const plate = new T.Mesh(fenceParts.sign, sign); plate.position.z = .3; g.add(plate);
   }

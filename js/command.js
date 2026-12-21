@@ -524,7 +524,7 @@ function fenceCost(n){const f=s.fence||{};let sum=0;for(let i=0;i<n;i++)sum+=(f.
 function wallPanel(){
  const w=wallState,t=w.kind==='fence'?null:s.turrets[w.slot];
  let text='',price=null;
- if(w.kind==='fence'){text=w.list.length?tr('Секций')+': '+w.list.length+' · +'+Math.round(Math.min((s.fence?.cap||.1),((s.fence?.at||[]).length+w.list.length)*.0025)*1000)/10+'% '+tr('защиты'):tr('Проведите пальцем по зелёной полосе');if(w.list.length)price=fenceCost(w.list.length)}
+ if(w.kind==='fence'){text=w.list.length?tr('Секций')+': '+w.list.length+' · +'+Math.round(Math.min((s.fence?.cap||.1),((s.fence?.at||[]).length+w.list.length)*.0025)*1000)/10+'% '+tr('защиты'):tr('Коснитесь секции, укажите два конца или проведите по краю');if(w.list.length)price=fenceCost(w.list.length)}
  else if(w.kind==='tower'){text=w.pick==null?tr('Нажмите на место на зелёной полосе'):tr('Вышка')+' '+(w.slot+1)+' · '+tr('Защита')+' '+fmt(t.next.defense);if(w.pick!=null)price=t.price}
  else{text=tr('Вышка')+' '+(w.slot+1)+' · '+tr('Ур.')+' '+t.l+' → '+(t.l+1)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.defense);price=t.price}
  return '<div class="wallPanel"><p>'+text+'</p>'+(price?'<p class="cost">'+entries(price)+'</p>':'')+'<div class="wallButtons">'+btn('✕','wallno')+btn('✓','wallok',!price)+'</div></div>';
