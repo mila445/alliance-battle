@@ -219,7 +219,10 @@ export function annotate(name,clock,duration){
    if(y<96||y>h-18||x<7||x>w-7)continue;
    salute(k,x,y,now);
    const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===k.replace(/:0$/,'');
-   if(!j&&!arrow&&b!==home&&(camera.userData.range>82||depth>6100))continue;
+   // Запас по дальности: на границе масштаба табличка не включается и не гаснет каждый кадр.
+   const near=m.shown?1.08:1;
+   if(!j&&!arrow&&b!==home&&(camera.userData.range>82*near||depth>6100*near)){m.shown=false;m.a=0;continue}
+   m.shown=true;
    list.push({k,x,y,j,kind,arrow,p,m,priority:(j?1e6:0)+(arrow?1e5:0)+(m.visible?120:0)-depth});
   }
   for(const a of list.sort((a,b)=>b.priority-a.priority)){
@@ -227,11 +230,16 @@ export function annotate(name,clock,duration){
    let label=(m.far?'':name(kind)+' ')+p.l;
    const timer=j?duration((j.end-clock())/1000):'';
    let width=Math.ceil(Math.max(17,ctx.measureText(label).width+10,ctx.measureText(timer).width+9)/2)*2;
-   const blocked=()=>used.some(b=>Math.abs(x-b.x)<(width+b.width)/2+3&&Math.abs(y-b.y)<(j||b.j?35:20));
+   // Запас при наложении: видимая табличка терпит небольшое касание, скрытая ждёт чистого места — иначе соседние мигают.
+   const slack=m.visible?6:-4;
+   const blocked=()=>used.some(b=>Math.abs(x-b.x)<(width+b.width)/2+3-slack&&Math.abs(y-b.y)<(j||b.j?35:20)-slack);
    if(blocked()||x-width/2<1||x+width/2>w-1){label=String(p.l);width=j?Math.max(60,width):20}
    m.visible=!blocked()&&x>=width/2&&w-x>=width/2;
-   if(!m.visible)continue;
-   used.push({x,y,width,j});
+   // Плавное появление и исчезновение вместо резкого вкл/выкл.
+   m.a=(m.a||0)+((m.visible?1:0)-(m.a||0))*Math.min(1,1-Math.exp(-dt/110));
+   if(!m.visible&&m.a<.04)continue;
+   if(m.visible)used.push({x,y,width,j});
+   const A=m.a;ctx.globalAlpha=A;
    const left=x-width/2;
    ctx.fillStyle='rgba(12,22,26,.63)';ctx.strokeStyle='rgba(230,203,146,.48)';
    ctx.beginPath();ctx.roundRect(left+.5,y-12.5,width-1,j?32:16,5);ctx.fill();ctx.stroke();
@@ -245,16 +253,17 @@ export function annotate(name,clock,duration){
     // Лёгкий эффект стройки: искры и пыль рядом с табличкой, без частиц в сцене.
     for(let i=0;i<6;i++){
      const f=(now/700+i/6)%1,a=i*1.9+now/900;
-     ctx.globalAlpha=(1-f)*.85;ctx.fillStyle=i%2?'#ffd27a':'#c9b79a';
+     ctx.globalAlpha=A*(1-f)*.85;ctx.fillStyle=i%2?'#ffd27a':'#c9b79a';
      ctx.fillRect(x+Math.cos(a)*(width/2+4+f*10),y+22-f*26+Math.sin(a)*4,i%2?2:3,i%2?2:3);
     }
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=A;
    }
    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
    else if(state.plans[k].output){
     const f=(now/3000+p.z*.1+2)%1;
-    ctx.globalAlpha=.66*Math.sin(f*Math.PI);ctx.font='15px system-ui';ctx.fillText(({wind:'⚡',pump:'⛽',kitchen:'🍖'})[kind],x,Math.round(y-15-23*f));ctx.globalAlpha=1;ctx.font='bold 11px system-ui';
+    ctx.globalAlpha=A*.66*Math.sin(f*Math.PI);ctx.font='15px system-ui';ctx.fillText(({wind:'⚡',pump:'⛽',kitchen:'🍖'})[kind],x,Math.round(y-15-23*f));ctx.font='bold 11px system-ui';
    }
+   ctx.globalAlpha=1;
   }
   scene.userData.markers=used;
  });

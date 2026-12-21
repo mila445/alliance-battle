@@ -876,7 +876,12 @@ function refreshCounters(){
   if(el.textContent!==text)el.textContent=text;
  }
 }
+let barKey='';
 function drawBar(){
- header.innerHTML=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
+ // Не пересобираем панель, если поменялись только числа: иначе блеск жетонов и рамка VIP перезапускаются и мелькают.
+ const key=html.replace(/(data-stock="\w+">)[^<]*/g,'$1').replace(/metal\d+/g,'m');
+ if(key===barKey&&header.firstChild){refreshCounters();return}
+ barKey=key;header.innerHTML=html;
 }
