@@ -30,6 +30,7 @@ const tau=Math.PI*2,tilt=.78;
 // Keep a bounded cache across a return to the base. Geometry is local to each id.
 const cache=new Map();
 function release(o){
+ if(o.instanced)return;
  o.group.removeFromParent();
  if(cache.has(o.key))remove(cache.get(o.key).group);
  // A visible node may clear its group after release. Keep an independent handle.
@@ -66,6 +67,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
  const point=new T.Vector3(),edge=C.chunk;
+ const priorityRows=[[],[],[],[],[]];
  let height=landscape(world,size);
  let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100;
  const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1:high?2:1.5);
@@ -153,7 +155,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
     const radius=scaleFor(p)*2.5;
     for(let i=-radius;i<=radius;i+=radius/2)for(let j=-radius;j<=radius;j+=radius/2)o.y=Math.max(o.y,height(p.x+i,p.y+j));
     o.y+=.08;
-    if(o.group)o.group.position.set(p.x,o.y,p.y);
+    if(o.group&&!o.instanced)o.group.position.set(p.x,o.y,p.y);
    }
    o.p=p;o.leaving=false;
   }
@@ -165,13 +167,16 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  }
  function make(o){
   const {p,key}=o;
+  // The batch already owns the scene node. Keep only a visibility marker here.
+  o.instanced=!!p.l||siteTypes.includes(p.type);
+  if(o.instanced){o.group=true;return}
   const reuse=cache.get(key);cache.delete(key);
   o.group=reuse?.group||new T.Group();o.anim=reuse?.anim||[];
-  if(!reuse&&!p.l&&!siteTypes.includes(p.type))models(o.group,[{...p,mark:motifs[p.emblem],x:0,y:0}],o.anim,low,high);
+  if(!reuse)models(o.group,[{...p,mark:motifs[p.emblem],x:0,y:0}],o.anim,low,high);
   o.group.position.set(p.x,o.y,p.y);world.add(o.group);
  }
  function build(t){
-  const until=performance.now()+C.buildMs;
+  const until=performance.now()+(low?C.buildMs*.55:C.buildMs);
   const bound=Math.hypot(span*w/h,span/tilt)/2+6;
   const jobs=[];
   for(const [id,o] of nodes){
@@ -215,8 +220,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const cs=Math.cos(yaw),sn=Math.sin(yaw);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
-   o.group.scale.setScalar(scaleFor(o.p)*Math.max(.001,1-(1-o.alpha)**3));
-   if(o.p.l||siteTypes.includes(o.p.type)){
+   const scale=scaleFor(o.p)*Math.max(.001,1-(1-o.alpha)**3);
+   if(o.instanced){
     // Cull individual instances before putting them into a shared draw.
     const dx=o.p.x-x,dz=o.p.y-z;
     const lateral=dx*cs-dz*sn,depth=dx*sn+dz*cs;
@@ -224,11 +229,13 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const distance=Math.hypot(dx,dz);
      const close=span<C.fortFull&&distance<C.fortRadius;
      const detail=low?0:high&&close?2:span<C.fortMedium&&distance<C.fortRadius*1.55?1:0;
-     if(!o.p.l)sites.show(o.p,o.p.x,o.y,o.p.y,o.group.scale.x,detail,data.map.me.name||data.name,high);
-     else forts.show(o.p,o.p.x,o.y,o.p.y,o.group.scale.x,detail,motifs[o.p.emblem],high);
+     if(!o.p.l)sites.show(o.p,o.p.x,o.y,o.p.y,scale,detail,data.map.me.name||data.name,high);
+     else forts.show(o.p,o.p.x,o.y,o.p.y,scale,detail,motifs[o.p.emblem],high);
     }
+   }else{
+    o.group.scale.setScalar(scale);
+    for(const fn of o.anim)fn(t);
    }
-   for(const fn of o.anim)fn(t);
   }
   for(const c of tiles.values())if(c.alpha<1){
    c.alpha=clamp(c.alpha+dt/C.fadeMs,1);c.group.scale.y=c.alpha;
@@ -287,8 +294,13 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const busy=[];
   for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
   for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
-  const priority=p=>Math.hypot(p.x-x,p.y-z)<1?4:p.mine?3:p.type?2:fades.get(p.id)?.visible?1:0;
-  for(const p of [...objects].sort((a,b)=>priority(b)-priority(a))){
+  // Stable priority order, without sorting all neighbours on every swipe.
+  for(const row of priorityRows)row.length=0;
+  for(const p of objects){
+   const priority=(p.x-x)**2+(p.y-z)**2<1?0:p.mine?1:p.type?2:fades.get(p.id)?.visible?3:4;
+   priorityRows[priority].push(p);
+  }
+  for(const rowObjects of priorityRows)for(const p of rowObjects){
    const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
    if(a<0||b<68||a>w||b>h)continue;
