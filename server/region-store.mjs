@@ -35,7 +35,7 @@ export function regional(storage,d,t){
   const pid=d.pid;
   // Атаки баз: адрес Player DO цели и входящие марши для тревоги защитника.
   if(d.op==='grace'){
-   sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?) WHERE id=?",d.until,pid);
+   sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?,'$.lootedDay',?) WHERE id=?",d.until,d.lootedDay??null,pid);
    return {ok:true};
   }
   if(d.op==='door'){
@@ -199,7 +199,7 @@ export function regional(storage,d,t){
   const half=c.window/2;
   const axis=(n,f)=>Number.isFinite(n)?Math.max(0,Math.min(size,Math.round(n))):f;
   const x=axis(d.center?.x,at.x),y=axis(d.center?.y,at.y),bounds=[x-half,x+half,y-half,y+half];
-  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
+  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.lootedDay\') AS lootedDay FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
   if(d.scout){
    const b=bases.find(b=>b.id===d.scout);
    if(b){

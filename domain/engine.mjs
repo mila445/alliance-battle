@@ -88,7 +88,7 @@ export const CONFIG={
  // Щиты: новичок 3 дня; в магазине 10 мин…неделя; 3 дня и неделя только за жетоны. Ставится только в полном покое.
  shield:{newbie:259200,durations:[600,3600,36000,86400,259200,604800],fees:[20,60,300,500,1200,2500]},
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
- raid:{earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:7200000,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
+ raid:{earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:14400000,pairMs:43200000,dailyShare:.4,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
  // Пулемётные вышки: 4 шт. (штаб 4/4/10/15), 100 защиты на 1 уровне и рост с уровнем, строятся сразу (без таймера), но дорого.
  turret:{unlock:[4,4,10,15],attack:150,defense:100,growth:1.16,price:6000,priceGrowth:1.3,seconds:0},
@@ -98,7 +98,7 @@ export const CONFIG={
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
- pace:{earlyCost:.55,early:.4,middle:.75,late:.70,output:1.15},
+ pace:{earlyCost:.55,early:.35,middle:.75,late:.70,output:1.15},
  timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.36,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
@@ -272,6 +272,11 @@ function accrue(s,t){
  s.t=t;
 }
 function complete(s,j){
+ if(j.next){
+  const {price,duration,...q}=j.next;
+  s.jobs.push({...q,start:j.end,end:j.end+duration,helpers:[]});
+  s.jobs.sort((a,b)=>a.end-b.end);
+ }
  const b=type(j.k);
  if(j.op==='build'){
   s.sites[j.k].l=j.target;
@@ -292,7 +297,20 @@ function complete(s,j){
  s.log=[...s.log.slice(-39),{k:j.k,id:j.id,op:j.op,n:j.n||j.target||1,t:s.t}];
  notify(s,j.op,s.t);
 }
+// Split accrual at Kyiv midnight even when the defender has been offline.
+function resetLoot(s,t){
+ s.lootDay=date(t);
+ s.lootLeft=floor(vals(s.res).reduce((a,b)=>a+b,0)*C.raid.dailyShare);
+}
 export function settle(s,t){
+ if(s.lootDay==null)resetLoot(s,s.t);
+ const d=date(t);
+ if(d!==s.lootDay){
+  const midnight=d*dayMs-(date(d*dayMs-10800000)===d?10800000:7200000);
+  if(s.t<midnight)settle(s,midnight-1);
+  if(s.t<=midnight){accrue(s,midnight);resetLoot(s,midnight)}
+  else resetLoot(s,t);
+ }
  s.jobs.sort((a,b)=>a.end-b.end);
  world.ensure(s);
  for(;;){
@@ -478,6 +496,14 @@ export const basePower=s=>metrics(s).might;
 export function act(s,a,t){
  const {op,k,id,n}=a;const site=own(s.sites,k)?s.sites[k]:null;
  if(op==='state'||op==='window')return;
+ if(op==='cancelQueue'){
+  const j=s.jobs.find(q=>q.next&&q.next.uid===a.uid);
+  check(j,'locked');
+  const q=j.next;
+  for(const [r,n] of entry(q.price))s.res[r]+=n;
+  if(!s.sites[q.k].l)delete s.sites[q.k];
+  delete j.next;return;
+ }
  if(op==='relocate'){
   check(s.bag.relocate>0,'locked');check(!s.marches.length,'busy');
   check(!s.moved||t>=s.moved+C.map.moveDays*dayMs,'busy');
@@ -522,11 +548,14 @@ export function act(s,a,t){
   if(op==='move'){
    check(site&&fits(s,p),'occupied');Object.assign(site,p);return;
   }
-  check(!s.jobs.some(j=>j.k===k),'busy');
-  let job={op,k,type:op},offer,amount=1;
+  check(!s.jobs.some(j=>j.k===k||j.next?.k===k),'busy');
+  let job={op,k,type:op},offer,amount=1,parent;
   if(op==='build'){
    offer=plan(s,k);check(!offer.need.length,'locked');
-   check(s.jobs.filter(j=>j.type==='build').length<builders(s),'builders');
+   if(a.after!=null){
+    parent=s.jobs.find(j=>j.type==='build'&&j.uid===a.after);
+    check(parent&&!parent.next,'builders');
+   }else check(s.jobs.filter(j=>j.type==='build').length<builders(s),'builders');
    if(!site)check(fits(s,p),'occupied');
    job.target=offer.target;job.helpers=[];
   }else{
@@ -550,6 +579,7 @@ export function act(s,a,t){
   if(op==='study')event(s,'studyStart');
   const seconds=op==='hire'?hireSeconds(offer,amount):offer.seconds*amount;
   const duration=op==='hire'&&s.demo?Math.min(C.demoTime,seconds):seconds;
+  if(parent){parent.next={...job,duration:duration*1000,uid:++s.seq,price:offer.price};return}
   s.jobs.push({...job,start:t,end:t+1000*duration,uid:++s.seq});return;
  }
  if(op==='reserve'){reserve(s,a.choice);return}
@@ -686,7 +716,7 @@ export function defend(s,raid,t){
   const attackerLosses=cut(raid.army,own),defenderLosses=cut(s.army,theirs);
   const saved=Object.keys(defenderLosses).length?battleLosses(s,defenderLosses):0;
   const survivors=Object.fromEntries(entry(raid.army).map(([id,n])=>[id,n-(attackerLosses[id]||0)]).filter(([,n])=>n>0));
-  let loot={};
+  let loot={},limits=[];
   if(win){
    const ratio=metrics(s).might/(raid.might||1),farm=R.farm.find(([limit])=>ratio<limit);
    const factor=farm?farm[1]:1;
@@ -696,12 +726,24 @@ export function defend(s,raid,t){
    const resources=['fuel','energy','food','steel'];
    const stock=resources.reduce((n,r)=>n+(s.res[r]||0),0);
    const want=Object.fromEntries(resources.map(r=>[r,floor((s.res[r]||0)*share*factor)]));
-   const total=vals(want).reduce((a,b)=>a+b,0),k=total>cargo?cargo/total:1;
+   if(s.lootDay!==date(t))resetLoot(s,t);
+   const log=s.recentLoot??={};
+   for(const pid in log)if(log[pid]+R.pairMs<=t)delete log[pid];
+   const repeated=Object.hasOwn(log,raid.from);
+   const total=vals(want).reduce((a,b)=>a+b,0);
+   if(repeated)limits.push('Один грабёж за 12 ч');
+   if(!s.lootLeft||total>s.lootLeft)limits.push('Суточный предел добычи');
+   if(share<R.share)limits.push('Льгота новичка');
+   if(factor<1)limits.push('Разница сил');
+   if(total>cargo)limits.push('Грузоподъёмность');
+   const k=repeated?0:Math.min(1,cargo/(total||1),s.lootLeft/(total||1));
    loot=Object.fromEntries(entry(want).map(([r,n])=>[r,floor(n*k)]).filter(([,n])=>n>0));
    for(const [r,n] of entry(loot))s.res[r]-=n;
+   const taken=vals(loot).reduce((a,b)=>a+b,0);
+   if(taken){log[raid.from]=t;s.lootLeft-=taken}
    if(stock>0&&vals(loot).reduce((a,b)=>a+b,0)>=stock*R.graceThreshold)s.graceUntil=t+R.graceMs;
   }
-  result={win,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
+  result={win,limits,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
   s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot,saved,losses:defenderLosses}];
  }
  s.raided[key]=result;
@@ -716,7 +758,7 @@ export function raidEnd(s,m,result,t){
  const losses=result.attackerLosses||{};
  const saved=Object.keys(losses).length?battleLosses(s,losses,m.army):0;
  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
- s.reports=[...s.reports.slice(-19),{t,title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses}];
+ s.reports=[...s.reports.slice(-19),{t,title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),limits:result.limits,win:result.win,loot:result.loot,saved,losses}];
  if(!Object.keys(m.army).length){s.marches=s.marches.filter(x=>x!==m);return}
  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,raidLoot:result.loot||{}});
 }
@@ -744,7 +786,7 @@ export function view(s){
   });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ return {...m,looted:s.lootLeft===0,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(u);

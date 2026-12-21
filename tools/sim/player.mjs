@@ -34,7 +34,7 @@ function player(id){
  const recovering=[],recovery=[]
  const dailyHQ=[],a={},journal=[],snap={},times={},add=(k,n=1)=>a[k]=(a[k]||0)+n
  const baseTime=Object.fromEntries(v.catalog.voenkomat.map(u=>[u.id,u.seconds]))
- const hq=()=>s.sites.hq.l,job=k=>s.jobs.find(j=>j.k===k)
+ const hq=()=>s.sites.hq.l,job=k=>s.jobs.find(j=>j.k===k||j.next?.k===k)
  const bag=()=>{for(const k in s.bag)if(s.bag[k]!==old[k]){
   const d=s.bag[k]-(old[k]||0);add((d>0?'got.':'used.')+k,Math.abs(d));old[k]=s.bag[k]
  }}
@@ -134,10 +134,17 @@ function player(id){
  }
  const funds=(p,n=1)=>Object.entries(p).every(([r,c])=>s.res[r]>=n*c)
  function supply(price){
-  for(const [id,c] of Object.entries(price)){
+  const delay=([id,c])=>(c-s.res[id]-(s.bag[id]||0))/(v.income[id]||1)
+  const needs=Object.entries(price)
+  if(pay)needs.sort((a,b)=>delay(b)-delay(a))
+  for(const [id,c] of needs){
    if(s.res[id]>=c)continue
-   const pack=v.shop.goods[id]?.[0]
-   if(pay&&pack&&s.tokens>=pack.price&&s.res[id]+(s.bag[id]||0)<c&&c<=v.caps[id])doIt('buy',{id})
+   if(pay&&c<=v.caps[id]){
+    const deficit=c-s.res[id]-(s.bag[id]||0)
+    const packs=v.shop.goods[id].filter(p=>p.price<=s.tokens)
+    const size=packs.findIndex(p=>p.n>=deficit)
+    if(deficit>0&&packs.length)doIt('buy',{id,size:size<0?packs.length-1:size})
+   }
    const n=Math.min(s.bag[id]||0,Math.ceil(c-s.res[id]),(v.caps[id]||Infinity)-Math.ceil(s.res[id]))
    if(n>0)doIt('open',{id,n})
   }
@@ -160,6 +167,7 @@ function player(id){
   for(const k of C.hqNeeds[hq()+1]||[])addPlan(k)
   for(const k of ['pump:0','wind:0','kitchen:0'])addPlan(k,Math.min(15,hq()))
   for(const k of ['barracks','voenkomat','hospital'])addPlan(k,Math.min(10,hq()))
+  if(hq()===30)for(const k of ['pump:0','wind:0','kitchen:0','warehouse','hospital','barracks','voenkomat'].sort((a,b)=>s.sites[a].l-s.sites[b].l))addPlan(k,30)
   for(const x of candidates){
    if(x.price.fuel>v.caps.fuel){
     const tank=[...Object.values(plans),v.offers.tank].filter(y=>ready(y)&&y.k.startsWith('tank')&&y.price.fuel<=v.caps.fuel).sort((a,b)=>a.seconds/(a.after[0]-(a.effect[0]||0))-b.seconds/(b.after[0]-(b.effect[0]||0)))[0]
@@ -174,7 +182,7 @@ function player(id){
   }
  }
  function accelerate(j,gap){
-  for(let i=0;i<12&&s.jobs.includes(j);i++){
+  for(let i=0;i<12&&j&&s.jobs.includes(j);i++){
    const sec=(j.end-s.t)/1000
    let id=Object.keys(s.bag).filter(k=>s.bag[k]&&/^(any|build):/.test(k)&&+k.split(':')[1]<=Math.max(60,sec*1.2)).sort((a,b)=>+b.split(':')[1]-a.split(':')[1])[0]
    if(!id&&(active||type===3)&&sec>45){
@@ -186,7 +194,10 @@ function player(id){
   }
  }
  function build(gap){
-  for(let i=0;i<20&&s.jobs.filter(j=>j.op==='build').length<v.builders;i++){
+  for(let i=0;i<20;i++){
+   const live=s.jobs.filter(j=>j.op==='build').sort((a,b)=>a.end-b.end)
+   const parent=live.length>=v.builders?live.find(j=>!j.next):null
+   if(live.length>=v.builders&&!parent)break
    const x=choice()
    if(!x){reason='requirements';break}
    if(!supply(x.price)){
@@ -195,8 +206,9 @@ function player(id){
     reason='funds';add('short.'+x.k);break
    }
    wall=''
-   doIt('build',s.sites[x.k]?{k:x.k}:locate(s,x.k,v.radius))
+   doIt('build',{...(s.sites[x.k]?{k:x.k}:locate(s,x.k,v.radius)),after:parent?.uid})
    if(x.target===1)refresh()
+   if(parent){add('queued');continue}
    const j=job(x.k)
    if(s.clan){
     const n=2+Math.floor(social()*7)
@@ -205,7 +217,7 @@ function player(id){
      if(!s.jobs.includes(j)){finish(j);bag();refresh()}
     }
    }
-   accelerate(j,gap)
+   accelerate(pay?s.jobs.filter(q=>q.op==='build').sort((a,b)=>b.end-a.end)[0]:j,gap)
   }
  }
  function support(){
@@ -301,6 +313,7 @@ function player(id){
    const end=t+6*60000
    for(;;){
     rewards()
+    if(pay&&s.tokens>=70)accelerate(s.jobs.filter(j=>j.op==='build').sort((a,b)=>b.end-a.end)[0],gap)
     build(gap)
     support()
     const next=Math.min(...s.jobs.map(j=>j.end))

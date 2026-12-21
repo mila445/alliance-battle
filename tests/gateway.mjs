@@ -328,7 +328,7 @@ const response=await def.fetch(new Request('https://local/raid',{method:'POST',b
 })}));
 assert((await response.json()).result.win);
 const cooldown=player(b).get('base2').graceUntil;
-assert.equal(cooldown,now+7200000);
+assert.equal(cooldown,now+14400000);
 assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shield');
 assert.equal((await request(b,'state')).state.graceUntil,cooldown);
 console.log('OK: post-raid timer and regional dispatch guard');

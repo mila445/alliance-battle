@@ -225,7 +225,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
     ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned});
   }
   return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],
-   bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};
+   bases:r.bases.map(({info,...b})=>({...b,looted:b.lootedDay!=null&&b.lootedDay===s.day,...travel(b)})),points,yields:c.yields};
  }
  // Predict the release of a reserved site using the same combat and cargo code.
  // The player settles casualties, beds and delivery at the true event times.

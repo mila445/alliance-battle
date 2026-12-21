@@ -144,7 +144,7 @@ function strikeCard(id){
  const warn=(base||p.contestable)&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
  return '<h2>⚔ '+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>'+warn+
   (late?'<p>'+tr('Гарнизон уйдёт до прибытия отряда.')+'</p>':blocked&&!base?'<p>'+tr('Занято')+'</p>':blocked&&p.graceUntil>now?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+p.graceUntil+'"></time></p>':blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
-  detail(tr(base?'Вне бункера можно забрать до 1/3, с 4-го по 14-й день до 1/6. Потеря 20% запасов даёт 2 ч без налётов. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
+  (base&&p.looted?'<p>'+tr('База уже разграблена')+'</p>':'')+detail(tr(base?'Вне бункера можно забрать до 1/3, с 4-го по 14-й день до 1/6. Потеря 20% запасов даёт 4 ч без налётов. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
   (units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
 }
 function viewCard(id){
@@ -195,6 +195,11 @@ annotate(name,clock,duration);
 function toast(msg){const el=$('output');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3000)}
 async function send(action){
  if(pending)return false;
+ if(action.op==='build'&&s.jobs.filter(j=>j.op==='build').length>=s.builders){
+  const parent=s.jobs.filter(j=>j.op==='build'&&!j.next).sort((a,b)=>a.end-b.end)[0];
+  if(!parent){toast(tr('Очередь заполнена'));return false}
+  action.after=parent.uid;
+ }
  pending=true;
  let data;
  try{
@@ -241,6 +246,12 @@ async function send(action){
  for(const point of s.map?.points||[])if(point.occupied)point.myPhoto=s.photo;
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
  drawBar();
+ const hit=s.reports?.findLast(r=>r.defense&&r.t>Number(localStorage.getItem('ab_hit_'+s.pid)||0));
+ if(hit){
+  localStorage.setItem('ab_hit_'+s.pid,String(hit.t));
+  const el=$('output');el.hidden=false;clearTimeout(timer);
+  el.innerHTML=tr('На вас напали')+' · '+plain(hit.title)+' · '+tr('Потери')+' '+Object.values(hit.losses||{}).reduce((n,x)=>n+x,0)+btn(tr('Посмотреть отчёт'),'readHit '+hit.t);
+ }
  status(first);
  render();
  if(data.link){
@@ -419,7 +430,8 @@ function radar(){
   else if(r.scout)text=text.replace('Разведка не удалась · потеряно',tr('Разведка не удалась · потеряно')).replace('Ресурсы:',tr('Ресурсы')+':').replace('Армия:',tr('Армия')+':');
   if(r.delivered!=null)text=name(r.type)+' · '+fmt(r.delivered);
   if(r.saved!=null&&!r.loot)text+=' · '+tr('Раненые')+' '+r.saved;
-  return '<details><summary>'+escape(r.scout?tr('Разведка')+(r.base?' · '+r.base:''):r.title||tr(r.key||'Сводка'))+' · '+new Date(r.t).toLocaleString(lang)+'</summary><p>'+escape(text)+'</p>'+cards(r.army||r.losses)+'</details>'}).join('');
+  if(r.limits?.length)text+=' · '+r.limits.map(tr).join(' · ');
+  return '<details data-hit="'+Number(r.t)+'"><summary>'+escape(r.scout?tr('Разведка')+(r.base?' · '+r.base:''):r.title||tr(r.key||'Сводка'))+' · '+new Date(r.t).toLocaleString(lang)+'</summary><p>'+escape(text)+'</p>'+cards(r.army||r.losses)+'</details>'}).join('');
  return '<h3>'+tr('Марши и отчёты')+'</h3>'+(moving||'<p>'+tr('Маршей нет')+'</p>')+'<h3>'+tr('Захваченные точки')+'</h3>'+(camps||'<p>'+tr('Пусто')+'</p>')+(reports||'<p>'+tr('Отчётов пока нет')+'</p>');
 }
 // Сначала то, что не перекрывает остаток таймера (крупнейшее), затем остальные по возрастанию.
@@ -439,10 +451,15 @@ function building(){
  if(b==='hospital')options.push(['priority',tr('Приоритет')]);
  const tabs=options.length>1?'<div class="switchTabs">'+options.map(([k,text])=>btn(text,'tab '+k,(tab||'info')===k)).join('')+'</div>':'';
  let out=b==='hq'?mapSummary():'';
+ const waiting=s.jobs.find(j=>j.next?.k===page)?.next;
+ const queueTag=q=>'<div class="queued">'+tr('Далее')+' · '+name(kind(q.k))+' '+q.target+btn('✕','cancelQueue '+q.uid)+'</div>';
+ if(waiting)out+=queueTag(waiting);
+ const full=s.jobs.filter(j=>j.op==='build').length>=s.builders;
  if(job){
   const boosts=fitting(Object.keys(s.bag).filter(k=>s.bag[k]&&k.includes(':')&&['any',job.type].includes(kind(k))),job.end);
   const actions=boosts.map(k=>btn(tr('Использовать')+' · '+item(k)+' × '+s.bag[k],'boost '+k+' '+job.uid)).join('');
   out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',actions+btn(tr('Купить ускорители'),'speedShop '+job.type));
+  if(job.next)out+=queueTag(job.next);
  }
  if(['hire','rotor','medical'].includes(tab))return tabs+out+(b==='intel'?scouting():'')+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
  if(tab==='army')return tabs+out+army();
@@ -460,7 +477,7 @@ function building(){
  const buildingJob=job?.op==='build'?job:null;
  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
  const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
- return tabs+out+plate+'<p>'+desc()[b]+'</p>'+detail(more()[b])+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr('Улучшить'),'build '+page,!!job))+
+ return tabs+out+plate+'<p>'+desc()[b]+'</p>'+detail(more()[b])+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+btn(tr(full?'В очередь':'Улучшить'),'build '+page,!!job||!!waiting||full&&!s.jobs.some(j=>j.op==='build'&&!j.next)))+
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
 }
 
@@ -678,6 +695,8 @@ root.addEventListener('click',async e=>{
   rail.scrollTo({left:Number(id)*rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return
  }
  if(op==='emblem'){crestIndex=+id;sheet.querySelectorAll('.emblems button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));return}
+ if(op==='readHit'){$('output').hidden=true;go('marches');render(false);const d=sheet.querySelector('[data-hit="'+Number(id)+'"]');if(d){d.open=true;d.scrollIntoView()}return}
+ if(op==='cancelQueue'){if(await send({op,uid:+id}))render();return}
  if(op==='refresh')return send({op:'state'});
  if(!s)return;
  if(op==='relocationShop'){go('shop');tab='goods';render(false);return}
@@ -798,7 +817,7 @@ root.addEventListener('click',async e=>{
   if(ok){sound('build');wallState=null;drawStrip()}return;
  }
  if(op==='sure'){localStorage.setItem('ab_sure_off',localStorage.getItem('ab_sure_off')?'':'1');if(!localStorage.getItem('ab_sure_off'))localStorage.removeItem('ab_sure_off');render();return}
- if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
+ if(op==='build'&&!s.sites[id]){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);
   sheet.querySelector('#node')?.remove();

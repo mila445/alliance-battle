@@ -441,11 +441,11 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   const a={from:'a',uid:1,name:'A',tech:{},army:{rifle:200},might:1}
   const hit=defend(x,a,at)
   assert.equal(hit.loot.fuel,d<14?100:200)
-  assert.equal(x.graceUntil,d<14?0:at+7200000)
+  assert.equal(x.graceUntil,d<14?0:at+14400000)
   if(d===14){
    assert.deepEqual(defend(x,a,at+1),hit)
-   assert(defend(x,{...a,uid:2},at+7199999).shielded)
-   assert(!defend(x,{...a,uid:3},at+7200000).shielded)
+   assert(defend(x,{...a,uid:2},at+14399999).shielded)
+   assert(!defend(x,{...a,uid:3},at+14400000).shielded)
   }
  }
 }
@@ -487,4 +487,41 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   settle(x,t+day*86400000)
   assert(!x.daily.tasks.includes('study'))
  }
+}
+{
+ const x=fresh(false);x.res={fuel:5000,energy:5000,food:5000,steel:0}
+ act(x,{op:'build',k:'hq'},t)
+ const active=x.jobs[0],after=active.uid,before={...x.res}
+ const queue=()=>act(x,{op:'build',k:'pump:1',x:.5,z:2.5,r:0,after},t)
+ queue()
+ const uid=active.next.uid
+ assert(x.res.energy<before.energy)
+ assert.throws(()=>act(x,{op:'boost',id:'any:60',uid},t))
+ assert.throws(queue)
+ act(x,{op:'cancelQueue',uid},t)
+ assert.deepEqual(x.res,before);assert(!x.sites['pump:1'])
+ assert.throws(()=>act(x,{op:'cancelQueue',uid},t))
+ queue()
+ const paid={...x.res}
+ settle(x,active.end)
+ assert.equal(x.jobs[0].start,active.end)
+ assert(x.res.food>=paid.food)
+ settle(x,active.end+60000)
+ assert.equal(x.sites['pump:1'].l,1)
+ const y=fresh(false);y.shield=0;y.registeredAt=t-20*86400000
+ const raid=(from,uid,time)=>defend(y,{from,uid,name:'Test',tech:{},might:1,army:{rifle:10000}},time)
+ const total=r=>Object.values(r.loot).reduce((a,b)=>a+b,0)
+ const first=total(raid('a',1,t))
+ assert(first>0)
+ assert.equal(total(raid('a',2,t+14400000)),0)
+ const second=total(raid('b',3,t+14400000))
+ assert(first+second<=3000&&y.lootLeft<3)
+ assert.equal(total(raid('c',4,t+28800000)),0)
+ assert.equal(view(y).looted,true)
+ const z=fresh(false);z.tokens=100000
+ for(const type of ['build','research','troops','vehicles','air','heal','march']){
+  act(z,{op:'buy',id:type+':60'},t)
+  assert(z.bag[type+':60'])
+ }
+ console.log('OK: queue prepayment, cancellation, offline, raid budgets and shop')
 }
