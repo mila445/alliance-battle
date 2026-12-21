@@ -137,7 +137,7 @@ addEventListener('pointermove', e => {
     return;
   }
 
-  if (!dragging) return;
+  if (!dragging || scene.userData.paint) return;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) moved = true;
 

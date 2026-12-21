@@ -1,4 +1,4 @@
-import {syncTurrets} from "./perimeter.js";
+import {syncTurrets} from "./walls.js";
 import {rebuildBatches} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';

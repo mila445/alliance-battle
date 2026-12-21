@@ -5,6 +5,7 @@ import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {quality,setGraphics} from './core.js';
 import {sync,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb} from './sector.js';
 import {tryPickBuilding} from './labels.js';
+import {wallMode,endWallMode,wallThumb,ghostAnchor} from './walls.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
@@ -497,7 +498,7 @@ function inventory(){
 function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
- '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+'</div>'+
+ '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
  ['music','fx','ui'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
@@ -505,13 +506,28 @@ let lookAt='';
 // Лента стройки: карточки листаются свайпом; нажатие ставит здание на свободную клетку, перетаскивание — на выбранную.
 let stripTab='build';
 function stripCards(tab){
- if(tab==='walls')return (s.turrets||[]).map(t=>{const open=s.sites.hq.l>=t.unlock;
-  return '<div class="card'+(open?'':' locked')+'">'+btn('<span class="thumb">🗼</span><span class="count">'+tr('Ур.')+' '+(t.l||0)+'</span>','go walls')+'<b>'+tr('Турель')+' '+(t.slot+1)+'</b><small>'+(open?entries(t.price):'🔒 '+tr('штаб')+' '+t.unlock)+'</small></div>'}).join('');
+ if(tab==='walls'){
+  const f=s.fence||{at:[]},fenceOpen=s.sites.hq.l>=(f.unlock||4);
+  return (s.turrets||[]).map(t=>{const open=s.sites.hq.l>=t.unlock,max=t.l>=s.sites.hq.l;
+   return '<div class="card'+(open?'':' locked')+'">'+btn('<img class="thumb" data-thumb="tower" alt=""><span class="count">'+(t.l?tr('Ур.')+' '+t.l:tr('Не построена'))+'</span>',open&&!max?'tower '+t.slot:'go walls')+'<b>'+tr('Вышка')+' '+(t.slot+1)+'</b><small>'+(!open?'🔒 '+tr('штаб')+' '+t.unlock:max?tr('Уровень не выше штаба'):(t.l?'⬆ ':'')+entries(t.price))+'</small></div>'}).join('')+
+   '<div class="card'+(fenceOpen?'':' locked')+'">'+btn('<img class="thumb" data-thumb="fence" alt=""><span class="count">'+(f.at.length)+' / '+(f.slots||40)+'</span>',fenceOpen?'fence':'go walls')+'<b>'+tr('Забор')+'</b><small>'+(fenceOpen?'+'+Math.round((f.bonus||0)*1000)/10+'% '+tr('защиты'):'🔒 '+tr('штаб')+' '+(f.unlock||4))+'</small></div>';
+ }
  return Object.entries(s.limits||{}).filter(([b])=>b!=='hq').map(([b,[built,open,total]])=>{
   const offer=s.offers[b],ready=!!offer&&built<open;
-  return '<div class="card'+(ready?'':' locked')+'"'+(ready?' data-drag="'+offer.k+'"':'')+'>'+btn('<img class="thumb" data-thumb="'+b+'" alt=""><span class="count">'+tr('Построено')+' '+built+'/'+total+'</span>',ready?'build '+offer.k:'go look:'+b)+'<b>'+name(b)+'</b><small>'+(ready?entries(offer.price):offer?'🔒 '+tr('штаб')+' '+offer.level:tr('Максимальный уровень'))+'</small>'+btn('i','go look:'+b)+'</div>'}).join('');
+  return '<div class="card'+(ready?'':' locked')+'"'+(ready?' data-drag="'+offer.k+'"':'')+'>'+btn('<img class="thumb" data-thumb="'+b+'" alt=""><span class="count">'+tr('Построено')+' '+built+'/'+total+'</span>',ready?'build '+offer.k:'go look:'+b)+'<b>'+name(b)+'</b><small>'+(ready?entries(offer.price):offer?'🔒 '+tr('штаб')+' '+offer.level:tr('Все построены'))+'</small>'+btn('i','go look:'+b)+'</div>'}).join('');
 }
-function stripHtml(tab){return '<div class="tabs">'+btn(name('sites'),'strip build')+btn(tr('Стены и вышки'),'strip walls')+btn(tr('Перенос'),'move')+btn('✕','strip close')+'</div><p class="stripTip">'+tr('Перетащите на клетку или нажмите')+'</p><div class="cards" data-tab="'+tab+'">'+stripCards(tab)+'</div>'}
+// Панель выбора места для вышки/забора вместо карточек.
+let wallState=null;
+function fenceCost(n){const f=s.fence||{};let sum=0;for(let i=0;i<n;i++)sum+=(f.base||1500)*(f.step||1.08)**((f.at||[]).length+i);const v=Math.round(sum/10)*10;return {fuel:v,energy:v,food:v}}
+function wallPanel(){
+ const w=wallState,t=w.kind==='fence'?null:s.turrets[w.slot];
+ let text='',price=null;
+ if(w.kind==='fence'){text=w.list.length?tr('Секций')+': '+w.list.length+' · +'+Math.round(Math.min((s.fence?.cap||.1),((s.fence?.at||[]).length+w.list.length)*.0025)*1000)/10+'% '+tr('защиты'):tr('Проведите пальцем по зелёной полосе');if(w.list.length)price=fenceCost(w.list.length)}
+ else if(w.kind==='tower'){text=w.pick==null?tr('Нажмите на место на зелёной полосе'):tr('Вышка')+' '+(w.slot+1)+' · '+tr('Защита')+' '+fmt(t.next.defense);if(w.pick!=null)price=t.price}
+ else{text=tr('Вышка')+' '+(w.slot+1)+' · '+tr('Ур.')+' '+t.l+' → '+(t.l+1)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.defense);price=t.price}
+ return '<div class="wallPanel"><p>'+text+'</p>'+(price?'<p class="cost">'+entries(price)+'</p>':'')+'<div class="wallButtons">'+btn('✕','wallno')+btn('✓','wallok',!price)+'</div></div>';
+}
+function stripHtml(tab){if(wallState&&tab==='walls')return '<div class="tabs">'+btn(tr('Стены и вышки'),'strip walls')+'</div>'+wallPanel();return '<div class="tabs">'+btn(name('sites'),'strip build')+btn(tr('Стены и вышки'),'strip walls')+btn(tr('Перенос'),'move')+btn('✕','strip close')+'</div><p class="stripTip">'+tr('Перетащите на клетку или нажмите')+'</p><div class="cards" data-tab="'+tab+'">'+stripCards(tab)+'</div>'}
 function content(){
  if(s.sites[page])return building();
  switch(page.startsWith('region:')?'region':page.startsWith('look:')?'look':page){
@@ -525,12 +541,7 @@ function content(){
   return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
  }
  case 'hammer':return stripHtml(stripTab);
- case 'walls':return '<p>'+tr('Турели защищают базу. Открываются при штабе')+' '+[4,4,10,15].join(', ')+'.</p>'+(s.turrets||[]).map(t=>{
-  const job=s.jobs.find(j=>j.k==='turret:'+t.slot),open=s.sites.hq.l>=t.unlock;
-  return panel('🗼 '+tr('Турель')+' '+(t.slot+1)+' · '+(t.l?tr('Ур.')+' '+t.l:open?tr('не построена'):'🔒 '+tr('штаб')+' '+t.unlock),
-   '<p>'+tr('Атака')+' '+fmt(t.attack)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.attack)+' / '+fmt(t.next.defense)+'</p>'+
-   (job?'<p><time data-end="'+job.end+'"></time></p>':'<p>'+entries(t.price)+' · '+duration(t.seconds)+'</p>'+btn(t.l?tr('Улучшить'):tr('Построить'),'turret '+t.slot,!open||t.l>=s.sites.hq.l)));
- }).join('')+detail(tr('Стены пойдут по свободной полосе вдоль периметра, будут срастаться между собой и обвивать базу. Турели встанут в стены.'))+panel(tr('Стены'),'<p>🔒 '+tr('скоро')+'</p>')+'';
+ case 'walls':return stripHtml('walls');
  case 'marches':return radar();
  case 'army':return army();
  case 'bag':return inventory();
@@ -568,7 +579,7 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();estimate();
 }
-function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'){openStrip(k==='sites'?'build':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
+function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
@@ -737,7 +748,23 @@ root.addEventListener('click',async e=>{
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
- if(op==='strip'){sound('tick');if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}
+ if(op==='strip'){sound('tick');if(wallState){wallState=null;endWallMode()}if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}
+ if(op==='tower'){
+  const t=s.turrets[+id];sound('click');endWallMode();
+  if(t.l){wallState={kind:'upgrade',slot:+id};drawStrip();return}
+  wallState={kind:'tower',slot:+id,pick:null};drawStrip();
+  wallMode('tower',s,list=>{if(wallState?.kind==='tower'){wallState.pick=list[0];drawStrip()}});return;
+ }
+ if(op==='fence'){sound('click');endWallMode();wallState={kind:'fence',list:[]};drawStrip();wallMode('fence',s,list=>{if(wallState?.kind==='fence'){wallState.list=list;drawStrip()}});return}
+ if(op==='wallno'){sound('close');wallState=null;endWallMode();drawStrip();return}
+ if(op==='wallok'){
+  const w=wallState;if(!w)return;
+  const what=w.kind==='fence'?tr('Забор')+' · '+w.list.length:tr('Вышка')+' '+(w.slot+1);
+  if(!await sure(what))return;
+  const ok=await send(w.kind==='fence'?{op:'fence',at:w.list}:w.kind==='tower'?{op:'turret',slot:w.slot,at:w.pick}:{op:'turret',slot:w.slot});
+  if(ok){sound('build');wallState=null;endWallMode();drawStrip()}return;
+ }
+ if(op==='sure'){localStorage.setItem('ab_sure_off',localStorage.getItem('ab_sure_off')?'':'1');if(!localStorage.getItem('ab_sure_off'))localStorage.removeItem('ab_sure_off');render();return}
  if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);
@@ -768,17 +795,28 @@ root.addEventListener('click',async e=>{
   if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
 });
+// «Вы точно уверены?» для дорогих вышек и забора; «Больше не спрашивать» включается обратно в настройках.
+function sure(what){
+ if(localStorage.getItem('ab_sure_off'))return Promise.resolve(true);
+ return new Promise(done=>{
+  const d=document.createElement('dialog');d.className='sure';
+  d.innerHTML='<b>'+tr('Вы точно уверены?')+'</b><p>'+what+'</p><label><input type="checkbox"> '+tr('Больше не спрашивать')+'</label><div>'+'<button class="no">'+tr('Отмена')+'</button><button class="yes">'+tr('Да, строить')+'</button></div>';
+  root.append(d);d.showModal();
+  const end=v=>{if(v&&d.querySelector('input').checked)localStorage.setItem('ab_sure_off','1');d.close();d.remove();done(v)};
+  d.querySelector('.yes').onclick=()=>end(true);d.querySelector('.no').onclick=()=>end(false);d.oncancel=()=>end(false);
+ });
+}
 const strip=document.createElement('div');strip.id='strip';strip.hidden=true;root.append(strip);
 function drawStrip(){
  if(strip.hidden||!s)return;
  const rail=strip.querySelector('.cards'),left=rail?.dataset.tab===stripTab?rail.scrollLeft:0;
  strip.innerHTML=stripHtml(stripTab);
  strip.querySelectorAll('.tabs [data-c="strip '+stripTab+'"]').forEach(b=>b.classList.add('on'));
- for(const img of strip.querySelectorAll('[data-thumb]')){const url=thumb(img.dataset.thumb);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
+ for(const img of strip.querySelectorAll('[data-thumb]')){const k=img.dataset.thumb,url=k==='tower'||k==='fence'?wallThumb(k):thumb(k);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
  strip.querySelector('.cards').scrollLeft=left;
 }
 function openStrip(tab=stripTab){if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}
-function closeStrip(){strip.hidden=true;document.body.classList.remove('stripOpen')}
+function closeStrip(){if(wallState){wallState=null;endWallMode()}strip.hidden=true;document.body.classList.remove('stripOpen')}
 addEventListener('hammer',e=>{if(!strip.hidden&&!e.detail)closeStrip();else openStrip(e.detail||stripTab)});
 addEventListener('built',()=>{sound('build');drawStrip()});
 // Перетаскивание карточки вверх на карту.
