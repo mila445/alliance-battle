@@ -98,8 +98,8 @@ export const CONFIG={
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
- pace:{earlyCost:.55,early:.4,middle:.9,late:.8,output:1.2},
- timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.38,
+ pace:{earlyCost:.55,early:.4,middle:.75,late:.74,output:1.1},
+ timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.32,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
  startBag:{'any:60':2},boostMinute:60,
@@ -204,7 +204,13 @@ const sum=(s,b,fn)=>vals(s.sites).reduce((n,p)=>n+(p.l&&type(p.k)===b?fn(p.l):0)
 const highest=(s,b)=>Math.max(0,...vals(s.sites).filter(p=>type(p.k)===b).map(p=>p.l));
 const curve=([a,g],l)=>a*g**(l-1);
 const vip=s=>C.vip.filter(v=>s.spent>=v).length;
-const bonus=(s,b,id)=>entry(s.tech).reduce((n,[k,l])=>n+(k.startsWith(b+':'+id+':')?l*C.tech.bonus:0),0);
+// Each research node has one key per tier. Keep the order of per-tier additions.
+const bonus=(s,b,id)=>{
+ const prefix=b+':'+id+':';
+ let total=0;
+ for(let i=0;i<C.tech.tiers;i++)total+=(s.tech[prefix+i]||0)*C.tech.bonus;
+ return total;
+};
 const boost=(s,k)=>1+bonus(s,'economy',k);
 const rate=(s,b,l)=>curve(C.output,l)*(l<=15?C.pace.output:1)*boost(s,prod[b]);
 const store=(s,b,l)=>round((b==='tank'?curve(C.tankStorage,l)+500+400*(l-1):curve(C.storage,l)+500*(l-1))/100)*100*boost(s,b==='tank'?'tanks':'storage');

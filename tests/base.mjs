@@ -43,7 +43,7 @@ doIt({op:'reserve',choice});assert.equal(s.army.rifle,75);assert.equal(s.safe.ar
 assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10}}}));
 doIt({op:'release'});assert.equal(s.army.rifle,85);
 doIt({op:'study',k:'research',id:'economy:fuel:0'});
-advance(31000);assert.equal(view(s).income.fuel,6*100*CONFIG.pace.output*1.01);
+advance(31000);assert(Math.abs(view(s).income.fuel-606*CONFIG.pace.output)<1e-8);
 doIt({op:'build',k:'warehouse'});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
 doIt({op:'login'});assert.throws(()=>doIt({op:'login'}));advance(86400000);doIt({op:'login'});assert.equal(s.streak,2);
 advance(172800000);doIt({op:'login'});assert.equal(s.streak,1);
