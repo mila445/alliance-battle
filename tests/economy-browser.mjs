@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {migrate,settle,view,act} from '../domain/engine.mjs'
+import {CONFIG,migrate,settle,view,act} from '../domain/engine.mjs'
 const src=readFileSync('js/command.js','utf8')
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']})
 try{
@@ -23,5 +23,20 @@ try{
   act(s,{op:'hire',k:'voenkomat',id:'rifle',n:30},s.t)
   assert((await p.locator('.sum').innerText()).endsWith(String((s.jobs[0].end-s.t)/1000)))
  }
- console.log('OK Chromium recruitment')
+ const late=migrate(null,Date.now(),true)
+ late.demo=false
+ for(const site of Object.values(late.sites))site.l=29
+ settle(late,late.t)
+ const sec=view(late).plans.hq.seconds
+ const expected=Math.ceil(CONFIG.hqTime[29]*(CONFIG.pace?.late??1))
+ assert.equal(sec,expected)
+ const stamp=await p.evaluate(({sec,code})=>{
+  const tr=x=>x
+  const duration=eval('('+code+')')
+  document.body.textContent=duration(sec)
+  return document.body.innerText
+ },{sec,code:src.slice(src.indexOf('const duration=')+15,src.indexOf('const item=id')).trim().replace(/;$/,'')})
+ const hours=Math.floor(expected%86400/3600)
+ assert.equal(stamp,Math.floor(expected/86400)+' д'+(hours?' '+hours+' ч':''))
+ console.log('OK Chromium recruitment and HQ 30',stamp)
 }finally{await browser.close()}
