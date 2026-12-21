@@ -1,0 +1,19 @@
+name: Economy Chromium
+on:
+  push:
+    branches: [astra-13-checks]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock playwright three@0.160.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/economy-browser.mjs
+      - run: node tests/run.mjs

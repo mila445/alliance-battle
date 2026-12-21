@@ -94,9 +94,9 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:fuel:1'},t),/locked/);
  assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
  d.tech['economy:fuel:0']=5;act(d,{op:'study',k:'research',id:'economy:fuel:1'},t);
- d.jobs=[];d.tech['economy:fuel:0']=10;d.tech['economy:fuel:1']=10;d.tech['economy:fuel:2']=9;
+ d.jobs=[];d.tech['economy:fuel:0']=9;
  assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
- d.tech['economy:fuel:2']=10;act(d,{op:'study',k:'research',id:'economy:energy:0'},t);
+ d.tech['economy:fuel:0']=10;act(d,{op:'study',k:'research',id:'economy:energy:0'},t);
  console.log('OK: economy 5M, slots, research order, timers');
 }
 
@@ -153,15 +153,15 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
   const hire=n=>act(base,{op:'hire',k,id:'rifle',n},t);
   assert.equal(view(base).catalog[k][0].maxHire,30);
   assert.throws(()=>hire(31),/limit/);hire(30);
-  assert.equal(base.jobs.at(-1).end-t,750000);
+  assert.equal(base.jobs.at(-1).end-t,676000);
  }
  const uid=base.jobs[0].uid;
  base.bag.tokens=5;
  assert.throws(()=>act(base,{op:'boost',id:'tokens',uid},t));
- assert.equal(base.jobs[0].end-t,750000);
+ assert.equal(base.jobs[0].end-t,676000);
  base.bag['troops:60']=1;act(base,{op:'boost',id:'troops:60',uid},t);
- assert.equal(base.jobs[0].end-t,690000);
- assert.equal(base.jobs[1].end-t,750000);
+ assert.equal(base.jobs[0].end-t,616000);
+ assert.equal(base.jobs[1].end-t,676000);
 }
 {
  // Сталь в магазине без лимита, но дорого; пачки ресурсов растут со складом и штабом.
@@ -401,4 +401,35 @@ for(const boundary of ['2026-12-19T22:00:00Z','2026-07-19T21:00:00Z']){
  s.claims.clan=true;assert(!view(s).steps.some(k=>k.i!=null));
 }
 console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial');
+}
+{
+ const x=fresh(false),v=view(x)
+ for(const k of CONFIG.goods)assert(x.res[k]<=v.caps[k],k)
+ assert.equal(v.caps.fuel,2500)
+ assert.equal(v.catalog.voenkomat[0].seconds,25)
+ x.spent=15000;x.tech['troops:speed:0']=10
+ assert.equal(view(x).catalog.voenkomat[0].seconds,20)
+ act(x,{op:'hire',k:'voenkomat',id:'rifle',n:30},t)
+ assert.equal(x.jobs[0].end-t,577000)
+ for(let d=1;d<=30;d++){
+  settle(x,t+d*86400000)
+  assert(!x.daily.tasks.some(k=>['assist','study'].includes(k)))
+  assert(x.daily.tasks.filter(k=>k!=='boost').length>=2)
+ }
+ x.sites.hq.l=10;x.sites.research={k:'research',l:5}
+ for(const k of ['fuel','energy','food','storage','tanks']){
+  const id='economy:'+k+':0'
+  assert(!view(x).tech.find(n=>n.id===id).lock)
+  x.tech[id]=10
+ }
+ assert(!view(x).tech.find(n=>n.id==='economy:construction:0').lock)
+ assert(view(x).tech.filter(n=>!n.lock).length>=3)
+ for(const [i,l] of [5,15,25].entries()){
+  const id='troops:damage:'+i
+  x.sites.research.l=l-1
+  assert.equal(view(x).tech.find(n=>n.id===id).lock,'research')
+  x.sites.research.l=l
+  assert(!view(x).tech.find(n=>n.id===id).lock)
+  x.tech[id]=5
+ }
 }
