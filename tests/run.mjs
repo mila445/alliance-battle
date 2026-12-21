@@ -840,7 +840,13 @@ try {
     sampleMarch(false,mode,d);
     escorts.push(marchParts().filter(m=>m.name==='infantry').reduce((n,m)=>n+m.count,0));
    }
+   // Six columns exceed the initial capacity of 16 escorts. Check growth
+   // as well as the reset on the following scout-only frame.
+   fleet.update(Array.from({length:6},(_,i)=>({m:{army:{rifle:5}},x:i*3-8,y:0,top:.01,dir:0,scale:1})),[],[],1.4,'high',0,0,31);
+   const shared=marchParts().filter(m=>m.name==='infantry');
+   const pooled=shared.length===1&&shared[0].count===24&&hasPart('wheelfalse',36);
    sampleMarch(true);
+   const cleared=!marchParts().some(m=>m.name==='infantry');
    const scoutOK=hasPart('reconfalse',1)&&hasPart('pusher',1)&&!hasPart('wheelfalse',6);
    lens.position.set(-8,11,12);lens.lookAt(0,2.9,0);lens.zoom=1.37;lens.updateProjectionMatrix();
    capture('drone');
@@ -927,7 +933,7 @@ try {
     const a=sand.geometry.userData.axis,row=(a.length-1)*6,r=sand.geometry.drawRange;
     sceneryOK&&=a[r.start/row]<80&&a[(r.start+r.count)/row]>320;
    }finally{wild.dispose();sand.removeFromParent()}
-   return {ok,scoutOK,escorts,shieldOK,counts,detailCounts,pictures,sitesOK,triangles,sceneryOK,density,present};
+   return {ok,pooled,cleared,scoutOK,escorts,shieldOK,counts,detailCounts,pictures,sitesOK,triangles,sceneryOK,density,present};
   }finally{
    renderer.setRenderTarget(old);renderer.shadowMap.enabled=shadows;
    rt.dispose();forts.dispose();floor.geometry.dispose();floor.material.dispose();sun.shadow.dispose();
@@ -936,6 +942,7 @@ try {
  });
  for(const [name,bytes] of Object.entries(fortressTest.pictures))
   fs.writeFileSync(path.join(OUT,(name.startsWith('landscape')?'region-':'region-model-')+name+'.jpg'),Buffer.from(bytes,'base64'));
+ report.checks.push({name:'v2 prompt 10 six columns share and clear 24 escorts',ok:fortressTest.pooled&&fortressTest.cleared});
  report.checks.push({name:'v2 prompt 10 scout',ok:fortressTest.scoutOK});
  report.checks.push({name:'v2 prompt 10 escort',ok:fortressTest.escorts.join()==='4,2,0,0',counts:fortressTest.escorts});
  report.checks.push({name:'v2 prompt 10 dome',ok:fortressTest.shieldOK});
