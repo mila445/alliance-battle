@@ -342,7 +342,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,'#3d5a52f0');bg.addColorStop(.7,'#1c2f31f0');bg.addColorStop(1,'#0e1a1cf5');
    mc.fillStyle=bg;mc.fillRect(0,0,side,side);
    // Песчаные пятна и сетка-дальномер.
-   mc.globalAlpha=.16;for(let gx=Math.floor((ox-R)/20)*20;gx<=ox+R;gx+=20)for(let gy=Math.floor((oz-R)/20)*20;gy<=oz+R;gy+=20){const q=Math.abs(Math.sin(gx*12.9898+gy*78.233))%1;if(q>.55){mc.fillStyle='#d9b77a';mc.beginPath();mc.arc(cx+(gx-ox)*k,cy+(gy-oz)*k,(6+q*8)*Math.min(1.6,k*2),0,tau);mc.fill()}}
+   mc.globalAlpha=.16;for(let gx=Math.floor((ox-R)/20)*20;gx<=ox+R;gx+=20)for(let gy=Math.floor((oz-R)/20)*20;gy<=oz+R;gy+=20){const q=Math.abs(Math.sin(gx*12.9898+gy*78.233))%1;if(q>.55){mc.fillStyle='#d9b77a';mc.beginPath();mc.arc(cx+(gx-ox)*k,cy+(gy-oz)*k,Math.min(14,(3+q*5)*k),0,tau);mc.fill()}}
    mc.globalAlpha=1;mc.strokeStyle='#ffffff1c';mc.lineWidth=1;mc.setLineDash([3,4]);
    for(const f of [.33,.66]){mc.beginPath();mc.arc(cx,cy,inner*f,0,tau);mc.stroke()}
    mc.setLineDash([]);mc.beginPath();mc.moveTo(cx-inner,cy);mc.lineTo(cx+inner,cy);mc.moveTo(cx,cy-inner);mc.lineTo(cx,cy+inner);mc.stroke();
@@ -413,7 +413,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   ctx.drawImage(miniCanvas,left,top,side,side);
   canvas.dataset.overview=overview?'1':'';
-  if(overview){const D=overviewSize();ctx.fillStyle='#0009';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
+  if(overview){const D=overviewSize();ctx.fillStyle='#000b';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
   ctx.font='bold 12px monospace';badge('X:'+Math.round(x)+' Y:'+Math.round(z),left+side/2,top+13+side,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
@@ -466,7 +466,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   camera.position.set(x+160*depth*Math.sin(yaw),160*tilt,z+160*depth*Math.cos(yaw));camera.lookAt(x,0,z);
   camera.right=span*w/h/2;camera.left=-camera.right;camera.top=span/2;camera.bottom=-span/2;camera.updateProjectionMatrix();
   world.fog.near=160+.18*span;world.fog.far=160+.58*span;
-  if(high&&(ms-shadowTime>=C.shadowMs||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>C.shadowTravel)){
+  // Тени перерисовываются, только когда камера стоит (или ушла далеко): во время свайпа и зума
+  // лишний проход теней давал рывки на высокой графике.
+  const moving=fingers.size||flight||Math.abs(vx)+Math.abs(vz)>.3,travel=Math.hypot(x-sun.target.position.x,z-sun.target.position.z);
+  if(high&&(moving?travel>C.shadowTravel*2.5&&ms-shadowTime>=C.shadowMs*4:ms-shadowTime>=C.shadowMs)){
    // Reuse the same world-space depth map between updates, even while panning.
    sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24);
    sun.shadow.needsUpdate=true;shadowTime=ms;
