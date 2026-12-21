@@ -34,8 +34,12 @@ export function regional(storage,d,t){
  return storage.transactionSync(()=>{
   const pid=d.pid;
   // Атаки баз: адрес Player DO цели и входящие марши для тревоги защитника.
+  if(d.op==='grace'){
+   sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?) WHERE id=?",d.until,pid);
+   return {ok:true};
+  }
   if(d.op==='door'){
-   const base=first('SELECT id,x,y,name,shield,might FROM bases WHERE id=?',d.target);
+   const base=first('SELECT id,x,y,name,shield,might,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id=?',d.target);
    return {door:first('SELECT door FROM doors WHERE pid=?',d.target)?.door||null,base:base||null};
   }
   if(d.op==='raid'){
@@ -195,7 +199,7 @@ export function regional(storage,d,t){
   const half=c.window/2;
   const axis=(n,f)=>Number.isFinite(n)?Math.max(0,Math.min(size,Math.round(n))):f;
   const x=axis(d.center?.x,at.x),y=axis(d.center?.y,at.y),bounds=[x-half,x+half,y-half,y+half];
-  const bases=rows('SELECT id,name,x,y,tier,l,might,shield FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
+  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
   if(d.scout){
    const b=bases.find(b=>b.id===d.scout);
    if(b){

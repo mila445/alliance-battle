@@ -88,7 +88,7 @@ export const CONFIG={
  // Щиты: новичок 3 дня; в магазине 10 мин…неделя; 3 дня и неделя только за жетоны. Ставится только в полном покое.
  shield:{newbie:259200,durations:[600,3600,36000,86400,259200,604800],fees:[20,60,300,500,1200,2500]},
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
- raid:{retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
+ raid:{earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:7200000,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
  // Пулемётные вышки: 4 шт. (штаб 4/4/10/15), 100 защиты на 1 уровне и рост с уровнем, строятся сразу (без таймера), но дорого.
  turret:{unlock:[4,4,10,15],attack:150,defense:100,growth:1.16,price:6000,priceGrowth:1.3,seconds:0},
@@ -179,7 +179,8 @@ export function migrate(old,t,demo=C.SHOWCASE){
    old.parked??={};old.parked[k]={...old.sites[k],job:old.jobs.find(j=>j.k===k)||null};
    delete old.sites[k];old.jobs=old.jobs.filter(j=>j.k!==k);
   }
-  old.res.steel??=0;old.shield??=0;old.turrets??=[0,0,0,0];old.towerAt??=[0,10,20,30];old.fence??=[];
+  old.res.steel??=0;old.shield??=0;old.registeredAt??=old.newbie&&old.shield?old.shield-C.shield.newbie*1000:null;old.graceUntil??=0;
+  old.turrets??=[0,0,0,0];old.towerAt??=[0,10,20,30];old.fence??=[];
   return old;
  }
  const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
@@ -195,6 +196,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
  }
  if(demo){s.t=t;for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock)}
  // Щит новичка: 3 дня с начала игры, снимается навсегда первой разведкой или атакой на игрока.
+ s.registeredAt=old?null:t;s.graceUntil=0;
  s.shield=old?0:t+C.shield.newbie*1000;s.newbie=!old;s.turrets=[0,0,0,0];s.towerAt=[0,10,20,30];s.fence=[];
  return s;
 }
@@ -640,7 +642,7 @@ function turretPlan(s,slot){
 const fightStat=(tech,army,i)=>entry(army).reduce((n,[id,k])=>{const u=byId[id];return u?n+k*u.stats[i]*(1+bonus({tech},u.kind,['damage','armor','cargo'][i])):n},0);
 export function raidStart(s,a,t,target){
  check(target&&target.id!==s.pid,'locked');
- check(!(target.shield>t),'shield');
+ check(!(target.shield>t||target.graceUntil>t),'shield');
  const army={};
  for(const [id,n] of entry(a.army||{})){
   if(!n)continue;
@@ -665,7 +667,7 @@ export function defend(s,raid,t){
  const key=raid.from+':'+raid.uid;
  if(s.raided[key])return s.raided[key];
  let result;
- if(s.shield>t)result={shielded:true};
+ if(s.shield>t||s.graceUntil>t)result={shielded:true};
  else{
   const A=fightStat(raid.tech||{},raid.army,0);
   const D=resistance(s);
@@ -680,10 +682,15 @@ export function defend(s,raid,t){
    const ratio=metrics(s).might/(raid.might||1),farm=R.farm.find(([limit])=>ratio<limit);
    const factor=farm?farm[1]:1;
    const cargo=fightStat(raid.tech||{},survivors,2);
-   const want=Object.fromEntries(['fuel','energy','food','steel'].map(r=>[r,floor((s.res[r]||0)*R.share*factor)]));
+   const age=s.registeredAt==null?Infinity:t-s.registeredAt;
+   const share=age>=3*dayMs&&age<R.earlyUntil*dayMs?R.earlyShare:R.share;
+   const resources=['fuel','energy','food','steel'];
+   const stock=resources.reduce((n,r)=>n+(s.res[r]||0),0);
+   const want=Object.fromEntries(resources.map(r=>[r,floor((s.res[r]||0)*share*factor)]));
    const total=vals(want).reduce((a,b)=>a+b,0),k=total>cargo?cargo/total:1;
    loot=Object.fromEntries(entry(want).map(([r,n])=>[r,floor(n*k)]).filter(([,n])=>n>0));
    for(const [r,n] of entry(loot))s.res[r]-=n;
+   if(stock>0&&vals(loot).reduce((a,b)=>a+b,0)>=stock*R.graceThreshold)s.graceUntil=t+R.graceMs;
   }
   result={win,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
   s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot,saved,losses:defenderLosses}];
@@ -737,7 +744,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
+ shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  estimate:{band:C.map.equalBand,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

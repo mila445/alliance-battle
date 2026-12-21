@@ -433,3 +433,19 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   x.tech[id]=5
  }
 }
+{
+ const day=86400000
+ for(const d of [3,13.999,14]){
+  const x=fresh(false),at=t+day*d
+  x.res={fuel:600,food:0,energy:0,steel:0}
+  const a={from:'a',uid:1,name:'A',tech:{},army:{rifle:200},might:1}
+  const hit=defend(x,a,at)
+  assert.equal(hit.loot.fuel,d<14?100:200)
+  assert.equal(x.graceUntil,d<14?0:at+7200000)
+  if(d===14){
+   assert.deepEqual(defend(x,a,at+1),hit)
+   assert(defend(x,{...a,uid:2},at+7199999).shielded)
+   assert(!defend(x,{...a,uid:3},at+7200000).shielded)
+  }
+ }
+}
