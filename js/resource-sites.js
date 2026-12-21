@@ -441,12 +441,13 @@ const fragmentShader=`
  uniform sampler2D atlas;
  void main(){
   vec3 c=tint;
-  if(uvCode.z==5.||uvCode.z==6.){
-   vec4 decal=texture2D(atlas,vec2(uvCode.x,uvCode.y*.495+(uvCode.z==5.?.503:.002)));
+  // Interpolated IDs can be off by one ULP at triangle edges.
+  if(uvCode.z>4.5&&uvCode.z<6.5){
+   vec4 decal=texture2D(atlas,vec2(uvCode.x,uvCode.y*.495+(uvCode.z<5.5?.503:.002)));
    if(decal.a<.4)discard;
    c*=decal.rgb;
   }
-  if(uvCode.z==9.)c=vec3(1.,.54+.29*sin(uvCode.x*24.-seconds*5.),.014);
+  if(abs(uvCode.z-9.)<.5)c=vec3(1.,.54+.29*sin(uvCode.x*24.-seconds*5.),.014);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -455,6 +456,8 @@ function surface(type,name,photo,mine){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
  const g=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);
  tex.colorSpace=T.SRGBColorSpace;
+ // Do not sample neighbouring atlas cells at a distance.
+ tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;
  g.textAlign='center';g.textBaseline='middle';
  function icon(x,y,r){
   g.save();g.translate(x,y);g.scale(r,r);g.fillStyle='white';g.strokeStyle='white';g.lineWidth=.105;g.lineCap='round';
@@ -489,14 +492,14 @@ function surface(type,name,photo,mine){
  if(type==='steel')icon(192,288,94);
  else{
   if(type==='food')icon(46,288,47);
-  g.fillStyle='#ffe3a5';g.font='bold 97px sans-serif';
+  g.fillStyle='#ffe3a5';g.font=type==='food'?'bold 119px sans-serif':'bold 123px sans-serif';
   g.fillText(tr(type==='food'?'СТОЛОВАЯ':'БАНК'),type==='food'?231:192,296,type==='food'?288:356);
  }
  return tex;
 }
 export function resourceSites(scene){
  const batches=new Map(),materials=new Map(),mat=new T.Matrix4(),time={value:0},motion={value:new T.Vector4()};
- let smoke=null;
+ let smoke=null,ticket=0;
  function plume(type,x,y,z,scale,detail){
   if(!stacks[type]||!detail)return;
   if(!smoke){
@@ -535,6 +538,21 @@ export function resourceSites(scene){
  function clean(m){m.uniforms.atlas.value.dispose();m.dispose()}
  return {
   show,
+  prepare(detail){
+   const tasks=[];
+   for(let d=1;d<=detail;d++)for(const type of siteTypes)if(!shapes.has(type+d))tasks.push([type,d]);
+   const next=()=>{
+    while(tasks.length){
+     const [type,d]=tasks.shift();
+     if(shapes.has(type+d))continue;
+     shapes.set(type+d,build(type,d));
+     break;
+    }
+    if(tasks.length)ticket=requestAnimationFrame(next);
+   };
+   cancelAnimationFrame(ticket);
+   if(tasks.length)ticket=requestAnimationFrame(next);
+  },
   begin(t){
    time.value=t;motion.value.fromArray(drive(t));
    for(const m of batches.values())m.count=0;
@@ -556,6 +574,7 @@ export function resourceSites(scene){
    if(smoke){smoke.visible=!!smoke.count;smoke.instanceMatrix.needsUpdate=true;smoke.instanceColor.needsUpdate=true}
   },
   dispose(){
+   cancelAnimationFrame(ticket);
    for(const m of batches.values())drop(m);
    for(const m of materials.values())clean(m);
    if(smoke){drop(smoke);smoke.geometry.dispose();smoke.material.dispose()}

@@ -77,7 +77,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   shadowTime=-Infinity;
   canvas.dataset.mode=scaleMode;sun.castShadow=high;sun.intensity=high?2.25:low?1.95:1.7;
   for(const c of tiles.values())remove(c.group);
-  tiles.clear();w=0;
+  tiles.clear();w=0;sites.prepare(high?2:low?0:1);
   update(data);
  }
  function adapt(ms){
@@ -212,13 +212,14 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
   forts.begin(t);sites.begin(t);
+  const cs=Math.cos(yaw),sn=Math.sin(yaw);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
    o.group.scale.setScalar(scaleFor(o.p)*Math.max(.001,1-(1-o.alpha)**3));
    if(o.p.l||siteTypes.includes(o.p.type)){
     // Cull individual instances before putting them into a shared draw.
     const dx=o.p.x-x,dz=o.p.y-z;
-    const lateral=dx*Math.cos(yaw)-dz*Math.sin(yaw),depth=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+    const lateral=dx*cs-dz*sn,depth=dx*sn+dz*cs;
     if(Math.abs(lateral)<=span*w/h/2+5&&Math.abs(depth)*tilt<=span/2+7){
      const distance=Math.hypot(dx,dz);
      const close=span<C.fortFull&&distance<C.fortRadius;

@@ -809,7 +809,7 @@ try {
     }
     for(const [type,key] of Object.entries({fuel:'pump',food:'kitchen',steel:'steel',tokens:'bank'})){
      const row=triangles[type]=[];
-     lens.position.set(3.208,11,12.8);lens.lookAt(0,type==='steel'?1.74:1.29,0);
+     lens.position.set(3.208,11,12.8);lens.lookAt(0,type==='steel'?2.06:1.29,0);
      for(const d of [0,1,2]){
       sites.begin(type==='steel'?2:1.16);
       sites.show({type},0,0,0,1,d,'',true);sites.end();
