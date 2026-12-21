@@ -1,0 +1,22 @@
+name: QA14
+on:
+  push:
+    branches: [astra-14-qa]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock playwright three@0.160.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/mini14.mjs
+      - run: node tests/run.mjs
+      - if: always()
+        run: |
+          node -e "let r=require('./test-results/report.json');console.log('QA14',r.ok,r.consoleErrors,r.pageErrors,r.mapMotion?.map(m=>[m.preset,m.long]));if(r.consoleErrors.length||r.pageErrors.length)process.exitCode=1"

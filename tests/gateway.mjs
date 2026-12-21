@@ -160,7 +160,7 @@ const recovered=(await request(winner,'state')).state;
 assert.equal(recovered.map.me.x,184);assert.equal(recovered.bag.relocate,0);
 assert.equal(player(winner).get('base2').pendingWorld,undefined);
 const {createHmac}=await import('node:crypto');
-const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345,photo_url:"https://t.me/i/userpic/example.jpg"})});
+const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345,username:'TestPlayer',photo_url:"https://t.me/i/userpic/example.jpg"})});
 const secret=createHmac('sha256','WebAppData').update(botEnv.BOT_TOKEN).digest();
 params.set('hash',createHmac('sha256',secret).update([...params].map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
 async function device(guest,initData){
@@ -169,6 +169,12 @@ async function device(guest,initData){
 }
 const signed=await device(a,String(params));
 assert(signed.ok);
+assert.equal(signed.state.name,'@TestPlayer');
+assert.equal(signed.state.photo,'https://t.me/i/userpic/example.jpg');
+assert.match(s.name,/^AB-/);
+const profile=async name=>(await worker.fetch(new Request('https://game/v2',{method:'POST',body:JSON.stringify({initData:String(params),op:'profile',name})}),botEnv)).json();
+assert((await profile('Commander')).ok);
+assert.equal((await device(b,String(params))).state.name,'Commander');
 assert.equal(JSON.parse(read('SELECT info FROM bases WHERE id=?',signed.state.pid)[0].info).flagPhoto,'https://t.me/i/userpic/example.jpg');
 assert(!JSON.stringify(signed.state.map).includes('example.jpg'));
 assert.equal(signed.state.pid,(await device(b,String(params))).state.pid);
@@ -326,3 +332,11 @@ assert.equal(cooldown,now+7200000);
 assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shield');
 assert.equal((await request(b,'state')).state.graceUntil,cooldown);
 console.log('OK: post-raid timer and regional dispatch guard');
+{
+ const old=CONFIG.SHOWCASE;CONFIG.SHOWCASE=true
+ const u=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:987643,first_name:'Олег<>"',photo_url:'https://cdn.telegram-cdn.org/u.jpg'})})
+ u.set('hash',createHmac('sha256',secret).update([...u].map(([k,v])=>k+'='+v).join('\n')).digest('hex'))
+ const test=(await device(c,String(u))).state
+ assert.equal(test.name,'Олег');assert.equal(test.photo,'https://cdn.telegram-cdn.org/u.jpg');assert(test.demo)
+ CONFIG.SHOWCASE=old
+}

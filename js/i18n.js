@@ -635,7 +635,8 @@ try{
  const launch=app?.initData||new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
  telegram=app?.initDataUnsafe?.user?.language_code||JSON.parse(new URLSearchParams(launch).get('user'))?.language_code;
 }catch{}
-export let lang=choose(preferred,telegram);
+export let lang=choose(preferred,telegram&&!/^(uk|ru)(-|_|$)/i.test(telegram)?'en':telegram);
+if(!preferred&&telegram)try{localStorage.setItem('ab_language',lang)}catch{}
 export function tr(key){return translate(key,lang)}
 export function translate(key,lang='ru'){
  lang=choose(lang);

@@ -547,7 +547,7 @@ function surface(type,name,photo,mine){
  g.fillRect(0,0,384,192);
  if(name){
   g.fillStyle='#fff';g.font='bold 145px sans-serif';g.fillText(Array.from(name)[0].toUpperCase(),192,103,181);
-  if(/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(photo)){
+  if(/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org|telegram-cdn\.org)\//i.test(photo)){
    const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
    image.onload=()=>{g.drawImage(image,96,0,192,192);tex.needsUpdate=true};image.src=photo;
    tex.addEventListener('dispose',()=>image.onload=null);
@@ -582,7 +582,7 @@ export function resourceSites(scene){
   }
  }
  function show(p,x,y,z,scale,detail,me='',shadow=false){
-  const {type}=p,name=p.occupied?me||'★':p.occupant||'',photo=p.occupied?globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.photo_url||'':p.occupantPhoto||'';
+  const {type}=p,name=p.occupied?me||'★':p.occupant||'',photo=p.occupied?p.myPhoto||'':p.occupantPhoto||'';
   const paint=name?JSON.stringify([type,lang,name,photo,!!p.occupied]):type+lang,id=type+detail,key=paint+detail;
   let mesh=batches.get(key);
   if(!mesh||mesh.count===mesh.instanceMatrix.count){
