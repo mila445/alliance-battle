@@ -50,8 +50,8 @@ const why=()=>({
  research:tr('Исследования дают постоянные бонусы.'),
  studyStart:tr('Первый узел экономики увеличит добычу.'),
  study:tr('Исследование идёт само, его можно ускорить.'),
- collect:tr('Заберите добычу со зданий.'),recruit:tr('Наймите бойцов в военкомате.'),study2:tr('Закончите любое исследование.'),
- assist:tr('Помогите союзнику в альянсе.'),upgrade:tr('Улучшите любое здание.'),boost:tr('Используйте любой ускоритель.'),
+ collect:tr('Заберите добычу со зданий.'),recruit:tr('Наймите бойцов в военкомате.'),study2:tr('Завершите исследование в лаборатории.'),
+ assist:tr('Ускорьте стройку союзника в альянсе.'),upgrade:tr('Улучшите любое здание.'),boost:tr('Используйте любой ускоритель.'),
  goal:tr('Следующий уровень штаба откроет новые здания и награду.')
 });
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
@@ -119,7 +119,7 @@ function baseMenu(p){
  const m=s.marches.find(m=>m.to===p.id&&!m.enemy&&m.kind!=='return');
  if(m)return info+action('back','Вернуть войско','recall '+m.uid);
  return info+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
-  action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||p.occupied||p.shield>clock()));
+  action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||p.occupied||p.shield>clock()||p.graceUntil>clock()));
 }
 const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0));
 function estimate(){
@@ -139,11 +139,11 @@ function strikeCard(id){
  const base=!p.type,now=clock();
  const units=s.roster.filter(u=>!u.scout&&s.army[u.id]>0);
  const late=p.contestable&&now+p.eta*1000>=p.due;
- const blocked=base?p.shield>now:late||p.busy&&!p.contestable||p.occupied;
+ const blocked=base?p.shield>now||p.graceUntil>now:late||p.busy&&!p.contestable||p.occupied;
  const warn=(base||p.contestable)&&s.shield>now?'<p>⚠ '+tr('Атака снимет ваш щит навсегда.')+'</p>':'';
  return '<h2>⚔ '+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>'+warn+
-  (late?'<p>'+tr('Гарнизон уйдёт до прибытия отряда.')+'</p>':blocked&&!base?'<p>'+tr('Занято')+'</p>':blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
-  detail(tr(base?'Грабить можно только ресурсы вне бункера и не больше трети. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
+  (late?'<p>'+tr('Гарнизон уйдёт до прибытия отряда.')+'</p>':blocked&&!base?'<p>'+tr('Занято')+'</p>':blocked&&p.graceUntil>now?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+p.graceUntil+'"></time></p>':blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
+  detail(tr(base?'Вне бункера можно забрать до 1/3, с 4-го по 14-й день до 1/6. Потеря 20% запасов даёт 2 ч без налётов. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу.'))+
   (units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked):'<p>'+tr('Нет войск дома.')+'</p>');
 }
 function viewCard(id){
@@ -183,7 +183,7 @@ function regionalCard(){
 function mapSummary(){
  const own=s.marches.filter(m=>!m.enemy);
  const total=own.reduce((n,m)=>n+Object.values(m.army||{}).reduce((a,b)=>a+b,0),0);
- return (s.shield>clock()?'<p>🛡 '+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
+ return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+(s.shield>clock()?'<p>🛡 '+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
 }
 let region,loadingMap=false;
 let guest=localStorage.getItem('ab_guest');
@@ -369,7 +369,7 @@ function tree(){
 function techDetails(n){
  const [b,key]=n.id.split(':'),rules=s.techRules;
  const value=tr('Уровень')+' '+n.l+(rules?' / '+rules.levels:'');
- const reason=({previous:tr('Откроется, когда предыдущий узел изучен наполовину, а весь ряд выше — полностью'),hq:tr('Штаб')+' '+(b==='air'?rules.airHQ:rules.vehicleHQ),max:tr('Максимальный уровень'),research:tr('Исследования')+' '+n.required})[n.lock];
+ const reason=({previous:tr('Нужно 5 уровней предыдущей ступени и 10 суммарно в ряду выше, если они есть'),hq:tr('Штаб')+' '+(b==='air'?rules.airHQ:rules.vehicleHQ),max:tr('Максимальный уровень'),research:tr('Исследования')+' '+n.required})[n.lock];
  const sign=key==='speed'||key==='construction'?'−':'+';
  const label=tr(({fuel:'Добыча всех качалок',energy:'Выработка всех ветряков',food:'Производство всех кухонь',storage:'Запас еды и энергии',tanks:'Запас топлива',construction:'Время строительства',damage:'Урон отряда',armor:'Защита отряда',march:'Скорость марша',cargo:'Грузоподъёмность отряда',speed:'Время найма',beds:'Вместимость госпиталя'})[key]);
  const step='</p><p>'+label+' · <b>'+sign+Math.round(n.current*100)+'%'+(n.lock==='max'?'':' → '+sign+Math.round(n.after*100)+'%')+'</b>';
@@ -626,7 +626,7 @@ function total(row){
  let el=row.previousElementSibling;
  if(!el?.classList.contains('sum')){el=document.createElement('small');el.className='sum';row.before(el)}
  const cost=Object.fromEntries(Object.entries(unit.price).map(([r,v])=>[r,n*v]));
- const seconds=n*unit.seconds;
+ const seconds=unit.percent?Math.ceil(n*unit.baseSeconds*100/unit.percent):n*unit.seconds;
  const demo=tab!=='wounded'&&s.hireLimit&&seconds>s.hireLimit?' · '+tr('ТЕСТ')+' '+duration(s.hireLimit):'';
  el.innerHTML=tr('Всего')+' · '+entries(cost)+' · '+duration(seconds,3)+demo;
  el.style.color=Object.entries(cost).some(([r,v])=>v>s.res[r])?'#ff957b':'#a4edce';

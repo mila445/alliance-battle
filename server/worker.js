@@ -61,7 +61,7 @@ function compact(s){
 async function refreshRegion(env,s,body,door,flagPhoto){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
   might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
-  info:{flagPhoto,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+  info:{flagPhoto,graceUntil:s.graceUntil||0,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
@@ -153,6 +153,7 @@ export class Player extends Legacy {
           s.notices=[...s.notices.filter(n=>n.key!==key).slice(-15),{kind:result.shielded?'protected':result.win?'lost':'repelled',t:now}];
         }
         await db.put(slot,compact(s));
+        if(s.graceUntil>now)await regionCall(this.env,{op:'grace',pid:s.pid,until:s.graceUntil});
         if(s.notify&&!repeat)await this.schedule(s,view(s),now);
         return reply({ok:true,result});
       });

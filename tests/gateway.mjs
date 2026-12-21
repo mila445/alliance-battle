@@ -74,7 +74,7 @@ assert.equal((await request(c,'help',args)).ok,false);
 assert.equal((await request(b,'alliances')).state.members.find(u=>u.pid===s.pid).builds.length,1);
 assert((await request(b,'help',args)).ok);
 assert.equal((await request(b,'help',args)).ok,false);
-assert.equal((await request(a,'rank')).state.sites.hq.l,2);
+assert.equal((await request(a,'rank')).state.sites.hq.l,job.end-job.start<=CONFIG.minHelp*1000?3:2);
 const rating=(await request(b,'rank')).state;
 assert.equal(clan.emblem,7);assert(rating.top.some(x=>x.emblem===7));
 assert(rating.rank>=1&&rating.top.length>=2);assert(!JSON.stringify(rating).includes(a));
