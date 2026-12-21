@@ -1,0 +1,13 @@
+Kenney CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+click.ogg — https://kenney.nl/assets/ui-audio — mouseclick1.ogg
+open.ogg — https://kenney.nl/assets/interface-sounds — open_002.ogg
+close.ogg — https://kenney.nl/assets/interface-sounds — close_002.ogg
+build.ogg — https://kenney.nl/assets/impact-sounds — impactMetal_medium_002.ogg
+finish.ogg — https://kenney.nl/assets/interface-sounds — confirmation_002.ogg
+reward.ogg — https://kenney.nl/assets/interface-sounds — glass_001.ogg
+hire.ogg — https://kenney.nl/assets/ui-audio — switch3.ogg
+march.ogg — https://kenney.nl/assets/sci-fi-sounds — doorOpen_000.ogg
+victory.ogg — https://kenney.nl/assets/digital-audio — highUp.ogg
+defeat.ogg — https://kenney.nl/assets/digital-audio — lowDown.ogg
+error.ogg — https://kenney.nl/assets/interface-sounds — error_002.ogg
+coins.ogg — https://kenney.nl/assets/impact-sounds — impactBell_heavy_001.ogg
