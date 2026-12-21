@@ -5,6 +5,7 @@ import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {quality,setGraphics} from './core.js';
 import {sync,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb} from './sector.js';
 import {tryPickBuilding} from './labels.js';
+import {connectMiniApp} from './mini-app.js';
 import {wallMode,endWallMode,wallThumb,ghostAnchor} from './walls.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
@@ -217,6 +218,7 @@ async function send(action){
   }
   return false;
  }
+ if(['build','fence','turret','raid','march'].includes(action.op))pulse('medium');
  if(action.op==='window'&&s){
   if(region){s.map=data.state.map;region.update(s)}
   return true;
@@ -807,6 +809,14 @@ function sure(what){
  });
 }
 const strip=document.createElement('div');strip.id='strip';strip.hidden=true;root.append(strip);
+const pulse=connectMiniApp(root,()=>{
+ const d=root.querySelector('dialog[open]');
+ if(d){const no=d.querySelector('.no');if(no)no.click();else d.close();return}
+ if(page){go('');return}
+ if($('nav').classList.contains('expanded')){expand(false);return}
+ if(!strip.hidden){closeStrip();return}
+ if(region&&!region.back()){region.close();region=null;status(false)}
+},()=>!!(page||region||!strip.hidden||$('nav').classList.contains('expanded')||root.querySelector('dialog[open]')));
 function drawStrip(){
  if(strip.hidden||!s)return;
  const rail=strip.querySelector('.cards'),left=rail?.dataset.tab===stripTab?rail.scrollLeft:0;

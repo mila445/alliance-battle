@@ -21,7 +21,7 @@ function shape(name,build){
  build(add);
  const g=new T.BufferGeometry();
  for(const [k,a] of [['position',v],['normal',n],['color',c]])g.setAttribute(k,new T.Float32BufferAttribute(a,3));
- kit.set(name,g);return g;
+ g.name=name;kit.set(name,g);return g;
 }
 function truck(low){
  return shape('truck'+low,a=>{
@@ -46,6 +46,23 @@ function truck(low){
    for(let i=0;i<5;i++)a(ball,steel,side*.659,.9,-.84+i*.23,.025,.025,.025);
   }
   if(low)return;
+  const tan=0xc9ac76;
+  for(const s of [-1,1]){
+   for(const z of [-.86,0,.86]){
+    a(box,black,.679*s,.691,z,.36,.136,.71);
+    a(box,tan,.685*s,.722,z,.366,.115,.238);
+   }
+   a(box,green,s*.638,.977,.011,.085,.489,.59);
+   a(box,dark,s*.693,.987,.18,.023,.052,.129);
+   a(box,0x3ae2ed,s*.684,.978,.503,.022,.078,.497,.24);
+   a(box,tan,s*.482,.794,1.29,.311,.205,.132);
+   for(let j=0;j<4;j++)a(box,dark,s*.679,1.007,-.921+j*.073,.04,.199,.032);
+  }
+  a(box,dark,0,1.314,-.91,1.044,.097,.507);
+  for(const s of [-1,1]){
+   a(box,green,s*.229,1.443,-.946,.421,.213,.358);
+   a(box,tan,s*.229,1.448,-.946,.079,.22,.373);
+  }
   for(let i=-3;i<=3;i++)a(box,steel,i*.086,.76,1.377,.024,.2,.02);
   a(box,green,0,1.08,.73,.07,.31,.06,-.29);
   a(box,green,0,1.25,-.15,1.18,.09,1.8);
@@ -120,6 +137,7 @@ export function mapUnits(world){
    world.add(next);pools.set(key,next);m=next;
   }
   part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(rx,ry,rz);part.updateMatrix();
+  if(g.name)m.name=g.name;
   m.setMatrixAt(m.count,matrix.multiplyMatrices(body.matrix,part.matrix));m.setColorAt(m.count++,tint.setHex(color));
  }
  let particles=0;

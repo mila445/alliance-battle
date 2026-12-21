@@ -124,6 +124,21 @@ export class Player extends Legacy {
       this.hits.push(now);
     }
     if(path==='/')return super.fetch(req);
+    if(path==='/warn'){
+      const {from,uid,end}=await req.json();
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const db=this.ctx.storage,s=await db.get(slot),now=Date.now();
+        if(!s||s.pendingWorld||!s.notify||!s.recipient||end<=now)return reply({ok:true});
+        const key=from+':'+uid;
+        if(s.lastWarning!==key&&!s.raided?.[key]){
+          s.lastWarning=key;
+          s.notices=[...s.notices.slice(-15),{kind:'incoming',key,t:now,end}];
+          await db.put(slot,s);
+          await this.schedule(s,view(s),now);
+        }
+        return reply({ok:true});
+      });
+    }
     if(path==='/raid'){
       const raid=await req.json();
       return this.ctx.blockConcurrencyWhile(async()=>{
@@ -131,8 +146,13 @@ export class Player extends Legacy {
         if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
         if(!s)return fail('unavailable');
         const now=Date.now();await settlePlayer(this.env,s,now);
+        const key=raid.from+':'+raid.uid,repeat=s.raided?.[key];
         const result=defend(s,raid,now);
+        if(s.notify&&!repeat){
+          s.notices=[...s.notices.filter(n=>n.key!==key).slice(-15),{kind:result.shielded?'protected':result.win?'lost':'repelled',t:now}];
+        }
         await db.put(slot,compact(s));
+        if(s.notify&&!repeat)await this.schedule(s,view(s),now);
         return reply({ok:true,result});
       });
     }
@@ -155,7 +175,17 @@ export class Player extends Legacy {
     const s=await this.ctx.storage.get(slot),now=Date.now();
     const results={};
     for(const m of s?.marches||[]){
-      if(m.kind!=='raid'||m.end>now||results[m.uid])continue;
+      if(m.kind!=='raid'||results[m.uid])continue;
+      if(m.end>now){
+        if(!m.warned&&m.end-now<=600000&&this.env.SEND_NOTICES==='true'&&this.env.BOT_TOKEN){
+          try{
+            const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
+            if(door)await call(this.env,door,'warn',{from:s.pid,uid:m.uid,end:m.end});
+          }catch{/* warning delivery must never prevent battle resolution */}
+          results[m.uid]={warningOnly:true};
+        }
+        continue;
+      }
       try{
         const info=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
         if(!info.door){results[m.uid]={shielded:true};continue}
@@ -170,6 +200,7 @@ export class Player extends Legacy {
     // Итоги боёв у баз, посчитанные защитниками до захода в замок.
     for(const [uid,result] of Object.entries(results||{})){
       const m=s.marches.find(m=>m.kind==='raid'&&m.uid===+uid);
+      if(result.warningOnly){if(m){m.warned=true;changed=true}continue}
       if(m){changed=true;raidEnd(s,m,result,m.end);try{await regionCall(this.env,{op:'raidDone',pid:s.pid,uid:+uid})}catch{}}
     }
     if(changed)settle(s,now);
@@ -180,6 +211,9 @@ export class Player extends Legacy {
     let t=(notices&&nextAlert(s,state,now))||Infinity;
     for(const m of s.marches)if(m.kind==='raid'||m.kind==='attack'&&m.challenge)
       t=Math.min(t,m.end<=now?now+C.raid.retryMs:m.end);
+    if(this.env.BOT_TOKEN&&this.env.SEND_NOTICES==='true')for(const m of s.marches){
+      if(m.kind==='raid'&&!m.warned&&m.end>now+16000)t=Math.min(t,Math.max(now+1000,m.end-600000));
+    }
     if(Number.isFinite(t))await this.ctx.storage.setAlarm(t);
     else await this.ctx.storage.deleteAlarm();
   }

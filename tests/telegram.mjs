@@ -42,3 +42,11 @@ s.notices.push({kind:'hire',t:now});await deliver(s,env,now+1000);assert.equal(s
 assert(nextAlert(s,view(s),now)>now);
 s.notify=false;await deliver(s,env,now+700000);assert.equal(s.notices.length,1);
 console.log('OK: isolated test invoices, amount and sender checks, duplicate payments, owner news and opt-out');
+
+const night=Date.UTC(2026,11,19,21),alert={...s,notify:true,lastSent:0,notices:[{kind:'build',t:night}]};
+const sent=calls.length;
+await deliver(alert,env,night);assert.equal(calls.length,sent);
+alert.notices.push({kind:'incoming',t:night,end:night+600000});
+await deliver(alert,env,night);assert.equal(calls.length,sent+1);
+assert(calls.at(-1)[1].disable_notification);assert.match(calls.at(-1)[1].text,/10/);
+console.log('OK: quiet hours and grouped attack warning');

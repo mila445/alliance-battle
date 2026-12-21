@@ -71,18 +71,24 @@ export async function webhook(req,env,rpc,publish){
   return new Response('ok');
  }catch{return new Response('retry',{status:503})}
 }
-const messages={build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
+const messages={lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
 const kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function remind(s,now){
  if(s.notify&&s.streak&&s.lastDay===s.day-1&&s.warned!==s.day&&kyiv.format(now)>='21:00'){
   s.warned=s.day;s.notices.push({kind:'streak',t:now});
  }
 }
+function quiet(now){
+ const hour=+kyiv.format(now).slice(0,2);
+ return hour>=22||hour<8;
+}
 export async function deliver(s,env,now){
  if(!s.notify||!s.recipient||!env.BOT_TOKEN||env.SEND_NOTICES!=='true')return;
- const lines=[...new Set(s.notices.filter(n=>now-n.t<3600000&&messages[n.kind]).map(n=>translate(messages[n.kind],s.language)))];
- if(!lines.length||now-(s.lastSent||0)<600000)return;
- await telegram(env,'sendMessage',{chat_id:s.recipient,text:lines.join('\n')});
+ const live=s.notices.filter(n=>n.kind==='incoming'?n.end>now:now-n.t<12*3600000&&messages[n.kind]);
+ const lines=[...new Set(live.map(n=>n.kind==='incoming'?translate('До атаки на базу, мин',s.language)+' · '+Math.ceil((n.end-now)/60000):translate(messages[n.kind],s.language)))];
+ const urgent=live.some(n=>['incoming','lost','repelled','protected'].includes(n.kind));
+ if(!lines.length||(!urgent&&quiet(now))||now-(s.lastSent||0)<(urgent?30000:600000))return;
+ await telegram(env,'sendMessage',{chat_id:s.recipient,text:lines.join('\n'),disable_notification:quiet(now)});
  s.notices=[];s.lastSent=now;
 }
 export function nextAlert(s,state,now){
@@ -101,6 +107,15 @@ export function nextAlert(s,state,now){
    next.push(target+(21-hour)*3600000);
   }
  }
- if(s.notices.some(n=>now-n.t<3600000))next.push(Math.max(now+30000,(s.lastSent||0)+600000));
+ for(const n of s.notices){
+  const urgent=['incoming','lost','repelled','protected'].includes(n.kind);
+  if(n.kind==='incoming'?n.end<=now:now-n.t>=12*3600000)continue;
+  let due=Math.max(now+15000,(s.lastSent||0)+(urgent?30000:600000));
+  if(!urgent&&quiet(due)){
+   const [h,m]=kyiv.format(due).split(':').map(Number);
+   due+=(((8-h+24)%24)*60-m)*60000;
+  }
+  next.push(due);
+ }
  return next.length?Math.max(now+15000,Math.min(...next)):null;
 }

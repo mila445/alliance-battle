@@ -352,3 +352,5 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops dialog.sure div{display:flex;gap:10px;justify-content:flex-end}
 #ops dialog.sure button{min-height:44px;padding:0 16px;border-radius:10px}
 #ops dialog.sure .yes{background:linear-gradient(#f6cf75,#b07b2c);color:#1b1408}
+
+.worldOverview :is(#markers,#hint,#baseMenu,.label,.building-label,#coach){display:none!important}

@@ -32,6 +32,7 @@ const mat = {
   steel: new T.MeshStandardMaterial({ color: 0x59625f, roughness: .55, metalness: .55 }),
   dark: new T.MeshStandardMaterial({ color: 0x23292a, roughness: .5, metalness: .6 }),
   stone: new T.MeshStandardMaterial({ color: 0x8d877a, roughness: .95, metalness: 0, flatShading: true }),
+  helmet: new T.MeshStandardMaterial({color:0xa6b54d,roughness:.71}),
   olive: new T.MeshStandardMaterial({ color: 0x55593a, roughness: .8 }),
   skin: new T.MeshStandardMaterial({ color: 0xc89a78, roughness: .8 }),
   cloth: new T.MeshStandardMaterial({ color: 0x6b6a4a, roughness: .9 }),
@@ -140,8 +141,8 @@ function buildGunner() {
   for (const x of [-.27, .27]) { put(mat.cloth, new T.CapsuleGeometry(.065, .45, 3, 8), x, 1.38, z - .33, Math.PI / 2 - .35); put(mat.boot, new T.SphereGeometry(.07, 8, 6), x * .7, 1.2, z - .62); }
   put(mat.skin, new T.CylinderGeometry(.07, .08, .12, 8), 0, 1.66, z - .04);
   put(mat.skin, new T.SphereGeometry(.15, 14, 10), 0, 1.83, z - .03);
-  put(mat.olive, new T.SphereGeometry(.18, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.86, z - .02);
-  put(mat.olive, new T.CylinderGeometry(.21, .21, .03, 16), 0, 1.86, z - .02);
+  put(mat.helmet, new T.SphereGeometry(.18, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.86, z - .02);
+  put(mat.helmet, new T.CylinderGeometry(.21, .21, .03, 16), 0, 1.86, z - .02);
   put(mat.dark, new T.BoxGeometry(.2, .035, .04), 0, 1.83, z - .17);
   const merge = m => [...m].map(([k, list]) => [k, mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g))]);
   return { man: merge(by), gun: merge(gun), post: new T.CylinderGeometry(.1, .14, .9, 8).translate(0, .45, 0) };
@@ -149,11 +150,11 @@ function buildGunner() {
 function gunner() {
   gunnerParts ??= buildGunner();
   const g = new T.Group(), turn = new T.Group(), gun = new T.Group(), man = new T.Group();
-  const post = new T.Mesh(gunnerParts.post, mat.dark); g.add(post, turn); turn.add(gun, man); gun.position.set(0, .95, 0);
+  const post = new T.Mesh(gunnerParts.post, mat.dark); g.add(post, turn); turn.add(gun, man); gun.position.set(0, 1.16, 0); gun.scale.setScalar(.81); man.scale.setScalar(1.18); man.position.z=-.13;
   for (const [m, geo] of gunnerParts.gun) { const o = new T.Mesh(geo, m); o.castShadow = true; gun.add(o); }
   for (const [m, geo] of gunnerParts.man) { const o = new T.Mesh(geo, m); o.castShadow = true; man.add(o); }
   const flash = new T.Mesh(new T.PlaneGeometry(.75, .75), flashMaterial ??= new T.MeshBasicMaterial({ map: flashTexture(), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-  flash.position.set(0, .05, -1.95); flash.visible = false; gun.add(flash);
+  flash.position.set(0, .05, -1.71); flash.visible = false; gun.add(flash);
   const flash2 = flash.clone(); flash2.rotation.y = Math.PI / 2; gun.add(flash2);
   g.userData = { turn, gun, flash, flash2, man };
   return g;

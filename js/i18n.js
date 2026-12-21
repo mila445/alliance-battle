@@ -64,6 +64,8 @@ export const dictionary={
 "Построить":["Збудувати", "Build"],
 "Атака на базу":["Атака на базу", "Attack on base"],
 "Оборона прорвана":["Оборону прорвано", "Defense broken"],
+"До атаки на базу, мин":["До атаки на базу, хв","Minutes until base attack"],
+"Щит защитил базу":["Щит захистив базу","Shield protected the base"],
 "Атака отбита":["Атаку відбито", "Attack repelled"],
 "База под щитом · ":["База під щитом · ", "Base is shielded · "],
 "Отряд вернулся без боя":["Загін повернувся без бою", "Squad returned without a fight"],

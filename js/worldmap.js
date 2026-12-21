@@ -259,7 +259,13 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   labels=[];
   const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop;
-  const busy=[];
+  const busy=[],footprints=[];
+  for(const p of objects){
+   if(!nodes.get(p.id)?.group)continue;
+   const [a,b]=project(p,1),r=scaleFor(p)*h/span;
+   if(a+3*r<0||a-3*r>w)continue;
+   footprints.push({p,a,b,r});
+  }
   for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
   for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
   // Stable priority order, without sorting all neighbours on every swipe.
@@ -293,6 +299,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const u=Math.min(right-width/2,Math.max(min+width/2,a));
      if(Math.abs(u-a)>width*.55||busy.some(([i,j,d])=>
       Math.abs(i-u)<(d+width)/2+2&&j>y-row-21&&j<y+21))continue;
+     if(footprints.some(q=>q.p!==p&&Math.abs(q.a-u)<width/2+2.35*q.r&&y+10>q.b-3.7*q.r&&y-row-10<q.b+1.94*q.r))continue;
      cx=u;cy=y;visible=true;break;
     }
    }
@@ -410,8 +417,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    ctx.restore();
   }
   ctx.drawImage(miniCanvas,left,top,side,side);
+  document.body.classList.toggle('worldOverview',overview);
   canvas.dataset.overview=overview?'1':'';
-  if(overview){const D=overviewSize();ctx.fillStyle='#000b';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
+  if(overview){ctx.clearRect(0,0,w,h);const D=overviewSize();ctx.fillStyle='#000b';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
   ctx.font='bold 12px monospace';badge('X:'+Math.round(x)+' Y:'+Math.round(z),left+side/2,top+13+side,'#fff3cb');
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
@@ -540,14 +548,14 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  forts.begin(0);forts.show(data.map.me,0,0,0,1,0);forts.end();
  sites.begin(0);
  for(const type of siteTypes)sites.show({type},0,0,0,1,0);
- sites.end();warm(renderer,world,camera);sites.begin(0);sites.end();
+ sites.end();warm(renderer,world,camera);renderer.compile(world,camera);sites.begin(0);sites.end();
  forts.begin(0);forts.end();
  if(target!==state.map.me){x=state.map.me.x;z=state.map.me.y;fly(target,31)}
  draw(performance.now());
- return {menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
+ return {back(){if(overview){overview=false;miniDirty=true;return true}if(menuAt){showMenu(null);return true}return false},menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode');scene.userData.region=false;
+  clearTimeout(hide);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }

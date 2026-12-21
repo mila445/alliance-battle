@@ -686,7 +686,7 @@ try {
   await page.mouse.click(vp.width/2+(p.x-snapshot.map.size/2)*f,vp.height/2+(p.y-snapshot.map.size/2)*f);
  };
  await page.mouse.click(375-side-10+side/2,mapConfig.miniTop+side/2);await page.waitForTimeout(300);await capture('region-overview');
- report.checks.push({name:'v2 round minimap opens world overview',ok:await page.locator('#atlas').getAttribute('data-overview')==='1'});
+ report.checks.push({name:'v2 round minimap opens world overview',ok:await page.locator('body.worldOverview').count()===1&&await page.locator('#atlas').getAttribute('data-overview')==='1'});
  await page.mouse.click(5,735);await page.waitForTimeout(200);
  await tapMini(neighbor);
  await page.waitForTimeout(1000);await capture('region-base');
@@ -797,6 +797,19 @@ try {
    const active=stage.children.filter(o=>o.isInstancedMesh&&o.visible);
    ok&&=active.length===1&&active[0].count===12&&detailCounts[0]<detailCounts[1]&&detailCounts[1]<detailCounts[2];
    forts.begin(0);forts.end();
+   const {mapUnits}=await import('/js/map-units.js');
+   const fleet=mapUnits(stage);
+   const sampleMarch=(scout=false,mode='high',distance=0)=>{
+    fleet.update([{m:{scout,army:{rifle:5}},x:0,y:0,top:.01,dir:0,scale:1}],[],[],1.37,mode,distance,0,31);
+   };
+   sampleMarch();
+   const marchParts=()=>stage.children.filter(m=>m.visible&&m.isInstancedMesh);
+   const hasPart=(name,n)=>marchParts().some(m=>m.name===name&&m.count===n);
+   ok&&=hasPart('wheelfalse',6);
+   lens.position.set(8,10,11);lens.lookAt(0,.85,0);lens.zoom=1.45;lens.updateProjectionMatrix();
+   capture('convoy');
+   fleet.dispose();
+   lens.zoom=1;lens.updateProjectionMatrix();
    const {resourceSites,drive}=await import('/js/resource-sites.js');
    const sites=resourceSites(stage),triangles={};
    let sitesOK=true;
