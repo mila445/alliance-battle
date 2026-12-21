@@ -331,8 +331,15 @@ try {
   const ready=strip.querySelector('[data-drag] [data-c^="build"]');let confirm=true;
   if(ready){ready.click();await wait(250);const bar=document.querySelector('#confirmBuild');confirm=!bar.hidden;bar.querySelector('.no').click();await wait(100);confirm=confirm&&bar.hidden}
   strip.querySelector('[data-c="strip walls"]').click();const walls=strip.querySelectorAll('.card').length;
-  strip.querySelector('[data-c="strip close"]').click();
-  return strip.hidden&&cards>5&&walls===4&&confirm;
+  let wall=true;const t0=strip.querySelector('[data-c="tower 0"],[data-c="tower 1"]');
+  if(t0&&!t0.closest('.card').textContent.includes('Ур.')){
+   t0.click();await wait(200);const {slotPose}=await import('/js/walls.js'),{scene}=await import('/js/core.js');
+   const panel=!!strip.querySelector('.wallPanel');for(let i=0;i<40;i++){const p=slotPose(i);scene.userData.edit?.({x:p.x,z:p.z});if(!strip.querySelector('[data-c="wallok"]')?.disabled)break}
+   wall=panel&&!strip.querySelector('[data-c="wallok"]').disabled;strip.querySelector('[data-c="wallno"]').click();await wait(100);
+  }
+  if(document.querySelector('#strip [data-c="strip close"]'))document.querySelector('#strip [data-c="strip close"]').click();
+  window.__wallFlow=wall;
+  return strip.hidden&&cards>5&&walls===5&&confirm&&wall;
  })});
  await page.screenshot({path:path.join(OUT,'sector.jpg'),quality:78});
  const show=key=>page.evaluate(key=>dispatchEvent(new CustomEvent('building',{detail:{key}})),key);
@@ -629,7 +636,7 @@ try {
    Object.assign(body.state,snapshot);
    const t=body.state.now;
    const site=snapshot.map.points.find(p=>p.type==='steel');
-   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l}));
+   body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:[16,17,18,19,21,22,23,24,25],slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
    site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
    body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
    const from=body.state.map.me;
@@ -647,10 +654,13 @@ try {
   renderer.render(scene,lens);
   const src=renderer.domElement.toDataURL('image/jpeg',.91);
   renderer.render(scene,camera);
-  return {src,count:group?.userData.count,draws:group?.children.length};
+  lens.position.set(36,13,40);lens.lookAt(26,7,29);renderer.render(scene,lens);
+  const near=renderer.domElement.toDataURL('image/jpeg',.91);renderer.render(scene,camera);
+  return {src,near,count:group?.userData.count,fence:group?.children[1]?.children.length,gunners:group?.children[0]?.children.filter(o=>o.isGroup).length};
  });
  fs.writeFileSync(path.join(OUT,'sector-turret.jpg'),Buffer.from(tower.src.split(',')[1],'base64'));
- report.checks.push({name:'v2 four turret sockets in two batches',ok:tower.count===4&&tower.draws===2});
+ fs.writeFileSync(path.join(OUT,'sector-tower-near.jpg'),Buffer.from(tower.near.split(',')[1],'base64'));
+ report.checks.push({name:'v2 four gun towers with gunners and fence',ok:tower.count===4&&tower.gunners===4&&tower.fence>=6});
  await show('intel');await press('tab marches');await capture('marches-sample');
  report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===4&&await page.locator('.convoy .drone').count()===1});
  await page.evaluate(async()=>{(await import('/js/core.js')).setGraphics('high',false)});

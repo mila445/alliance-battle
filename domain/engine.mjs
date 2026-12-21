@@ -90,7 +90,11 @@ export const CONFIG={
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
  raid:{retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
- turret:{unlock:[4,4,10,15],attack:150,defense:400,growth:1.16,price:900,seconds:600},
+ // Пулемётные вышки: 4 шт. (штаб 4/4/10/15), 100 защиты на 1 уровне и рост с уровнем, строятся сразу (без таймера), но дорого.
+ turret:{unlock:[4,4,10,15],attack:150,defense:100,growth:1.16,price:6000,priceGrowth:1.3,seconds:0},
+ // Забор: 40 секций по периметру (позиции в долях периметра — после расширения базы забор едет вместе с краем).
+ // Каждая следующая секция дороже; +0,25% к защите базы за секцию, потолок +10%. Не улучшается. Открывается со штабом 4.
+ fence:{slots:40,unlock:4,price:1500,growth:1.08,bonus:.0025,cap:.1},
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
@@ -174,7 +178,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
    old.parked??={};old.parked[k]={...old.sites[k],job:old.jobs.find(j=>j.k===k)||null};
    delete old.sites[k];old.jobs=old.jobs.filter(j=>j.k!==k);
   }
-  old.res.steel??=0;old.shield??=0;old.turrets??=[0,0,0,0];
+  old.res.steel??=0;old.shield??=0;old.turrets??=[0,0,0,0];old.towerAt??=[0,10,20,30];old.fence??=[];
   return old;
  }
  const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
@@ -190,7 +194,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
  }
  if(demo){s.t=t;for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock)}
  // Щит новичка: 3 дня с начала игры, снимается навсегда первой разведкой или атакой на игрока.
- s.shield=old?0:t+C.shield.newbie*1000;s.newbie=!old;s.turrets=[0,0,0,0];
+ s.shield=old?0:t+C.shield.newbie*1000;s.newbie=!old;s.turrets=[0,0,0,0];s.towerAt=[0,10,20,30];s.fence=[];
  return s;
 }
 const sum=(s,b,fn)=>vals(s.sites).reduce((n,p)=>n+(p.l&&type(p.k)===b?fn(p.l):0),0);
@@ -466,13 +470,26 @@ export function act(s,a,t){
   s.bag[id]--;s.shield=Math.max(s.shield||0,t)+sec*1000;return;
  }
  if(op==='turret'){
-  const slot=a.slot,l=(s.turrets??=[0,0,0,0])[slot];
+  const slot=a.slot,l=(s.turrets??=[0,0,0,0])[slot];s.towerAt??=[0,10,20,30];s.fence??=[];
   check(Number.isInteger(slot)&&slot>=0&&slot<4&&s.sites.hq.l>=C.turret.unlock[slot],'locked');
   check(l<s.sites.hq.l&&l<C.max,'locked');
   check(!s.jobs.some(j=>j.k==='turret:'+slot),'busy');
-  check(s.jobs.filter(j=>j.type==='build').length<builders(s),'builders');
+  check(!s.marches.some(m=>m.enemy),'busy');
+  if(!l&&a.at!==undefined){
+   const at=a.at;check(Number.isInteger(at)&&at>=0&&at<C.fence.slots&&!s.fence.includes(at)&&!s.towerAt.some((p,i)=>i!==slot&&s.turrets[i]>0&&p===at),'busy');
+   s.towerAt[slot]=at;
+  }
   const offer=turretPlan(s,slot);pay(s,offer.price);
-  s.jobs.push({op:'turret',k:'turret:'+slot,slot,type:'build',target:l+1,helpers:[],start:t,end:t+1000*offer.seconds,uid:++s.seq});return;
+  s.turrets[slot]=l+1;event(s,'upgrade');return;
+ }
+ if(op==='fence'){
+  s.fence??=[];s.towerAt??=[0,10,20,30];
+  check(s.sites.hq.l>=C.fence.unlock,'locked');
+  check(!s.marches.some(m=>m.enemy),'busy');
+  const list=[...new Set(Array.isArray(a.at)?a.at:[])];
+  check(list.length&&list.length<=C.fence.slots&&list.every(at=>Number.isInteger(at)&&at>=0&&at<C.fence.slots&&!s.fence.includes(at)&&!s.towerAt.some((p,i)=>s.turrets[i]>0&&p===at)),'busy');
+  pay(s,fencePrice(s,list.length));
+  s.fence.push(...list);s.fence.sort((x,y)=>x-y);event(s,'upgrade');return;
  }
  if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
   const spec=all.find(o=>o.k===k);check(spec);
@@ -594,12 +611,17 @@ export function act(s,a,t){
  if(op==='notify'){s.notify=!!a.enabled;if(!s.notify)s.notices=[];return}
  check(false);
 }
+export function fencePrice(s,n){
+ const F=C.fence,have=(s.fence||[]).length;let sum=0;
+ for(let i=0;i<n;i++)sum+=F.price*F.growth**(have+i);
+ return stock(round(sum/10)*10);
+}
 function turretPlan(s,slot){
  const l=(s.turrets||[])[slot]||0,T=C.turret;
- return {slot,l,target:l+1,unlock:T.unlock[slot],price:stock(round(T.price*C.growth.building**l/10)*10),
-  seconds:time(s,l?Math.max(C.minBuild,(C.hqTime[l]||0)*C.constructionFactor):T.seconds,'build'),
-  attack:round(T.attack*T.growth**l)*Number(l>0),defense:round(T.defense*T.growth**l)*Number(l>0),
-  next:{attack:round(T.attack*T.growth**(l+1)),defense:round(T.defense*T.growth**(l+1))}};
+ return {slot,l,target:l+1,at:(s.towerAt||[0,10,20,30])[slot],unlock:T.unlock[slot],price:stock(round(T.price*T.priceGrowth**l/10)*10),
+  seconds:0,
+  attack:round(T.attack*T.growth**Math.max(0,l-1))*Number(l>0),defense:round(T.defense*T.growth**Math.max(0,l-1))*Number(l>0),
+  next:{attack:round(T.attack*T.growth**l),defense:round(T.defense*T.growth**l)}};
 }
 // ---------- Атака базы (PvP) ----------
 const fightStat=(tech,army,i)=>entry(army).reduce((n,[id,k])=>{const u=byId[id];return u?n+k*u.stats[i]*(1+bonus({tech},u.kind,['damage','armor','cargo'][i])):n},0);
@@ -620,9 +642,10 @@ export function raidStart(s,a,t,target){
 }
 // Защитник считает бой у себя: армия дома + турели против отряда. Добыча — треть того, что вне бункера.
 export function resistance(s){
- return fightStat(s.tech,s.army,1)+fightStat(s.tech,s.army,0)/2+(s.turrets||[]).reduce((n,l,i)=>{
+ const base=fightStat(s.tech,s.army,1)+fightStat(s.tech,s.army,0)/2+(s.turrets||[]).reduce((n,l,i)=>{
   const gun=turretPlan(s,i);return n+gun.defense+gun.attack/2;
  },0);
+ return base*(1+Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus));
 }
 export function defend(s,raid,t){
  s.raided??={};
@@ -701,7 +724,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),shields:C.shield,coach:s.coach||{skip:false,seen:[]},
+ shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.paid,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  estimate:{band:C.map.equalBand,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

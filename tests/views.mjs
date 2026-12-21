@@ -35,7 +35,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  }
  for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances','hammer','walls'])test(k);
  assert.match(test('hammer'),/data-c="move"/);assert.match(test('hammer'),/strip walls/);
- assert.match(test('shop','shields'),/buy shield:604800/);assert.match(test('walls'),/turret 0/);assert.match(test('hammer','walls'),/strip build/);
+ assert.match(test('shop','shields'),/buy shield:604800/);assert.match(test("walls"),/data-thumb="tower"/);assert.match(test("walls"),/data-thumb="fence"/);assert.match(test('hammer','walls'),/strip build/);
  assert(test('tasks').includes('class="more"'));assert(test('hq').includes('class="more"'));
  assert.match(test('profile'),/class="tier"/);
  assert.match(test('voenkomat','hire'),/class="price".*class="crest fuel"/);

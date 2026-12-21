@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,CONFIG,cells,fits} from '../domain/engine.mjs';
+import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);
@@ -356,8 +356,17 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  // Турели: открываются со штабом, уровень не выше штаба, строятся как стройка.
  const g=fresh(false);g.res={fuel:1e7,energy:1e7,food:1e7,steel:0};
  assert.throws(()=>act(g,{op:'turret',slot:0},t),/locked/);
- g.sites.hq.l=4;act(g,{op:'turret',slot:0},t);assert.equal(g.jobs.at(-1).op,'turret');
- settle(g,g.jobs.at(-1).end);assert.equal(g.turrets[0],1);assert(view(g).turrets[0].defense>0);
+ g.sites.hq.l=4;act(g,{op:'turret',slot:0,at:7},t);assert.equal(g.turrets[0],1);assert.equal(g.towerAt[0],7);
+ assert.equal(view(g).turrets[0].defense,100);
+ // Вышка и забор: сразу, без таймера; забор не на месте вышки; каждая секция дороже; бонус к защите с потолком.
+ assert.throws(()=>act(g,{op:'turret',slot:1,at:7},t),/busy/);
+ assert.throws(()=>act(g,{op:'fence',at:[7]},t),/busy/);
+ const before=resistance(g),p1=view(g).fence.one.fuel;act(g,{op:'fence',at:[8,9]},t);
+ assert.deepEqual(g.fence,[8,9]);assert(view(g).fence.one.fuel>p1);assert(Math.abs(resistance(g)/before-1.005)<1e-9);
+ assert.throws(()=>act(g,{op:'fence',at:[8]},t),/busy/);
+ g.marches.push({enemy:true,uid:'in:y',start:t,end:t+1000,army:{}});assert.throws(()=>act(g,{op:'fence',at:[10]},t),/busy/);g.marches=[];
+ const cheap=fresh(false);cheap.sites.hq.l=4;cheap.res={fuel:1000,energy:1000,food:1000,steel:0};
+ assert.throws(()=>act(cheap,{op:'turret',slot:0,at:3},t),/funds/);
  // Атака базы: грабёж только вне бункера и не больше трети, анти-ферма, щит цели.
  const a=fresh(false);a.army={'10473':200,rifle:100};a.map={shared:true,me:{x:10,y:10,tier:2},points:[],bases:[],pending:[]};
  const d=fresh(false);d.shield=0;d.pid='def';d.army={rifle:20};d.res={fuel:90000,energy:90000,food:90000,steel:300};d.safe.res={fuel:50000,energy:0,food:0};
