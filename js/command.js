@@ -568,7 +568,7 @@ function content(){
    const summary=guide?guide[1].split('. '):[];
    const title=guide?summary[0].replace(/\.$/,''):x.goal?tr('Улучшите штаб до уровня')+' '+x.goal:name(x.key||x.id);
    const body=why()[x.key==='study'?'study2':x.key||(x.goal?'goal':x.id)];
-   const objective=summary.slice(1).join('. ')||(x.need?x.n+' / '+x.need:x.goal?tr('Штаб')+' '+s.sites.hq.l+' → '+x.goal:name(building));
+   const objective=summary.slice(1).join('. ')||(x.need?x.n+' / '+x.need:x.goal?(x.done?tr('Штаб')+' '+s.sites.hq.l+' ✓':tr('Штаб')+' '+s.sites.hq.l+' → '+x.goal):name(building));
    const action=guide&&!x.done?btn(tr('Перейти'),'guide '+guide[0]):btn(tr('Забрать'),'claim '+x.id,!x.done);
    const trail=x.done&&x.coming?.length?'<ol>'+x.coming.map((id,i)=>'<li>'+(i?'':tr('Далее')+' · ')+story()[id][1]+'</li>').join('')+'</ol>':'';
    return '<article class="mission alloy'+(x.done?' complete':'')+'" data-task="'+x.id+'"><img alt="" data-site-thumb="'+building+'"><div><b>'+title+'</b><p>'+objective+'</p><div class="loot">'+entries(x.reward)+'</div></div><footer>'+detail(body)+action.replace('<button','<button class="brass"')+'</footer>'+trail+'</article>';

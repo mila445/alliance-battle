@@ -566,7 +566,7 @@ try {
  const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===192));
  await mission.locator('summary').click();await capture('task-details');
  await press('claim '+claimKey);await page.waitForTimeout(750);
- report.checks.push({name:'v2 prompt 11 task thumbnails and claim',ok:modelsReady&&!await page.locator('[data-task="'+claimKey+'"]').count()});
+ report.checks.push({name:'v2 prompt 11 task thumbnails and claim',ok:modelsReady&&!(await page.locator('#sheet').innerText()).includes('29 → 29')&&!await page.locator('[data-task="'+claimKey+'"]').count()});
  await capture('task-claimed');
  {
  await press('close');await settleUI();
