@@ -34,6 +34,7 @@ function sand(size){
   if((v>=-48&&v<=size+48)||i%C.horizonStride===0||i===C.grid)axis.push(v);
  }
  const terrain=new T.PlaneGeometry(1,1,axis.length-1,axis.length-1);
+ terrain.userData.axis=axis;
  const pos=terrain.attributes.position,colors=[],color=new T.Color(),crest=new T.Color(0xffd996);
  const h=height;
  for(let i=0;i<pos.count;i++){
@@ -46,6 +47,18 @@ function sand(size){
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
  return new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true}));
+}
+// PlaneGeometry indexes consecutive strips from z-min to z-max. Keep the
+// original geometry and normals, skipping strips entirely outside the camera.
+export function visibleGround(z,halfDepth){
+ const geo=terrainCache.mesh.geometry,axis=geo.userData.axis;
+ const last=axis.length-1,rowSize=last*6;
+ // At tilt .78 even the highest rim shifts by less than 12 world units.
+ const near=z-halfDepth-16,far=z+halfDepth+16;
+ let lo=0,hi=last;
+ while(lo<last-1&&axis[lo+1]<near)lo++;
+ while(hi>lo+1&&axis[hi-1]>far)hi--;
+ geo.setDrawRange(lo*rowSize,(hi-lo)*rowSize);
 }
 export function tracks(group,objects){
  const h=height;

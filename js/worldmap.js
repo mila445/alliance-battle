@@ -4,7 +4,7 @@ import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
 import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
 import {CONFIG as C} from './map-config.js';
-import {landscape,tracks,warm,models,decorate,lights,remove} from './region-models.js';
+import {landscape,visibleGround,tracks,warm,models,decorate,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
@@ -495,6 +495,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const depth=Math.sqrt(1-tilt*tilt);
   camera.position.set(x+160*depth*Math.sin(yaw),160*tilt,z+160*depth*Math.cos(yaw));camera.lookAt(x,0,z);
   camera.right=span*w/h/2;camera.left=-camera.right;camera.top=span/2;camera.bottom=-span/2;camera.updateProjectionMatrix();
+  visibleGround(z,span*.5*(Math.abs(Math.cos(yaw))/tilt+Math.abs(Math.sin(yaw))*w/h));
   world.fog.near=160+.18*span;world.fog.far=160+.58*span;
   // Тени перерисовываются, только когда камера стоит (или ушла далеко): во время свайпа и зума
   // лишний проход теней давал рывки на высокой графике.
