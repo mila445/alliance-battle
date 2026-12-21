@@ -6,7 +6,7 @@ import {quality,setGraphics} from './core.js';
 import {sync,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb} from './sector.js';
 import {tryPickBuilding} from './labels.js';
 import {connectMiniApp} from './mini-app.js';
-import {wallMode,endWallMode,wallThumb,ghostAnchor} from './walls.js';
+import {wallThumb} from './walls.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
@@ -524,12 +524,15 @@ function fenceCost(n){const f=s.fence||{};let sum=0;for(let i=0;i<n;i++)sum+=(f.
 function wallPanel(){
  const w=wallState,t=w.kind==='fence'?null:s.turrets[w.slot];
  let text='',price=null;
- if(w.kind==='fence'){text=w.list.length?tr('Секций')+': '+w.list.length+' · +'+Math.round(Math.min((s.fence?.cap||.1),((s.fence?.at||[]).length+w.list.length)*.0025)*1000)/10+'% '+tr('защиты'):tr('Коснитесь секции, укажите два конца или проведите по краю');if(w.list.length)price=fenceCost(w.list.length)}
- else if(w.kind==='tower'){text=w.pick==null?tr('Нажмите на место на зелёной полосе'):tr('Вышка')+' '+(w.slot+1)+' · '+tr('Защита')+' '+fmt(t.next.defense);if(w.pick!=null)price=t.price}
+ if(w.kind==='fence'){
+  const max=s.fence.slots-s.fence.at.length;
+  text=tr('Секций')+' <b>+'+w.n+'</b> / '+max;
+  if(max>0)price=fenceCost(w.n);
+ }else if(w.kind==='tower'){text=tr('Вышка')+' '+(w.slot+1)+' · '+tr('Защита')+' '+fmt(t.next.defense);price=t.price}
  else{text=tr('Вышка')+' '+(w.slot+1)+' · '+tr('Ур.')+' '+t.l+' → '+(t.l+1)+' · '+tr('Защита')+' '+fmt(t.defense)+' → '+fmt(t.next.defense);price=t.price}
- return '<div class="wallPanel"><p>'+text+'</p>'+(price?'<p class="cost">'+entries(price)+'</p>':'')+'<div class="wallButtons">'+btn('✕','wallno')+btn('✓','wallok',!price)+'</div></div>';
+ return '<div class="wallPanel"><p>'+text+'</p>'+(w.kind==='fence'?'<input aria-label="'+tr('Секций')+'" type="range" min="1" max="'+(s.fence.slots-s.fence.at.length)+'" value="'+w.n+'">':'')+(price?'<p class="cost">'+entries(price)+'</p>':'')+'<div class="wallButtons">'+btn('✕','wallno')+btn('✓','wallok',!price)+'</div></div>';
 }
-function stripHtml(tab){if(wallState&&tab==='walls')return '<div class="tabs">'+btn(tr('Стены и вышки'),'strip walls')+'</div>'+wallPanel();return '<div class="tabs">'+btn(name('sites'),'strip build')+btn(tr('Стены и вышки'),'strip walls')+btn(tr('Перенос'),'move')+btn('✕','strip close')+'</div><p class="stripTip">'+tr('Перетащите на клетку или нажмите')+'</p><div class="cards" data-tab="'+tab+'">'+stripCards(tab)+'</div>'}
+function stripHtml(tab){if(wallState&&tab==='walls')return '<div class="tabs">'+btn(tr('Стены и вышки'),'strip walls')+'</div>'+wallPanel();return '<div class="tabs">'+btn(name('sites'),'strip build')+btn(tr('Стены и вышки'),'strip walls')+btn(tr('Перенос'),'move')+btn('✕','strip close')+'</div><p class="stripTip">'+(tab==='walls'?tr('Автоматическая установка'):tr('Перетащите на клетку или нажмите'))+'</p><div class="cards" data-tab="'+tab+'">'+stripCards(tab)+'</div>'}
 function content(){
  if(s.sites[page])return building();
  switch(page.startsWith('region:')?'region':page.startsWith('look:')?'look':page){
@@ -750,21 +753,22 @@ root.addEventListener('click',async e=>{
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
- if(op==='strip'){sound('tick');if(wallState){wallState=null;endWallMode()}if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}
+ if(op==='strip'){sound('tick');if(wallState){wallState=null;}if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}
  if(op==='tower'){
-  const t=s.turrets[+id];sound('click');endWallMode();
-  if(t.l){wallState={kind:'upgrade',slot:+id};drawStrip();return}
-  wallState={kind:'tower',slot:+id,pick:null};drawStrip();
-  wallMode('tower',s,list=>{if(wallState?.kind==='tower'){wallState.pick=list[0];drawStrip()}});return;
+  const t=s.turrets[+id];sound('click');
+  wallState={kind:t.l?'upgrade':'tower',slot:t.l?t.slot:s.turrets.findIndex(v=>!v.l)};drawStrip();return;
  }
- if(op==='fence'){sound('click');endWallMode();wallState={kind:'fence',list:[]};drawStrip();wallMode('fence',s,list=>{if(wallState?.kind==='fence'){wallState.list=list;drawStrip()}});return}
- if(op==='wallno'){sound('close');wallState=null;endWallMode();drawStrip();return}
+ if(op==='fence'){
+  if(s.fence.at.length>=s.fence.slots){toast(tr('Все построены'));return}
+  sound('click');wallState={kind:'fence',n:1};drawStrip();return;
+ }
+ if(op==='wallno'){sound('close');wallState=null;drawStrip();return}
  if(op==='wallok'){
   const w=wallState;if(!w)return;
-  const what=w.kind==='fence'?tr('Забор')+' · '+w.list.length:tr('Вышка')+' '+(w.slot+1);
+  const what=w.kind==='fence'?tr('Забор')+' · '+w.n:tr('Вышка')+' '+(w.slot+1);
   if(!await sure(what))return;
-  const ok=await send(w.kind==='fence'?{op:'fence',at:w.list}:w.kind==='tower'?{op:'turret',slot:w.slot,at:w.pick}:{op:'turret',slot:w.slot});
-  if(ok){sound('build');wallState=null;endWallMode();drawStrip()}return;
+  const ok=await send(w.kind==='fence'?{op:'fence',count:w.n,from:s.fence.at.length}:{op:'turret',slot:w.slot});
+  if(ok){sound('build');wallState=null;drawStrip()}return;
  }
  if(op==='sure'){localStorage.setItem('ab_sure_off',localStorage.getItem('ab_sure_off')?'':'1');if(!localStorage.getItem('ab_sure_off'))localStorage.removeItem('ab_sure_off');render();return}
  if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
@@ -817,16 +821,22 @@ const pulse=connectMiniApp(root,()=>{
  if(!strip.hidden){closeStrip();return}
  if(region&&!region.back()){region.close();region=null;status(false)}
 },()=>!!(page||region||!strip.hidden||$('nav').classList.contains('expanded')||root.querySelector('dialog[open]')));
+strip.addEventListener('input',e=>{
+ if(wallState?.kind!=='fence'||e.target.type!=='range')return;
+ wallState.n=+e.target.value;
+ strip.querySelector('.wallPanel b').textContent='+'+wallState.n;
+ strip.querySelector('.wallPanel .cost').innerHTML=entries(fenceCost(wallState.n));
+});
 function drawStrip(){
  if(strip.hidden||!s)return;
  const rail=strip.querySelector('.cards'),left=rail?.dataset.tab===stripTab?rail.scrollLeft:0;
  strip.innerHTML=stripHtml(stripTab);
  strip.querySelectorAll('.tabs [data-c="strip '+stripTab+'"]').forEach(b=>b.classList.add('on'));
  for(const img of strip.querySelectorAll('[data-thumb]')){const k=img.dataset.thumb,url=k==='tower'||k==='fence'?wallThumb(k):thumb(k);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
- strip.querySelector('.cards').scrollLeft=left;
+ const cards=strip.querySelector('.cards');if(cards)cards.scrollLeft=left;
 }
 function openStrip(tab=stripTab){if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}
-function closeStrip(){if(wallState){wallState=null;endWallMode()}strip.hidden=true;document.body.classList.remove('stripOpen')}
+function closeStrip(){if(wallState){wallState=null;}strip.hidden=true;document.body.classList.remove('stripOpen')}
 addEventListener('hammer',e=>{if(!strip.hidden&&!e.detail)closeStrip();else openStrip(e.detail||stripTab)});
 addEventListener('built',()=>{sound('build');drawStrip()});
 // Перетаскивание карточки вверх на карту.

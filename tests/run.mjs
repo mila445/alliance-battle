@@ -1,3 +1,4 @@
+import {alignRing,ringAction} from '../server/ring.mjs';
 // Автотест: поднимает локальный сервер, открывает игру в браузере,
 // собирает ошибки консоли, делает снимки и пишет отчёт.
 //
@@ -333,8 +334,7 @@ try {
   strip.querySelector('[data-c="strip walls"]').click();const walls=strip.querySelectorAll('.card').length;
   let wall=true;const t0=strip.querySelector('[data-c="tower 0"],[data-c="tower 1"]');
   if(t0&&!t0.closest('.card').textContent.includes('Ур.')){
-   t0.click();await wait(200);const {slotPose}=await import('/js/walls.js'),{scene}=await import('/js/core.js');
-   const panel=!!strip.querySelector('.wallPanel');for(let i=0;i<40;i++){const p=slotPose(i);scene.userData.edit?.({x:p.x,z:p.z});if(!strip.querySelector('[data-c="wallok"]')?.disabled)break}
+   t0.click();await wait(200);const panel=!!strip.querySelector('.wallPanel');
    wall=panel&&!strip.querySelector('[data-c="wallok"]').disabled;strip.querySelector('[data-c="wallno"]').click();await wait(100);
   }
   if(document.querySelector('#strip [data-c="strip close"]'))document.querySelector('#strip [data-c="strip close"]').click();
@@ -426,7 +426,7 @@ try {
  await page.route('**/v2',async route=>{
   const response=await route.fetch(),body=await response.json();
   if(body.state)Object.assign(body.state,snapshot,{now:Date.now()});
-  await route.fulfill({response,json:body});
+  await route.fulfill(response?{response,json:body}:{json:body,headers:{'access-control-allow-origin':'*'}});
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
@@ -630,23 +630,53 @@ try {
   fs.writeFileSync(path.join(OUT,'sector-'+key+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
  }
  // Only the browser fixture gets demo marches. No mock data reaches the server.
+ const demoRing=structuredClone(late);alignRing(demoRing);
+ for(const k of ['fuel','energy','food','steel'])demoRing.res[k]=5000000;
  await page.route('**/v2',async route=>{
-  const response=await route.fetch(),body=await response.json();
+  const cmd=route.request().postDataJSON();
+  const building=['turret','fence'].includes(cmd?.op);
+  if(building)ringAction(demoRing,cmd,Date.now());
+  const response=building?null:await route.fetch(),body=building?{ok:true,state:{}}:await response.json();
   if(body.state){
    Object.assign(body.state,snapshot);
    const t=body.state.now;
+   const demoView=view(demoRing);
+   body.state.turrets=demoView.turrets;body.state.fence=demoView.fence;
+   body.state.shield=t+600000;
    const site=snapshot.map.points.find(p=>p.type==='steel');
-   body.state.shield=0;body.state.turrets=[1,2,3,4].map((l,slot)=>({slot,l,at:[0,10,20,30][slot],defense:100,attack:150,price:{},next:{defense:116,attack:174}}));body.state.fence={at:Array.from({length:40},(_,i)=>i).filter(i=>i%10),slots:40,unlock:4,bonus:.0225,cap:.1,base:1500,step:1.08};
    site.occupied=true;site.guard={rifle:200};site.strength=200;site.known=true;
    body.state.army={...body.state.army,rifle:120,shield:25,drone1:4,uav1:2};
    const from=body.state.map.me;
    const path=(x,y)=>({x:from.x+x,y:from.y+y});
    body.state.marches=[{kind:'camp',uid:71,at:{x:site.x,y:site.y},to:site.id,type:site.type,start:t-3600000,end:t+7200000,gathered:500,max:1500,army:{rifle:200}},{enemy:true,bearing:1.6,start:t-220000,end:t+150000},{kind:'attack',uid:72,at:path(13,12),start:t-180000,end:t+600000,army:{rifle:3,'10465':2}},{scout:true,kind:'recon',uid:73,at:path(-10,4),start:t-420000,end:t+120000,army:{drone1:3}}];
   }
-  await route.fulfill({response,json:body});
+  await route.fulfill(response?{response,json:body}:{json:body,headers:{'access-control-allow-origin':'*'}});
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
+ await page.setViewportSize({width:375,height:740});
+ const touchSession=await page.context().newCDPSession(page);
+ await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ async function tap11(selector,f=.5){
+  const target=page.locator(selector).first();await target.waitFor({state:'visible',timeout:6500});
+  await target.evaluate(el=>el.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'}));
+  await page.waitForTimeout(330);
+  const r=await target.boundingBox();
+  await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width*f,y:r.y+r.height*.5}]});
+  await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForTimeout(250);
+ }
+ await capture('no-dome');
+ await tap11('#build');await tap11('#strip [data-c="strip walls"]');
+ for(const cmd of ['tower 0','tower 1','tower 2','tower 3','fence']){
+  await tap11('#strip [data-c="'+cmd+'"]');
+  if(cmd==='fence'){await tap11('#strip input[type=range]',.99);await capture('fence-cost')}
+  await tap11('#strip [data-c=wallok]');await tap11('dialog.sure .yes');
+  await page.waitForSelector('#strip .cards',{timeout:6000});
+ }
+ await tap11('#strip [data-c="strip close"]');
+ await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:false});await touchSession.detach();
+ report.checks.push({name:'v2 prompt 11 touch build four towers and full fence',ok:demoRing.fence.length===40&&demoRing.turrets.every(l=>l===1),built:demoRing.fence.length});
  const tower=await page.evaluate(async()=>{
   const {scene,renderer,camera}=await import('/js/core.js');
   const group=scene.getObjectByName('perimeter-turrets');
@@ -656,7 +686,7 @@ try {
   renderer.render(scene,camera);
   lens.position.set(36,13,40);lens.lookAt(26,7,29);renderer.render(scene,lens);
   const near=renderer.domElement.toDataURL('image/jpeg',.91);renderer.render(scene,camera);
-  const {slotPose,wallMode,endWallMode}=await import('/js/walls.js');
+  const {slotPose}=await import('/js/walls.js');
   const {THREE:T}=await import('/js/core.js'),save=camera.clone(),E=slotPose(10).x;
   const r=E+5,top=new T.OrthographicCamera(-r,r,r,-r,1,250);
   top.position.set(0,120,12);top.lookAt(0,0,0);
@@ -665,20 +695,10 @@ try {
   const perimeter=renderer.domElement.toDataURL('image/jpeg',.94);
   renderer.setSize(size.x,size.y,false);
   camera.position.set(0,r*2.4/Math.min(1,camera.aspect),.01);camera.lookAt(0,0,0);camera.updateMatrixWorld();
-  function send(type,i){
-    const p=slotPose(i),v=new T.Vector3(p.x,0,p.z).project(camera);
-    renderer.domElement.dispatchEvent(new PointerEvent('pointer'+type,{bubbles:true,cancelable:true,pointerId:88,pointerType:'touch',clientX:(v.x+1)*innerWidth/2,clientY:(1-v.y)*innerHeight/2}));
-  }
-  let list;
-  function start(){wallMode('fence',{},ids=>list=ids.join(','))}
-  start();send('down',39);send('up',39);const single=list;
-  send('down',2);send('up',2);const taps=list;
-  start();send('down',8);send('move',12);send('up',13);const swipe=list;
-  endWallMode();camera.copy(save);renderer.render(scene,camera);
-  return {perimeter,single,taps,swipe,src,near,count:group?.userData.count,fence:group?.children[1]?.children.length,gunners:group?.children[0]?.children.filter(o=>o.isGroup).length};
+  renderer.render(scene,camera);
+  return {perimeter,src,near,count:group?.userData.count,fence:group?.children[1]?.children.length,gunners:group?.children[0]?.children.filter(o=>o.isGroup).length};
  });
  fs.writeFileSync(path.join(OUT,'sector-perimeter.jpg'),Buffer.from(tower.perimeter.split(',')[1],'base64'));
- report.checks.push({name:'v2 prompt 10 perimeter · one tap, short corner path, swipe',ok:tower.single==='39'&&tower.taps==='0,1,2,39'&&tower.swipe==='8,9,10,11,12,13',actual:[tower.single,tower.taps,tower.swipe]});
  fs.writeFileSync(path.join(OUT,'sector-turret.jpg'),Buffer.from(tower.src.split(',')[1],'base64'));
  fs.writeFileSync(path.join(OUT,'sector-tower-near.jpg'),Buffer.from(tower.near.split(',')[1],'base64'));
  report.checks.push({name:'v2 four gun towers with gunners and fence',ok:tower.count===4&&tower.gunners===4&&tower.fence>=6});

@@ -21,12 +21,6 @@ export function slotPose(i, E = edgeNow) {
   const dir = [[1, 0], [0, 1], [-1, 0], [0, -1]][side], out = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
   return { x: p[0], z: p[1], dir, out, len: L / 10, side };
 }
-export function nearestSlot(x, z) {
-  let best = -1, d = Infinity;
-  for (let i = 0; i < SLOTS; i++) { const p = slotPose(i); const k = Math.hypot(p.x - x, p.z - z); if (k < d) { d = k; best = i; } }
-  return d < Math.max(4, slotPose(0).len * .7) ? best : -1;
-}
-
 // ---------- материалы и общие геометрии ----------
 const mat = {
   steel: new T.MeshStandardMaterial({ color: 0x59625f, roughness: .55, metalness: .55 }),
@@ -192,14 +186,22 @@ function buildFence(low) {
 
 // ---------- синхронизация с состоянием ----------
 let signature = '', gunners = [];
+const curb=new T.InstancedMesh(new T.BoxGeometry(1,.16,5),mat.stone,4);
+curb.receiveShadow=true;curb.frustumCulled=false;ringGroup.add(curb);
 export function syncTurrets(s) {
-  const E = (s.radius + .5) * 5 + C.socketOffset;
+  const E = (s.radius + .5) * 5 + 2.5;
   edgeNow = E;
   const low = !!scene.userData.lowPower;
-  const active = (s.turrets || []).filter(t => t.l > 0), fence = s.fence?.at || [];
+  const active=(s.turrets||[]).filter(t=>t.l>0).map(t=>({...t,at:t.slot*10}));
+  const fence=Array.from({length:s.fence?.at?.length||0},(_,i)=>(25+i)%SLOTS);
   const key = [E, low, ...active.map(t => t.slot + '/' + t.l + '@' + t.at), '|', ...fence].join(',');
   if (key === signature) return;
   signature = key;
+  for(let j=0;j<4;j++){
+    const p=slotPose(j*10),m=segment(p,E-2.5,2*E);
+    m.elements[13]=-.09;curb.setMatrixAt(j,m);
+  }
+  curb.instanceMatrix.needsUpdate=true;
   for (const g of [towersGroup, fenceGroup]) for (const o of [...g.children]) { g.remove(o); if (o.isInstancedMesh) o.dispose(); }
   gunners = [];
   root.userData.count = active.length;
@@ -222,19 +224,15 @@ export function syncTurrets(s) {
     fenceParts ??= buildFence(low);
     sign ??= signMaterial();
     const list = [['stone', mat.stone], ['post', mat.steel], ['dark', mat.dark], ['yellow', mat.yellow], ['white', mat.white], ['net', chain]];
-    // Каждый сохранённый номер владеет двумя половинами пролёта.
-    const spans=[], posts=[], signs=[], filled=new Set(fence), towers=new Set(active.map(t=>t.at));
+    const spans=[],posts=[],signs=[],filled=new Set(fence),towers=new Set(active.map(t=>t.at));
     for(const at of fence){
-      const p=slotPose(at);
-      posts.push(segment(p,0,1));
-      for(const step of [-1,1]){
-        const j=(at+step+SLOTS)%SLOTS, start=step===1?p:slotPose(j);
-        const length=towers.has(j)?p.len-1.8:p.len/2;
-        const offset=step===1?0:p.len-length;
-        spans.push(segment(start,offset+length/2,length));
-        if(!filled.has(j)&&!towers.has(j)) posts.push(segment(start,p.len/2,1));
-        if(step===1&&at%3===1) signs.push(segment(start,length/2,1,.08));
-      }
+      const p=slotPose(at),next=(at+1)%SLOTS;
+      const start=towers.has(at)?1.8:0,end=p.len-(towers.has(next)?1.8:0);
+      const center=(start+end)/2;
+      spans.push(segment(p,center,end-start));
+      if(!start)posts.push(segment(p,0,1));
+      if(!filled.has(next)&&!towers.has(next))posts.push(segment(p,end,1));
+      if(at%3===1)signs.push(segment(p,center,1,.08));
     }
     for (const [k, m] of [...list,['sign',sign]]) {
       const parts=k==='sign'?signs:['post','yellow','white'].includes(k)?posts:spans;
@@ -264,91 +262,6 @@ updaters.push(t => {
     if (!firing) g.userData.loud = false;
   }
 });
-
-// ---------- режим размещения на полосе ----------
-let tiles = null, ghost = null, painting = null, chosen = new Set(), mode = null, listener = null;
-const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3(), ndc = new T.Vector2();
-function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? nearestSlot(hit.x, hit.z) : -1; }
-function taken(s) { return new Set([...(s.fence?.at || []), ...(s.turrets || []).filter(t => t.l > 0).map(t => t.at)]); }
-function paintTiles(s) {
-  const busy = taken(s);
-  for (let i = 0; i < SLOTS; i++) tiles.setColorAt(i, new T.Color(chosen.has(i) ? 0xffcf4a : busy.has(i) ? 0x7c8285 : 0x6bff9c));
-  tiles.instanceColor.needsUpdate = true;
-}
-// kind: 'tower' (выбор одного места) или 'fence' (выбор нескольких секций пальцем). onChange получает выбранные места.
-export function wallMode(kind, s, onChange) {
-  endWallMode(); mode = { kind, s, onChange };
-  const E = edgeNow || (s.radius + .5) * 5 + C.socketOffset; edgeNow = E;
-  tiles = new T.InstancedMesh(new T.PlaneGeometry(1, 2.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: .55, depthWrite: false }), SLOTS);
-  for (let i = 0; i < SLOTS; i++) { const p = slotPose(i), o = new T.Object3D(); o.position.set(p.x, .35, p.z); o.rotation.y = -Math.atan2(p.dir[1], p.dir[0]); o.scale.set(p.len * .92, 1, 1); o.updateMatrix(); tiles.setMatrixAt(i, o.matrix); }
-  tiles.setColorAt(0, new T.Color()); ringGroup.add(tiles); paintTiles(s);
-  const busy = taken(s);
-  if (kind === 'tower') {
-    scene.userData.edit = p => {
-      const i = nearestSlot(p.x, p.z); if (i < 0 || busy.has(i)) return;
-      chosen = new Set([i]); paintTiles(s); showGhost(i); onChange([i]);
-    };
-  } else {
-    scene.userData.edit = () => {};
-    const el=renderer.domElement, controller=new AbortController();
-    let anchor=null;
-    function draw(from,to,erase){
-      const delta=(to-from+SLOTS)%SLOTS, step=delta>SLOTS/2?-1:1;
-      for(let n=0;n<=Math.min(delta,SLOTS-delta);n++){
-        const i=(from+n*step+SLOTS)%SLOTS;
-        if(!busy.has(i)) erase?chosen.delete(i):chosen.add(i);
-      }
-      paintTiles(s);onChange([...chosen].sort((a,b)=>a-b));
-    }
-    function block(e){e.preventDefault();e.stopImmediatePropagation()}
-    function down(e){
-      if(painting)return block(e);
-      const i=pick(e);if(i<0)return;
-      block(e);scene.userData.paint=true;
-      if(el.hasPointerCapture(e.pointerId) || e.isTrusted)el.setPointerCapture(e.pointerId);
-      painting={id:e.pointerId,last:i,moved:false,erase:chosen.has(i)&&anchor===null};
-      if(anchor===i)painting.erase=true;
-      draw(i,i,painting.erase);
-    }
-    function move(e){
-      if(!painting||painting.id!==e.pointerId)return;
-      block(e);const i=pick(e);
-      if(i<0||i===painting.last)return;
-      draw(painting.last,i,painting.erase);painting.moved=true;painting.last=i;
-    }
-    function up(e){
-      if(!painting||painting.id!==e.pointerId)return;
-      if(e.type==='pointerup'){
-        move(e);
-        if(!painting.moved&&anchor!==null&&anchor!==painting.last)draw(anchor,painting.last,false);
-        anchor=painting.moved||anchor!==null||painting.erase?null:painting.last;
-      }else anchor=null;
-      painting=null;scene.userData.paint=false;
-    }
-    for(const [target,event,fn] of [[el,'pointerdown',down],[window,'pointermove',move],[window,'pointerup',up],[window,'pointercancel',up],[el,'lostpointercapture',up]])
-      target.addEventListener(event,fn,{capture:true,signal:controller.signal});
-    listener=()=>controller.abort();
-  }
-}
-function showGhost(i) {
-  towerParts ??= buildTower();
-  if (!ghost) {
-    ghost = new T.Group(); const m = new T.MeshBasicMaterial({ color: 0x8affb7, transparent: true, opacity: .45, depthWrite: false });
-    for (const k of ['frame', 'stone', 'wood']) ghost.add(new T.Mesh(towerParts[k], m));
-    ringGroup.add(ghost);
-  }
-  const p = slotPose(i); ghost.position.set(p.x, 0, p.z); ghost.rotation.y = Math.atan2(-p.out[0], -p.out[1]); ghost.visible = true;
-}
-export function ghostAnchor() {
-  if (!ghost?.visible) return null;
-  return new T.Vector3(ghost.position.x, towerParts.top + 3, ghost.position.z).project(camera);
-}
-export function endWallMode() {
-  listener?.(); listener = null; painting = null; scene.userData.paint = false; chosen = new Set();
-  if (mode) scene.userData.edit = null; mode = null;
-  if (tiles) { ringGroup.remove(tiles); tiles.geometry.dispose(); tiles.material.dispose(); tiles.dispose(); tiles = null; }
-  if (ghost) ghost.visible = false;
-}
 
 // Миниатюры для ленты: один кадр модели вышки или секций забора.
 const thumbs = new Map();

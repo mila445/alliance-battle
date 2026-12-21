@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {migrate,view,settle,CONFIG,resistance} from '../domain/engine.mjs';
+import {alignRing,ringAction} from '../server/ring.mjs';
+CONFIG.map.demoNeighbors=true;
+const s=migrate(null,Date.now(),true);
+s.sites.hq.l=15;settle(s,s.t);
+s.fence=[12,9,14];s.towerAt=[2,1,11,0];s.turrets=[2,0,0,0];
+const before=resistance(s);
+alignRing(s);assert.deepEqual(s.fence,[0,1,2]);assert.equal(resistance(s),before);
+const run=a=>ringAction(s,a,s.t);
+for(let slot=1;slot<4;slot++)run({op:'turret',slot});
+s.marches.push({enemy:true});assert.throws(()=>run({op:'fence',count:1}),/busy/);s.marches.pop();
+run({op:'fence',count:37,from:3});
+assert.equal(view(s).fence.at.length,40);
+assert.throws(()=>run({op:'fence',count:1}),/busy/);
+console.log('OK: migrated ring, 4 towers and 40 spans');

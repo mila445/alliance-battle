@@ -1,9 +1,10 @@
+import {alignRing,ringAction} from './ring.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, act, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
+import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
 import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
@@ -252,7 +253,7 @@ export class Player extends Legacy {
     const previous=saved||(C.LAUNCH?null:await db.get('s'));
     const before=saved?.lastVisit||previous&&{res:{...previous.res},seq:previous.log?.at(-1)?.t||0};
     const now=Date.now();
-    const s=migrate(previous,now);
+    const s=migrate(previous,now);alignRing(s);
     s.pid??=crypto.randomUUID();
     const shared=!C.map.demoNeighbors||C.LAUNCH;
     if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
@@ -307,7 +308,7 @@ export class Player extends Legacy {
       try{m=raidStart(s,body,now,info.base)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
       await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,army:m.army}});
     }else if(!['rank','alliances'].includes(op)){
-      try{act(s,body,now)}catch(e){
+      try{ringAction(s,body,now)}catch(e){
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
       }
     }

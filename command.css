@@ -354,3 +354,8 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
 #ops dialog.sure .yes{background:linear-gradient(#f6cf75,#b07b2c);color:#1b1408}
 
 .worldOverview :is(#markers,#hint,#baseMenu,.label,.building-label,#coach){display:none!important}
+
+#ops #strip:has(.wallPanel){bottom:50%;transform:translate(-50%,50%);width:min(90vw,380px);background:#142129;border-color:#e3bc71;animation:none}
+#ops #strip:has(.wallPanel) .tabs button{flex:auto}
+#ops #strip .wallPanel input{width:100%;height:42px;accent-color:#ffcc65;touch-action:pan-y}
+#ops #strip .wallPanel b{color:#ffda8b}
