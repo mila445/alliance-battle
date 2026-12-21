@@ -721,7 +721,15 @@ try {
  const startCenter=await center();
  await page.mouse.move(170,310);await page.mouse.down();await page.mouse.move(255,410,{steps:5});await page.mouse.up();await settleUI();
  report.checks.push({name:'v2 region pan updates coordinates',ok:await center()!==startCenter});
- await tapMini({x:snapshot.map.size*.95,y:snapshot.map.size*.95});
+ // Stay inside the circular overview and clear of every selectable object.
+ const freeCell={x:Math.round(snapshot.map.size*.17),y:Math.round(snapshot.map.size*.80)};
+ const nearby=[snapshot.map.me,...snapshot.map.bases,...snapshot.map.points];
+ if(nearby.some(p=>Math.hypot(p.x-freeCell.x,p.y-freeCell.y)<9))throw Error('Relocation fixture occupied');
+ await tapMini(freeCell);
+ await page.waitForFunction(({x,y})=>{
+  const [cx,cy]=document.querySelector('#atlas').dataset.center.split(',').map(Number);
+  return Math.hypot(x-cx,y-cy)<2;
+ },freeCell,{timeout:5000});
  await capture('region-overview-closed');
  await page.waitForTimeout(950);await page.mouse.click(187,370);await settleUI();
  await capture('relocation');
