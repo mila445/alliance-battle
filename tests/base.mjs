@@ -5,14 +5,14 @@ const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);
 const doIt=a=>act(s,a,t), advance=ms=>settle(s,t+=ms);
 assert.equal(Object.keys(s.sites).length,8);
-assert.equal(view(s).income.fuel,100);
+assert.equal(view(s).income.fuel,100*CONFIG.pace.output);
 assert.throws(()=>doIt({op:'build',k:'barracks'}),/locked/);
 assert.throws(()=>doIt({op:'build',k:'pump:1',x:.5,z:.5,r:0}),/occupied/);
 assert.throws(()=>doIt({op:'build',k:'factory',x:.5,z:2.5,r:0}),/locked/);
 doIt({op:'build',k:'pump:1',x:.5,z:2.5,r:0});
-assert.equal(view(s).income.fuel,100);
+assert.equal(view(s).income.fuel,100*CONFIG.pace.output);
 assert.throws(()=>doIt({op:'build',k:'hq'}),/builders/);
-advance(30000);assert.equal(view(s).income.fuel,200);
+advance(30000);assert.equal(view(s).income.fuel,200*CONFIG.pace.output);
 doIt({op:'claim',id:'pump2'});assert.throws(()=>doIt({op:'claim',id:'pump2'}));
 doIt({op:'build',k:'hq'});advance(60000);
 assert.deepEqual(view(s).plans.hq.need,['warehouse']);
@@ -43,7 +43,7 @@ doIt({op:'reserve',choice});assert.equal(s.army.rifle,75);assert.equal(s.safe.ar
 assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10}}}));
 doIt({op:'release'});assert.equal(s.army.rifle,85);
 doIt({op:'study',k:'research',id:'economy:fuel:0'});
-advance(31000);assert.equal(view(s).income.fuel,606);
+advance(31000);assert.equal(view(s).income.fuel,606*CONFIG.pace.output);
 doIt({op:'build',k:'warehouse'});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
 doIt({op:'login'});assert.throws(()=>doIt({op:'login'}));advance(86400000);doIt({op:'login'});assert.equal(s.streak,2);
 advance(172800000);doIt({op:'login'});assert.equal(s.streak,1);
@@ -134,7 +134,7 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
    assert(!('steel' in plan.price));previous[k]=plan.seconds;
   }
  }
- assert.equal(previous.hq,14*86400);
+ assert.equal(previous.hq,Math.ceil(14*86400*CONFIG.pace.late));
  base.res.steel=500000;
  for(const p of sites)p.l=30;
  const {catalog,tech}=view(base);

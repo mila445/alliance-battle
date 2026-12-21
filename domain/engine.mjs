@@ -67,7 +67,7 @@ export const CONFIG={
  LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
- resourcePacks:{share:[.1,.25,.5],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
+ resourcePacks:{share:[.2,.45,.85],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
  healOrder:['troops','vehicles','air'],coachLevels:[5,7,10,20],
@@ -98,6 +98,7 @@ export const CONFIG={
  medical:{base:2,growth:1.6,maxFraction:.5},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
+ pace:{earlyCost:.65,early:.5,middle:.85,late:.7,output:1.25},
  timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.36,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
@@ -113,7 +114,7 @@ export const CONFIG={
  growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
- packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1300],types:['any','build','research','troops','vehicles','air','heal','march'],
+ packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1150],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan'],
  power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
@@ -203,8 +204,8 @@ const curve=([a,g],l)=>a*g**(l-1);
 const vip=s=>C.vip.filter(v=>s.spent>=v).length;
 const bonus=(s,b,id)=>entry(s.tech).reduce((n,[k,l])=>n+(k.startsWith(b+':'+id+':')?l*C.tech.bonus:0),0);
 const boost=(s,k)=>1+bonus(s,'economy',k);
-const rate=(s,b,l)=>curve(C.output,l)*boost(s,prod[b]);
-const store=(s,b,l)=>round((b==='tank'?curve(C.tankStorage,l)+500:curve(C.storage,l))/100)*100*boost(s,b==='tank'?'tanks':'storage');
+const rate=(s,b,l)=>curve(C.output,l)*(l<=15?C.pace.output:1)*boost(s,prod[b]);
+const store=(s,b,l)=>round((b==='tank'?curve(C.tankStorage,l)+500+400*(l-1):curve(C.storage,l)+500*(l-1))/100)*100*boost(s,b==='tank'?'tanks':'storage');
 const maxSlots=(kind,l)=>Math.max(round(curve(C.slots[kind].slice(1),l)),C.slots[kind][1]+l-1);
 const hidden=(l,i)=>round(curve(C.hide[i],l)/(i?1:10))*(i?1:10);
 const beds=(s,l)=>round(curve(C.beds,l)*(1+bonus(s,'troops','beds')));
@@ -363,8 +364,11 @@ function plan(s,k){
  const production=Object.hasOwn(prod,b);
  const base=production?C.price.production:b==='voenkomat'&&l<3?C.shieldIntro:C.price[b]||C.price.default;
  const cost=round(base*C.growth[production?'production':'building']**(l-1)/10)*10;
- const price=stock(cost);if(production)delete price[prod[b]];
- const seconds=time(s,b==='hq'?C.hqTime[l]||0:l?Math.max(C.minBuild,C.hqTime[l]*C.constructionFactor||0):C.timeNew,'build');
+ const paced=b==='hq'||C.hqNeeds.some(row=>row.includes(b));
+ const early=paced&&target>=2&&target<=10;
+ const price=stock(early?round(cost*C.pace.earlyCost):cost);if(production)delete price[prod[b]];
+ const factor=early?C.pace.early:target<=10?1:target<=20?C.pace.middle:C.pace.late;
+ const seconds=time(s,factor*(b==='hq'?C.hqTime[l]||0:l?Math.max(C.minBuild,C.hqTime[l]*C.constructionFactor||0):C.timeNew),'build');
  function effect(v){
   if(!v)return [];
   if(production)return [round(rate(s,b,v))];
