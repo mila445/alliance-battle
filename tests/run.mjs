@@ -716,8 +716,9 @@ try {
  await page.locator('[data-c="locate 71"]').first().evaluate(el=>el.click());
  await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);
  const siteLabel=async type=>report.checks.push({name:'v2 visible resource label '+type,ok:await page.locator('#atlas').getAttribute('data-site')===type});
- await capture('region-steel');await siteLabel('steel');
- report.checks.push({name:'v2 minimap resource icons decoded',ok:await page.locator('#atlas').getAttribute('data-icons')==='6'});
+ await capture('region-steel');
+ report.checks.push({name:'v2 prompt 11 small viewport',ok:await page.locator('#atlas').evaluate(el=>+el.dataset.viewRatio>0&&+el.dataset.viewRatio<=.28)});await siteLabel('steel');
+ report.checks.push({name:'v2 minimap resource icons decoded',ok:await page.locator('#atlas').getAttribute('data-icons')==='5'});
  await page.mouse.click(187,360);await settleUI();
  await capture('region-actions');
  const ring=page.locator('#baseMenu:not([hidden]) button');

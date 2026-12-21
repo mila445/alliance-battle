@@ -1,3 +1,4 @@
+import {radarLand} from './radar-land.js';
 import {shields} from './map-shield.js';
 import {desert} from './desert.js';
 import {resourceSites,siteTypes} from './resource-sites.js';
@@ -15,7 +16,7 @@ const icons=new Map();
 let miniSpan=30,overview=false,overviewKey='';
 const overviewCanvas=document.createElement('canvas');
 function overviewSize(){return Math.round(Math.min(innerWidth*.9,innerHeight*.62,460))}
-function miniRange(){return Math.max(28,Math.min(90,miniSpan*2.4))}
+function miniRange(){return Math.max(28,Math.min(90,miniSpan*1.52))}
 function drawIcon(ctx,key,x,y,size){
  let img=icons.get(key);
  if(!img){
@@ -60,7 +61,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  scene.userData.region=true;document.body.classList.add('regionMode');
  const fades=new Map(),widths=new Map(),nodes=new Map();
  let data=state,objects=[],labels=[],mini,frame,last=-100;
- const miniCanvas=document.createElement('canvas');
+ const terrain=radarLand(),miniCanvas=document.createElement('canvas');
  let miniKey='',miniDirty=true,modelRev=0,dt=16;
  let size=data.map.size,requested=-Infinity;
  let hide;
@@ -337,10 +338,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    }
   }
 
-  const factor=side/size;
+  const factor=side/(2*miniRange());
   const decoded=Array.from(icons.values()).filter(i=>i.naturalWidth).length;
   if(canvas.dataset.icons!==String(decoded))canvas.dataset.icons=String(decoded);
-  const key=[decoded,side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
+  const key=[modelRev,decoded,side,size,x.toFixed(2),z.toFixed(2),span.toFixed(2),yaw.toFixed(3),w,h,...units.map(p=>Math.round(p.x*factor)+'/'+Math.round(p.y*factor))].join(':');
   // Круглая мини-карта: вокруг центра экрана (а не весь мир), север вверху, компас на кольце,
   // значки точек и баз, марши, рамка обзора; то, что за кругом (своя база, враги), — стрелками на кольце.
   // Нажатие на мини-карту открывает большой круглый обзор всего мира; нажатие в обзоре — перелёт туда.
@@ -348,12 +349,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const k=(side/2-7)/R,cx=side/2,cy=side/2;
    const inner=side/2-5,at=p=>[cx+(p.x-ox)*k,cy+(p.y-oz)*k];
    mc.save();mc.beginPath();mc.arc(cx,cy,inner,0,tau);mc.clip();
-   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,'#3d5a52f0');bg.addColorStop(.7,'#1c2f31f0');bg.addColorStop(1,'#0e1a1cf5');
+   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,'#927849');bg.addColorStop(.76,'#51482a');bg.addColorStop(1,'#121e1b');
    mc.fillStyle=bg;mc.fillRect(0,0,side,side);
-   // Песчаные пятна и сетка-дальномер.
-   mc.globalAlpha=.16;for(let gx=Math.floor((ox-R)/20)*20;gx<=ox+R;gx+=20)for(let gy=Math.floor((oz-R)/20)*20;gy<=oz+R;gy+=20){const q=Math.abs(Math.sin(gx*12.9898+gy*78.233))%1;if(q>.55){mc.fillStyle='#d9b77a';mc.beginPath();mc.arc(cx+(gx-ox)*k,cy+(gy-oz)*k,Math.min(14,(3+q*5)*k),0,tau);mc.fill()}}
-   mc.globalAlpha=1;mc.strokeStyle='#ffffff1c';mc.lineWidth=1;mc.setLineDash([3,4]);
-   for(const f of [.33,.66]){mc.beginPath();mc.arc(cx,cy,inner*f,0,tau);mc.stroke()}
+   terrain(mc,ox,oz,R,k,cx,objects,modelRev,size);
+   mc.strokeStyle='#f5ebb455';mc.lineWidth=.75;mc.setLineDash([3,3]);
+   mc.beginPath();mc.arc(cx,cy,inner*.76,0,tau);mc.stroke();
    mc.setLineDash([]);mc.beginPath();mc.moveTo(cx-inner,cy);mc.lineTo(cx+inner,cy);mc.moveTo(cx,cy-inner);mc.lineTo(cx,cy+inner);mc.stroke();
    // Марши: пунктир к цели, точка отряда.
    for(const p of units){const [a,b]=at(p),m=p.m||{};const to=m.to&&objects.find(o=>o.id===m.to);
@@ -361,14 +361,28 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
     mc.beginPath();mc.arc(a,b,2.4,0,tau);mc.fillStyle=m.enemy?'#ff6041':'#00dbff';mc.fill();mc.strokeStyle='#071216';mc.lineWidth=1;mc.stroke()}
    for(const p of [...data.map.bases,...data.map.points,own]){
     const [a,b]=at(p);if(Math.hypot(a-cx,b-cy)>inner+6)continue;
-    const r=p===own?6.5:p.type?5.2:3.6;
-    mc.beginPath();mc.arc(a,b,r,0,tau);
-    mc.fillStyle=p===own||p.occupied?'#0a7d68':p.occupant?'#a83a22':p.type?'#132029':'#22323a';mc.fill();
-    mc.lineWidth=p===own?2:1.2;mc.strokeStyle=p===own||p.occupied?'#62ffd6':p.occupant?'#ff8a66':p.type?(colors[p.type]||'#e5c891'):'#a99a80';mc.stroke();
-    if(p.type||p===own)drawIcon(mc,p.type||'hq',a,b,1.75*r);
+    const r=(p===own?7:p.type?5:3.7)*(side>180?1.44:1);
+    mc.save();mc.translate(a,b);
+    if(p.type||p===own){
+     mc.beginPath();mc.arc(0,0,r,0,tau);mc.fillStyle='#101a1de8';mc.fill();
+     mc.lineWidth=1.35;mc.strokeStyle=p===own?'#3dfffc':colors[p.type];
+     if(p===own){mc.shadowColor='#10ffff';mc.shadowBlur=5}
+     mc.stroke();
+     if(p.type)drawIcon(mc,p.type,0,0,1.68*r);
+     if(p.occupied||p.occupant){
+      mc.fillStyle=p.occupied?'#4bffa8':'#ff5d40';mc.beginPath();mc.arc(.7*r,-.7*r,1.8,0,tau);mc.fill();
+     }
+    }
+    if(!p.type){
+     mc.scale(r/6,r/6);mc.fillStyle=p===own?'#44fffc':'#fff1c7';
+     mc.strokeStyle='#1d1b15';mc.lineWidth=.7;mc.beginPath();
+     for(const [u,v] of [[-5,0],[0,-5],[5,0],[4,0],[4,4],[1.2,4],[1.2,1],[-1.2,1],[-1.2,4],[-4,4],[-4,0]])mc.lineTo(u,v);
+     mc.closePath();mc.stroke();mc.fill();
+    }
+    mc.restore();
    }
-   // Рамка того, что сейчас на экране.
-   const bh=Math.min(inner*1.2,Math.max(10,span*k)),bw=Math.max(8,bh*w/h);
+   const aspect=w/h,bh=Math.min(inner*.56/Math.max(1,aspect),Math.max(9,span*k)),bw=Math.max(7,bh*aspect);
+   if(side<180)canvas.dataset.viewRatio=(Math.max(bw,bh)/side).toFixed(3);
    mc.save();mc.translate(cx+(x-ox)*k,cy+(z-oz)*k);mc.rotate(-yaw);
    mc.fillStyle='#ffffff14';mc.strokeStyle='#ffffffd0';mc.lineWidth=1.2;
    mc.beginPath();mc.roundRect?mc.roundRect(-bw/2,-bh/2,bw,bh,3):mc.rect(-bw/2,-bh/2,bw,bh);mc.fill();mc.stroke();mc.restore();
@@ -380,8 +394,12 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    mc.strokeStyle='#f6d297aa';mc.lineWidth=1;
    for(let d=0;d<24;d++){const a=d/24*tau,l=d%6?2:4;mc.beginPath();mc.moveTo(cx+Math.sin(a)*(inner-1),cy-Math.cos(a)*(inner-1));mc.lineTo(cx+Math.sin(a)*(inner-1-l),cy-Math.cos(a)*(inner-1-l));mc.stroke()}
    mc.font='bold '+Math.round(Math.max(9,side/14))+'px system-ui';mc.textAlign='center';mc.textBaseline='middle';
-   const marks=[[tr('С'),0,'#ff5a4a'],[tr('В'),tau/4,'#f6e7c4'],[tr('Ю'),tau/2,'#f6e7c4'],[tr('З'),tau*.75,'#f6e7c4']];
-   for(const [t,a,c] of marks){const px=cx+Math.sin(a)*(inner+3.5),py=cy-Math.cos(a)*(inner+3.5);mc.fillStyle='#0b1416';mc.beginPath();mc.arc(px,py,6,0,tau);mc.fill();mc.fillStyle=c;mc.fillText(t,px,py+.5)}
+   const marks=[[tr('С'),0,'#ffe7aa'],[tr('В'),tau/4,'#f6e7c4'],[tr('Ю'),tau/2,'#f6e7c4'],[tr('З'),tau*.75,'#f6e7c4']];
+   for(const [t,a,c] of marks){
+    const rw=Math.ceil(mc.measureText(t).width/2)+2,rh=Math.max(6,side/19);
+    const px=cx+Math.sin(a)*(cx-rw-1),py=cy-Math.cos(a)*(cy-rh-1);
+    mc.fillStyle='#101a1e';mc.strokeStyle=ring;mc.beginPath();mc.roundRect(px-rw,py-rh,rw*2,rh*2,3);mc.fill();mc.stroke();mc.fillStyle=c;mc.fillText(t,px,py+.5);
+   }
    // За пределами круга: своя база и чужие марши — стрелкой на кольце.
    for(const p of [own,...units.filter(u=>u.m?.enemy)]){
     const dx=(p.x-ox)*k,dy=(p.y-oz)*k,d=Math.hypot(dx,dy);if(d<=inner)continue;
@@ -391,6 +409,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    }
   };
   miniSpan=span;
+  for(const id of ['fuel','food','energy','steel','tokens'])if(!icons.has(id))drawIcon(ctx,id,-50,-50,1);
   if(miniDirty||miniKey!==key){
    miniKey=key;miniDirty=false;
    if(miniCanvas.width!==side*2)miniCanvas.width=miniCanvas.height=side*2;
@@ -415,7 +434,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   document.body.classList.toggle('worldOverview',overview);
   canvas.dataset.overview=overview?'1':'';
   if(overview){ctx.clearRect(0,0,w,h);const D=overviewSize();ctx.fillStyle='#000b';ctx.fillRect(0,0,w,h);ctx.drawImage(overviewCanvas,(w-D)/2,(h-D)/2,D,D);ctx.font='bold 13px system-ui';badge(tr('Карта мира'),w/2,(h-D)/2-12,'#fff3cb')}
-  ctx.font='bold 12px monospace';badge('X:'+Math.round(x)+' Y:'+Math.round(z),left+side/2,top+13+side,'#fff3cb');
+  const cx=overview?w/2:left+side/2,cy=overview?(h+overviewSize())/2+19:top+14+side;
+  ctx.save();ctx.font='bold 11px monospace';ctx.textBaseline='middle';ctx.textAlign='center';
+  ctx.beginPath();ctx.roundRect(cx-45,cy-10,90,20,6);ctx.fillStyle='#121b1eea';ctx.fill();ctx.strokeStyle='#e1bc71';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.fillStyle='#ffe6ac';ctx.fillText('X: '+Math.round(x)+'  Y: '+Math.round(z),cx,cy,84);ctx.restore();
   canvas.dataset.center=Math.round(x)+','+Math.round(z);
  }
  const fingers=new Map();
