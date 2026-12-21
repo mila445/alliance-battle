@@ -6,14 +6,14 @@ const {sin,cos,PI}=Math, tau=2*PI;
 const ink=0x26272d,frame=0x434650,gray=0x86858a,silver=0xc9c7c1,stone=0xc6ad93,
  ivory=0xffeed1,gold=0xffb721,light=0xfff2a6,orange=0xec5818,rust=0xaf4924,copper=0xb06a3a,
  olive=0x616136,wood=0xb87a43,navy=0x4c5a70,red=0xde3820;
-const signColor={fuel:orange,food:orange,steel:0x254880,tokens:0x523216};
+const signColor={energy:0xffbd0a,fuel:orange,food:orange,steel:0x254880,tokens:0x523216};
 export const siteTypes=Object.keys(signColor);
 const stacks={food:[[.04,2.86,-1.28],[.47,2.86,-1.28]],steel:[[-1.86,3.84,-1.61],[-1.16,3.84,-1.61]]};
 const shapes=new Map(),steamColor=new T.Color(0xfff7e8),smokeColor=new T.Color(0xc9c6ce);
 function build(type,detail){
  const k=modelKit(detail),{fine,mid,box:B,cyl:Y,rod:R,face:F,shell,local}=k;
  const fx=(id=0,a=0,b=0,c=0)=>k.fx=[id,a,b,c],both=[-1,1],n=fine?16:mid?10:7;
- const fuel=type==='fuel',bank=type==='tokens',food=type==='food',steel=type==='steel';
+ const energy=type==='energy',fuel=type==='fuel',bank=type==='tokens',food=type==='food',steel=type==='steel';
  function panel(x,y,z,w,h,flag=false){
   const count=flag?(mid?12:4):1;
   for(let i=0;i<count;i++){
@@ -66,7 +66,7 @@ function build(type,detail){
  const edge=bank?0xe7a32f:gold;
  B(steel?frame:0x826d5c,0,-.44,0,4.66,1.2,4.66,fuel?.63:.14);
  B(fuel?gold:bank?ivory:gray,0,.169,0,4.65,.08,4.65,fuel?.63:.14);
- B(steel?0x76737a:bank?0xe2c8a8:0xb4a496,0,.211,0,4.59,.052,4.59,fuel?.61:.12);
+ B(energy?0x989599:steel?0x76737a:bank?0xe2c8a8:0xb4a496,0,.211,0,4.59,.052,4.59,fuel?.61:.12);
  if(fine)for(let i=-2;i<=2;i++)for(const a of [0,PI/2]){
   local(0,0,a);B(steel?0x615e62:0x998574,i*.82,.238,0,.012,.004,4.18);
  }
@@ -78,7 +78,7 @@ function build(type,detail){
    for(const y of mid?[.38,.54]:[.45])B(bank?edge:frame,s*(end+e)/2,y,2.21,e-end,.048,.049);
    for(const j of mid?[end,(end+e)/2,e]:[e]){
     if(!j&&s<0)continue;
-    B(food?stone:frame,j*s,.441,2.21,.119,.446,.12,.018);
+    B(food||energy?stone:frame,j*s,.441,2.21,.119,.446,.12,.018);
     if(mid&&!food)B(edge,j*s,.645,2.21,.128,.084,.13,.016);
     if(j===e&&mid)B(light,j*s,.692,2.21,.091,.027,.095);
    }
@@ -86,10 +86,74 @@ function build(type,detail){
   }
  }
  local(0,0);
- const flagZ=steel?-.358:-1.69,flagX=food?-1.98:steel?1.944:1.64,flagY=steel?3.07:food?2.43:bank?3.46:2.94;
+ const flagZ=steel?-.358:-1.69,flagX=energy?-.42:food?-1.98:steel?1.944:1.64,flagY=energy?2.074:steel?3.07:food?2.43:bank?3.46:2.94;
  Y(frame,flagX,(flagY+.23)/2,flagZ,.036,flagY-.23);
  Y(gold,flagX,flagY,flagZ,.072,.11);
  panel(flagX+.03,flagY-.69,flagZ,.946,.63,true);
+ if(energy){
+  const white=0xfff9ed,blue=0x2ee6d0;
+  function bolt(x,y,z,r){
+   const p=(a,b)=>[x+a*r,y+b*r,z];
+   F(gold,[p(-.12,1),p(.63,1),p(.1,.16),p(-.56,.16)]);
+   F(gold,[p(-.56,.17),p(.62,.17),p(.1,-.16),p(-.73,-.16)]);
+   F(gold,[p(-.02,0),p(.61,.16),p(-.43,-1)]);
+  }
+  for(const s of both){
+   B(gold,s*1.98,.245,0,.043,.01,3.9);
+   for(const z of [-1.94,1.94,.04])B(gold,s*1.36,.245,z,1.29,.009,.039);
+   B(ink,s*.64,.45,2.28,.121,.42,.024);
+   for(let i=0;i<3;i++)R(gold,[s*.64-.054,.31+i*.128,2.30],[s*.64+.054,.398+i*.128,2.30],.031,4);
+  }
+  for(let i=-2;i<=2;i++)B(gold,i*.185,.25,2.04,.093,.014,.29);
+  for(const [x,y,r,id] of [[-1.16,3.62,1.15,13],[1.13,2.96,.91,14]]){
+   const z=-1.19;
+   Y(frame,x,.365,z,.51,.25,.54);Y(gray,x,.51,z,.442,.066,.51);
+   Y(white,x,(y+.53)/2,z,.115,y-.53,.311);Y(gold,x,.939,z,.292,.147,.303);
+   B(frame,x,.697,z+.284,.183,.315,.064,.025);B(gold,x+.036,.72,z+.32,.021,.095,.014);
+   B(white,x,y,z,.42,.39,.83,.118);B(gold,x,y-.17,z,.405,.07,.779,.08);
+   if(mid)for(const s of both)for(let i=-1;i<=1;i++)B(frame,x+s*.211,y+.059*i,z-.076,.018,.032,.346);
+   R(gray,[x,y,z+.36],[x,y,z+.583],.16,10);
+   R(white,[x,y,z+.58],[x,y,z+.64],.125,10);
+   fx(id,x,y);
+   for(let i=0;i<3;i++){
+    const a=i*tau/3;
+    const pt=(u,v,d)=>[x+r*(u*cos(a)-v*sin(a)),y+r*(u*sin(a)+v*cos(a)),z+.502+d];
+    for(const [u,v,w,t,c] of [[.08,.32,.04,.094,white],[.32,.83,.094,.053,white],[.83,1,.053,.04,gold]]){
+     F(c,[pt(u,-w,0),pt(v,-t,0),pt(v,t,0),pt(u,w,0)]);
+     if(mid)for(const s of both)F(c,[pt(u,w*s,0),pt(v,t*s,0),pt(v,t*s,-.047),pt(u,w*s,-.047)],.72);
+    }
+   }
+   fx();
+   if(mid)for(const d of fine?[0,.085]:[0])pipe([[x,.28,z],[x*.56+d,.28,-.45],[x*.56+d,.28,.41],[x*.23,.28,.41]],.035,ink);
+  }
+  B(gray,0,.32,.68,1.48,.148,1.24,.075);
+  B(frame,0,.778,.686,1.12,.756,.779,.054);
+  for(const s of both){
+   if(mid)for(let i=0;i<4;i++)B(gray,s*(.23+i*.085),.766,1.076,.04,.634,.111);
+   if(fine)for(let i=0;i<6;i++)B(gray,s*.565,.761,.42+i*.103,.142,.624,.049);
+   if(mid)rail(s*.49,.38,1.26,.44);
+  }
+  bolt(0,.771,1.082,.213);
+  for(const x of [-.361,0,.361]){
+   Y(ink,x,1.18,.676,.138,.103);Y(ivory,x,1.37,.676,.069,.333);
+   if(mid)for(let i=0;i<5;i++)Y(white,x,1.254+i*.056,.676,.099,.032,.108);
+   Y(frame,x,1.55,.676,.037,.133);
+  }
+  pipe([[-.36,1.54,.676],[-.36,1.62,.676],[.36,1.62,.676],[.36,1.54,.676]],.025,gold);
+  B(white,-1.43,.642,1.047,.912,.805,1.248,.135);
+  B(frame,-1.43,.361,1.047,.946,.239,1.26,.133);
+  B(gold,-1.43,1.046,1.047,1,.083,1.34,.114);
+  B(silver,-1.43,1.128,1.047,1,.108,1.34,.116);
+  B(gold,-1.24,.594,1.683,.29,.51,.035);B(0x338da1,-1.24,.899,1.683,.296,.147,.034);
+  B(0x338da1,-.968,.827,1,.023,.244,.714);bolt(-1.638,.72,1.682,.169);
+  if(mid)for(let i=-2;i<=2;i++)B(frame,-1.43,1.188,1+i*.054,.327,.024,.035);
+  for(const z of [.438,1.417]){
+   B(frame,1.424,.586,z,.969,.674,.715,.076);
+   for(const s of both)B(white,1.424+s*.413,.597,z,.14,.677,.732,.031);
+   B(blue,1.269,.749,z+.363,.283,.047,.013);bolt(1.607,.596,z+.363,.168);
+   if(fine)pipe([[1.408,.28,z],[.824,.28,z],[.824,.28,.651],[.514,.28,.651]],.038,ink);
+  }
+ }
  if(fuel){
   B(ink,0,.245,1.935,1.22,.014,.37);
   for(let i=0;i<7;i++){
@@ -425,7 +489,8 @@ const vertexShader=`
   if(id==7.)p.xz=vec2(1.438,-.967)+turn(seconds*5.)*(p.xz-vec2(1.438,-.967));
   if(id==8.)tint*=1.+.095*sin(seconds*4.);
   if(id==9.)uvCode.x=p.z;
-  if(id>=10.){
+  if(id==13.||id==14.)p.xy=action.yz+turn(seconds*(id==13.?1.37:1.81))*(p.xy-action.yz);
+  if(id>=10.&&id<13.){
    float f=1.-abs(mod(seconds*.25,2.)-1.);
    p.x+=.839*smoothstep(.22,.78,f);
    float lift=.45*(smoothstep(.0,.22,f)-smoothstep(.78,1.,f));
@@ -461,7 +526,10 @@ function surface(type,name,photo,mine){
  g.textAlign='center';g.textBaseline='middle';
  function icon(x,y,r){
   g.save();g.translate(x,y);g.scale(r,r);g.fillStyle='white';g.strokeStyle='white';g.lineWidth=.105;g.lineCap='round';
-  if(type==='food'){
+  if(type==='energy'){
+   const bolt=new Path2D('M-.13 -.91 L.62 -.91 L.13 -.18 L.59 -.18 L-.5 .99 L-.12 .17 L-.62 .17 Z');
+   g.strokeStyle='#3c3330';g.stroke(bolt);g.fill(bolt);
+  }else if(type==='food'){
    for(const x of [-.78,-.52,-.26])g.fillRect(x,-.88,.112,.637);
    g.fillRect(-.78,-.285,.632,.172);g.fillRect(-.532,-.143,.156,1.018);
    g.beginPath();g.ellipse(.524,-.414,.314,.49,0,0,tau);g.fill();g.fillRect(.454,-.08,.149,.956);
@@ -489,7 +557,7 @@ function surface(type,name,photo,mine){
   if(type==='food'){g.save();g.globalCompositeOperation='destination-out';g.fill(new Path2D('M384 0 L312 96 L384 192Z'));g.restore()}
  }
  g.fillStyle=type==='food'?'#904321':'#282933';g.fillRect(0,192,384,192);
- if(type==='steel')icon(192,288,94);
+ if(type==='steel'||type==='energy')icon(192,288,94);
  else{
   if(type==='food')icon(46,288,47);
   g.fillStyle='#ffe3a5';g.font=type==='food'?'bold 119px sans-serif':'bold 123px sans-serif';

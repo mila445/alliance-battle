@@ -847,9 +847,9 @@ try {
      const dy=.97+.34*Math.sin(a)+1.38*Math.cos(c)-(2.35-1.28*Math.sin(b));
      sitesOK&&=Math.hypot(dx,dy)<.00001;
     }
-    for(const [type,key] of Object.entries({fuel:'pump',food:'kitchen',steel:'steel',tokens:'bank'})){
+    for(const [type,key] of Object.entries({energy:'energy',fuel:'pump',food:'kitchen',steel:'steel',tokens:'bank'})){
      const row=triangles[type]=[];
-     lens.position.set(3.208,11,12.8);lens.lookAt(0,type==='steel'?2.06:1.29,0);
+     lens.position.set(3.208,11,12.8);lens.lookAt(0,type==='energy'?1.94:type==='steel'?2.06:1.29,0);
      for(const d of [0,1,2]){
       sites.begin(type==='steel'?2:1.16);
       sites.show({type},0,0,0,1,d,'',true);sites.end();
@@ -857,7 +857,7 @@ try {
       row.push(m.geometry.index.count/3);
       const attr=m.geometry.attributes.action;
       const ids=new Set(Array.from({length:attr.count},(_,i)=>attr.getX(i)));
-      const required={fuel:[1,2,3,4,5],food:[5,6,7],steel:[5,6,8,9,10,11,12],tokens:[5,6]};
+      const required={energy:[5,13,14],fuel:[1,2,3,4,5],food:[5,6,7],steel:[5,6,8,9,10,11,12],tokens:[5,6]};
       sitesOK&&=required[type].every(id=>ids.has(id))&&Number.isFinite(m.geometry.boundingSphere.radius);
       if(d===2)capture(key);
      }
