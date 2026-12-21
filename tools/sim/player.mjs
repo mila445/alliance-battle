@@ -32,7 +32,7 @@ function player(id){
  let armyBudget=500,scienceBudget=0,debt=0,reason='offline',hireReason='offline',lastEvent=T,nextRaid=4,labSince=0
  const readyArmy=()=>sum(s.army)+s.marches.reduce((n,m)=>n+sum(m.army),0)
  const recovering=[],recovery=[]
- const a={},journal=[],snap={},times={},add=(k,n=1)=>a[k]=(a[k]||0)+n
+ const dailyHQ=[],a={},journal=[],snap={},times={},add=(k,n=1)=>a[k]=(a[k]||0)+n
  const baseTime=Object.fromEntries(v.catalog.voenkomat.map(u=>[u.id,u.seconds]))
  const hq=()=>s.sites.hq.l,job=k=>s.jobs.find(j=>j.k===k)
  const bag=()=>{for(const k in s.bag)if(s.bag[k]!==old[k]){
@@ -331,6 +331,7 @@ function player(id){
    }
   }
   advance(start+D)
+  if(day<=days)dailyHQ.push(hq())
   if(visits&&type===6)a.lastLost=a.lost
   if(visits)add('planned',type===0?0:active?2:1)
   if(a.lost-lost>0.001)add("overflowDays")
@@ -339,7 +340,7 @@ function player(id){
   if(day===days){a.recoveryPending=recovering.length;recovering.length=0}
   if(day>=days&&(hq()===30||type===6&&day>=14&&!s.jobs.length))break
  }
- return {id,times,snap,journal,recovery,pending:a.recoveryPending,stop:Math.min(day,limit),final:hq(),next:choice()?.k}
+ return {id,times,snap,journal,dailyHQ,recovery,pending:a.recoveryPending,stop:Math.min(day,limit),final:hq(),next:choice()?.k}
 }
 parentPort.on('message',id=>{
  const data=player(id)
