@@ -1,0 +1,79 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -34,2 +34,22 @@
+ .signal.leave{opacity:0;transform:scale(1.06);pointer-events:none}
++/* Экран загрузки с картинкой и полоской. Картинка в двух частях (верх/низ), стыкуется без шва. */
++.signal.art{display:block;background:#0b0d14;overflow:hidden}
++.signal.art{background:#042450}
++.signal .poster{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:max(100vw,calc(100vh * .53));aspect-ratio:720/1167}
++.signal .poster:before{content:"";position:absolute;left:0;right:0;top:-1px;height:8%;z-index:1;background:linear-gradient(#042450,transparent)}
++.signal .poster img{position:absolute;left:0;width:100%;display:block;user-select:none;-webkit-user-drag:none}
++.signal .poster img:first-child{top:0;height:50.13%}
++.signal .poster img+img{top:49.96%;height:50.04%}
++.signal .poster:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:22%;background:linear-gradient(transparent,#0b0d14)}
++.signal.art section{position:absolute;left:0;right:0;bottom:max(4.5vh,calc(18px + env(safe-area-inset-bottom)));width:auto;padding:0 7%;text-align:center}
++.signal.art section>small,.signal.art .radar,.signal.art h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
++.signal.art p{margin:0 0 10px;font:600 13px system-ui;color:#e9dcc0;text-shadow:0 1px 3px #000;letter-spacing:.02em}
++.signal .meter{position:relative;height:clamp(16px,2.4vh,22px);padding:3px;background:linear-gradient(#cfd3d8,#6f747b 55%,#a9aeb4);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%);filter:drop-shadow(0 2px 6px #000)}
++.signal .meter i{position:absolute;inset:3px;background:#0a0c12;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
++.signal .meter b{position:absolute;left:3px;top:3px;bottom:3px;width:calc((100% - 6px) * var(--p,0));min-width:0;font:0/0 a;background:linear-gradient(90deg,#b3121b,#ea2a1f 55%,#ffb13a);clip-path:polygon(10px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,10px 100%,0 50%);box-shadow:none;text-shadow:none;transition:none}
++.signal .meter b:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff55 45%,transparent 60%) -100% 0/60% 100% no-repeat;animation:glint 1.6s linear infinite}
++.signal .meter em{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000;font-style:normal}
++@keyframes glint{to{background-position:260% 0}}
++.signal.art button{margin-top:12px}
++@media(prefers-reduced-motion:reduce){.signal .meter b:after{animation:none}}
+ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
+@@ -41,3 +61,3 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
+ <body>
+-<div class="signal" id="boot" role="status"><section>
++<div class="signal art" id="boot" role="status"><div class="poster" aria-hidden="true"><img src="img/loading-1.webp" alt="" decoding="async" fetchpriority="high"><img src="img/loading-2.webp" alt="" decoding="async" fetchpriority="high"></div><section>
+  <small>КОМАНДОВАНИЕ // 01</small>
+@@ -46,2 +66,3 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
+  <p>Загрузка… Разворачиваем базу</p>
++ <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b><em>0%</em></div>
+  <button hidden onclick="location.reload()">Повторить загрузку</button>
+@@ -61,2 +82,14 @@ function bootMessage(message){
+ setTimeout(()=>bootMessage('Загрузка занимает больше времени. Можно подождать или попробовать снова.'),20000);
++// Полоска загрузки: цель растёт от реальных событий (скрипты, модели), показ плавно догоняет цель и медленно ползёт, чтобы не замирать.
++const bootBar={target:.08,shown:0,start:performance.now(),done:false};
++addEventListener('boot-progress',e=>{const {done,total}=e.detail||{};if(total)bootBar.target=Math.max(bootBar.target,.3+.6*done/total)});
++(function tick(now){
++ const box=document.getElementById('boot');if(!box)return;
++ const creep=Math.min(.1,(now-bootBar.start)/90000);
++ const goal=bootBar.done?1:Math.min(.96,bootBar.target+creep);
++ bootBar.shown+=(goal-bootBar.shown)*(bootBar.done?.25:.06);
++ const m=box.querySelector('.meter'),v=Math.round(bootBar.shown*100);
++ if(m){m.style.setProperty('--p',bootBar.shown.toFixed(4));m.querySelector('em').textContent=v+'%';m.setAttribute('aria-valuenow',v)}
++ requestAnimationFrame(tick);
++})(performance.now());
+ </script>
+@@ -75,2 +108,5 @@ function openGame(){
+  const box=document.getElementById('boot');if(!box||box.dataset.leaving)return;box.dataset.leaving='1';
++ bootBar.done=true;setTimeout(()=>leaveBoot(box),380);
++}
++function leaveBoot(box){
+  document.body.classList.add('reveal');box.classList.add('leave');
+@@ -79,3 +115,5 @@ function openGame(){
+ addEventListener('base-ready',openGame);
++bootBar.target=.22;
+ import('./js/main.js').then(async()=>{
++ bootBar.target=Math.max(bootBar.target,.3);
+  if(new URLSearchParams(location.search).get('base')!=='2'){const m=await import('./js/boot.js');m.revealBase()}
+diff --git a/js/models.js b/js/models.js
+--- a/js/models.js
++++ b/js/models.js
+@@ -9,3 +9,6 @@ const cache = new Map();
+ export const loads = new Set();
+-function track(p) { loads.add(p); p.then(() => loads.delete(p), () => loads.delete(p)); return p; }
++// Счётчики для полоски загрузки на заставке (index.html слушает boot-progress).
++let started = 0, finished = 0;
++function progress() { if (!document.getElementById('boot')) return; dispatchEvent(new CustomEvent('boot-progress', { detail: { done: finished, total: started } })); }
++function track(p) { loads.add(p); started++; progress(); const end = () => { loads.delete(p); finished++; progress(); }; p.then(end, end); return p; }
+ export async function whenLoaded(limit = 12000) {
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -399 +399,2 @@
+ - 21.12.2026 · Claude → Астре · Перешли на Telegram. Бот @AllianceBattleGameBot создан в BotFather. Main App и кнопка меню «Играть» ведут на https://mila445.github.io/alliance-battle/?base=2, режим Fullsize (Fullscreen — после поддержки safe area, см. промпт 14, часть 1.2). Кун открыл игру через бота — работает. BOT_TOKEN Кун сам положил в Cloudflare → alliance-battle → Переменные и секреты (тип «Секрет»). В браузере игра по-прежнему пускает гостя, потому что вход только через Telegram включается вместе с LAUNCH; LAUNCH не трогать. Найдено: через бота в профиле нет ника и аватарки из Telegram (в старой версии были) — это задача промпта 14, часть 1.1. WEBHOOK_SECRET, ADMIN_TELEGRAM_ID, SEND_NOTICES, XTR_PRICES ещё не заданы. Секреты в репо не писать.
++- 22.12.2026 · Claude · Новый экран загрузки по картинке Куна: img/loading-1.webp и loading-2.webp (верх и низ, ~38 КБ каждая, стыкуются без шва), полоска внизу заполняется по реальной загрузке моделей (js/models.js шлёт boot-progress), в конце доходит до 100% и плавно открывает игру. Старый радар и заголовок скрыты визуально, но остались в разметке для перевода и тестов.
