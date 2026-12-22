@@ -7,7 +7,10 @@ import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders
 const cache = new Map();
 // Все незавершённые загрузки: экран загрузки ждёт, пока они кончатся, чтобы база не «вспыхивала» по частям.
 export const loads = new Set();
-function track(p) { loads.add(p); p.then(() => loads.delete(p), () => loads.delete(p)); return p; }
+// Счётчики для полоски загрузки на заставке (index.html слушает boot-progress).
+let started = 0, finished = 0;
+function progress() { if (!document.getElementById('boot')) return; dispatchEvent(new CustomEvent('boot-progress', { detail: { done: finished, total: started } })); }
+function track(p) { loads.add(p); started++; progress(); const end = () => { loads.delete(p); finished++; progress(); }; p.then(end, end); return p; }
 export async function whenLoaded(limit = 12000) {
   const stop = Date.now() + limit;
   while (loads.size && Date.now() < stop) await Promise.race([Promise.allSettled([...loads]), new Promise(r => setTimeout(r, 300))]);
