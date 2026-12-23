@@ -1,6 +1,6 @@
-commit: 8dad43dbf80c52ca9d3c4aaa5f0fa374d839354a
+commit: 8aaed1a372d7adae7d6c1dc0617c258e00aa09ed
 maintenance: enabled
-api self-check: 200
+api self-check: 401
 v2 self-check: 200
 maintenance: disabled
 phase: complete
