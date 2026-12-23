@@ -121,8 +121,17 @@ export class Player extends Legacy {
       }
       return reply({ok:true});
     }
+    // Запуск: языки и группы бота переезжают из тестового реестра в боевой один раз. Базы игроков не переносятся.
+    if(path==='/handover'){
+      const db=this.ctx.storage;registry(db,{op:'boxes',act:'next'},Date.now());
+      const rows=q=>db.sql.exec(q).toArray();
+      const out={langs:rows('SELECT * FROM langs'),rooms:rows('SELECT * FROM rooms'),boxes:rows('SELECT chat,lang,owner,free FROM boxes'),settings:rows("SELECT * FROM settings WHERE key='bugs'")};
+      return reply(out);
+    }
+    if(path==='/handover/done'){this.ctx.storage.sql.exec('DELETE FROM boxes');return reply({ok:true})}
     if(path==='/world'){
       const data=await req.json();
+      if(C.LAUNCH&&!this.moved)await this.ctx.blockConcurrencyWhile(()=>this.takeOver());
       const result=registry(this.ctx.storage,data,Date.now());
       // Новая группа с подарками: первый ящик падает через несколько секунд.
       if(data.op==='boxes'&&data.act==='on'){
@@ -352,6 +361,24 @@ export class Player extends Legacy {
     const db=this.ctx.storage,set=db.getAlarm?await db.getAlarm():undefined;
     if(Number.isFinite(t)){if(set!==t)await db.setAlarm(t)}
     else if(set!==null)await db.deleteAlarm();
+  }
+  async takeOver(){
+    const db=this.ctx.storage;
+    if(this.moved||await db.get('handover')){this.moved=true;return}
+    try{
+      const old=await (await call(this.env,'registry:show2','handover',{})).json();
+      registry(db,{op:'boxes',act:'next'},Date.now());
+      db.transactionSync(()=>{
+        for(const x of old.langs)db.sql.exec('INSERT OR IGNORE INTO langs VALUES(?,?)',x.account,x.lang);
+        for(const x of old.rooms)db.sql.exec('INSERT OR IGNORE INTO rooms VALUES(?,?,?,?)',x.chat,x.title,x.name,x.at);
+        for(const x of old.settings)db.sql.exec('INSERT OR IGNORE INTO settings VALUES(?,?)',x.key,x.value);
+        for(const x of old.boxes)db.sql.exec('INSERT OR IGNORE INTO boxes(chat,lang,next,owner,free) VALUES(?,?,?,?,?)',x.chat,x.lang,Date.now()+3600000,x.owner,x.free);
+      });
+      // Иначе старый реестр продолжит кидать ящики в те же группы.
+      await call(this.env,'registry:show2','handover/done',{});
+      if(old.boxes.length){await db.put('boxes',true);await db.setAlarm(Date.now()+3600000)}
+      await db.put('handover',Date.now());this.moved=true;
+    }catch(e){console.log('handover',e.message)}
   }
   async alarm(){
     const db=this.ctx.storage,env=this.env,now=Date.now();
