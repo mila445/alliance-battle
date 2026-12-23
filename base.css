@@ -1,4 +1,6 @@
-#ctrl{position:fixed;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;z-index:4}
+/* Отступы: вырез телефона и кнопки самого Telegram в полном экране. Telegram меняет эти переменные на ходу. */
+:root{--inset-top:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));--inset-bottom:max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)))}
+#ctrl{position:fixed;right:14px;bottom:max(16px,var(--inset-bottom));display:flex;gap:8px;align-items:center;z-index:4}
 #ctrl button{cursor:pointer;border:1px solid #8a969c;background:linear-gradient(#34454d,#162029);color:#fff;border-radius:12px;min-width:50px;height:48px;font:700 15px system-ui;padding:0 13px;box-shadow:inset 0 1px #ffffff44,0 3px 8px #0006}
 #ctrl #build{font-size:25px;background:linear-gradient(#ffe1a0,#d99a39);border-color:#ffda82;color:#241c10}
 .editing #ctrl #build{font-size:16px}

@@ -41,6 +41,9 @@ const PITCH_MIN = 0.14, PITCH_MAX = 1.45;
 
 let angle = Math.PI / 4, pitch = 0.9, dist = 74;
 const target = new THREE.Vector3(0, 0, 0);
+let lookAt=null;
+addEventListener('look-at',e=>{lookAt=e.detail});
+addEventListener('pointerdown',()=>{lookAt=null},{passive:true});
 let homing = false;
 
 let lastX = 0, lastY = 0, dragging = false, rotating = false;
@@ -205,6 +208,11 @@ function animate() {
   if(dt<step)return;
   previous=t;
   const ease=reduced.matches?1:1-Math.exp(-dt/.042);
+  if(lookAt&&!homing){
+    const follow=1-Math.exp(-dt/.16);
+    target.x+=(lookAt.x-target.x)*follow;target.z+=(lookAt.z-target.z)*follow;
+    if(Math.hypot(lookAt.x-target.x,lookAt.z-target.z)<.1)lookAt=null;
+  }
   if(homing){
     const {x,z}=scene.userData.home;
     const follow=reduced.matches?1:1-Math.exp(-dt/.09);

@@ -250,7 +250,7 @@ export class Player extends Legacy {
       await db.put(slot,s);await this.schedule(s,view(s),now);
     });
   }
-  async base({id,body,ally,clan,uid,chat,meta,flagPhoto},path,raids){
+  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName},path,raids){
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
@@ -271,6 +271,8 @@ export class Player extends Legacy {
       return reply({ok:true});
     }
     const {op}=body;
+    // Имя из Telegram обновляется, пока игрок не выбрал своё.
+    if(tgName&&(!s.name||s.name===s.tgName))s.name=s.tgName=tgName;
     if(op==='profile'&&valid(body.name))s.name=body.name.trim();
     if(await this.applyRaids(s,now,raids)){
       await db.put(slot,s);
@@ -359,11 +361,12 @@ export class Player extends Legacy {
     if(before&&body.arrival&&saved){
       state.away={gain:Object.fromEntries(Object.keys(state.income).map(r=>[r,Math.max(0,Math.floor(s.res[r]-before.res[r]))])),completed:s.log.filter(j=>j.t>before.seq)};
     }
+    if(flagPhoto)state.photo=flagPhoto;
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
     await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
-    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify};
+    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     try{Object.assign(state,await world(this.env,data))}catch{state.socialOffline=true}
     return reply({ok:true,state,link});
   }
@@ -433,7 +436,11 @@ export default {
       // Only use the Telegram-signed profile field. Guests cannot supply flag URLs.
       const photo=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}').photo_url:null;
       const flagPhoto=typeof photo==='string'&&photo.length<=1024&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(photo)?photo:undefined;
-      return call(env,id,'base',{id,body,chat,meta,flagPhoto});
+      // Имя тоже только из подписанных данных: @username или имя без служебных символов.
+      const user=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}'):{};
+      const first=String(user.first_name||'').replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,22);
+      const tgName=/^\w{2,32}$/.test(user.username||'')?('@'+user.username).slice(0,22):first.length>1?first:undefined;
+      return call(env,id,'base',{id,body,chat,meta,flagPhoto,tgName});
     }
     const stub = env.PLAYER.get(env.PLAYER.idFromName(id));
     const res = await stub.fetch('https://player/', { method: 'POST', body: JSON.stringify(body) });

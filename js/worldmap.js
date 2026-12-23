@@ -66,7 +66,12 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  let size=data.map.size,requested=-Infinity;
  let hide;
  let menuAt=null;
+ // Верхняя панель опускается под кнопки Telegram, мини-карта и подписи — вместе с ней.
+ let inset=0;
+ const readInset=()=>{inset=Math.max(0,Math.round((root.querySelector('header')?.getBoundingClientRect().top||7)-7))};
+ const insetTimer=setInterval(readInset,1000);
  const back=document.createElement('button');back.id='mapHome';back.setAttribute('aria-label',tr('К моей базе'));back.innerHTML='<i></i>'+art('hq');back.onclick=()=>{showMenu(null);fly(data.map.me,Math.min(zoom,59))};root.append(back);
+ const listing=document.createElement('button');listing.id='mapPlaces';listing.dataset.c='go places';listing.setAttribute('aria-label',tr('Точки рядом'));listing.innerHTML=art('tasks');root.append(listing);
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
@@ -264,7 +269,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(ty>82&&tx>=0&&tx<=w)tags.push(['◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),tx,ty,ink]);
   }
   labels=[];
-  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop;
+  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop+inset;
   const busy=[],footprints=[];
   for(const p of objects){
    if(!nodes.get(p.id)?.group)continue;
@@ -298,7 +303,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    // Keep both rows together. Slide away from the inset before hiding a label.
    if(p.mine||span<(kept?110:102)){
     for(const y of [y0,y0-23,y0+23,top+side+52+row,b+scaleFor(p)*2.35*h/span+row+15]){
-     if(y<96+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
+     if(y<96+inset+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
      const right=y-row<top+side+47?left-14:w-5;
      const min=y-row<top+83?141:5;
      if(right-min<width)continue;
@@ -318,11 +323,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
    if(visible){
     busy.push([cx,cy,width]);
-    if(troops&&cy>111&&span<85)busy.push([cx,cy-20,width]);
+    if(troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
    }
    if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
-    if(troops&&cy>111&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
+    if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
    labels.push({a,b,p,cx,cy,width:visible?width:0});
@@ -334,7 +339,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const width=widthOf(label),cx=Math.max(width/2+3,Math.min(w-width/2-3,px));
    for(const dy of [0,-22,22,-44,44,-66,66,-88,88]){
     const cy=py+dy;
-    if(cy<99||cy>h-13||busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<21))continue;
+    if(cy<99+inset||cy>h-13||busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<21))continue;
     badge(label,cx,cy,ink);busy.push([cx,cy,width]);break;
    }
   }
@@ -483,7 +488,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   if(document.hidden||ms-last<targetMs-1.4)return;
   adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
   if(w!==innerWidth||h!==innerHeight){
-   w=innerWidth;h=innerHeight;const d=defaultRatio();
+   w=innerWidth;h=innerHeight;const d=defaultRatio();readInset();
    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
   }
   const depth=Math.sqrt(1-tilt*tilt);
@@ -500,7 +505,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    sun.shadow.needsUpdate=true;shadowTime=ms;
   }
   // Своя база ушла с экрана — показать домик, стрелка смотрит в её сторону.
-  const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100||hy>h;
+  const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100+inset||hy>h;
   if(away!==back.classList.contains('on'))back.classList.toggle('on',away);
   if(away){const turn=Math.round(Math.atan2(hx-w+39,h-51-hy)*180/Math.PI);if(back.turn!==turn){back.turn=turn;back.firstChild.style.transform='rotate('+turn+'deg)'}}
   build(ms/1000);marches(ms/1000);renderer.render(world,camera);
@@ -554,7 +559,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    for(const p of objects){const d=Math.hypot(aim.x-p.x,aim.y-p.y);if(d<dist){closest=p;dist=d}}
    fly(closest);return;
   }
-  const u=a-w+mini+10,v=b-C.miniTop;
+  const u=a-w+mini+10,v=b-C.miniTop-inset;
   if(Math.hypot(u-mini/2,v-mini/2)<=mini/2){overview=true;overviewKey='';miniDirty=true;return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
@@ -578,6 +583,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }

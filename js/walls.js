@@ -293,3 +293,8 @@ export function wallThumb(kind) {
   for (let i = 0; i < H; i++) img.data.set(px.subarray(i * W * 4, (i + 1) * W * 4), (H - 1 - i) * W * 4);
   ctx.putImageData(img, 0, 0); const url = cv.toDataURL('image/webp', .85); thumbs.set(kind, url); return url;
 }
+
+// Где стоит последняя секция забора или вышка: туда смотрит камера после постройки.
+export function lastPose({ fence, slot }) {
+  return slotPose(slot == null ? (24 + fence) % SLOTS : slot * 10);
+}

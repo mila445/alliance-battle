@@ -5,6 +5,7 @@ export function registry(storage,d,t){
  const rows=(q,...args)=>sql.exec(q,...args).toArray();
  const first=(...a)=>rows(...a)[0];
  sql.exec(`CREATE TABLE IF NOT EXISTS badges(id TEXT PRIMARY KEY,emblem INTEGER);
+ CREATE TABLE IF NOT EXISTS faces(pid TEXT PRIMARY KEY,photo TEXT);
  CREATE TABLE IF NOT EXISTS alliances(id TEXT PRIMARY KEY,name TEXT,slug TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS users(pid TEXT PRIMARY KEY,account TEXT UNIQUE,name TEXT,might INTEGER DEFAULT 0,clan TEXT,builds TEXT DEFAULT '[]',chat TEXT);
  CREATE TABLE IF NOT EXISTS channels(chat TEXT PRIMARY KEY,title TEXT,photo TEXT);
@@ -44,18 +45,19 @@ export function registry(storage,d,t){
  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
+ if(d.photo&&first('SELECT photo FROM faces WHERE pid=?',d.pid)?.photo!==d.photo)sql.exec('INSERT OR REPLACE INTO faces VALUES(?,?)',d.pid,d.photo);
  const signals={
   rankRevision:first('SELECT count(*) AS n FROM users WHERE might>? OR (might=? AND pid<?)',d.might,d.might,d.pid).n,
   allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n
  };
  if(d.list==='rank')return {...signals,
-   top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
+   top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
    rank:first('SELECT 1+count(*) AS n FROM users WHERE name IS NOT NULL AND (might>? OR (might=? AND pid<?))',d.might,d.might,d.pid).n,
    chats:rows('SELECT count(*) AS players,substr(u.chat,-5) AS tag,c.title,c.photo FROM users u LEFT JOIN channels c ON c.chat=u.chat WHERE u.chat IS NOT NULL GROUP BY u.chat ORDER BY players DESC LIMIT 100')
  };
  if(d.list==='alliances'){
    if(!d.clan)return {...signals,alliances:rows('SELECT a.name,a.id,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
-   return {...signals,members:rows('SELECT pid,name,might,builds FROM users WHERE clan=? ORDER BY might DESC',d.clan)
+   return {...signals,members:rows('SELECT pid,name,might,builds,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE clan=? ORDER BY might DESC',d.clan)
    .map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)}))};
  }
  return signals;

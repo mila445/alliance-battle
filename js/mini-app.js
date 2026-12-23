@@ -19,7 +19,7 @@ export function connectMiniApp(root,back,hasLayer){
   }});
   root.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('button'))pulse('light')},true);
  }
- function pulse(style){if(app)safe(()=>{if(supports('6.1'))app.HapticFeedback.impactOccurred(style)})}
+ function pulse(style){if(app&&!globalThis.localStorage?.getItem?.('ab_haptic_off'))safe(()=>{if(supports('6.1'))app.HapticFeedback.impactOccurred(style)})}
  if(window.Telegram?.WebApp)attach();
  else if(new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')){
   const tag=document.createElement('script');

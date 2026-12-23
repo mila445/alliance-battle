@@ -99,7 +99,7 @@ export function regional(storage,d,t){
    const [x,y]=c.centers[level-1];
    const neighbor=first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
    for(let i=0;i<256;i++){
-    const radius=base?c.baseRadius[1]:i<30?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
+    const radius=base?c.baseRadius[1]:i<30?24:i<45?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
     const a=i<60?neighbor:i<120?{x,y}:null;
     const p=a?{x:a.x+random(2*radius+1)-radius,y:a.y+random(2*radius+1)-radius}:{x:random(size+1),y:random(size+1)};
     if(a&&distance(a,p)>radius||previous&&distance(previous,p)<c.gap)continue;
@@ -116,11 +116,11 @@ export function regional(storage,d,t){
    sql.exec('INSERT INTO sites(id,x,y,tier,type,rev,data) VALUES(?,?,?,?,?,1,?)',uid(),x,y,level,type,JSON.stringify(data));
   }
   // Upgrade legacy spacing incrementally. Never move a reserved site or reset its yield.
-  if(!first("SELECT id FROM spacing WHERE id='v2'")){
+  if(!first("SELECT id FROM spacing WHERE id='v3'")){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
-   sql.exec("INSERT INTO spacing VALUES('v2')");
+   sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id<>'v2' AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
    if(row.data){
     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);

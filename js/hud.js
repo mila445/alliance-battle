@@ -37,7 +37,7 @@ import { mountBar, initData } from './topbar.js';
 const css = document.createElement('style');
 css.textContent = `
 #hud,#hud *,#profile,#profile *{box-sizing:border-box}
-#hud{position:fixed;z-index:5;top:max(7px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(1050px,calc(100% - 16px));display:flex;align-items:stretch;justify-content:space-between;gap:6px;padding:5px 9px;border:1px solid #181d21;border-radius:13px;
+#hud{position:fixed;z-index:5;top:max(7px,var(--inset-top));left:50%;transform:translateX(-50%);width:min(1050px,calc(100% - 16px));display:flex;align-items:stretch;justify-content:space-between;gap:6px;padding:5px 9px;border:1px solid #181d21;border-radius:13px;
 background:linear-gradient(180deg,#ccd0cc 0,#7d878d 3%,#4c565e 7%,#242b32 10%,#141a20 89%,#525b60 94%,#2b3238 98%,#11161a);
 box-shadow:0 3px 8px #0006,inset 1px 0 #a9b2b7,inset -1px 0 #7a8389;user-select:none;font:600 14px system-ui;color:#f9f5e9}
 #hud:before,#hud:after{content:"";width:4px;height:4px;border-radius:50%;position:absolute;top:47%;background:#0d1115;box-shadow:0 1px #70777e}
@@ -107,7 +107,7 @@ body:has(#sheet.open) #hud{pointer-events:none}
 #sheet .btn{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:0;background:#c9a24a;color:#1a1a1a;font:bold 15px sans-serif}
 #sheet .btn:disabled{background:#4a4d53;color:#8d8a80}
 #sheet .no{color:#e07a72}
-#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));width:max-content;max-width:92vw;text-align:center;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
+#toast{position:fixed;left:50%;top:calc(80px + var(--inset-top));width:max-content;max-width:92vw;text-align:center;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
   background:rgba(20,22,26,.92);border:1px solid #c9a24a;color:#f0d98a;font:14px sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
 #sheet.vk{inset:0;margin:auto;height:fit-content;max-height:88vh;max-height:88dvh;width:min(430px,94vw);padding:16px;border:1px solid #636353;border-radius:20px;background:linear-gradient(145deg,#29332f,#161e22 55%);box-shadow:0 0 0 100vmax #070d13aa,0 12px 36px #0007;font:15px system-ui;color:#f1f0e6;touch-action:auto;transition:none;font-variant-numeric:tabular-nums}
 #sheet.vk *{box-sizing:border-box}
