@@ -71,8 +71,11 @@ const lines=()=>({
  loot:tr('Идёшь грабить игрока — щитовики не нужны. Там решает урон, а добычу уносит груз. Бери стрелков и грузовики, а щитовиков оставь охранять базу.'),
  join:tr('Альянс — это твоя команда. Вместе вы быстрее строитесь и прикрываете друг друга. Вступи в готовый или собери свой.'),
  mates:tr('Соклановцы друг друга не атакуют. Загляни к любому на базу и ускорь ему стройку. Договаривайтесь в чате, кого прикрыть.'),
- allies:tr('Здесь твои друзья. Подружиться можно с любым соседом на карте, даже из чужого альянса. После этого вы не нападаете друг на друга.'),
+ allies:tr('Здесь твои друзья. Подружиться можно с любым соседом на карте, даже из чужого альянса. Свои на карте зелёные, на них нападать нельзя. Красные — те, с кем ты воевал.'),
  aid:tr('Подкрепление встанет на базу союзника и поможет ей выстоять. Сюда как раз нужны щитовики и броня. Через сутки отряд сам вернётся домой.'),
+ pump:tr('Качалка добывает топливо, даже когда ты спишь. На топливе держится всё: стройка, техника, авиация. Чем выше её уровень, тем больше добыча.'),
+ wind:tr('Ветряк даёт энергию. Без неё не построишь, не наймёшь и ничего не исследуешь. Энергия хранится на складе.'),
+ tank:tr('В резервуаре хранится топливо. Наполнился до краёв — качалки встали. Строй ещё один или улучшай этот.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -128,7 +131,7 @@ function later(s){
  if(page){
   const outside=['clan','alliances'].includes(page)&&!s.clan;
   if(outside&&(!s.sites.clan?.l||page==='clan'&&game.tab()!=='invite'))return null;
-  const own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
+  const own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
   const k=own.find(fresh);
   return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
  }
