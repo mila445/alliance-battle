@@ -32,14 +32,27 @@ const shapes={
  food:'M6 5H10V19H13V5H17V19H20V5H24V20Q24 25 18 26V44H12V26Q6 25 6 20ZM32 25C22 20 28 4 35 4S48 20 38 25V44H32Z'
 };
 let serial=0;
+// Соты купола: к краю и к вершине ячейки сжимаются, как на настоящей полусфере.
+const honeycomb=(()=>{
+ const at=(u,v)=>{const r=Math.hypot(u,v)||1e-6,k=Math.sin(Math.min(1.5,r))/r;return [(24+20*u*k).toFixed(1),(36-28*Math.max(0,v*k)).toFixed(1)]};
+ let d='';const R=.235;
+ for(let row=0;row<6;row++)for(let col=-5;col<=5;col++){
+  const x=(col+(row%2)/2)*R*1.732,y=.12+row*R*1.5;
+  if(Math.hypot(x,y)>1.34)continue;
+  d+='M'+Array.from({length:6},(_,i)=>at(x+R*Math.sin(i*Math.PI/3),y+R*Math.cos(i*Math.PI/3)).join(' ')).join('L')+'Z';
+ }
+ return d;
+})();
 // Щиты: бронза (10 мин, 1 ч), серебро (10 ч, 1 день), золото (3 дня, неделя).
 function shieldArt(sec,id){
  const [light,mid,low]=sec<=3600?['#ffd2a1','#c07a3c','#5c3414']:sec<=86400?['#ffffff','#b9c6d2','#4d5a66']:['#fff8c2','#f8c159','#945116'];
  return '<svg aria-hidden="true" class="crest shield" viewBox="0 0 48 48"><defs><linearGradient id="'+id+'" x2="35%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".35" stop-color="'+light+'"/><stop offset=".6" stop-color="'+mid+'"/><stop offset="1" stop-color="'+low+'"/></linearGradient></defs>'+
-  '<path d="M24 3L42 9V22Q41 37 24 45Q7 37 6 22V9Z" fill="url(#'+id+')" stroke="#182029" stroke-width="1.6"/>'+
-  '<path d="M24 8L37 12.5V22Q36.5 33 24 39.5Q11.5 33 11 22V12.5Z" fill="#7fd6ff" fill-opacity=".28" stroke="#182029" stroke-width="1"/>'+
-  '<path d="M24 14L27 21H34L28.5 25.5L30.5 33L24 28.5L17.5 33L19.5 25.5L14 21H21Z" fill="url(#'+id+')" stroke="#182029" stroke-width="1"/>'+
-  '<path d="M9 10L24 5V12L12 15Z" fill="#fff" opacity=".22"/></svg>';
+  // Наш купол с карты: соты на полусфере, цвет ободка — по сроку, внутри едва заметный щит.
+  '<ellipse cx="24" cy="37" rx="21" ry="6.5" fill="#10242e" stroke="url(#'+id+')" stroke-width="3"/>'+
+  '<path d="M24 15L32 18V25Q31.500 32 24 36Q16.500 32 16 25V18Z" fill="url(#'+id+')" opacity=".34"/>'+
+  '<path d="M4 36Q4 8 24 8Q44 8 44 36Q36 42 24 42Q12 42 4 36Z" fill="#8fdcff" fill-opacity=".27" stroke="#c9f3ff" stroke-width="1.3"/>'+
+  '<path d="'+honeycomb+'" fill="none" stroke="#a5ecff" stroke-width=".8" stroke-opacity=".8"/>'+
+  '<path d="M9 27Q11 13 23 11" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/></svg>';
 }
 export function art(key,line=''){
  const [k,t]=key.split(':'),id='metal'+serial++,metal='url(#'+id+')';

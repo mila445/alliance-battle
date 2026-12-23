@@ -44,7 +44,6 @@ box-shadow:0 3px 8px #0006,inset 1px 0 #a9b2b7,inset -1px 0 #7a8389;user-select:
 #hud:before{left:3px}#hud:after{right:3px}
 #hud button,#profile button{font:inherit;color:inherit;cursor:pointer;border:0}
 #hud button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;background:transparent;padding:4px;position:relative;border-radius:7px}
-#hud button:active{background:#485158}
 #hud .identity{justify-content:flex-start;flex:1;max-width:270px}
 #hud .avatar{width:42px;height:42px;flex:none;background:linear-gradient(145deg,#556559,#182826);border:2px solid #dcb473;box-shadow:0 0 0 2px #101519,inset 0 0 0 2px #202824;border-radius:9px;display:grid;place-items:center;overflow:hidden}
 #hud .avatar svg{width:83%}

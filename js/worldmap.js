@@ -66,6 +66,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  let size=data.map.size,requested=-Infinity;
  let hide;
  let menuAt=null;
+ const back=document.createElement('button');back.id='mapHome';back.setAttribute('aria-label',tr('К моей базе'));back.innerHTML='<i></i>'+art('hq');back.onclick=()=>{showMenu(null);fly(data.map.me,Math.min(zoom,59))};root.append(back);
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
@@ -498,6 +499,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24);
    sun.shadow.needsUpdate=true;shadowTime=ms;
   }
+  // Своя база ушла с экрана — показать домик, стрелка смотрит в её сторону.
+  const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100||hy>h;
+  if(away!==back.classList.contains('on'))back.classList.toggle('on',away);
+  if(away){const turn=Math.round(Math.atan2(hx-w+39,h-51-hy)*180/Math.PI);if(back.turn!==turn){back.turn=turn;back.firstChild.style.transform='rotate('+turn+'deg)'}}
   build(ms/1000);marches(ms/1000);renderer.render(world,camera);
   if(!low||ms-lastHUD>=48||menuAt||fingers.size||flight){overlay();lastHUD=ms}
  }
@@ -573,6 +578,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }

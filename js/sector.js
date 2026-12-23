@@ -112,6 +112,10 @@ export function autoPlace(k){
  if(!cell){tip.textContent=tr('Нет свободного места');return false}
  setPending(k,...cell);return true;
 }
+// Здание того же размера в этой клетке: сервер поменяет их местами.
+function swapWith(k,x,z){
+ return state.sites[k]&&Object.values(state.sites).find(b=>b.k!==k&&b.x===x&&b.z===z&&size(b.k)===size(k));
+}
 export function place(k){
  clear();chosen=k;
  scene.userData.edit=edit;document.body.classList.add('editing');tool.textContent=tr('Готово');
@@ -124,9 +128,9 @@ export function place(k){
  let i=0;
  for(let x=-r+w/2;x<=r-w/2;x++)for(let z=-r+w/2;z<=r-w/2;z++){
   grid.setMatrixAt(i,new THREE.Matrix4().makeTranslation(5*x,.32,5*z));
-  grid.setColorAt(i++,new THREE.Color(free(k,x,z)?0x8affb7:0xff6655));
+  grid.setColorAt(i++,new THREE.Color(free(k,x,z)?0x8affb7:swapWith(k,x,z)?0xffd35c:0xff6655));
  }
- scene.add(grid);tip.textContent=tr('Нажмите на зелёную клетку');
+ scene.add(grid);tip.textContent=tr(state.sites[k]?'Зелёная — поставить, жёлтая — поменять местами':'Нажмите на зелёную клетку');
 }
 function edit(p){
  if(!chosen){
@@ -134,7 +138,7 @@ function edit(p){
   if(b)place(b.key);return;
  }
  const k=chosen,w=size(k),snap=v=>Math.round(v/5-w/2)+w/2,x=snap(p.x),z=snap(p.z);
- if(!free(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
+ if(!free(k,x,z)&&!swapWith(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
  if(!state.sites[k]){setPending(k,x,z);return}
  send({op:'move',k,x,z,r:state.sites[k].r||0}).then(ok=>{if(ok)stop()});
 }
@@ -263,13 +267,13 @@ export function preview(key){
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.8));
  const sun=new THREE.DirectionalLight(0xffe1ac,2.15);sun.position.set(4,8,5);root.add(sun);
  const rim=new THREE.DirectionalLight(0xc2e3ff,1.35);rim.position.set(-6,4,-5);root.add(rim);
- const canvas=document.createElement('canvas'),W=canvas.width=384,H=canvas.height=232,context=canvas.getContext('2d');
+ const canvas=document.createElement('canvas'),sharp=scene.userData.lowPower?1:Math.min(2,Math.max(1,devicePixelRatio||1)),W=canvas.width=Math.round(384*sharp),H=canvas.height=Math.round(232*sharp),context=canvas.getContext('2d');
  canvas.className='buildingArt';
  const r=Math.hypot(extent.x,extent.z)/2;
  // Use the same elevation as the default view. The projected bounds fit every yaw.
  const pitch=.9,half=Math.max(1,r*H/W,Math.sin(pitch)*r+Math.cos(pitch)*extent.y/2)*1.045;
  const cam=new THREE.OrthographicCamera(-half*W/H,half*W/H,half,-half,.1,150);
- const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace});
+ const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace,samples:scene.userData.lowPower?0:4});
  const pixels=new Uint8Array(W*H*4),frame=context.createImageData(W,H);
  const start=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let previous=-100;
@@ -307,9 +311,9 @@ export function thumb(kind){
  model.position.sub(center);
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.9));
  const sun=new THREE.DirectionalLight(0xffe1ac,2.2);sun.position.set(4,8,5);root.add(sun);
- const W=192,H=144,r=Math.max(extent.x,extent.y,extent.z)*.62;
+ const W=384,H=288,r=Math.max(extent.x,extent.y,extent.z)*.62;
  const cam=new THREE.OrthographicCamera(-r*W/H,r*W/H,r,-r,.1,200);cam.position.set(30,26,30);cam.lookAt(0,0,0);
- const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace}),pixels=new Uint8Array(W*H*4);
+ const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace,samples:4}),pixels=new Uint8Array(W*H*4);
  const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
  try{renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(root,cam);renderer.readRenderTargetPixels(target,0,0,W,H,pixels)}
  finally{renderer.setRenderTarget(old);renderer.setClearColor(color,alpha);target.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}

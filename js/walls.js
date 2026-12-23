@@ -283,9 +283,9 @@ export function wallThumb(kind) {
   const sun = new T.DirectionalLight(0xffe1ac, 2.2); sun.position.set(4, 8, 5); scene2.add(sun);
   const box3 = new T.Box3().setFromObject(g), c = box3.getCenter(new T.Vector3()), e = box3.getSize(new T.Vector3());
   g.position.sub(c);
-  const W = 192, H = 144, r = Math.max(e.x, e.y, e.z) * .6, cam = new T.OrthographicCamera(-r * W / H, r * W / H, r, -r, .1, 200);
+  const W = 384, H = 288, r = Math.max(e.x, e.y, e.z) * .6, cam = new T.OrthographicCamera(-r * W / H, r * W / H, r, -r, .1, 200);
   cam.position.set(18, 12, 24); cam.lookAt(0, 0, 0);
-  const target = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace }), px = new Uint8Array(W * H * 4);
+  const target = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace, samples: 4 }), px = new Uint8Array(W * H * 4);
   const old = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
   try { renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.render(scene2, cam); renderer.readRenderTargetPixels(target, 0, 0, W, H, px); }
   finally { renderer.setRenderTarget(old); renderer.setClearColor(color, alpha); target.dispose(); }
