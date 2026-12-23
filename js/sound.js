@@ -9,7 +9,7 @@ function savedLevel(key,fallback){
 const fx=savedLevel('fx',80);
 export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx),voice:savedLevel('voice',70)};
 // Записанные фразы командира: audio/voice/<язык>/<ключ>.mp3. Без записи фраза показывается только текстом.
-export const voiced={ru:'hello goods build1 build2 build3 reward1 reward2 shut hire1 hire2 hire3 hire4 map1 map2 map3 map4 map5 hq1 hq2 kitchen1 kitchen2 warehouse1 warehouse2 clan1 clan2 bye built raid u3 u4 u5 u7 u10 u20 bag shop1 shop2 shop3 hospital research intel factory hangar bunker barracks clan army login tasks strike calm full hurt'.split(' '),uk:[],en:[]};
+export const voiced={ru:'hello goods build1 build2 build3 reward1 reward2 shut hire1 hire2 hire4 map1 map2 map3 map5 hq1 hq2 kitchen1 kitchen2 warehouse1 warehouse2 clan1 clan2 bye built raid u3 u4 u5 u7 u10 u20 bag shop1 shop2 shop3 hospital research intel factory hangar bunker barracks clan army login tasks strike calm full hurt'.split(' '),uk:[],en:[]};
 const ui=new Set('click tick open close maximize menu confirmation error reward token'.split(' '));
 const cues=['finish','build','hire','march','win','lose','raid'];
 const buses={};
