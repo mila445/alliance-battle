@@ -1,4 +1,5 @@
 import {CONFIG} from '../domain/engine.mjs';
+import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
 import {social,socialSchema} from './social.mjs';
 // Память объекта: таблицы создаются один раз, рейтинг пересчитывается не чаще раза в минуту.
@@ -19,16 +20,17 @@ export function registry(storage,d,t){
  CREATE TABLE IF NOT EXISTS tickets(n INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT,lang TEXT,at INTEGER);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
- `+boxSchema+socialSchema);
+ `+boxSchema+statsSchema+socialSchema);
  // Колонки, появившиеся позже самой таблицы.
  if(!ready.has(storage)){const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name='boxes'").sql;for(const c of ['owner TEXT','free INTEGER'])if(!have.includes(c))rows('ALTER TABLE boxes ADD COLUMN '+c)}
  ready.add(storage);
  const S=social(sql,t);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id)}
+  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
   return storage.transactionSync(()=>S[d.op](d));
  }
+ if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='lang'){
   if(d.set)sql.exec('INSERT OR REPLACE INTO langs VALUES(?,?)',d.account,d.set);
@@ -88,7 +90,7 @@ export function registry(storage,d,t){
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
  if(d.photo&&first('SELECT photo FROM faces WHERE pid=?',d.pid)?.photo!==d.photo)sql.exec('INSERT OR REPLACE INTO faces VALUES(?,?)',d.pid,d.photo);
- S.visit(d.pid);
+ S.visit(d.pid);track(storage,rows,(...a)=>sql.exec(...a),d,t);
  const mine=first('SELECT clan FROM users WHERE pid=?',d.pid)?.clan||null;
  const signals={...S.circle(d.pid),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
   allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n,

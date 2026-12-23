@@ -97,10 +97,10 @@ export const commands=l=>['start','help','support','paysupport','terms','privacy
 // Последнее поле — цвет: success зелёный, primary синий, danger красный. Старые версии Telegram покажут обычную кнопку.
 const icons=[['🎮','play',0,'success'],['🐞','bug',7,'danger'],['💬','support',2,'primary'],['📖','help',1,'primary'],['⭐','paysupport',3,'success'],['📄','terms',4],['🔒','privacy',5],['🌐','language',8],['🎁','gifts',9,'primary'],['📋','commands',10]];
 const label=(l,[icon,,i])=>icon+' '+words[l].menu[i];
-const ownerKeys=[['📌 Группа для багов','bugs'],['🛠 Команды владельца','admin']];
+const ownerKeys=[['📊 Статистика','stats'],['📌 Группа для багов','bugs'],['🛠 Команды владельца','admin']];
 export const pressed=new Map([...Object.keys(words).flatMap(l=>icons.map(k=>[label(l,k),k[1]])),...ownerKeys]);
 export const keyboard=(l,owner)=>{
  const k=icons.map(x=>({text:label(l,x),...(x[3]?{style:x[3]}:{})}));
- return {resize_keyboard:true,keyboard:[[k[0]],[k[8]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7],k[9]],...(owner?[ownerKeys.map(([text])=>({text,style:'primary'}))]:[])]};
+ return {resize_keyboard:true,keyboard:[[k[0]],[k[8]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7],k[9]],...(owner?[[{text:ownerKeys[0][0],style:'success'}],ownerKeys.slice(1).map(([text])=>({text,style:'primary'}))]:[])]};
 };
-export const adminCommands=[['bugs','Группа для сообщений о багах'],['stats','Сводка'],['player','Найти игрока: /player имя'],['gift','Выдать: /gift имя tokens 100'],['ban','Закрыть доступ: /ban имя'],['unban','Вернуть доступ: /unban имя'],['refund','Вернуть звёзды'],['news','Новость всем: /news текст'],['admin','Все команды владельца']].map(([command,description])=>({command,description}));
+export const adminCommands=[['bugs','Группа для сообщений о багах'],['stats','Статистика: игроки, покупки, прокачка, группы'],['player','Найти игрока: /player имя'],['gift','Выдать: /gift имя tokens 100'],['ban','Закрыть доступ: /ban имя'],['unban','Вернуть доступ: /unban имя'],['refund','Вернуть звёзды'],['news','Новость всем: /news текст'],['admin','Все команды владельца']].map(([command,description])=>({command,description}));

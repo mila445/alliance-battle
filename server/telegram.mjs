@@ -1,6 +1,7 @@
 // Telegram is optional. Never send real invoices from the showcase slot.
 import {CONFIG as C} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
+import {panel} from './stats.mjs';
 import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
 import {keyboard,pressed,chooser,game,giftWords,commandList,BOT,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
 // До запуска пробную покупку самой маленькой пачки может сделать только владелец.
@@ -65,7 +66,7 @@ export async function refund(s,id,charge,env,now){
  return {ok:true,stars:r.stars,taken,amount:r.amount};
 }
 // Поменялись команды или тексты — увеличить, тогда бот обновит меню, не дожидаясь суток.
-const HOOK=3;
+const HOOK=4;
 // Адрес для сообщений бота регистрирует сам сервер, когда в игру заходит владелец. Не чаще раза в сутки.
 export async function hook(env,db,origin,now){
  if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000&&await db.get('hookV')===HOOK)return;
@@ -83,16 +84,13 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — сводка\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600)\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600)\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
  const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
  if(cmd==='admin')return send(helpText);
- if(cmd==='stats'){
-  const r=await world({op:'admin',act:'stats'});
-  return send('Всего игроков: '+r.total+'\nНовых за сутки: '+r.fresh+'\nЗаходили за сутки: '+r.today+'\nВернулись на следующий день: '+r.back+' из '+r.cohort+'\nАльянсов: '+r.alliances);
- }
+
  if(!['player','gift','ban','unban','rename','renameclan'].includes(cmd))return false;
  if(cmd==='renameclan'){
   const [from,to]=rest.split('|').map(x=>x.trim());
@@ -143,7 +141,7 @@ const isAdmin=async(env,chat,user)=>['creator','administrator'].includes((await 
 async function groupTalk(env,m,world){
  const chat=m.chat.id,text=(m.text||'').trim(),owner=String(m.from.id)===env.ADMIN_TELEGRAM_ID,anonymous=m.sender_chat?.id===chat;
  const send=text=>telegram(env,'sendMessage',{chat_id:chat,text,reply_parameters:{message_id:m.message_id,allow_sending_without_reply:true}});
- if(m.migrate_to_chat_id){const to={act:'move',from:chat,chat:m.migrate_to_chat_id};await world({op:'bugs',...to});return world({op:'boxes',...to})}
+ if(m.migrate_to_chat_id){const to={act:'move',from:chat,chat:m.migrate_to_chat_id};await world({op:'bugs',...to});await world({op:'stats',...to,act:'moveroom'});return world({op:'boxes',...to})}
  const boxed=/^\/(?:start(?:@\w+)? (gifts)|(gifts|giftsoff)(?:@\w+)?)$/i.exec(text);
  if(boxed){
   const l=(await world({op:'lang',account:'tg:'+m.from.id})).lang||lang(m.from.language_code),w=giftWords[l];
@@ -177,6 +175,7 @@ async function talk(env,m,call,world,now=Date.now()){
  const id=m.from.id,chosen=(await world({op:'lang',account:'tg:'+id})).lang,l=chosen||lang(m.from.language_code),w=words[l],text=(m.text||m.caption||'').trim(),admin=String(id)===env.ADMIN_TELEGRAM_ID;
  const send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
  const cmd=/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text),name=cmd?.[1].toLowerCase()==='start'&&['support','paysupport','terms','privacy','delete','bug'].includes(cmd[2])?cmd[2]:cmd?cmd[1].toLowerCase():pressed.get(text);
+ if(name==='stats'){if(admin){const p=await panel(env,world);await send(p.text,{reply_markup:p.reply_markup})}return true}
  if(['bugs','admin'].includes(name)){if(!admin)return true;await(name==='bugs'?askGroup(env,id):send(helpText));return true}
  const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'};
  if(name==='play'){await send(w.tapPlay,{reply_markup:{inline_keyboard:[[play]]}});return true}
@@ -225,10 +224,19 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
   const seat=update.my_chat_member;
   if(seat){
    // Бота убрали из группы — ящики туда больше не падают.
-   if(['left','kicked'].includes(seat.new_chat_member?.status)&&seat.chat?.type!=='private')await world({op:'boxes',act:'off',chat:seat.chat.id});
+   if(['group','supergroup'].includes(seat.chat?.type))await world({op:'stats',act:['left','kicked'].includes(seat.new_chat_member?.status)?'noroom':'room',chat:seat.chat.id,title:seat.chat.title,name:seat.chat.username});
    return new Response('ok');
   }
   if(press?.data==='box'&&press.message?.chat&&press.message.chat.type!=='private'){await takeBox(env,press,world,call);return new Response('ok')}
+  if(press?.data?.startsWith('st:')){
+   await telegram(env,'answerCallbackQuery',{callback_query_id:press.id}).catch(()=>{});
+   if(String(press.from?.id)===env.ADMIN_TELEGRAM_ID&&press.message?.chat?.type==='private'){
+    const [,tab,page]=press.data.split(':');
+    // «Не изменилось» — не ошибка: владелец просто нажал ту же вкладку.
+    await telegram(env,'editMessageText',{chat_id:press.from.id,message_id:press.message.message_id,...await panel(env,world,tab,+page||0)}).catch(e=>console.log('stats',e.message));
+   }
+   return new Response('ok');
+  }
   if(press?.data==='bonus'&&press.message?.chat?.type==='private'){
    await ownerBonus(env,press,(await world({op:'lang',account:'tg:'+press.from.id})).lang||lang(press.from.language_code),world,call);return new Response('ok');
   }
@@ -267,10 +275,12 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
     const ok=res.ok&&!!prices(env,'tg:'+sender)&&!C.MAINTENANCE;
     await telegram(env,'answerPreCheckoutQuery',{pre_checkout_query_id:q.id,ok,...(ok?{}:{error_message:translate('Действие недоступно',q.from.language_code)})});
    }else if(!res.ok)return new Response('payment pending',{status:503});
-   else if(env.ADMIN_TELEGRAM_ID)try{
+   else{
     const paid=m.successful_payment;
-    await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id});
-   }catch{/* сообщение владельцу не должно мешать начислению */}
+    // Для статистики. Не записалось — Telegram повторит, а жетоны второй раз не начислятся.
+    await world({op:'stats',act:'sale',charge:paid.telegram_payment_charge_id,account:'tg:'+sender,stars:paid.total_amount,amount:res.amount});
+    if(env.ADMIN_TELEGRAM_ID)try{await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id})}catch{/* сообщение владельцу не должно мешать начислению */}
+   }
   }else if(['group','supergroup'].includes(m?.chat?.type)){if(world)await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
    if(await talk(env,m,call,world)){/* ответили */}
@@ -278,6 +288,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
    const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
    if(back&&String(sender)===env.ADMIN_TELEGRAM_ID){
     const r=await rpc('tg:'+back[1],{refund:back[2]});
+    if(r.ok||r.error==='Уже возвращено')await world({op:'stats',act:'refund',charge:back[2]});
     await telegram(env,'sendMessage',{chat_id:sender,text:r.ok?'Возвращено ★'+r.stars+'. Списано жетонов: '+r.taken+' из '+r.amount:r.error||'Не получилось'});
    }
    if(m.text?.startsWith('/news ')&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){

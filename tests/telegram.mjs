@@ -13,7 +13,7 @@ const calls=[];
 globalThis.fetch=async(url,req)=>{
  calls.push([url.split('/').at(-1),JSON.parse(req.body)]);
  const method=url.split('/').at(-1);
- return Response.json({ok:true,result:method==='getChatMemberCount'?members:method==='getChatAdministrators'?[{status:'creator',user:{id:301}}]:method==='getChatMember'?{status:JSON.parse(req.body).user_id===301?'creator':status}:method==='sendMessage'?{message_id:++posts}:'https://t.me/$example'});
+ return Response.json({ok:true,result:method==='getChatMemberCount'?members:method==='getChat'?{title:'Чат Куна',username:'kunchat'}:method==='getChatAdministrators'?[{status:'creator',user:{id:301}}]:method==='getChatMember'?{status:JSON.parse(req.body).user_id===301?'creator':status}:method==='sendMessage'?{message_id:++posts}:'https://t.me/$example'});
 };
 CONFIG.SHOWCASE=true;
 assert.equal(prices(env),null);
@@ -115,7 +115,7 @@ console.log('OK: quiet hours and grouped attack warning');
  // Клавиатура и баги: без группы — владельцу, с группой — туда, ответ из группы доходит игроку без его ID в тексте.
  const chatId=-100500,bug={id:90,language_code:'ru',username:'olya'},own={id:1,language_code:'ru'},own1=own;
  const write=(from,text,extra)=>tell({message:{from,chat,text,...extra}}),group=(from,text,extra)=>tell({message:{message_id:5,from,chat:{id:chatId,type:'supergroup'},text,...extra}});
- await write(own,'/start');await pick(own,'ru');assert.match(last().reply_markup.inline_keyboard[0][0].url,/startgroup=bugs/);assert.equal(calls.at(-2)[1].reply_markup.keyboard.length,7);
+ await write(own,'/start');await pick(own,'ru');assert.match(last().reply_markup.inline_keyboard[0][0].url,/startgroup=bugs/);assert.equal(calls.at(-2)[1].reply_markup.keyboard.length,8);
  await write(bug,'🎮 Играть');assert(last().reply_markup.inline_keyboard[0][0].web_app);
  {const n=calls.length;await write(bug,'📌 Группа для багов');assert.equal(calls.length,n)}
  await write(bug,'🐞 Сообщить о баге');await write(bug,'Не строится качалка');
@@ -155,6 +155,21 @@ console.log('OK: quiet hours and grouped attack warning');
   await own(301);assert.match(popup().text,/^Ваше/);assert.equal(given(),n+1);await own(301);assert.match(popup().text,/уже получили/);assert.equal(given(),n+1);
   members=3;await group(own1,'/gifts');assert.match(last().text,/проверочную/);assert.deepEqual(registry(store,{op:'boxes',act:'mine',account:'tg:301'},1).chats,[]);
   const p=posts;clock+=3600000;await drop(env,ask,clock);assert(base.prepare('SELECT post FROM boxes').get().post>p);members=500;}
+ // Статистика владельца: числа, вкладки, посторонний её не откроет.
+ {
+  const T=Date.now(),H=3600000,sync=(id,hq,at)=>registry(store,{op:'sync',id:'tg:'+id,pid:'s'+id,name:'S'+id,might:1,builds:[],hq},at);
+  sync(401,1,T-10*H);sync(401,2,T-8*H);sync(401,3,T-4*H);sync(402,1,T-6*H);sync(402,2,T-2*H);sync(403,5,T-H);sync(403,6,T);sync(402,2,T);
+  for(const [c,stars] of [['a',50],['b',250],['a',50]])registry(store,{op:'stats',act:'sale',charge:c,account:'tg:401',stars,amount:1},T-H);
+  registry(store,{op:'stats',act:'refund',charge:'a'},T);
+  await write(bug,'📊 Статистика');assert.doesNotMatch(last().text||'',/Сейчас в игре/);
+  await write(own,'📊 Статистика');assert.match(last().text,/Сейчас в игре: 2\n/);
+  const tab=(name,id=1)=>tell({callback_query:{id:'q',from:{id},data:'st:'+name+':0',message:{message_id:9,chat:{id,type:'private'}}}});
+  await tab('sales');assert.match(last().text,/За всё время: 250 ⭐ · 1 шт/);assert.match(last().text,/Возвраты: 1 на 50/);
+  await tab('growth');assert.match(last().text,/Штаб 2 — 3 ч \(игроков: 2\)/);assert.match(last().text,/Штаб 3 — 6 ч/);assert.doesNotMatch(last().text,/Штаб 6 — \d+ (ч|мин)/);
+  await tell({my_chat_member:{from:{id:5},chat:{id:-42,type:'group',title:'Новая'},new_chat_member:{status:'member'}}});
+  await tab('rooms');assert.match(last().text,/Чат Куна · @kunchat/);
+  const n=calls.length;await tab('sales',5);assert.equal(calls.length,n+1);
+ }
  for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
  console.log('OK: bot commands, menu, bug group, support tickets, account deletion');

@@ -106,7 +106,7 @@ export class Player extends Legacy {
         }
         if(!payment(s,id,p,check,Date.now()))return fail('payment');
         await this.ctx.storage.put(slot,s);
-        return reply({ok:true});
+        return reply({ok:true,amount:check?undefined:s.receipts[p.telegram_payment_charge_id]?.amount});
       });
     }
     if(path==='/erase'){const {id}=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.erase(id))}
@@ -552,7 +552,7 @@ export class Player extends Legacy {
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
     const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
     if(!wantList)Object.assign(state,s.social);
-    const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
+    const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     if(wantList)try{
       const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,...kept}=all;
       Object.assign(state,all);
@@ -609,7 +609,7 @@ export default {
     if(url.pathname==='/__snapshot')return savePage(req,env);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if(url.pathname==='/telegram')return webhook(req,env,
-      (id,data)=>call(env,id,'payment',{id,...data}),
+      (id,data)=>call(env,id,'payment',{id,...data}).then(r=>r.json()),
       data=>call(env,'registry:'+slot,'publish',data),(id,path,data)=>call(env,id,path,data).then(r=>r.json()),data=>world(env,data));
     if(C.MAINTENANCE)return fail('maintenance',503);
     if (!['/v2','/api'].includes(url.pathname) || req.method !== 'POST') {

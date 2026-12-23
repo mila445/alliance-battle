@@ -1,0 +1,109 @@
+// Статистика владельца: игроки, покупки, прокачка, группы. Видит её только ADMIN_TELEGRAM_ID.
+import {telegram} from './telegram.mjs';
+const day=86400000,hour=3600000;
+// Игра сверяется с реестром раз в пять минут, поэтому «сейчас в игре» — кто был на связи за последние шесть.
+const ONLINE=6*60000;
+export const statsSchema=`CREATE TABLE IF NOT EXISTS levels(pid TEXT,l INTEGER,at INTEGER,PRIMARY KEY(pid,l));
+ CREATE TABLE IF NOT EXISTS sales(charge TEXT PRIMARY KEY,account TEXT,stars INTEGER,amount INTEGER,at INTEGER,refunded INTEGER);
+ CREATE TABLE IF NOT EXISTS rooms(chat TEXT PRIMARY KEY,title TEXT,name TEXT,at INTEGER);
+ `;
+const seen=new WeakMap(); // в памяти: лишних записей в базу нет
+const kyiv=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv'}).format(t);
+function online(storage,t){
+ const m=seen.get(storage);if(!m)return 0;
+ for(const [pid,at] of m)if(at<t-ONLINE)m.delete(pid);
+ return m.size;
+}
+// Отметка при обычной сверке: онлайн, рекорд дня и время, за которое игрок дошёл до уровня штаба.
+export function track(storage,rows,exec,{pid,hq},t){
+ if(!seen.has(storage))seen.set(storage,new Map());
+ seen.get(storage).set(pid,t);
+ const n=online(storage,t),today=kyiv(t),old=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
+ if(old.day!==today||n>old.n)exec("INSERT OR REPLACE INTO settings VALUES('peak',?)",JSON.stringify({day:today,n,ever:Math.max(n,old.ever||0)}));
+ if(!Number.isInteger(hq))return;
+ const top=rows('SELECT max(l) AS l FROM levels WHERE pid=?',pid)[0].l;
+ // Первый увиденный уровень — точка отсчёта без времени: когда его взяли, неизвестно.
+ if(top==null||hq>top)exec('INSERT OR IGNORE INTO levels VALUES(?,?,?)',pid,hq,top==null?null:t);
+}
+export function stats(storage,rows,exec,d,t){
+ const n=(q,...a)=>rows(q,...a)[0].n||0;
+ if(d.act==='sale'){exec('INSERT OR IGNORE INTO sales VALUES(?,?,?,?,?,NULL)',d.charge,d.account,d.stars,d.amount||0,t);return {}}
+ if(d.act==='refund'){exec('UPDATE sales SET refunded=? WHERE charge=?',t,d.charge);return {}}
+ if(d.act==='room'){exec('INSERT INTO rooms VALUES(?,?,?,?) ON CONFLICT(chat) DO UPDATE SET title=excluded.title,name=excluded.name',String(d.chat),(d.title||'').slice(0,80),d.name||null,t);return {}}
+ if(d.act==='noroom'){for(const table of ['rooms','boxes'])exec('DELETE FROM '+table+' WHERE chat=?',String(d.chat));return {}}
+ if(d.act==='moveroom'){exec('UPDATE OR REPLACE rooms SET chat=? WHERE chat=?',String(d.chat),String(d.from));return {}}
+ if(d.act==='players'){
+  const peak=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
+  return {total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL'),online:online(storage,t),peak:peak.day===kyiv(t)?peak.n:0,ever:peak.ever||0,
+   fresh:n('SELECT count(*) AS n FROM visits WHERE first>?',t-day),fresh7:n('SELECT count(*) AS n FROM visits WHERE first>?',t-7*day),
+   day:n('SELECT count(*) AS n FROM visits WHERE at>?',t-day),week:n('SELECT count(*) AS n FROM visits WHERE at>?',t-7*day),
+   cohort:n('SELECT count(*) AS n FROM visits WHERE first BETWEEN ? AND ?',t-3*day,t-day),back:n('SELECT count(*) AS n FROM visits WHERE first BETWEEN ? AND ? AND at>first+?',t-3*day,t-day,.75*day),
+   cohort7:n('SELECT count(*) AS n FROM visits WHERE first<?',t-7*day),back7:n('SELECT count(*) AS n FROM visits WHERE first<? AND at>first+?',t-7*day,6.75*day),
+   lost:n('SELECT count(*) AS n FROM visits WHERE at<?',t-7*day),
+   alliances:n('SELECT count(*) AS n FROM alliances'),allied:n('SELECT count(*) AS n FROM users WHERE clan IS NOT NULL'),
+   langs:rows('SELECT lang,count(*) AS n FROM langs GROUP BY lang ORDER BY n DESC')};
+ }
+ if(d.act==='sales'){
+  const since=x=>rows('SELECT count(*) AS n,coalesce(sum(stars),0) AS stars FROM sales WHERE refunded IS NULL AND at>?',x)[0];
+  return {day:since(t-day),week:since(t-7*day),month:since(t-30*day),all:since(0),buyers:n('SELECT count(DISTINCT account) AS n FROM sales WHERE refunded IS NULL'),
+   repeat:n('SELECT count(*) AS n FROM (SELECT account FROM sales WHERE refunded IS NULL GROUP BY account HAVING count(*)>1)'),
+   refunds:rows('SELECT count(*) AS n,coalesce(sum(stars),0) AS stars FROM sales WHERE refunded IS NOT NULL')[0],total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL'),
+   packs:rows('SELECT stars,count(*) AS n FROM sales WHERE refunded IS NULL GROUP BY stars ORDER BY n DESC,stars DESC LIMIT 7'),
+   last:rows('SELECT s.stars,s.at,s.refunded,u.name FROM sales s LEFT JOIN users u ON u.account=s.account ORDER BY s.at DESC LIMIT 5')};
+ }
+ if(d.act==='growth')return {
+  now:rows('SELECT l,count(*) AS n FROM (SELECT max(l) AS l FROM levels GROUP BY pid) GROUP BY l ORDER BY l'),
+  // Время считаем только там, где видели и старт игрока, и сам переход.
+  speed:rows('SELECT l.l,count(*) AS n,avg(l.at-v.first) AS ms FROM levels l JOIN visits v ON v.pid=l.pid WHERE l.at IS NOT NULL AND EXISTS(SELECT 1 FROM levels b WHERE b.pid=l.pid AND b.l=1) GROUP BY l.l ORDER BY l.l')};
+ if(d.act==='rooms'){
+  const bugs=rows("SELECT value FROM settings WHERE key='bugs'")[0]?.value;
+  // Группы, подключённые до появления этой вкладки, берём из ящиков и багов.
+  const all=rows('SELECT chat,title,name FROM rooms UNION ALL SELECT chat,NULL,NULL FROM boxes WHERE chat NOT IN (SELECT chat FROM rooms) ORDER BY 1');
+  if(bugs&&!all.some(r=>r.chat===bugs))all.push({chat:bugs});
+  const page=Math.min(Math.max(0,d.page|0),Math.max(0,Math.ceil(all.length/8)-1));
+  return {total:all.length,page,list:all.slice(page*8,page*8+8).map(r=>({...r,gifts:!!rows('SELECT chat FROM boxes WHERE chat=?',r.chat)[0],bugs:r.chat===bugs})),boxes:n('SELECT count(*) AS n FROM boxes'),taken:n("SELECT count(*) AS n FROM boxers WHERE at>? AND account NOT LIKE 'own:%'",t-day)};
+ }
+ return {};
+}
+const num=x=>Math.round(x).toLocaleString('ru-RU'),part=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+export const span=ms=>ms<hour?Math.max(1,Math.round(ms/60000))+' мин':ms<2*day?(ms/hour).toFixed(1).replace('.',',').replace(',0','')+' ч':(ms/day).toFixed(1).replace('.',',').replace(',0','')+' дн';
+const clock=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы']];
+const text={
+ players:r=>'👥 Игроки\n\n🟢 Сейчас в игре: '+num(r.online)+'\nРекорд за сегодня: '+num(r.peak)+' · за всё время: '+num(r.ever)+
+  '\n\nВсего игроков: '+num(r.total)+'\nНовых за сутки: '+num(r.fresh)+' · за неделю: '+num(r.fresh7)+'\nЗаходили за сутки: '+num(r.day)+' · за неделю: '+num(r.week)+
+  '\n\nВернулись на другой день: '+part(r.back,r.cohort)+' ('+r.back+' из '+r.cohort+')\nИграют неделю и дольше: '+part(r.back7,r.cohort7)+' ('+r.back7+' из '+r.cohort7+')\nНе заходят больше недели: '+num(r.lost)+
+  '\n\nАльянсов: '+num(r.alliances)+' · в них игроков: '+num(r.allied)+(r.langs.length?'\nЯзык в боте: '+r.langs.map(x=>x.lang+' '+x.n).join(' · '):''),
+ sales:r=>'⭐ Покупки\n\nЗа сутки: '+num(r.day.stars)+' ⭐ · '+r.day.n+' шт.\nЗа неделю: '+num(r.week.stars)+' ⭐ · '+r.week.n+' шт.\nЗа 30 дней: '+num(r.month.stars)+' ⭐ · '+r.month.n+' шт.\nЗа всё время: '+num(r.all.stars)+' ⭐ · '+r.all.n+' шт.'+
+  '\n\nПокупателей: '+num(r.buyers)+' ('+(r.total?(r.buyers/r.total*100).toFixed(1).replace('.',','):'0')+'% игроков)\nКупили больше одного раза: '+num(r.repeat)+'\nСредняя покупка: '+(r.all.n?num(r.all.stars/r.all.n)+' ⭐':'—')+'\nВозвраты: '+r.refunds.n+' на '+num(r.refunds.stars)+' ⭐'+
+  (r.packs.length?'\n\nКакие пачки берут:\n'+r.packs.map(p=>p.stars+' ⭐ — '+p.n+' шт.').join('\n'):'')+
+  (r.last.length?'\n\nПоследние:\n'+r.last.map(s=>clock(s.at)+' · '+(s.name||'удалён')+' · '+s.stars+' ⭐'+(s.refunded?' · возврат':'')).join('\n'):'\n\nПокупок пока нет.'),
+ growth:r=>{
+  const all=r.now.reduce((a,x)=>a+x.n,0),mean=all?r.now.reduce((a,x)=>a+x.n*x.l,0)/all:0;
+  return '📈 Прокачка\n\nСредний уровень штаба: '+(all?mean.toFixed(1).replace('.',','):'—')+
+   (all?'\n\nСколько игроков на каком уровне:\n'+r.now.map(x=>'Штаб '+x.l+' — '+x.n+' ('+part(x.n,all)+')').join('\n'):'')+
+   '\n\nВ среднем от первого входа до уровня:\n'+(r.speed.length?r.speed.map(x=>'Штаб '+x.l+' — '+span(x.ms)+' (игроков: '+x.n+')').join('\n'):'Пока нет данных: считаю с сегодняшнего дня, по новым игрокам.');
+ },
+ rooms:r=>'💬 Группы\n\nБот стоит в группах: '+num(r.total)+'\nС подарками: '+num(r.boxes)+'\nПодарков забрали за сутки: '+num(r.taken)+
+  (r.list.length?'\n\n'+r.list.map((g,i)=>(r.page*8+i+1)+'. '+(g.title||'Без названия')+(g.name?' · @'+g.name:'')+'\n    '+(g.members==null?'участников: неизвестно':'участников: '+num(g.members))+(g.gifts?' · 🎁 подарки':'')+(g.bugs?' · 🐞 баги':'')).join('\n'):'\n\nПока ни одной. Группа появится здесь, когда бота в неё добавят.')
+};
+const gone=/kicked|not a member|chat not found|deactivated|forbidden/i;
+export async function panel(env,world,tab='players',page=0){
+ if(!text[tab])tab='players';
+ let r=await world({op:'stats',act:tab,page});
+ if(tab==='rooms'){
+  // Название и число людей спрашиваем у Telegram прямо сейчас.
+  const live=await Promise.all(r.list.map(async g=>{
+   try{
+    const [info,members]=await Promise.all([telegram(env,'getChat',{chat_id:g.chat}),telegram(env,'getChatMemberCount',{chat_id:g.chat})]);
+    await world({op:'stats',act:'room',chat:g.chat,title:info.title,name:info.username});
+    return {...g,title:info.title,name:info.username,members};
+   }catch(e){if(gone.test(e.message)){await world({op:'stats',act:'noroom',chat:g.chat});return null}return g}
+  }));
+  const list=live.filter(Boolean);r={...r,list,total:r.total-(live.length-list.length)};
+ }
+ const keys=[tabs.slice(0,2),tabs.slice(2)].map(row=>row.map(([id,label])=>({text:label,callback_data:'st:'+id+':0',...(id===tab?{style:'success'}:{style:'primary'})})));
+ if(tab==='rooms'&&r.total>8)keys.push([...(r.page?[{text:'◀️ Назад',callback_data:'st:rooms:'+(r.page-1)}]:[]),...(r.total>(r.page+1)*8?[{text:'Дальше ▶️',callback_data:'st:rooms:'+(r.page+1)}]:[])]);
+ keys.push([{text:'🔄 Обновить',callback_data:'st:'+tab+':'+page}]);
+ return {text:(text[tab](r)+'\n\nОбновлено: '+clock(Date.now())).slice(0,4000),reply_markup:{inline_keyboard:keys}};
+}
