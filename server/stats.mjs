@@ -15,7 +15,9 @@ function online(storage,t){
  return m.size;
 }
 // Отметка при обычной сверке: онлайн, рекорд дня и время, за которое игрок дошёл до уровня штаба.
-export function track(storage,rows,exec,{pid,hq},t){
+export function track(storage,rows,exec,{pid,hq,id},t){
+ // Гости из браузера без Telegram — это проверки, в статистику не идут.
+ if(!id?.startsWith('tg:'))return;
  if(!seen.has(storage))seen.set(storage,new Map());
  seen.get(storage).set(pid,t);
  const n=online(storage,t),today=kyiv(t),old=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
@@ -34,27 +36,27 @@ export function stats(storage,rows,exec,d,t){
  if(d.act==='moveroom'){exec('UPDATE OR REPLACE rooms SET chat=? WHERE chat=?',String(d.chat),String(d.from));return {}}
  if(d.act==='players'){
   const peak=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
-  return {total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL'),online:online(storage,t),peak:peak.day===kyiv(t)?peak.n:0,ever:peak.ever||0,
-   fresh:n('SELECT count(*) AS n FROM visits WHERE first>?',t-day),fresh7:n('SELECT count(*) AS n FROM visits WHERE first>?',t-7*day),
-   day:n('SELECT count(*) AS n FROM visits WHERE at>?',t-day),week:n('SELECT count(*) AS n FROM visits WHERE at>?',t-7*day),
-   cohort:n('SELECT count(*) AS n FROM visits WHERE first BETWEEN ? AND ?',t-3*day,t-day),back:n('SELECT count(*) AS n FROM visits WHERE first BETWEEN ? AND ? AND at>first+?',t-3*day,t-day,.75*day),
-   cohort7:n('SELECT count(*) AS n FROM visits WHERE first<?',t-7*day),back7:n('SELECT count(*) AS n FROM visits WHERE first<? AND at>first+?',t-7*day,6.75*day),
-   lost:n('SELECT count(*) AS n FROM visits WHERE at<?',t-7*day),
-   alliances:n('SELECT count(*) AS n FROM alliances'),allied:n('SELECT count(*) AS n FROM users WHERE clan IS NOT NULL'),
+  return {guests:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account NOT LIKE \'tg:%\''),total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account LIKE \'tg:%\''),online:online(storage,t),peak:peak.day===kyiv(t)?peak.n:0,ever:peak.ever||0,
+   fresh:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first>?',t-day),fresh7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first>?',t-7*day),
+   day:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at>?',t-day),week:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at>?',t-7*day),
+   cohort:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first BETWEEN ? AND ?',t-3*day,t-day),back:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first BETWEEN ? AND ? AND at>first+?',t-3*day,t-day,.75*day),
+   cohort7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first<?',t-7*day),back7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first<? AND at>first+?',t-7*day,6.75*day),
+   lost:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at<?',t-7*day),
+   alliances:n('SELECT count(*) AS n FROM alliances'),allied:n('SELECT count(*) AS n FROM users WHERE clan IS NOT NULL AND account LIKE \'tg:%\''),
    langs:rows('SELECT lang,count(*) AS n FROM langs GROUP BY lang ORDER BY n DESC')};
  }
  if(d.act==='sales'){
   const since=x=>rows('SELECT count(*) AS n,coalesce(sum(stars),0) AS stars FROM sales WHERE refunded IS NULL AND at>?',x)[0];
   return {day:since(t-day),week:since(t-7*day),month:since(t-30*day),all:since(0),buyers:n('SELECT count(DISTINCT account) AS n FROM sales WHERE refunded IS NULL'),
    repeat:n('SELECT count(*) AS n FROM (SELECT account FROM sales WHERE refunded IS NULL GROUP BY account HAVING count(*)>1)'),
-   refunds:rows('SELECT count(*) AS n,coalesce(sum(stars),0) AS stars FROM sales WHERE refunded IS NOT NULL')[0],total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL'),
+   refunds:rows('SELECT count(*) AS n,coalesce(sum(stars),0) AS stars FROM sales WHERE refunded IS NOT NULL')[0],total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account LIKE \'tg:%\''),
    packs:rows('SELECT stars,count(*) AS n FROM sales WHERE refunded IS NULL GROUP BY stars ORDER BY n DESC,stars DESC LIMIT 7'),
    last:rows('SELECT s.stars,s.at,s.refunded,u.name FROM sales s LEFT JOIN users u ON u.account=s.account ORDER BY s.at DESC LIMIT 5')};
  }
  if(d.act==='growth')return {
-  now:rows('SELECT l,count(*) AS n FROM (SELECT max(l) AS l FROM levels GROUP BY pid) GROUP BY l ORDER BY l'),
+  now:rows('SELECT l,count(*) AS n FROM (SELECT max(l) AS l FROM levels WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') GROUP BY pid) GROUP BY l ORDER BY l'),
   // Время считаем только там, где видели и старт игрока, и сам переход.
-  speed:rows('SELECT l.l,count(*) AS n,avg(l.at-v.first) AS ms FROM levels l JOIN visits v ON v.pid=l.pid WHERE l.at IS NOT NULL AND EXISTS(SELECT 1 FROM levels b WHERE b.pid=l.pid AND b.l=1) GROUP BY l.l ORDER BY l.l')};
+  speed:rows('SELECT l.l,count(*) AS n,avg(l.at-v.first) AS ms FROM levels l JOIN visits v ON v.pid=l.pid WHERE l.at IS NOT NULL AND l.pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND EXISTS(SELECT 1 FROM levels b WHERE b.pid=l.pid AND b.l=1) GROUP BY l.l ORDER BY l.l')};
  if(d.act==='rooms'){
   const bugs=rows("SELECT value FROM settings WHERE key='bugs'")[0]?.value;
   // Группы, подключённые до появления этой вкладки, берём из ящиков и багов.
@@ -73,7 +75,7 @@ const text={
  players:r=>'👥 Игроки\n\n🟢 Сейчас в игре: '+num(r.online)+'\nРекорд за сегодня: '+num(r.peak)+' · за всё время: '+num(r.ever)+
   '\n\nВсего игроков: '+num(r.total)+'\nНовых за сутки: '+num(r.fresh)+' · за неделю: '+num(r.fresh7)+'\nЗаходили за сутки: '+num(r.day)+' · за неделю: '+num(r.week)+
   '\n\nВернулись на другой день: '+part(r.back,r.cohort)+' ('+r.back+' из '+r.cohort+')\nИграют неделю и дольше: '+part(r.back7,r.cohort7)+' ('+r.back7+' из '+r.cohort7+')\nНе заходят больше недели: '+num(r.lost)+
-  '\n\nАльянсов: '+num(r.alliances)+' · в них игроков: '+num(r.allied)+(r.langs.length?'\nЯзык в боте: '+r.langs.map(x=>x.lang+' '+x.n).join(' · '):''),
+  '\n\nАльянсов: '+num(r.alliances)+' · в них игроков: '+num(r.allied)+(r.guests?'\n\nГостевых баз из браузера, без Telegram: '+num(r.guests)+' (в счёт не входят)':'')+(r.langs.length?'\nЯзык в боте: '+r.langs.map(x=>x.lang+' '+x.n).join(' · '):''),
  sales:r=>'⭐ Покупки\n\nЗа сутки: '+num(r.day.stars)+' ⭐ · '+r.day.n+' шт.\nЗа неделю: '+num(r.week.stars)+' ⭐ · '+r.week.n+' шт.\nЗа 30 дней: '+num(r.month.stars)+' ⭐ · '+r.month.n+' шт.\nЗа всё время: '+num(r.all.stars)+' ⭐ · '+r.all.n+' шт.'+
   '\n\nПокупателей: '+num(r.buyers)+' ('+(r.total?(r.buyers/r.total*100).toFixed(1).replace('.',','):'0')+'% игроков)\nКупили больше одного раза: '+num(r.repeat)+'\nСредняя покупка: '+(r.all.n?num(r.all.stars/r.all.n)+' ⭐':'—')+'\nВозвраты: '+r.refunds.n+' на '+num(r.refunds.stars)+' ⭐'+
   (r.packs.length?'\n\nКакие пачки берут:\n'+r.packs.map(p=>p.stars+' ⭐ — '+p.n+' шт.').join('\n'):'')+
