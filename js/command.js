@@ -9,7 +9,8 @@ import {connectMiniApp} from './mini-app.js';
 import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
-const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';
+const look=css.cloneNode();look.href='theme.css';document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
 root.innerHTML='<div id="coach" hidden></div><header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
@@ -148,7 +149,7 @@ function aidCard(id){
   (units.length?units.map(selection).join('')+btn(tr('Отправить помощь'),'aid '+p.id).replace('<button','<button class="brass"'):'<p>'+tr('Нет войск дома.')+'</p>');
 }
 function allies(){
- const row=(f,extra)=>panel(face(f.photo)+plain(f.name)+' · <b class="bm">БМ</b> '+fmt(f.might||0),'<div class="allyButtons">'+extra+'</div>');
+ const row=(f,extra)=>panel(face(f.photo)+plain(f.name)+' · <b class="bm">'+tr('БМ')+'</b> '+fmt(f.might||0),'<div class="allyButtons">'+extra+'</div>');
  const asks=(s.asks||[]).map(f=>row(f,btn(tr('Принять'),'friend yes '+f.pid).replace('<button','<button class="brass"')+btn(tr('Отклонить'),'friend no '+f.pid))).join('');
  const list=(s.friends||[]).map(f=>row(f,btn(tr('База'),'visit '+f.pid)+(f.until?'<small>'+tr('Дружба закончится через')+' <time data-end="'+f.until+'"></time></small>':btn(tr('Разорвать'),'friend break '+f.pid)))).join('');
  const guests=(s.aid||[]).map(g=>panel(tr('Отряд союзника')+' · '+plain(g.name),'<p>'+Object.entries(g.army).filter(([,n])=>n>0).map(([id,n])=>tr(s.roster.find(u=>u.id===id)?.name||id)+' × '+fmt(n)).join(' · ')+' · <time data-end="'+g.end+'"></time></p>')).join('');
@@ -208,7 +209,7 @@ function regionalCard(){
 function mapSummary(){
  const own=s.marches.filter(m=>!m.enemy);
  const total=own.reduce((n,m)=>n+Object.values(m.army||{}).reduce((a,b)=>a+b,0),0);
- return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+(s.shield>clock()?'<p>🛡 '+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
+ return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
 }
 let region,loadingMap=false;
 let guest=localStorage.getItem('ab_guest');
@@ -297,7 +298,10 @@ function scouting(){
  const power=s.roster.filter(u=>u.scout).reduce((p,u)=>p+(s.army[u.id]||0)*u.scout,0);
  return panel('📡 '+tr('Сила разведки')+' '+fmt(power),'<p>'+tr('Защита цели = 20 × (радар)². Сила ≥ защиты — видны ресурсы, ×2 — численность армии, ×4 — точный состав. Слабее защиты — теряется 20% разведчиков.')+'</p>'+detail(tr('Учебная цель имеет радар уровня вашего штаба. Для разведки соседей откройте карту.'))+btn(tr('Учебная разведка'),'scout',!power));
 }
-function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k&&held(u)>0))).join('')}
+function army(){return panel(tr('Состав армии'),'<p class="figures">'+s.stats.map((v,i)=>'<span>'+name(['damage','armor','cargo','march'][i])+' <b>'+fmt(v)+'</b></span>').join('')+'</p>')+Object.entries(s.space).map(([k,m])=>{
+ const list=s.roster.filter(u=>u.kind===k&&held(u)>0);
+ return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress></article>'+(list.length?group('',list).replace('<h3></h3>',''):'');
+}).join('')}
 const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
 const fmtHealing=n=>Number(n.toFixed(2)).toLocaleString(lang);
 function hiring(k){
@@ -376,7 +380,7 @@ function details(b,plan){
  if(['warehouse','tank'].includes(b))note=(b==='tank'?['fuel']:['energy','food']).map(k=>name(k)+' · '+fmt(s.res[k]+s.safe.res[k])+' / '+fmt(s.caps[k])).join('<br>');
  if(b==='hq')note=tr('Защита базы')+' · '+fmt(s.defense||0)+'<br>'+tr('Строители')+' · '+s.jobs.filter(j=>j.op==='build').length+' / '+s.builders;
  const metric=plan.output?tr('Добыча в час'):space?tr('Места'):b==='bunker'?tr('Запасы / пехота'):b==='hospital'?tr('Скидка на лечение, %'):['warehouse','tank'].includes(b)?tr('Вместимость'):tr('Мощь здания');
- return '<p>'+note+'</p><small>'+metric+'</small>';
+ return [note,metric];
 }
 const paths={
  fuel:'M12 3Q2 15 7 19Q12 23 17 19Q22 15 12 3Z',energy:'M13 2L5 14H11L10 22L19 9H13Z',food:'M4 7H20V20H4ZM8 7V4H16V7M8 12H16',
@@ -423,12 +427,13 @@ function requirements(plan,p){
 let chatOpen=false,chatLog=[];
 const chatLines=()=>chatLog.map(c=>'<div class="line'+(c.pid===s.pid?' own':'')+'">'+face(c.photo)+'<span><b>'+plain(c.name)+'</b> <i>'+new Date(c.at).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'})+'</i><br>'+plain(c.text)+'</span>'+(s.leader===s.pid?btn('✕','squad erase '+c.seq):'')+'</div>').join('')||'<p>'+tr('Пока тихо. Напишите первым.')+'</p>';
 const chatBox=()=>'<div class="chatLog">'+chatLines()+'</div><div class="chatForm"><input id="say" maxlength="200" placeholder="'+tr('Сообщение')+'">'+btn('➤','squad say')+'</div>';
+const ranked=(n,m,own)=>'<div class="ranked'+(n<4?' medal m'+n:'')+(own?' own':'')+'"><i>'+(n<4?'<svg viewBox="0 0 48 48" aria-hidden="true"><path class="leaf" d="M13 8Q2 20 8 34Q13 42 22 44M35 8Q46 20 40 34Q35 42 26 44M9 14L4 10M7 21L1 19M7 28L1 29M10 35L5 39M39 14L44 10M41 21L47 19M41 28L47 29M38 35L43 39"/></svg>':'')+'<b>'+n+'</b></i>'+face(m.photo)+(m.clan?crest(m.emblem):'')+'<span>'+plain(m.name)+'</span><b class="bm">'+tr('БМ')+'</b> <b>'+fmt(m.might||0)+'</b></div>';
 function social(){
  const members=s.members||[],limit=s.clanLimit??60;
  if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+'<div class="switchTabs">'+btn(tr('Состав'),'chat off',!chatOpen)+btn(tr('Чат'),'chat on',chatOpen)+'</div>'+(chatOpen?chatBox():
   '<div class="allyButtons">'+btn(tr('Обновить'),'alliances')+btn(tr('Помочь всем'),'helpAll',!members.some(m=>m.pid!==s.pid&&m.builds.length)).replace('<button','<button class="brass"')+'</div>'+
-  (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
- return '<div class="banner">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+btn(tr('Создать'),'create')+btn(tr('Обновить'),'alliances')+((s.alliances||[]).map(a=>panel(crest(a.emblem)+plain(a.name)+' · '+a.n+' / '+limit,btn(tr('Вступить'),'join '+a.id,a.n>=limit))).join('')||'<p>'+tr('Пусто')+'</p>');
+  (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">'+tr('БМ')+'</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
+ return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать'),'create').replace('<button','<button class="brass"')+'</div>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
 function radar(){
@@ -506,8 +511,13 @@ function building(){
  const upcoming=s.catalog[page]?.find(u=>!u.available&&(b!=='hangar'||!u.med));
  const buildingJob=job?.op==='build'?job:null;
  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
- const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
- return tabs+out+plate+'<p>'+desc()[b]+'</p>'+detail(more()[b])+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+buildButton(plan,!!job))+
+ const guard=b==='hq'&&s.shield>clock()?'<div class="guard">'+art('shield:36000')+'<span>'+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></span></div>':'';
+ const plate='<div class="plate"><div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="facts">'+guard+'<p>'+desc()[b]+'</p><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div></div></div>';
+ const last=plan.need.includes('max');
+ const costs='<div class="costs">'+entries(plan.price)+'<span>◷ '+duration(plan.seconds)+'</span></div>';
+ return tabs+(b==='hq'?'':out)+plate+(b==='hq'?out:'')+
+ '<article class="next"><b>'+(last?tr('Уровень')+' '+p.l:tr('Следующий уровень'))+'</b><p>'+details(b,plan)[1]+' · '+plan.effect.join(' / ')+(last?'':' → '+plan.after.join(' / '))+'</p>'+(last?'':costs)+(locked?requirements(plan,p):'')+'</article>'+
+ (locked?'':'<div class="upgradeRow">'+buildButton(plan,!!job)+'</div>')+(details(b,plan)[0]?'<p>'+details(b,plan)[0]+'</p>':'')+detail(more()[b])+
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
 }
 
@@ -637,7 +647,7 @@ function content(){
   }).join('')||tr('Пусто');
  }
  case 'shop':return shop();
- case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+face(m.photo)+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
+ case 'rank':return '<h3 class="topTitle">'+tr('Топ 100')+'</h3>'+(s.top||[]).map((m,i)=>ranked(i+1,m.pid===s.pid?{...m,might:s.might}:m,m.pid===s.pid)).join('')+ranked(s.rank||'…',{name:s.name,photo:s.photo,might:s.might},true).replace('class="ranked','class="ranked self')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
  case 'news':return plain(s.news)||tr('Новых сообщений нет');
@@ -1079,7 +1089,7 @@ function drawBar(){
  const home=document.querySelector('#home');
  if(home)home.innerHTML=art('relocate')+'<span>'+tr('К штабу')+'</span>';
  document.querySelector('#build')?.setAttribute('aria-label',tr('Стройка'));
- const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">'+tr('БМ')+'</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
  // Не пересобираем панель, если поменялись только числа: иначе блеск жетонов и рамка VIP перезапускаются и мелькают.
  const key=html.replace(/(data-stock="\w+">)[^<]*/g,'$1').replace(/metal\d+/g,'m');

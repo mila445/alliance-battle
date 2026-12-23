@@ -491,7 +491,7 @@ try {
    await press('emblem 6');await capture('emblems');
    report.checks.push({name:'v2 ten selectable badges',ok:await page.locator('.emblems svg').count()===10&&await page.locator('[data-c="emblem 6"]').getAttribute('aria-pressed')==='true'});
   }
-  for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
+  for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.force'],['hospital','wounded','p']]){
    await show(k);
    await page.locator('[data-c="tab '+tab+'"]').evaluate(e=>e.click());
    if(k==='research'){
