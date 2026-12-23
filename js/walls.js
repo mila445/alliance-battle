@@ -186,10 +186,38 @@ function buildFence(low) {
 
 // ---------- синхронизация с состоянием ----------
 let signature = '', gunners = [];
-const curb=new T.InstancedMesh(new T.BoxGeometry(1,.16,5),mat.stone,4);
-curb.receiveShadow=true;curb.frustumCulled=false;ringGroup.add(curb);
+// Кольцо под забор и вышки: стальные плиты вплотную к базе, по внешнему краю бортик, по углам гнёзда.
+function plateTexture(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#4d555c';g.fillRect(0,0,256,256);
+  const poly=(pts,fill)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();g.lineWidth=5;g.strokeStyle='#14181b';g.stroke();g.lineWidth=1.5;g.strokeStyle='#8b949a';g.stroke()};
+  const a=78,b=178;
+  poly([[a+24,a],[b-24,a],[b,a+24],[b,b-24],[b-24,b],[a+24,b],[a,b-24],[a,a+24]],'#474f56');
+  for(const [x,y] of [[128,38],[128,218],[38,128],[218,128]])poly([[x-20,y-20],[x+20,y-20],[x+20,y+20],[x-20,y+20]],'#3e464d');
+  for(const s of [0,1])for(const t of [0,1]){const X=v=>s?256-v:v,Y=v=>t?256-v:v;poly([[X(4),Y(4)],[X(104),Y(4)],[X(104),Y(58)],[X(a+20),Y(a-4)],[X(a-4),Y(a+20)],[X(58),Y(104)],[X(4),Y(104)]],'#606970')}
+  g.fillStyle='#aab3b8';for(const x of [14,96,112,144,160,242])for(const y of [14,96,160,242]){g.beginPath();g.arc(x,y,3,0,7);g.fill()}
+  for(let i=0;i<260;i++){g.fillStyle=i%3?'#ffffff0d':'#00000018';g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*26,1)}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
+}
+function painted(parts){
+  const list=parts.map(([geo,color])=>{const g=geo.index?geo.toNonIndexed():geo,n=g.attributes.position.count,c=new T.Color(color),a=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));g.deleteAttribute('uv');return g});
+  return mergeGeometries(list);
+}
+const RING=64,TOP=.12;
+const plates=new T.InstancedMesh(new T.PlaneGeometry(5,5).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:plateTexture(),roughness:.62,metalness:.25}),RING);
+const rim=new T.InstancedMesh(painted([
+  [box(5,.55,.55,0,.2,2.25),0x4a5157],[box(1.1,.75,.72,-1.95,.3,2.25),0x69727a],[box(1.1,.75,.72,1.95,.3,2.25),0x69727a],
+  [box(2.6,.1,.2,0,.5,2.25),0x1a1f22],...[-1,-.6,-.2,.2,.6,1].map(x=>[box(.12,.14,.5,x,.5,2.25),0x7b858b]),
+  [box(2.7,.34,.04,0,.22,2.55),0x15191b],...[-1.05,-.5,.05,.6].map(x=>[box(.26,.32,.05,x+.2,.22,2.56).applyMatrix4(new T.Matrix4().makeShear(0,0,.5,0,0,0)),0xd99c1f]),
+  [box(.55,.12,.05,-1.95,.35,2.62),0xe8a93a],[box(.55,.12,.05,1.95,.35,2.62),0xe8a93a],
+]),new T.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.2}),RING);
+const socket=new T.InstancedMesh(painted([
+  [new T.CylinderGeometry(1.5,1.7,.6,8).rotateY(Math.PI/8).translate(1.1,.3,1.1),0x4a5157],[new T.CylinderGeometry(1.15,1.35,.35,8).rotateY(Math.PI/8).translate(1.1,.75,1.1),0x69727a],[new T.CylinderGeometry(.95,.95,.04,8).rotateY(Math.PI/8).translate(1.1,.94,1.1),0x343a40],
+  ...[0,1,2,3].map(i=>[new T.BoxGeometry(.7,.16,.08).translate(0,.34,1.6).rotateY(i*Math.PI/2).translate(1.1,0,1.1),0xe8a93a]),
+]),rim.material,4);
+for(const m of [plates,rim,socket]){m.receiveShadow=true;m.frustumCulled=false;ringGroup.add(m)}
 export function syncTurrets(s) {
-  const E = (s.radius + .5) * 5 + 2.5;
+  const E = s.radius * 5 + 2.5;
   edgeNow = E;
   const low = !!scene.userData.lowPower;
   const active=(s.turrets||[]).filter(t=>t.l>0).map(t=>({...t,at:t.slot*10}));
@@ -198,10 +226,17 @@ export function syncTurrets(s) {
   if (key === signature) return;
   signature = key;
   for(let j=0;j<4;j++){
-    const p=slotPose(j*10),m=segment(p,E-2.5,2*E);
-    m.elements[13]=-.09;curb.setMatrixAt(j,m);
+    const p=slotPose(j*10),o=new T.Object3D(),count=Math.round(2*E/5);
+    for(let i=0;i<count;i++){
+      const at=j*count+i;
+      o.position.set(p.x+p.dir[0]*5*i,TOP,p.z+p.dir[1]*5*i);o.rotation.y=Math.atan2(p.out[0],p.out[1]);o.updateMatrix();
+      plates.setMatrixAt(at,o.matrix);rim.setMatrixAt(at,o.matrix);
+    }
+    // Угол: гнездо смотрит наружу, вторая сторона бортика приходит от соседней стороны.
+    socket.setMatrixAt(j,o.matrix.makeRotationY(o.rotation.y).setPosition(p.x,TOP,p.z));
+    plates.count=rim.count=4*count;
   }
-  curb.instanceMatrix.needsUpdate=true;
+  for(const m of [plates,rim,socket])m.instanceMatrix.needsUpdate=true;
   for (const g of [towersGroup, fenceGroup]) for (const o of [...g.children]) { g.remove(o); if (o.isInstancedMesh) o.dispose(); }
   gunners = [];
   root.userData.count = active.length;

@@ -38,7 +38,7 @@ function lockLand(s){
  const opened=land&&r>landRadius;landRadius=r;
  if(land){scene.remove(land);land.geometry.dispose();land.material.dispose()}
  const shape=new THREE.Shape([[-25,-25],[25,-25],[25,25],[-25,25]].map(p=>new THREE.Vector2(...p)));
- if(r<5)shape.holes.push(new THREE.Path([[-5*r,-5*r],[-5*r,5*r],[5*r,5*r],[5*r,-5*r]].map(p=>new THREE.Vector2(...p))));
+ if(r<5)shape.holes.push(new THREE.Path([[-1,-1],[-1,1],[1,1],[1,-1]].map(p=>new THREE.Vector2(...p.map(v=>v*Math.min(24.9,5*r+5))))));
  land=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x20160c,transparent:true,opacity:.5,depthWrite:false}));
  land.position.y=.34;land.renderOrder=1;land.visible=r<5;scene.add(land);
  if(opened){tip.textContent=tr('Открыта новая земля');dispatchEvent(new CustomEvent('land-opened'))}

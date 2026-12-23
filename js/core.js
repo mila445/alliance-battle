@@ -55,8 +55,9 @@ scene.add(fill);
 
 // ---------- земля: пустыня с дюнами ----------
 function duneHeight(x, z) {
-  const r = Math.hypot(x, z);
-  const flat = SIZE + 2;
+  // Площадка с кольцом квадратная: песок ровный и у её углов.
+  const r = Math.max(Math.abs(x), Math.abs(z));
+  const flat = SIZE + 12;
   const k = Math.min(1, Math.max(0, (r - flat) / 25));
   const smooth = k * k * (3 - 2 * k);
   const waves =
@@ -64,7 +65,7 @@ function duneHeight(x, z) {
     Math.sin(z * 0.09 - x * 0.04 + 1.7) * 2.6 +
     Math.sin((x + z) * 0.23) * 0.9 +
     Math.sin(x * 0.37 - z * 0.29) * 0.35;
-  return smooth * (waves + 4);
+  return smooth * (waves * .55 + 2.2);
 }
 
 const groundGeo = new THREE.PlaneGeometry(300, 300, 130, 130);
