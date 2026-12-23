@@ -1,0 +1,8 @@
+diff --git a/tests/run.mjs b/tests/run.mjs
+--- a/tests/run.mjs
++++ b/tests/run.mjs
+@@ -570,3 +570,3 @@ try {
+  const claimKey=await mission.getAttribute('data-task');
+- const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===192));
++ const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===384));
+  await mission.locator('summary').click();await capture('task-details');
