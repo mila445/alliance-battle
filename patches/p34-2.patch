@@ -1,0 +1,44 @@
+diff --git a/domain/engine.mjs b/domain/engine.mjs
+--- a/domain/engine.mjs
++++ b/domain/engine.mjs
+@@ -86,2 +86,3 @@ export const CONFIG={
+   hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,refill:{below:1/3,ms:43200000},
++  haul:[15,8,8],
+   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
+diff --git a/domain/region.mjs b/domain/region.mjs
+--- a/domain/region.mjs
++++ b/domain/region.mjs
+@@ -52,2 +52,4 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
+  const point=(s,m)=>s.map.points.find(p=>p.id===m.to);
++ // На точке отряд грузит сырьё ходками, поэтому увозит больше, чем при налёте на базу.
++ const haul=p=>p.type==='steel'?1:c.haul[p.tier-1];
+  const hold=(s,p)=>s.demo?c.demoHold:c.hold[p.type==='tokens'?'tokens':'res'];
+@@ -60,3 +62,3 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
+  function amount(s,m,t){
+-  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)));
++  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)*haul(p)));
+   return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.end-m.start)))};
+diff --git a/tests/base.mjs b/tests/base.mjs
+--- a/tests/base.mjs
++++ b/tests/base.mjs
+@@ -176,5 +176,5 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
+  const packs=view(base).shop.goods.fuel;
+- assert.deepEqual(packs.map(p=>p.price),[40,90,160]);
++ assert.deepEqual(packs.map(p=>p.price),[40,80,140]);
+  assert(packs.every((p,i)=>!i||p.n>packs[i-1].n));
+- base.sites.hq.l=20;assert.deepEqual(view(base).shop.goods.fuel.map(p=>p.price),[160,360,640]);
++ base.sites.hq.l=20;assert.deepEqual(view(base).shop.goods.fuel.map(p=>p.price),[160,320,560]);
+  base.tokens=160;act(base,{op:'buy',id:'fuel',size:0},t);assert.equal(base.bag.fuel,packs[0].n);
+@@ -497,3 +497,4 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
+  assert.equal(x.queue[0].target,3);assert(x.res.fuel<before.fuel);
+- assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);
++ act(x,{op:'queue',k:'tank'},t);act(x,{op:'unqueue',uid:x.queue[1].uid},t); // до штаба 10 — две работы в очереди
++ x.sites.hq.l=10;assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);x.sites.hq.l=3;
+  act(x,{op:'unqueue',uid:x.queue[0].uid},t);assert.deepEqual(x.res,before);
+diff --git a/tools/sim/player.mjs b/tools/sim/player.mjs
+--- a/tools/sim/player.mjs
++++ b/tools/sim/player.mjs
+@@ -132,2 +132,3 @@ function player(id){
+   for(const k of s.daily.tasks)if(s.daily.count[k]>=C.daily[k]&&!s.daily.claimed.includes(k))doIt('claim',{id:'daily:'+k})
++  for(const id of Object.keys(s.bag))if(id.startsWith('squad:')&&s.bag[id])try{doIt('open',{id,n:s.bag[id]})}catch{}
+   for(const id of ['tokens','steel','builder'])if(s.bag[id]&&(id!=='builder'||v.builders===1))doIt('open',{id,n:s.bag[id]})
