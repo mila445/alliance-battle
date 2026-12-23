@@ -75,6 +75,7 @@ const lines=()=>({
  pump:tr('Качалка добывает топливо, даже когда ты спишь. На топливе держится всё: стройка, техника, авиация. Чем выше её уровень, тем больше добыча.'),
  wind:tr('Ветряк даёт энергию. Без неё не построишь, не наймёшь и ничего не исследуешь. Энергия хранится на складе.'),
  tank:tr('В резервуаре хранится топливо. Наполнился до краёв — качалки встали. Строй ещё один или улучшай этот.'),
+ medic:tr('В бой без медиков не ходи. Они вытащат с поля тех, кто иначе погибнет, и отправят в госпиталь. Там бойцов вылечат, и они вернутся в строй. Нет госпиталя — спасать некуда, сначала построй его.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -122,7 +123,7 @@ function replay(s){
  return mapTour()||home()||info('bye');
 }
 // После обучения майор остаётся рядом: один раз объясняет каждое новое здание, окно и событие.
-let calmAt=0;
+let calmAt=0,told='';
 const screens={shop:['shop1','shop2','shop3'],alliances:['clan','mates'],clan:['clan','mates'],allies:['allies']};
 function later(s){
  if(done.has('mute'))return null;
@@ -130,10 +131,13 @@ function later(s){
  if(page){
   const outside=['clan','alliances'].includes(page)&&!s.clan;
   if(outside&&(!s.sites.clan?.l||page==='clan'&&game.tab()!=='invite'))return null;
-  const own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
-  const k=own.find(fresh);
+  let own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
+  // Про медиков — на их вкладке или при следующей атаке, чтобы не говорить всё сразу.
+  if(game.tab()==='medical'||page.startsWith('region:attack:')&&told!==page&&!own.some(fresh)&&s.roster.some(u=>u.med&&u.kind==='troops'&&(s.army[u.id]>0||s.catalog.voenkomat?.find(c=>c.id===u.id)?.available)))own=['medic'];
+  const k=own.find(fresh);if(k)told=page;
   return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
  }
+ told='';
  // На базе не чаще одного рассказа в минуту и только когда игрок ничем не занят.
  if(game.region()||q('#strip')||q('#confirmBuild .yes')||q('#ops nav.expanded')||performance.now()<calmAt)return null;
  const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[20,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),

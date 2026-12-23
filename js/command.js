@@ -343,15 +343,14 @@ const role=()=>({
 });
 const labelsOf=u=>u.scout?['scout']:u.med?['med']:({rifle:['attack','loot'],night:['attack','loot'],10460:['loot'],10468:['loot','attack'],10743:['loot'],shield:['home','hold'],10459:['home','hold']})[u.id]||(u.stats[1]?['attack','home','hold']:['attack']);
 const purpose=u=>'<div class="purpose">'+labelsOf(u).map(k=>'<i class="'+k+'">'+tr(({attack:'В атаку',home:'Оставить дома',hold:'Держать точку',loot:'За добычей',scout:'Разведка',med:'Спасает раненых'})[k])+'</i>').join('')+'</div>';
-const about=u=>u.med?tr('Медики не дают бойцам погибнуть на поле боя')+' · '+tr('Лечение')+': '+fmtHealing(u.healing):u.scout?tr('Летит к цели и показывает, кто её охраняет и сколько там ресурсов. Чем больше сила разведки, тем точнее данные.'):role()[u.id]||(u.category?tr(u.role)+'. '+tr('Только атакует: базу и точки не защищает.'):tr('Танк: бьёт и держит удар. Годится и в атаку, и для обороны.'));
-const fmtHealing=n=>Number(n.toFixed(2)).toLocaleString(lang);
+const about=u=>u.med?tr('Бери в бой вместе с отрядом: каждый спасает от гибели до')+' '+Math.floor(u.healing)+' '+tr('бойцов')+'. '+tr('Спасённые попадут в госпиталь ранеными. Без госпиталя медики не помогут.'):u.scout?tr('Летит к цели и показывает, кто её охраняет и сколько там ресурсов. Чем больше сила разведки, тем точнее данные.'):role()[u.id]||(u.category?tr(u.role)+'. '+tr('Только атакует: базу и точки не защищает.'):tr('Танк: бьёт и держит удар. Годится и в атаку, и для обороны.'));
 function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':!u.med&&u.category!=='rotor');
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
   const traits=u.scout?tr('Разведка')+' '+fmt(u.scout)+(u.steel?' · '+name('steel')+' '+u.steel:''):u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
    u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ');
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b>'+purpose(u)+'<p>'+about(u)+'</p><p>'+traits+' · '+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b>'+purpose(u)+'<p>'+about(u)+'</p><p>'+(traits?traits+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }

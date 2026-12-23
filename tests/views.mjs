@@ -47,7 +47,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  s.bag.food=3;assert.match(test('bag','food'),/open food/);
  for(const k of Object.keys(s.catalog))test(k,'hire');
  assert.match(test('shop','goods'),/buy steel/);
- assert(test('voenkomat','medical').includes(tr('Лечение')+': 2'));
+ assert(test('voenkomat','medical').includes(' 2 '+tr('бойцов')));
  assert(test('tasks').includes('class="price"'));
  s.jobs.push({uid:91,k:'hq',op:'build',type:'build',start:s.now,end:s.now+60000});
  assert.match(test('hq'),/boost any:60 91/);
