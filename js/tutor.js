@@ -232,7 +232,7 @@ skip.onclick=()=>{
  if(cue?.story){done.add('mute');store();return drop()}
  if(tour){tour=0;for(const k of ['call','hello','goods','hire3','hq2','map2','map3','map4','bye'])done.add(k);store();return drop()}
  // Экран освобождается сразу; если сервер занят, отметка уйдёт чуть позже.
- skipped=true;drop();retry();
+ skipped=true;calmAt=performance.now()+60000;drop();retry();
 };
 function retry(){if(skipped&&!game.state()?.coach?.skip)game.skip().then(ok=>{if(!ok)setTimeout(retry,2000)})}
 export function startTutor(g){game=g;setInterval(tick,140)}
