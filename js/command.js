@@ -6,7 +6,7 @@ import {quality,setGraphics} from './core.js';
 import {sync,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb} from './sector.js';
 import {tryPickBuilding} from './labels.js';
 import {connectMiniApp} from './mini-app.js';
-import {wallThumb} from './walls.js';
+import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
@@ -15,7 +15,7 @@ root.innerHTML='<div id="coach" hidden></div><header></header><nav><button id="n
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names=()=>({shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
+const names=()=>({places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Койки'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
@@ -94,6 +94,8 @@ function crest(index=0){
 const btn=(label,cmd,disabled=false)=>'<button data-c="'+cmd+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
 const panel=(title,body)=>'<article><b>'+title+'</b>'+body+'</article>';
 const qty=(id,max,val=1)=>'<div class="qty" data-id="'+id+'"><input type="range" min="0" max="'+max+'" value="'+val+'"><input aria-label="'+tr('Количество')+'" type="number" inputmode="numeric" min="0" max="'+max+'" value="'+val+'">'+btn(tr('Макс'),'max')+'</div>';
+// Фото игрока поверх нашей картинки: не загрузилось — остаётся наша.
+const face=photo=>'<i class="face">'+art('avatar')+(photo?'<img alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(photo)+'">':'')+'</i>';
 const regionName=p=>p.type?tr(({steel:'Металлургический завод',food:'Столовая',energy:'Большой ветрогенератор',fuel:'Большая качалка',tokens:'Хранилище жетонов'})[p.type]):p.name;
 const coord=p=>'X: '+p.x+' · Y: '+p.y;
 function groupLink(map,x,y){
@@ -168,11 +170,11 @@ function regionalCard(){
  const caption='<h2>'+plain(regionName(p))+'</h2><p>'+coord(p)+' · '+tr('Ярус')+' '+p.tier+'</p>'+groupLink(s.map,p.x,p.y);
  const travel='<p>'+tr('Расстояние')+' '+p.distance+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p>';
  if(p.type&&id!=='scan'){
-  const guard=p.known&&p.guard?'<div class="cards">'+Object.entries(p.guard).filter(([,n])=>n).map(([k,n])=>{
-   const u=s.roster.find(v=>v.id===k);return panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+fmt(n));
-  }).join('')+'</div>':p.strength?'⚔ ≈'+fmt(p.strength):tr('Свободна');
-  return caption+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?tr('Занято')+' · '+plain(p.occupant):tr('Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
+  // До разведки видно, кто охраняет, но не сколько.
+  const troops=(p.kinds||[]).map(k=>[s.roster.find(v=>v.id===k),p.guard?.[k]]).filter(([u])=>u);
+  const guard=troops.length?(p.known?'':'<p>⚔ ≈'+fmt(p.strength)+' · '+tr('Точное число покажет разведка')+'</p>')+'<div class="cards">'+troops.map(([u,n])=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+(n==null?'?':fmt(n)))).join('')+'</div>':tr('Свободна');
+  return caption+'<img class="siteArt" alt="" data-site="'+p.type+'">'+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
  return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
@@ -387,7 +389,7 @@ function requirements(plan,p){
 }
 function social(){
  const members=s.members||[],limit=s.clanLimit??60;
- if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+btn(tr('Обновить'),'alliances')+(members.map(m=>panel(plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join(''))).join('')||tr('Пусто'));
+ if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+btn(tr('Обновить'),'alliances')+(members.map(m=>panel(face(m.photo)+plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join(''))).join('')||tr('Пусто'));
  return '<div class="banner">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+btn(tr('Создать'),'create')+btn(tr('Обновить'),'alliances')+((s.alliances||[]).map(a=>panel(crest(a.emblem)+plain(a.name)+' · '+a.n+' / '+limit,btn(tr('Вступить'),'join '+a.id,a.n>=limit))).join('')||'<p>'+tr('Пусто')+'</p>');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
@@ -514,7 +516,7 @@ function inventory(){
 function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
- '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
+ '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('haptic','Вибрация',!globalThis.localStorage?.getItem?.('ab_haptic_off'))+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
  ['music','fx','ui'].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
@@ -525,8 +527,8 @@ function stripCards(tab){
  if(tab==='walls'){
   const f=s.fence||{at:[]},fenceOpen=s.sites.hq.l>=(f.unlock||4);
   return (s.turrets||[]).map(t=>{const open=s.sites.hq.l>=t.unlock,max=t.l>=s.sites.hq.l;
-   return '<div class="card'+(open?'':' locked')+'">'+btn('<img class="thumb" data-thumb="tower" alt=""><span class="count">'+(t.l?tr('Ур.')+' '+t.l:tr('Не построена'))+'</span>',open&&!max?'tower '+t.slot:'go walls')+'<b>'+tr('Вышка')+' '+(t.slot+1)+'</b><small>'+(!open?'🔒 '+tr('штаб')+' '+t.unlock:max?tr('Уровень не выше штаба'):(t.l?'⬆ ':'')+entries(t.price))+'</small></div>'}).join('')+
-   '<div class="card'+(fenceOpen?'':' locked')+'">'+btn('<img class="thumb" data-thumb="fence" alt=""><span class="count">'+(f.at.length)+' / '+(f.slots||40)+'</span>',fenceOpen?'fence':'go walls')+'<b>'+tr('Забор')+'</b><small>'+(fenceOpen?'+'+Math.round((f.bonus||0)*1000)/10+'% '+tr('защиты'):'🔒 '+tr('штаб')+' '+(f.unlock||4))+'</small></div>';
+   return '<div class="card'+(open?'':' locked')+'">'+btn('<img class="thumb" data-thumb="tower" alt=""><span class="count">'+(t.l?tr('Ур.')+' '+t.l:tr('Не построена'))+'</span>',open&&!max?'tower '+t.slot:'locked '+(open?0:t.unlock))+'<b>'+tr('Вышка')+' '+(t.slot+1)+'</b><small>'+(!open?'🔒 '+tr('штаб')+' '+t.unlock:max?tr('Уровень не выше штаба'):(t.l?'⬆ ':'')+entries(t.price))+'</small></div>'}).join('')+
+   '<div class="card'+(fenceOpen?'':' locked')+'">'+btn('<img class="thumb" data-thumb="fence" alt=""><span class="count">'+(f.at.length)+' / '+(f.slots||40)+'</span>',fenceOpen?'fence':'locked '+(f.unlock||4))+'<b>'+tr('Забор')+'</b><small>'+(fenceOpen?'+'+Math.round((f.bonus||0)*1000)/10+'% '+tr('защиты'):'🔒 '+tr('штаб')+' '+(f.unlock||4))+'</small></div>';
  }
  return Object.entries(s.limits||{}).filter(([b])=>b!=='hq').map(([b,[built,open,total]])=>{
   const offer=s.offers[b],ready=!!offer&&built<open;
@@ -553,6 +555,7 @@ function content(){
  case 'region':return regionalCard();
  case 'report':return summary;
 
+ case 'places':return places();
  case 'sites':return stripHtml('build');
  case 'look':{
   const b=lookAt,unitKind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
@@ -581,12 +584,24 @@ function content(){
   }).join('')||tr('Пусто');
  }
  case 'shop':return shop();
- case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
+ case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+face(m.photo)+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
  case 'news':return plain(s.news)||tr('Новых сообщений нет');
  }
  return '';
+}
+// Модели точек уже загружены вместе с картой, поэтому снимок делается сразу после открытия окна.
+function fillSites(box){
+ const list=[...box.querySelectorAll('[data-site]')];
+ if(list.length)import('./site-thumb.js').then(({siteThumb})=>{for(const img of list)if(img.isConnected)img.src=siteThumb(img.dataset.site)}).catch(console.error);
+}
+let placesTab='free';
+function places(){
+ const own=p=>p.occupied||p.busy&&p.occupant,list=s.map.points.filter(p=>placesTab==='free'?!own(p):own(p)).sort((a,b)=>a.distance-b.distance);
+ return '<div class="switchTabs">'+btn(tr('Свободные'),'places free',placesTab==='free')+btn(tr('Захваченные'),'places taken',placesTab==='taken')+'</div>'+
+  (list.map(p=>'<button class="place" data-c="seek '+p.id+'"><img alt="" data-site="'+p.type+'"><span><b>'+regionName(p)+'</b><em>'+entries({[p.type]:p.left})+'</em><small>'+
+   (p.occupied?tr('Ваша армия'):p.occupant?face(p.occupantPhoto)+plain(p.occupant):'⚔ ≈'+fmt(p.strength))+'</small></span><u>'+duration(p.eta,3)+'</u></button>').join('')||'<p>'+tr(placesTab==='free'?'Рядом нет свободных точек. Сдвиньте карту.':'Рядом никто не захватил точки.')+'</p>');
 }
 let closing;
 $('#shade').onclick=()=>$('nav').classList.contains('expanded')?expand(false):go('');
@@ -605,6 +620,7 @@ function render(keep=true){
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ fillSites(sheet);
  if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
   const url=thumb(img.dataset.siteThumb)||thumb('hq');
   if(url)img.src=url;
@@ -689,6 +705,8 @@ root.addEventListener('click',async e=>{
   if(await send({op:'relocate',x:+id,y:+value})){go('');region?.focus(s.map.me);toast(tr('Готово'))}
   return;
  }
+ if(op==='places'){placesTab=id;render(false);return}
+ if(op==='seek'){const p=s.map.points.find(p=>p.id===id);if(p&&region){go('');region.focus(p)}return}
  if(op==='map'||op==='locate'||op==='chooseMove'){
   e.preventDefault();
   if(loadingMap)return;
@@ -793,14 +811,22 @@ root.addEventListener('click',async e=>{
   if(s.fence.at.length>=s.fence.slots){toast(tr('Все построены'));return}
   sound('click');wallState={kind:'fence',n:1};drawStrip();return;
  }
+ if(op==='locked')return toast(+id?tr('Откроется при штабе')+' '+id:tr('Уровень не выше штаба'));
  if(op==='wallno'){sound('close');wallState=null;drawStrip();return}
  if(op==='wallok'){
   const w=wallState;if(!w)return;
   const what=w.kind==='fence'?tr('Забор')+' · '+w.n:tr('Вышка')+' '+(w.slot+1);
   if(!await sure(what))return;
   const ok=await send(w.kind==='fence'?{op:'fence',count:w.n,from:s.fence.at.length}:{op:'turret',slot:w.slot});
-  if(ok){sound('build');wallState=null;drawStrip()}return;
+  if(ok){
+   sound('build');wallState=null;drawStrip();toast(tr('Построено')+' · '+what);
+   // Показать построенное: камера едет к последней секции или вышке.
+   const pose=lastPose(w.kind==='fence'?{fence:s.fence.at.length}:{slot:w.slot});
+   dispatchEvent(new CustomEvent('look-at',{detail:{x:pose.x,z:pose.z}}));
+  }
+  return;
  }
+ if(op==='haptic'){if(localStorage.getItem('ab_haptic_off'))localStorage.removeItem('ab_haptic_off');else localStorage.setItem('ab_haptic_off','1');render();return}
  if(op==='sure'){localStorage.setItem('ab_sure_off',localStorage.getItem('ab_sure_off')?'':'1');if(!localStorage.getItem('ab_sure_off'))localStorage.removeItem('ab_sure_off');render();return}
  if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
  if(op==='node'){
@@ -932,7 +958,7 @@ function drawBar(){
  const home=document.querySelector('#home');
  if(home)home.innerHTML=art('relocate')+'<span>'+tr('К штабу')+'</span>';
  document.querySelector('#build')?.setAttribute('aria-label',tr('Стройка'));
- const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
  // Не пересобираем панель, если поменялись только числа: иначе блеск жетонов и рамка VIP перезапускаются и мелькают.
  const key=html.replace(/(data-stock="\w+">)[^<]*/g,'$1').replace(/metal\d+/g,'m');

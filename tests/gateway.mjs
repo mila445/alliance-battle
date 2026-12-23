@@ -168,7 +168,7 @@ const recovered=(await request(winner,'state')).state;
 assert.equal(recovered.map.me.x,184);assert.equal(recovered.bag.relocate,0);
 assert.equal(player(winner).get('base2').pendingWorld,undefined);
 const {createHmac}=await import('node:crypto');
-const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345,photo_url:"https://t.me/i/userpic/example.jpg"})});
+const params=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:12345,username:'kun_test',first_name:'К<у>н',photo_url:"https://t.me/i/userpic/example.jpg"})});
 const secret=createHmac('sha256','WebAppData').update(botEnv.BOT_TOKEN).digest();
 params.set('hash',createHmac('sha256',secret).update([...params].map(([k,v])=>k+'='+v).join('\n')).digest('hex'));
 async function device(guest,initData){
@@ -178,6 +178,7 @@ async function device(guest,initData){
 const signed=await device(a,String(params));
 assert(signed.ok);
 assert.equal(JSON.parse(read('SELECT info FROM bases WHERE id=?',signed.state.pid)[0].info).flagPhoto,'https://t.me/i/userpic/example.jpg');
+assert.equal(signed.state.name,'@kun_test');assert.equal(signed.state.photo,'https://t.me/i/userpic/example.jpg');
 assert(!JSON.stringify(signed.state.map).includes('example.jpg'));
 assert.equal(signed.state.pid,(await device(b,String(params))).state.pid);
 assert.equal((await device(a)).state.pid,player(a).get('base2').pid);

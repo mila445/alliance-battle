@@ -220,7 +220,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    const {guard,garrison,...visible}=p,owned=march?.kind==='camp';
    const troops=owned?march.army:garrison||guard,known=owned||!!(s.seen?.[p.id]&&s.seen[p.id].rev===p.rev);
    const count=Object.values(troops||{}).reduce((n,v)=>n+v,0);
-   points.push({...visible,guard:known?troops:null,guarded:!!count,known,
+   points.push({...visible,guard:known?troops:null,kinds:Object.keys(troops||{}).filter(id=>troops[id]>0),guarded:!!count,known,
     strength:known||!count?count:Math.max(c.approx,Math.round(count/c.approx)*c.approx),
     ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned});
   }
