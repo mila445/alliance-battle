@@ -828,7 +828,7 @@ root.addEventListener('click',async e=>{
  }
  if(op==='haptic'){if(localStorage.getItem('ab_haptic_off'))localStorage.removeItem('ab_haptic_off');else localStorage.setItem('ab_haptic_off','1');render();return}
  if(op==='sure'){localStorage.setItem('ab_sure_off',localStorage.getItem('ab_sure_off')?'':'1');if(!localStorage.getItem('ab_sure_off'))localStorage.removeItem('ab_sure_off');render();return}
- if(op==='build'){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
+ if(op==='build'&&!s.sites[id]?.l){if(strip.dataset.dragged)return;sound('click');autoPlace(id);return}
  if(op==='node'){
   const n=s.tech.find(x=>x.id===id);
   sheet.querySelector('#node')?.remove();
