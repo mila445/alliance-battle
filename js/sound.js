@@ -7,7 +7,9 @@ function savedLevel(key,fallback){
  return fallback;
 }
 const fx=savedLevel('fx',80);
-export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx)};
+export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx),voice:savedLevel('voice',70)};
+// Записанные фразы командира: audio/voice/<язык>/<ключ>.mp3. Пока записи нет, фраза показывается только текстом.
+export const voiced={ru:[],uk:[],en:[]};
 const ui=new Set('click tick open close maximize menu confirmation error reward'.split(' '));
 const cues=['finish','build','hire'];
 const buses={};
@@ -61,8 +63,23 @@ export async function sound(key){
  player.onended=()=>{if(breeze===player)breeze=null;playing.delete(player);player.disconnect();gain.disconnect()};
  player.start();
 }
+// Одновременно звучит одна фраза; на это время музыка становится тише.
+let speaker=null,asked=0;
+export function hush(){asked++;speaker?.stop();speaker=null}
+export async function say(key,lang){
+ hush();
+ const turn=asked;
+ if(!audible||!volume.voice||!voiced[lang]?.includes(key)||!context||context.state!=='running'||document.hidden)return;
+ const clip=await prepare('voice/'+lang+'/'+key);
+ if(!clip||turn!==asked||!audible||document.hidden)return;
+ const player=speaker=context.createBufferSource();
+ player.buffer=clip;player.connect(buses.voice);
+ buses.music.gain.setTargetAtTime(volume.music/300,context.currentTime,.1);
+ player.onended=()=>{if(speaker===player)speaker=null;if(!speaker)buses.music.gain.setTargetAtTime(volume.music/100,context.currentTime,.3);player.disconnect()};
+ player.start();
+}
 function silence(){
- epoch++;
+ epoch++;hush();
  breeze?.stop();breeze=null;
  for(const player of playing)player.stop();
  playing.clear();

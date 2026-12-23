@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
+globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',
  section('const plain=', 'let guest=')+
@@ -24,7 +25,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  settle(state,state.t);
  const s={...view(state),pid:'test',name:'test'};
  function test(page,tab=''){
-  const html=run(art,{music:80,fx:70,ui:65},"auto",true,tr,lang,languages,s,page,tab,u=>u.id,()=>s.now);
+  const html=run(art,{music:80,fx:70,ui:65,voice:70},"auto",true,tr,lang,languages,s,page,tab,u=>u.id,()=>s.now);
   if(lang==='en')assert.doesNotMatch(html.replace(/Русский|Українська/g,''),/[а-яё]/i,page+' '+tab);
   assert(html.length>0&&!/NaN|undefined|\[object Object\]/.test(html),page+' '+tab);
   return html;

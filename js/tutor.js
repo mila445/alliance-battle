@@ -1,0 +1,178 @@
+// Обучение: майор Грач ведёт новичка за руку. Экран темнеет, светится только нужная кнопка.
+// Какую подсказку показать, каждый раз решается по состоянию игры, поэтому сбить обучение с пути нельзя.
+import {tr,lang} from './i18n.js';
+import {say,hush} from './sound.js';
+import {screenOf} from './sector.js';
+const box=document.createElement('div');box.id='lesson';box.hidden=true;
+box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><section role="status"><img src="img/commander.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
+document.body.append(box);
+const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),finger=box.querySelector('.finger'),card=box.querySelector('section');
+const next=box.querySelector('.next'),skip=box.querySelector('.skip');
+const spoken=new Set();
+let game=null,cue=null,tour=0,done=new Set(),owner='';
+const q=s=>[...document.querySelectorAll(s)].find(e=>e.offsetWidth&&!e.disabled);
+const store=()=>{try{localStorage.setItem('ab_lesson_'+owner,[...done].join())}catch{}};
+// Тексты совпадают с озвучкой слово в слово.
+const lines=()=>({
+ hello:tr('Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.'),
+ goods:tr('Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.'),
+ build1:tr('Начнём с топлива. Нажми на молот, это стройка.'),
+ build2:tr('Вот качалка. Она качает топливо днём и ночью. Нажми на неё.'),
+ build3:tr('Место я выбрал. Можешь поставить на любую другую зелёную клетку. Готов? Жми «Построить».'),
+ wait:tr('Строители работают. Время видно над зданием.'),
+ train:tr('Бойцы готовятся. Скоро встанут в строй.'),
+ reward1:tr('Отличная работа! За каждое задание положена награда. Забирай.'),
+ reward2:tr('Жми «Забрать». Награда ляжет в рюкзак.'),
+ shut:tr('Закрой это окно, вернёмся на базу.'),
+ hire1:tr('База без солдат — подарок врагу. Открой военкомат.'),
+ hire2:tr('Здесь нанимают пехоту. Открой раздел «Бойцы».'),
+ hire3:tr('Запомни главное. Стрелок идёт в атаку и несёт добычу. Щитовик держит оборону, его оставляй дома. Остальные откроются с уровнем военкомата.'),
+ hire4:tr('Для начала хватит пятерых стрелков. Жми «Нанять».'),
+ map1:tr('Солдаты есть. Теперь посмотрим, что вокруг. Открой мир.'),
+ map2:tr('Это карта мира. На ней твоя база, базы других игроков и точки с ресурсами. Точки охраняет противник.'),
+ map3:tr('Сначала отправь дрон на разведку, потом отряд. Твой урон больше их защиты — ты победил. Меньше — потеряешь людей.'),
+ map4:tr('Отряд держит точку и собирает добычу. Сколько унесёшь, зависит от груза: бери стрелков и грузовики. Щитовиков оставь охранять базу.'),
+ map5:tr('Возвращаемся на базу.'),
+ hq1:tr('Теперь главное здание — штаб. Нажми на него.'),
+ hq2:tr('Уровень штаба открывает новые здания, войска и землю. Улучшай его первым.'),
+ kitchen1:tr('Армию надо кормить. Открой полевую кухню.'),
+ kitchen2:tr('Еда идёт на найм и лечение раненых. Улучши кухню.'),
+ warehouse1:tr('Открой склад.'),
+ warehouse2:tr('Склад хранит еду и энергию. Полный склад — и добыча встала. Улучши его.'),
+ clan1:tr('Один в пустыне долго не живёт. Нажми на здание альянса.'),
+ clan2:tr('Поставь здание альянса.'),
+ bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
+});
+const info=(key,target)=>({key,target,next:true});
+const press=(key,target)=>({key,target});
+const site=k=>()=>screenOf(k);
+const el=s=>()=>q(s);
+// Любое лишнее окно сначала закрываем.
+function home(){
+ game.tidy();
+ if(game.page())return press('shut',el('#sheet .cap [data-c="close"]'));
+ if(game.region())return press('map5',el('#planet'));
+ return null;
+}
+function construct(k,card){
+ if(q('#confirmBuild .yes'))return {...press('build3',el('#confirmBuild .yes')),open:true};
+ if(q('#strip'))return press(k==='clan'?'clan2':'build2',()=>{const e=q('#strip '+card);e?.scrollIntoView({block:'nearest',inline:'center'});return e?.querySelector('button')||null});
+ return home()||press('build1',el('#build'));
+}
+function improve(k,s){
+ const key=k.split(':')[0];
+ if(s.jobs.some(j=>j.k===k))return {key:'wait',quiet:true};
+ if(game.page()!==k)return home()||{...press(key+'1',site(k)),look:k};
+ if(q('#sheet [data-c="build '+k+'"]'))return press(key+'2',el('#sheet [data-c="build '+k+'"]'));
+ return q('#sheet .switchTabs [data-c="tab info"]')&&game.tab()&&game.tab()!=='info'?press(key+'2',el('#sheet [data-c="tab info"]')):null;
+}
+const mapTour=()=>{
+ if(!done.has('map4')){
+  if(!game.region())return game.page()?home():press('map1',el('#planet'));
+  if(game.page())return null;
+  return ['map2','map3','map4'].filter(k=>!done.has(k)).map(k=>info(k))[0];
+ }
+ if(game.region())return home();
+ return null;
+};
+const firstTalk=()=>!done.has('hello')?info('hello'):!done.has('goods')?info('goods',el('#ops header section')):null;
+// Повтор из настроек: то же самое, но без заданий, только рассказ.
+function replay(s){
+ const talk=firstTalk();if(talk)return home()||talk;
+ if(!done.has('hire3')){
+  if(game.page()!=='voenkomat')return home()||{...press('hire1',site('voenkomat')),look:'voenkomat'};
+  return game.tab()==='hire'?info('hire3',el('#sheet .carousel article')):press('hire2',el('#sheet [data-c="tab hire"]'));
+ }
+ if(!done.has('hq2'))return game.page()==='hq'?info('hq2',el('#sheet .plate')):home()||{...press('hq1',site('hq')),look:'hq'};
+ return mapTour()||home()||info('bye');
+}
+function choose(){
+ const s=game.state();
+ if(!s||game.busy()||document.querySelector('#boot,#ops dialog[open]'))return null;
+ if(tour)return replay(s);
+ const task=s.steps.find(x=>x.i!=null);
+ if(skipped||s.coach?.skip)return null;
+ if(!task)return done.has('hello')&&!done.has('bye')?home()||info('bye'):null;
+ const talk=firstTalk();if(talk)return talk;
+ if(task.done){
+  if(game.page()==='tasks')return press('reward2',()=>{const e=q('#sheet [data-c="claim '+task.id+'"]');e?.scrollIntoView({block:'nearest'});return e});
+  return home()||press('reward1',el('#ops aside [data-c="go tasks"]'));
+ }
+ if(!['pump2','rifles'].includes(task.id)){const way=mapTour();if(way)return way}
+ if(task.id==='pump2'){
+  if(s.jobs.some(j=>j.op==='build'&&j.k.startsWith('pump')))return {key:'wait',quiet:true};
+  return construct('pump','[data-drag^="pump"]');
+ }
+ if(task.id==='rifles'){
+  if(s.jobs.some(j=>j.op==='hire'))return {key:'train',quiet:true};
+  if(game.page()!=='voenkomat')return home()||{...press('hire1',site('voenkomat')),look:'voenkomat'};
+  if(game.tab()!=='hire')return press('hire2',el('#sheet [data-c="tab hire"]'));
+  if(!done.has('hire3'))return info('hire3',el('#sheet .carousel article'));
+  return {...press('hire4',el('#sheet [data-c="hire rifle"]')),enter:()=>game.amount('rifle',5)};
+ }
+ if(task.id==='clan'){
+  if(game.page())return null;
+  if(s.sites.clan)return s.sites.clan.l?{...press('clan1',site('clan')),look:'clan'}:{key:'wait',quiet:true};
+  return s.offers.clan&&!s.offers.clan.need.length?construct('clan','[data-drag^="clan"]'):null;
+ }
+ if(['hq','kitchen','warehouse'].includes(task.id))return improve(task.id==='kitchen'?'kitchen:0':task.id,s);
+ return null;
+}
+function drop(){if(!cue)return;cue=null;box.hidden=true;hush()}
+function show(c){
+ cue=c;box.hidden=false;box.classList.toggle('quiet',!!c.quiet);
+ box.querySelector('b').textContent=tr('Майор Грач');
+ box.querySelector('p').textContent=lines()[c.key];
+ next.textContent=tr(c.key==='bye'?'Есть!':'Дальше');next.hidden=!c.next;skip.textContent=tr('Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
+ card.style.animation='none';void card.offsetWidth;card.style.animation='';
+ if(c.look){const p=screenOf(c.look);if(p)dispatchEvent(new CustomEvent('look-at',{detail:p.at}))}
+ c.enter?.();
+ const e=c.target?.();if(e?.closest?.('#sheet')&&!c.next)e.scrollIntoView({block:'center'});
+ // Повторяющиеся фразы («закрой окно», «забирай») вслух звучат один раз.
+ if(!c.quiet&&!spoken.has(c.key)){spoken.add(c.key);say(c.key,lang)}else hush();
+}
+const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
+function layout(){
+ const spot=cue.target?.(),W=innerWidth,H=innerHeight;let r=null;
+ if(spot?.getBoundingClientRect){const b=spot.getBoundingClientRect();r={x:b.left-6,y:b.top-6,w:b.width+12,h:b.height+12}}
+ else if(spot)r={x:spot.x-spot.r,y:spot.y-spot.r,w:2*spot.r,h:2*spot.r};
+ ring.hidden=!r;finger.toggleAttribute('hidden',!r);
+ const hole=r||{x:W/2,y:-1,w:0,h:0};
+ put(ring,hole.x,hole.y,hole.w,hole.h);box.classList.toggle('dark',!r&&!cue.quiet);
+ // Нажатие проходит только в окошко. Там, где игрок выбирает место сам, экран открыт весь.
+ const shut=!cue.quiet&&!cue.open&&(cue.next||r);
+ veils.forEach(v=>v.hidden=!shut);
+ if(shut){
+  if(cue.next)put(veils[0],0,0,W,H),veils.slice(1).forEach(v=>v.hidden=true);
+  else{put(veils[0],0,0,W,hole.y);put(veils[1],0,hole.y+hole.h,W,H-hole.y-hole.h);put(veils[2],0,hole.y,hole.x,hole.h);put(veils[3],hole.x+hole.w,hole.y,W-hole.x-hole.w,hole.h)}
+ }
+ const h=card.offsetHeight,edge=12;let top=cue.quiet?H-h-96:Math.round((H-h)/2),below=true;
+ if(r){
+  below=H-(r.y+r.h)>h+76;
+  top=below?r.y+r.h+58:r.y-h-58;
+  if(top<edge)top=r.y+r.h/2>H/2?edge:H-h-edge;
+  finger.style.transform='translate('+Math.round(Math.max(4,Math.min(W-44,hole.x+hole.w/2-20)))+'px,'+Math.round(below?r.y+r.h+4:r.y-54)+'px)'+(below?'':' rotate(180deg)');
+ }
+ card.style.top=Math.max(edge,Math.min(H-h-edge,top))+'px';
+}
+function tick(){
+ if(!game?.state()||document.hidden)return;
+ const pid=game.state().pid;
+ if(owner!==pid){owner=pid;try{done=new Set((localStorage.getItem('ab_lesson_'+pid)||'').split(',').filter(Boolean))}catch{}}
+ const c=off?null:choose();
+ if(!c)return drop();
+ if(!cue||cue.key!==c.key)show(c);else cue.target=c.target;
+ layout();
+}
+let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
+next.onclick=()=>{if(!cue)return;done.add(cue.key);const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
+veils.forEach(v=>v.onclick=()=>{if(cue?.next)return next.onclick();card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});
+skip.onclick=()=>{
+ if(tour){tour=0;for(const k of Object.keys(lines()))done.add(k);store();return drop()}
+ // Экран освобождается сразу; если сервер занят, отметка уйдёт чуть позже.
+ skipped=true;drop();retry();
+};
+function retry(){if(skipped&&!game.state()?.coach?.skip)game.skip().then(ok=>{if(!ok)setTimeout(retry,2000)})}
+export function startTutor(g){game=g;setInterval(tick,140)}
+export function replayTutor(){tour=1;done=new Set();spoken.clear();store();tick()}
+export const teaching=()=>!!cue&&!cue.quiet;

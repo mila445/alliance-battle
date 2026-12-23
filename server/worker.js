@@ -217,6 +217,7 @@ export class Player extends Legacy {
       if(!target.id||target.id===id)return fail('unavailable');
       const done=await call(this.env,target.id,'assist',{ally:s.pid,clan:s.clan.id,uid:body.uid});
       if(!done.ok)return fail('unavailable');
+      data.given=[(await done.json()).ms];
     }
     // Помочь всем: до 10 строек союзников за раз.
     if(path==='/base'&&data.body.op==='helpAll'){
@@ -224,9 +225,9 @@ export class Player extends Legacy {
       if(!s?.clan)return fail('locked');
       const {list}=await world(this.env,{op:'mates',clan:s.clan.id,pid:s.pid});
       const tasks=(list||[]).flatMap(u=>u.builds.map(j=>[u.account,j.uid])).slice(0,10);
-      const done=await Promise.all(tasks.map(([account,uid])=>call(this.env,account,'assist',{ally:s.pid,clan:s.clan.id,uid}).then(r=>r.ok,()=>false)));
-      data.helped=done.filter(Boolean).length;
-      if(!data.helped)return fail('unavailable');
+      const done=await Promise.all(tasks.map(([account,uid])=>call(this.env,account,'assist',{ally:s.pid,clan:s.clan.id,uid}).then(async r=>r.ok?(await r.json()).ms:0,()=>0)));
+      data.given=done.filter(Boolean);
+      if(!data.given.length)return fail('unavailable');
     }
     // Чужая база для просмотра: только соклановцы и друзья.
     if(path==='/base'&&data.body.op==='visit'){
@@ -343,7 +344,7 @@ export class Player extends Legacy {
       await db.put(slot,s);await this.schedule(s,view(s),now);
     });
   }
-  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName,helped},path,raids){
+  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName,given},path,raids){
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
@@ -359,10 +360,11 @@ export class Player extends Legacy {
     s.lastSeen=now;
     await settlePlayer(this.env,s,now);
     if(path==='/assist'){
-      if(!clan||s.clan?.id!==clan||ally===s.pid||!help(s,uid,ally,now))return fail('unavailable');
+      const ms=clan&&s.clan?.id===clan&&ally!==s.pid&&help(s,uid,ally,now);
+      if(!ms)return fail('unavailable');
       await db.put(slot,s);
       await this.schedule(s,view(s),now);
-      return reply({ok:true});
+      return reply({ok:true,ms});
     }
     const {op}=body;
     // Имя из Telegram обновляется, пока игрок не выбрал своё.
@@ -397,7 +399,7 @@ export class Player extends Legacy {
     const oldPoint=previousTrip&&structuredClone(s.map.points.find(p=>p.id===previousTrip.to));
     if(id.startsWith('tg:'))s.recipient=id.slice(3);
     if(['uk','ru','en'].includes(body.lang))s.language=body.lang;
-    let link,squad;
+    let link,squad,thanks;
     // Своих не атакуем и не разведываем: ни базу, ни захваченную точку.
     const spot=['march','scout'].includes(op)&&s.map.points.find(p=>p.id===(body.target||body.base));
     const aim=spot?spot.owner:['raid','scout'].includes(op)?body.base:null;
@@ -418,7 +420,8 @@ export class Player extends Legacy {
       if(result.error)return fail(result.error);
       s.clan=result.clan;
     }else if(['help','helpAll'].includes(op)){
-      for(let i=0;i<(op==='help'?1:helped||0);i++)assisted(s);
+      // Что показать помощнику: сколько строек ускорил, сколько времени снял и что получил в рюкзак.
+      thanks={n:given.length,ms:given.reduce((a,b)=>a+b,0),each:given.reduce(a=>a+assisted(s),0)};
       s.listAt=0;
     }else if(op==='friend'){
       const r=await world(this.env,{op,pid:s.pid,target:body.target,answer:body.answer});
@@ -514,7 +517,7 @@ export class Player extends Legacy {
       await db.put(slot,compact(s));
     }catch{state.socialOffline=true}
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
-    return reply({ok:true,state,link,...(squad?{squad}:{})});
+    return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }
 }
 // Спамер останавливается ещё до базы данных: не больше 150 запросов в минуту от одного игрока.

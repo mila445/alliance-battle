@@ -76,6 +76,8 @@ if(fs.existsSync(pinned))await page.route('https://unpkg.com/three@0.160.0/build
 });
 
 await localApi(page);
+// Обучение проверяется отдельно, в остальных проверках оно не должно закрывать экран.
+await page.addInitScript(()=>{if(!sessionStorage.lesson)localStorage.setItem('ab_lesson','off');else localStorage.removeItem('ab_lesson')});
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
 try {
@@ -1022,6 +1024,22 @@ try {
 
  }
 
+// Новичок: приветствие, запасы, стрелка у первой кнопки, пропуск убирает обучение.
+{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{sessionStorage.lesson='1';localStorage.setItem('ab_guest','lesson'+Date.now())});
+ await page.reload({waitUntil:'load',timeout:60000});
+ await page.waitForSelector('#boot',{state:'detached',timeout:60000});
+ const box=page.locator('#lesson');await box.waitFor({state:'visible',timeout:8000});
+ const hello=await box.locator('p').textContent();
+ await box.locator('.next').click();await page.waitForTimeout(1200);
+ const goods=await box.locator('p').textContent();
+ await box.locator('.next').click();await page.waitForTimeout(1500);
+ const ring=await box.locator('.ring').isVisible();
+ await box.locator('.skip').click();await page.waitForTimeout(1500);
+ report.checks.push({name:'training: greeting, spotlight, skip',ok:hello!==goods&&ring&&await box.isHidden(),hello,goods,ring});
+ await page.evaluate(()=>{delete sessionStorage.lesson});
+}
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}
 await browser.close();
 server.close();

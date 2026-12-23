@@ -229,6 +229,14 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert.equal(view(me).reports.length,3);
  const d=fresh(true);d.army={drone5:50};act(d,{op:'scout',drill:true},t);assert.equal(d.reports.at(-1).power,2000);
 }
+// Последние бойцы каждого рода войск возвращаются из госпиталя сразу, но за жетоны.
+{const h=migrate(null,t,false);settle(h,t);h.sites.hospital={k:'hospital',l:1,x:0,z:3,r:0};h.tokens=12;
+ h.wounded={night:25,10474:3,rifle:4};h.hurt=[['night',25],['10474',3],['rifle',4]].map(([id,n])=>({id,n,end:t+9e6}));
+ assert.deepEqual(view(h).ward.list,{rifle:4});assert.equal(view(h).healing[10474].maxHeal,2);
+ act(h,{op:'heal',k:'hospital',id:'night',n:11},t);assert.equal(h.tokens,10);assert.equal(h.army.night,11);assert.equal(h.wounded.night,14);
+ act(h,{op:'heal',k:'hospital',id:'10474',n:2},t);assert.equal(h.tokens,0);assert.equal(h.army[10474],2);
+ assert.throws(()=>act(h,{op:'heal',k:'hospital',id:'10474',n:1},t),/tokens/);assert.throws(()=>act(h,{op:'heal',k:'hospital',id:'night',n:99},t),/limit/);
+ assert.equal(h.jobs.length,0)}
 console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, beds priority, coach, scouting');
 
 {

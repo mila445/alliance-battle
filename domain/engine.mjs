@@ -65,6 +65,8 @@ export const CONFIG={
  clanLimit:60,emblems:10,
  // Друзья и альянс: пределы и паузы в миллисекундах.
  social:{friends:20,askAgain:86400000,breakDelay:86400000,rejoin:86400000,leaderIdle:14*86400000,visitEvery:3*3600000,chatLength:200,chatKeep:100,chatPause:3000,foeDays:7,aidMax:3,aidHours:24},
+ // Последний боец каждого рода войск возвращается из госпиталя сразу, но за жетоны: штук × цена, вверх до целого.
+ healTokens:{night:.1,10474:5,10453:5,10764:5},
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
  // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
@@ -452,7 +454,7 @@ function take(s,id,n){
 function wardOf(s){
  const out={list:{},price:{food:0},seconds:0,n:0};
  for(const u of units){
-  const n=waiting(s,u.id);if(!n)continue;
+  const n=own(C.healTokens,u.id)?0:waiting(s,u.id);if(!n)continue;
   const offer=treatment(s,u);out.list[u.id]=n;out.n+=n;out.seconds+=offer.seconds*n;out.price.food+=offer.price.food*n;
  }
  return out;
@@ -543,13 +545,17 @@ export const helpLimit=s=>Math.min(C.maxHelp[1],C.maxHelp[0]+floor(Math.max(0,hi
 export function assisted(s){
  event(s,'assist');
  if(s.assist?.day!==s.day)s.assist={day:s.day,n:0};
- if(s.assist.n++<C.helpGift[2])gift(s,stock(round(C.helpGift[0]*C.helpGift[1]**(s.sites.hq.l-1)/10)*10));
+ if(s.assist.n++>=C.helpGift[2])return 0;
+ const each=round(C.helpGift[0]*C.helpGift[1]**(s.sites.hq.l-1)/10)*10;
+ gift(s,stock(each));return each;
 }
 export function help(s,job,ally,t){
  const j=s.jobs.find(j=>j.uid===job&&j.type==='build');
  if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=helpLimit(s))return false;
+ const end=j.end;
  j.helpers.push(ally);j.end=Math.max(t,j.end-Math.max(C.minHelp*1000,round((j.end-j.start)*C.helpPart)));
- settle(s,t);return true;
+ const saved=Math.max(1,end-j.end);
+ settle(s,t);return saved;
 }
 function tasks(s){
  const i=C.tutorial.findIndex(k=>!s.claims[k]),steps=[];
@@ -609,6 +615,10 @@ export function act(s,a,t){
   check(list.length&&list.length<=C.fence.slots&&list.every(at=>Number.isInteger(at)&&at>=0&&at<C.fence.slots&&!s.fence.includes(at)&&!s.towerAt.some((p,i)=>s.turrets[i]>0&&p===at)),'busy');
   pay(s,fencePrice(s,list.length));
   s.fence.push(...list);s.fence.sort((x,y)=>x-y);event(s,'upgrade');return;
+ }
+ if(op==='heal'&&own(C.healTokens,id)){
+  check(k==='hospital'&&site?.l,'locked');check(positive(n)&&n<=waiting(s,id),'limit');
+  spend(s,Math.ceil(n*C.healTokens[id]-1e-9));take(s,id,n);s.wounded[id]-=n;count(s.army,id,n);return;
  }
  if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
   const spec=all.find(o=>o.k===k);check(spec);
@@ -909,7 +919,8 @@ export function view(s){
  return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
-  const offer=treatment(s,u);
+  const offer=treatment(s,u),rate=C.healTokens[u.id];
+  if(rate)return [u.id,{tokens:rate,price:{tokens:rate},seconds:0,maxHeal:Math.min(waiting(s,u.id),floor(s.tokens/rate+1e-9))}];
   return [u.id,{...offer,maxHeal:Math.min(waiting(s,u.id),floor(s.res.food/offer.price.food))}];
  })),
  foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<queueSize(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],

@@ -91,9 +91,10 @@ function free(k,x,z){
  return !sites.some(b=>b.key!==k&&Math.max(Math.abs(b.x/5-x),Math.abs(b.z/5-z))<(w+size(b.key))/2);
 }
 // Новая постройка: полупрозрачный макет на клетке, ✓ списывает ресурсы, ✕ возвращает карточку в ленту.
-let pending=null,ghost=null;
+let pending=null,ghost=null,title=k=>k;
+export function naming(f){title=f}
 const confirmBar=document.createElement('div');confirmBar.id='confirmBuild';confirmBar.hidden=true;
-confirmBar.innerHTML='<button class="yes">✓</button><button class="no">✕</button>';
+confirmBar.innerHTML='<b></b><div><button class="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg><span></span></button><button class="yes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13L10 19L21 6"/></svg><span></span></button></div>';
 document.body.append(confirmBar);
 const anchor=new THREE.Vector3();
 function setPending(k,x,z){
@@ -103,13 +104,15 @@ function setPending(k,x,z){
   ghost.renderOrder=6;scene.add(ghost);
  }
  ghost.scale.set(4.6*w,3.2,4.6*w);ghost.position.set(5*x,1.6,5*z);ghost.visible=true;
- confirmBar.querySelector('.yes').setAttribute('aria-label',tr('Подтвердить'));confirmBar.querySelector('.no').setAttribute('aria-label',tr('Отменить'));
- confirmBar.hidden=false;tip.textContent=tr('Поставьте и подтвердите ✓');
+ confirmBar.querySelector('b').textContent=title(k);confirmBar.querySelector('.yes span').textContent=tr('Построить');confirmBar.querySelector('.no span').textContent=tr('Отмена');
+ confirmBar.hidden=false;tip.textContent=tr('Выберите место и нажмите «Построить»');
 }
 updaters.push(t=>{
  if(!pending||confirmBar.hidden)return;
  anchor.set(5*pending.x,4.4,5*pending.z).project(camera);
- confirmBar.style.transform='translate('+Math.round((anchor.x+1)/2*innerWidth)+'px,'+Math.round((1-anchor.y)/2*innerHeight)+'px) translate(-50%,-100%)';
+ // Табличка держится над зданием, но не уходит за край экрана.
+ const w=confirmBar.offsetWidth,h=confirmBar.offsetHeight,fit=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+ confirmBar.style.transform='translate('+fit((anchor.x+1)/2*innerWidth-w/2,8,innerWidth-w-8)+'px,'+fit((1-anchor.y)/2*innerHeight-h,150,innerHeight-h-90)+'px)';
  if(ghost)ghost.material.opacity=.32+.12*Math.sin(t*4);
 });
 confirmBar.querySelector('.yes').onclick=()=>{
@@ -174,6 +177,13 @@ tool.onclick=()=>{
 export function startEdit(){
  if(!state||scene.userData.edit)return;
  scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
+}
+// Где здание на экране: центр и примерный радиус, для подсветки в обучении.
+export function screenOf(k){
+ const b=sites.find(b=>b.key===k);if(!b)return null;
+ const at=(x,y,z)=>{v.set(x,y,z).project(camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
+ const w=2.5*size(k),[x,y]=at(b.x,1.2,b.z),r=Math.max(...[[w,w],[w,-w],[-w,w],[-w,-w]].map(([a,c])=>Math.abs(at(b.x+a,0,b.z+c)[0]-x)));
+ return {x,y,r:Math.max(34,Math.min(120,r)),at:{x:b.x,z:b.z}};
 }
 export function panelOpen(active){
  scene.userData.panelOpen=active;if(active)regroup();
