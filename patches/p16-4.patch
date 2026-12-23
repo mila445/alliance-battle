@@ -1,0 +1,288 @@
+diff --git a/BOT-SETUP.md b/BOT-SETUP.md
+new file mode 100644
+--- /dev/null
++++ b/BOT-SETUP.md
+@@ -0,0 +1,53 @@
++# Как включить бота
++
++Делается один раз, с телефона, минут за десять. Ключи вводите только в Cloudflare. Не присылайте их в чат и не кладите в GitHub.
++
++## Где вводить
++
++Cloudflare → Workers & Pages → `alliance-battle` → Settings → Variables and Secrets → Add. Тип Secret. После всех строк нажмите Deploy.
++
++| Имя | Что вписать |
++|---|---|
++| `BOT_TOKEN` | уже стоит, не трогать |
++| `WEBHOOK_SECRET` | придуманная строка: 30–40 английских букв и цифр подряд, без пробелов |
++| `ADMIN_TELEGRAM_ID` | ваш номер в Telegram, только цифры (покажет бот @userinfobot) |
++| `SEND_NOTICES` | `true` — бот пишет игрокам о нападениях и стройке |
++| `PAY_SUPPORT` | что ответить на вопрос об оплате, например: «Пишите администратору чата» |
++| `XTR_PRICES` | `[50,100,250,500,1000,2500,5000]` — цены семи пачек в звёздах |
++
++## Проверка
++
++1. Откройте игру через бота. В этот момент сервер сам подключает бота, больше ничего настраивать не нужно.
++2. Напишите боту `/start`. Должна прийти кнопка «Играть».
++3. Напишите `/stats`. Должна прийти сводка. Чужим игрокам эта команда не отвечает.
++
++Если молчит — проверьте `WEBHOOK_SECRET` и `ADMIN_TELEGRAM_ID`: лишний пробел всё ломает. После исправления закройте и снова откройте игру.
++
++## Пробная покупка
++
++До запуска купить может только владелец и только самую маленькую пачку.
++
++1. Магазин → Жетоны → первая пачка → оплатите 50 звёзд.
++2. Бот пришлёт сообщение о покупке и готовую команду `/refund …`.
++3. Скопируйте её и отправьте боту. Звёзды вернутся, жетоны спишутся.
++
++## Команды владельца
++
++| Команда | Что делает |
++|---|---|
++| `/admin` | список команд |
++| `/stats` | сколько игроков, кто заходил |
++| `/player имя` | найти игрока |
++| `/gift` | подарить жетоны или ресурсы |
++| `/ban`, `/unban` | закрыть и вернуть доступ |
++| `/rename`, `/renameclan` | сменить плохое имя игрока или альянса |
++| `/news текст` | новость для всех в игре |
++| `/refund` | вернуть звёзды за покупку |
++
++Опасные команды сначала спрашивают подтверждение.
++
++## Перед запуском
++
++- [ ] Пробная покупка и возврат прошли.
++- [ ] Закрытая проверка с друзьями прошла, найденное исправлено.
++- [ ] Запуск включаете только вы: `CONFIG.LAUNCH`. Пробные базы при этом исчезают, все начинают с нуля.
+diff --git a/PROGRESS.md b/PROGRESS.md
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -21,16 +21,16 @@
+ | 15 | Простор на карте | готово | Claude | расстояния ×1,25–1,3, время марша до ближайших точек прежнее |
+-| 16 | Точки захвата: остаток и обновление | ждёт |  |  |
+-| 17 | Покупки и рюкзак | ждёт |  |  |
+-| 18 | Ежедневный вход, 7 дней | ждёт |  |  |
+-| 19 | Госпиталь | ждёт |  |  |
+-| 20 | Исследования | ждёт |  |  |
+-| 21 | Постепенное открытие земли | ждёт |  |  |
+-| 22 | Очередь стройки | ждёт |  |  |
+-| 23 | Налёты | ждёт |  |  |
+-| 24 | Пустая база беззащитна | ждёт |  |  |
+-| 25 | Сервер должен выдержать игроков (делать ДО дружбы и чата, они добавят  | ждёт |  |  |
+-| 26 | Враги, друзья и помощь | ждёт |  |  |
+-| 27 | Бот | ждёт |  |  |
+-| 28 | Альянс рабочий | ждёт |  |  |
+-| 29 | Инструменты владельца (команды боту, только ADMIN_TELEGRAM_ID) | ждёт |  |  |
++| 16 | Точки захвата: остаток и обновление | готово | Claude | порог пополнения — треть запаса |
++| 17 | Покупки и рюкзак | готово | Claude | пачки считаются от склада, поэтому всегда помещаются; лишняя добыча идёт в рюкзак |
++| 18 | Ежедневный вход, 7 дней | готово | Claude |  |
++| 19 | Госпиталь | готово | Claude |  |
++| 20 | Исследования | готово | Claude |  |
++| 21 | Постепенное открытие земли | готово | Claude | радиус 3/4/5 на штабе 1/5/10 был, добавлены затемнение и подписи |
++| 22 | Очередь стройки | готово | Claude |  |
++| 23 | Налёты | готово | Claude |  |
++| 24 | Пустая база беззащитна | готово | Claude |  |
++| 25 | Сервер должен выдержать игроков (делать ДО дружбы и чата, они добавят  | готово | Claude | запрос спокойной базы за 10 минут: по одному обращению к карте и реестру вместо десяти |
++| 26 | Враги, друзья и помощь | готово | Claude | раздел «Союзники», зелёные и красные имена на карте, помощь войском, гости |
++| 27 | Бот | готово | Claude | бот подключает себя сам; что вписать в Cloudflare — BOT-SETUP.md |
++| 28 | Альянс рабочий | готово | Claude | лидер, исключение, выход, чат, «Помочь всем» |
++| 29 | Инструменты владельца (команды боту, только ADMIN_TELEGRAM_ID) | готово | Claude | /admin показывает список |
+ | 30 | Единый стиль всех окон | ждёт |  |  |
+diff --git a/command.css b/command.css
+--- a/command.css
++++ b/command.css
+@@ -481 +481,28 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
+ #ops .toggleRow button{margin:0}
++
++#ops .week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
++#ops .week .day{margin:0;text-align:center}
++#ops .week .big{grid-column:1/-1}
++#ops .week .today{border-color:#ffd27a;box-shadow:0 0 0 1px #ffd27a}
++#ops .week .done{opacity:.55}
++#ops .week .price{display:inline-flex;align-items:center;gap:3px;margin:1px 4px}
++#ops .chain{padding:8px 10px;border:1px dashed #b79854;border-radius:9px}
++#ops .queueNote{display:flex;align-items:center;justify-content:space-between;margin:6px 0 0}
++#ops .queueNote button{min-width:41px}
++#ops .slots img{width:46px;height:46px;object-fit:cover;object-position:50% 12%;border-radius:7px;margin:auto}
++
++#ops .allyButtons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
++#ops .allyButtons button{margin:0}
++#ops .chatLog{height:min(36dvh,380px);overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid #52646d;border-radius:10px;background:#0b1921b8}
++#ops .chatLog .line{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start;background:none;margin-bottom:9px;justify-content:start}
++#ops .chatLog .line span{overflow-wrap:anywhere}
++#ops .chatLog .line i{font-size:11px;opacity:.6;font-style:normal}
++#ops .chatLog .own b{color:#8ff0d0}
++#ops .chatLog .line button{width:auto;min-height:30px;padding:2px 9px}
++#ops .chatForm{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:6px;margin-top:7px}
++#ops .chatForm>*{margin:0}
++#ops #visit{position:fixed;z-index:9;left:50%;bottom:calc(max(12px,var(--inset-bottom)) + 4px);transform:translateX(-50%);width:min(94vw,460px);padding:11px 13px;border:1px solid #c5964d;border-radius:12px;background:linear-gradient(#22343d,#0f1c23);box-shadow:0 5px 20px #000a}
++#ops #visit p{display:flex;align-items:center;justify-content:space-between;gap:8px}
++#ops #visit>button{width:100%}
++.visiting :is(#ctrl,#hint,#strip){display:none!important}
++.visiting #ops :is(nav,aside,#planet,#coach){display:none!important}
+diff --git a/js/i18n.js b/js/i18n.js
+--- a/js/i18n.js
++++ b/js/i18n.js
+@@ -103,2 +103,87 @@ export const dictionary={
+ "Рядом никто не захватил точки.":["Поруч ніхто не захопив точки.","No captured sites nearby."],
++"Полевая медицина":["Польова медицина", "Field medicine"],
++"Время лечения":["Час лікування", "Healing time"],
++"Раненых лечат быстрее — больше бойцов успевают вернуться в строй.":["Поранених лікують швидше — більше бійців встигають повернутися до строю.", "The wounded heal faster, so more troops make it back."],
++"Сначала":["Спочатку", "First"],
++"ур.":["рів.", "lv."],
++"Постройте":["Збудуйте", "Build"],
++"Скидка на лечение, %":["Знижка на лікування, %", "Healing discount, %"],
++"После боя часть потерь — раненые, их можно вылечить за еду. На лечение есть 24 часа, потом раненые потеряны. Медики в отряде спасают больше бойцов.":["Після бою частина втрат — поранені, їх можна вилікувати за їжу. На лікування є 24 години, потім поранені втрачені. Медики в загоні рятують більше бійців.", "After a battle some losses are wounded and can be healed for food. You have 24 hours, then they are lost. Medics in the squad save more troops."],
++"Центр исследований даёт постоянные бонусы: добыча, урон, защита, скорость марша и найма. Следующий пункт открывается после 3 уровней предыдущего.":["Центр досліджень дає постійні бонуси: видобуток, шкода, захист, швидкість маршу й найму. Наступний пункт відкривається після 3 рівнів попереднього.", "The research center gives permanent bonuses: output, damage, armor, march and recruitment speed. The next item opens after 3 levels of the previous one."],
++"Успеть за":["Встигнути за", "Time left"],
++"Раненых":["Поранених", "Wounded"],
++"Вылечить всех":["Вилікувати всіх", "Heal all"],
++"Убрать из очереди":["Прибрати з черги", "Remove from queue"],
++"В очередь":["У чергу", "Queue"],
++"Поставить в очередь":["Поставити в чергу", "Add to queue"],
++"Поставлено в очередь":["Поставлено в чергу", "Added to queue"],
++"Защита базы":["Захист бази", "Base defense"],
++"Унесёте":["Винесете", "You will carry"],
++"Эту базу вы уже грабили за последние 12 часов":["Цю базу ви вже грабували за останні 12 годин", "You already raided this base in the last 12 hours"],
++"База уже разграблена за сутки":["Базу вже розграбовано за добу", "This base has been looted today"],
++"добычи не будет":["здобичі не буде", "no loot left"],
++"Противник намного слабее":["Противник набагато слабший", "The opponent is much weaker"],
++"Груз ограничен отрядом":["Вантаж обмежений загоном", "Loot limited by squad cargo"],
++"За все три задания дня":["За всі три завдання дня", "For all three daily tasks"],
++"В строй":["До строю", "Enlist"],
++"Отряд из награды. Встанет в строй, когда хватит мест.":["Загін із нагороди. Стане до строю, коли вистачить місць.", "A reward squad. Joins once there is room."],
++"Раненые потеряны":["Поранених втрачено", "Wounded lost"],
++"Не вылечены за 24 часа":["Не вилікувані за 24 години", "Not healed within 24 hours"],
++"Открыта новая земля":["Відкрито нову землю", "New land opened"],
++"Союзники":["Союзники", "Allies"],
++"Подкрепление":["Підкріплення", "Reinforcement"],
++"Помощь":["Допомога", "Help"],
++"Дружба":["Дружба", "Friendship"],
++"Войско встанет на базу союзника и поможет её защищать. Через 24 часа вернётся само, отозвать можно в любой момент.":["Військо стане на базу союзника й допоможе її захищати. За 24 години повернеться саме, відкликати можна будь-коли.", "Your troops will help defend the ally's base. They return after 24 hours, or recall them any time."],
++"Отправить помощь":["Надіслати допомогу", "Send help"],
++"Принять":["Прийняти", "Accept"],
++"Отклонить":["Відхилити", "Decline"],
++"Дружба закончится через":["Дружба закінчиться за", "Friendship ends in"],
++"Разорвать":["Розірвати", "End"],
++"Отряд союзника":["Загін союзника", "Ally squad"],
++"Предлагают дружбу":["Пропонують дружбу", "Friend requests"],
++"Друзья":["Друзі", "Friends"],
++"Пока никого. Нажмите на базу соседа на карте и выберите «Дружба».":["Поки нікого. Натисніть на базу сусіда на карті й виберіть «Дружба».", "Nobody yet. Tap a neighbour's base on the map and choose Friendship."],
++"Охраняют вашу базу":["Охороняють вашу базу", "Guarding your base"],
++"Друзья и соклановцы не могут атаковать друг друга.":["Друзі та соклановці не можуть атакувати одне одного.", "Friends and alliance mates cannot attack each other."],
++"Помощь союзнику":["Допомога союзнику", "Helping an ally"],
++"Охраняет союзника":["Охороняє союзника", "Guarding an ally"],
++"Разорвать дружбу?":["Розірвати дружбу?", "End friendship?"],
++"Ещё 24 часа вы не сможете атаковать друг друга.":["Ще 24 години ви не зможете атакувати одне одного.", "You still cannot attack each other for 24 hours."],
++"Предложение отправлено":["Пропозицію надіслано", "Request sent"],
++"Теперь вы друзья":["Тепер ви друзі", "You are now friends"],
++"Отклонено":["Відхилено", "Declined"],
++"Дружба закончится через 24 часа":["Дружба закінчиться за 24 години", "Friendship ends in 24 hours"],
++"Выйти из альянса?":["Вийти з альянсу?", "Leave the alliance?"],
++"Новый альянс можно выбрать через 24 часа.":["Новий альянс можна вибрати за 24 години.", "You can join another in 24 hours."],
++"Выйти":["Вийти", "Leave"],
++"Исключить игрока?":["Виключити гравця?", "Remove the player?"],
++"Он сможет вступить снова через 24 часа.":["Він зможе вступити знову за 24 години.", "They can rejoin in 24 hours."],
++"Исключить":["Виключити", "Remove"],
++"Передать лидерство?":["Передати лідерство?", "Transfer leadership?"],
++"Вы станете обычным участником.":["Ви станете звичайним учасником.", "You will become a regular member."],
++"Передать":["Передати", "Transfer"],
++"Союзники получили помощь":["Союзники отримали допомогу", "Allies have been helped"],
++"Состав":["Склад", "Members"],
++"Помочь всем":["Допомогти всім", "Help all"],
++"Сделать лидером":["Зробити лідером", "Make leader"],
++"Выйти из альянса":["Вийти з альянсу", "Leave alliance"],
++"Пока тихо. Напишите первым.":["Поки тихо. Напишіть першим.", "Quiet so far. Write first."],
++"Сообщение":["Повідомлення", "Message"],
++"О чём писать в Telegram":["Про що писати в Telegram", "Telegram notifications"],
++"Нападения":["Напади", "Attacks"],
++"Стройка и наука":["Будівництво й наука", "Construction and research"],
++"Найм и лечение":["Найм і лікування", "Hiring and healing"],
++"Склад полон":["Склад повний", "Storage full"],
++"Вы помогли":["Ви допомогли", "Helped"],
++"Сейчас ничего не строится":["Зараз нічого не будується", "Nothing under construction"],
++"Вернуться домой":["Повернутися додому", "Back home"],
++"У соклановцев сейчас ничего не строится":["У соклановців зараз нічого не будується", "Your mates are not building anything"],
++"К соклановцу":["До соклановця", "Visit a mate"],
++"Союзников атаковать нельзя":["Союзників атакувати не можна", "You cannot attack allies"],
++"Новый альянс можно выбрать через 24 часа":["Новий альянс можна вибрати за 24 години", "You can join another in 24 hours"],
++"Это может только лидер":["Це може лише лідер", "Leader only"],
++"Повторить можно через сутки":["Повторити можна за добу", "Try again in a day"],
++"Доступ закрыт":["Доступ закрито", "Access denied"],
++"Вам предложили дружбу":["Вам запропонували дружбу", "You have a friend request"],
+ "К моей базе":["До моєї бази","To my base"],
+@@ -642,3 +727,4 @@ export function choose(saved,telegram){
+  }
+- return 'ru';
++ // Telegram на другом языке — английский. Без Telegram — русский.
++ return telegram?'en':'ru';
+ }
+diff --git a/js/insignia.js b/js/insignia.js
+--- a/js/insignia.js
++++ b/js/insignia.js
+@@ -17,2 +17,3 @@ const shapes={
+  alliances:'M6 6L14 9L39 36L43 35L41 43L33 41L35 38L8 14ZM42 6L34 9L9 36L5 35L7 43L15 41L13 38L40 14ZM12 13H36V26L24 37L12 26Z',
++ allies:'M15 21A7 7 0 1 1 15 7A7 7 0 1 1 15 21M33 21A7 7 0 1 1 33 7A7 7 0 1 1 33 21M2 41Q2 25 15 25Q21 25 24 29Q27 25 33 25Q46 25 46 41Z',
+  news:'M6 19H15L37 7V36L15 26L20 41H12L9 28H6ZM40 16Q49 22 40 28Z',
+diff --git a/js/sector.js b/js/sector.js
+--- a/js/sector.js
++++ b/js/sector.js
+@@ -33,3 +33,22 @@ const rotate=document.createElement('button');
+ rotate.hidden=true;rotate.textContent='↻ 90°';tool.before(rotate);
++// Закрытая земля: затемнённая рамка вокруг открытого участка и подпись, с какого штаба она откроется.
++let land=null,landRadius=5;
++function lockLand(s){
++ const r=s.radius;if(land&&landRadius===r)return;
++ const opened=land&&r>landRadius;landRadius=r;
++ if(land){scene.remove(land);land.geometry.dispose();land.material.dispose()}
++ const shape=new THREE.Shape([[-25,-25],[25,-25],[25,25],[-25,25]].map(p=>new THREE.Vector2(...p)));
++ if(r<5)shape.holes.push(new THREE.Path([[-5*r,-5*r],[-5*r,5*r],[5*r,5*r],[5*r,-5*r]].map(p=>new THREE.Vector2(...p))));
++ land=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x20160c,transparent:true,opacity:.5,depthWrite:false}));
++ land.position.y=.34;land.renderOrder=1;land.visible=r<5;scene.add(land);
++ if(opened){tip.textContent=tr('Открыта новая земля');dispatchEvent(new CustomEvent('land-opened'))}
++}
++// В гостях показываем чужую базу. Свои обновления в это время не перерисовывают сцену.
++let guest=null;
++export function visitBase(base){
++ guest=null;
++ if(base){const view={...base,plans:{},steps:[]};sync(view,()=>{});guest=base}
++}
+ export function sync(s,submit){
++ if(guest)return;
+ 
+@@ -39,2 +58,3 @@ export function sync(s,submit){
+  }
++ lockLand(s);
+  state=s;send=submit;
+@@ -245,3 +265,3 @@ export function annotate(name,clock,duration){
+    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
+-   else if(state.plans[k].output){
++   else if(state.plans[k]?.output){
+     const f=(now/3000+p.z*.1+2)%1;
+@@ -251,2 +271,11 @@ export function annotate(name,clock,duration){
+   }
++  // Подпись на закрытой земле, по одной на видимую сторону.
++  if(landRadius<5)for(const [a,b] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
++   const m=5*(landRadius+(5-landRadius)/2);v.set(a*m,.4,b*m).project(camera);
++   if(Math.abs(v.z)>1)continue;
++   const x=(1+v.x)*w/2,y=(1-v.y)*h/2,text='🔒 '+tr('Штаб')+' '+(landRadius<4?5:10),width=ctx.measureText(text).width+16;
++   if(x<width/2||x>w-width/2||y<150||y>h-70)continue;
++   ctx.fillStyle='#0d161bcc';ctx.beginPath();ctx.roundRect(x-width/2,y-13,width,20,7);ctx.fill();
++   ctx.fillStyle='#ffdf9c';ctx.fillText(text,x,y+1);
++  }
+   scene.userData.markers=used;
+diff --git a/js/worldmap.js b/js/worldmap.js
+--- a/js/worldmap.js
++++ b/js/worldmap.js
+@@ -134,3 +134,3 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+   for(const m of data.marches){
+-   if(m.kind==='camp')continue;
++   if(m.kind==='camp'||m.kind==='guard')continue;
+    const at=m.at||(m.enemy&&(m.from?.x!=null?m.from:m.bearing!=null?{x:own.x+Math.sin(m.bearing)*28,y:own.y+Math.cos(m.bearing)*28}:null));
+@@ -291,3 +291,3 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    if(a<0||b<68||a>w||b>h)continue;
+-   const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
++   const color=p.mine||p.occupied?'#69ffda':p.friend?'#7dff8a':p.foe?'#ff5b4a':colors[p.type]||'#ffdfbe';
+    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
