@@ -537,7 +537,7 @@ try {
   toggle.click();
   const context=new AudioContext();
   try{
-   const files=['intro', 'click', 'tick', 'open', 'close', 'maximize', 'menu', 'confirmation', 'error', 'reward', 'finish', 'build', 'hire', 'research', 'intel', 'clan', 'hq', 'barracks', 'voenkomat', 'factory', 'hangar', 'tank', 'airfield', 'range', 'gun', 'bunker', 'warehouse', 'kitchen', 'hospital', 'pump', 'wind'];
+   const files=['intro', 'token', 'march', 'win', 'lose', 'raid', 'gust', 'click', 'tick', 'open', 'close', 'maximize', 'menu', 'confirmation', 'error', 'reward', 'finish', 'build', 'hire', 'research', 'intel', 'clan', 'hq', 'barracks', 'voenkomat', 'factory', 'hangar', 'tank', 'airfield', 'range', 'gun', 'bunker', 'warehouse', 'kitchen', 'hospital', 'pump', 'wind'];
    const clips=await Promise.all(files.map(async key=>context.decodeAudioData(await (await fetch('/audio/'+key+'.mp3')).arrayBuffer())));
    return clips.at(-1).duration>=5.99&&clips.at(-1).duration<6.01&&disabled&&localStorage.ab_sound==='on'&&clips.every(c=>c.duration>0&&c.numberOfChannels===1)&&clips[0].duration>=3&&clips[0].duration<4;
   }finally{await context.close()}

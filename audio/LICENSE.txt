@@ -1,48 +1,55 @@
 Alliance Battle • Base audio
 CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
-Each line links to the exact input before editing. Kenney Vleugels (Kenney)
-is the author of the sampled material. Project edits and original synthesized
-layers by Astra (OpenAI Codex) for Alliance Battle, CC0 1.0.
-The same-name samples were trimmed, pitched and filtered, then layered
-with procedural impacts, resonances, noise and musical tones. No other samples.
+All sounds below are recordings published under CC0. They were trimmed, faded, layered and levelled, nothing is synthesized.
+Commander's voice (audio/voice) is generated with ElevenLabs and is NOT CC0.
 
-Source packs as credited in the previous revision:
-https://kenney.nl/assets/interface-sounds
-https://kenney.nl/assets/impact-sounds
-https://kenney.nl/assets/rpg-audio
-https://kenney.nl/assets/sci-fi-sounds
-https://github.com/Calinou/kenney-interface-sounds
-https://github.com/GeorgeQLe/assets-sfx-combat
-
-File | sample author + sound design | license | source
-airfield.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/airfield.mp3
-barracks.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/barracks.mp3
-build.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/build.mp3
-bunker.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/bunker.mp3
-clan.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/clan.mp3
-click.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/click.mp3
-close.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/close.mp3
-confirmation.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/confirmation.mp3
-error.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/error.mp3
-factory.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/factory.mp3
-finish.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/finish.mp3
-gun.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/gun.mp3
-hangar.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hangar.mp3
-hire.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hire.mp3
-hospital.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hospital.mp3
-hq.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/hq.mp3
-intel.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/intel.mp3
-intro.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/intro.mp3
-kitchen.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/kitchen.mp3
-maximize.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/maximize.mp3
-menu.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/menu.mp3
-open.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/open.mp3
-pump.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/pump.mp3
-range.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/range.mp3
-research.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/research.mp3
-reward.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/reward.mp3
-tank.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/tank.mp3
-tick.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/tick.mp3
-voenkomat.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/voenkomat.mp3
-warehouse.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/warehouse.mp3
-wind.mp3 | Kenney + Astra | CC0 1.0 | https://github.com/mila445/alliance-battle/blob/402d7f93211e736d6e01e89ecaefd3610f9cf5fa/audio/wind.mp3
+File | recording | author | source
+airfield.mp3 | 710485b1b93267145d1a37e78cb42c77a36997f1a47b0e7876a139885d256b34.wav | DRFX | https://freesound.org/s/401255/
+barracks.mp3 | 7568cdfad9a8ae7ff623bf0708d7cb60c7ebf3e96ae3dcfb5ffd9e488c8a6d10.wav | SoundEffEcks | https://freesound.org/s/396429/
+build.mp3 | workshop - metal hammering.wav | OpenGameArt | https://opengameart.org/content/68-workshop-sounds
+build.mp3 | workshop - ratchet1.wav | OpenGameArt | https://opengameart.org/content/68-workshop-sounds
+bunker.mp3 | Heavy Gate Metal 03 (underground bunker of civil defense, Vsetin City, Club Vesmir) | ALEFF-ATMOS | https://freesound.org/s/452784/
+clan.mp3 | flag_flap_2.wav | RichieMcMullen | https://freesound.org/s/386797/
+click.mp3 | metal_button_press2.wav | OpenGameArt | https://opengameart.org/content/metal-interactions
+close.mp3 | switch off.wav | OpenGameArt | https://opengameart.org/content/sfx-circuit-breaker
+confirmation.mp3 | metalClick.ogg | Kenney | https://kenney.nl/assets
+error.mp3 | buzzerr-01.flac | OpenGameArt | https://opengameart.org/content/7-mechanical-clicks-and-buzzes
+factory.mp3 | Welding_Electric Sparks.wav | weaveofkev | https://freesound.org/s/396240/
+factory.mp3 | workshop - metal hammering 5.wav | OpenGameArt | https://opengameart.org/content/68-workshop-sounds
+finish.mp3 | workshop - metal hammering.wav | OpenGameArt | https://opengameart.org/content/68-workshop-sounds
+finish.mp3 | Air (or steam) pressure release | brunoboselli | https://freesound.org/s/457294/
+finish.mp3 | 009-stara tezka branka.wav | 13GPanska_Dubnova_Magdalena | https://freesound.org/s/379171/
+gun.mp3 | cannon_fire_0.ogg | OpenGameArt | https://opengameart.org/content/cannon-fire
+gust.mp3 | 3b4515cfa06a5e0ef6fac76ceeadd6afa2bc02e0c354a9ccd12705848b0485ec.wav | Kodack | https://freesound.org/s/256862/
+hangar.mp3 | helicopter_big3.flac | deleted_user_229898 | https://freesound.org/s/71489/
+hire.mp3 | assaultriflereload1_0.wav | OpenGameArt | https://opengameart.org/content/gun-reload-sounds
+hospital.mp3 | Heartbeat | avreference | https://freesound.org/s/577074/
+hospital.mp3 | heartbeat-60bpm.wav | loudernoises | https://freesound.org/s/332821/
+hq.mp3 | radio_tuning.wav | Eirikr | https://freesound.org/s/185905/
+hq.mp3 | light switch on.wav | OpenGameArt | https://opengameart.org/content/beansjam-mobile-soundpack-by-m1chiboi
+intel.mp3 | Sonar Ping | SamsterBirdies | https://freesound.org/s/539957/
+intro.mp3 | French horn and Timpani Fanfare short | marlocarlo | https://freesound.org/s/803823/
+kitchen.mp3 | BACON FRYING SIZZLE POP.wav | applauseav | https://freesound.org/s/239639/
+kitchen.mp3 | dishes.wav | moxobna | https://freesound.org/s/33986/
+lose.mp3 | Dun Dun Dun Timpani | Qvantor | https://freesound.org/s/879277/
+march.mp3 | S24-27 Marching slowly with cityscape reverb; loop.wav | craigsmith | https://freesound.org/s/675075/
+march.mp3 | snare - Premier Artist Maple - loose - buzz roll x3.wav | bigjoedrummer | https://freesound.org/s/111653/
+maximize.mp3 | winch - Marker #2.wav | OpenGameArt | https://opengameart.org/content/chain-winch-sounds
+maximize.mp3 | Air (or steam) pressure release | brunoboselli | https://freesound.org/s/457294/
+menu.mp3 | lightclunk1.wav | OpenGameArt | https://opengameart.org/content/mechanical-sounds
+open.mp3 | metalLatch.ogg | Kenney | https://kenney.nl/assets
+pump.mp3 | squeak_01.wav | joedeshon | https://freesound.org/s/339184/
+pump.mp3 | engine_sound.mp3 | OpenGameArt | https://opengameart.org/content/engine-sounds2
+raid.mp3 | 80f07477401598d5ea7aef17ac30b2173016b5d3cbba56fce0015941a8e662d6.wav | Ubehag | https://freesound.org/s/262278/
+range.mp3 | 27ea87e345cee8d1dbe09aa019961a7de7da62197cbc6ae5979d2ad5595a67a4.wav | radwoc | https://freesound.org/s/256808/
+research.mp3 | 9acb72d08c2e7009f38e16ca576d686825c03e5aa144fcb38aed5e45a8259dfd.wav | badiyev | https://freesound.org/s/423627/
+reward.mp3 | coins - in paper bowl 05.wav | Anthousai | https://freesound.org/s/336585/
+reward.mp3 | jingles_HIT12.ogg | Kenney | https://kenney.nl/assets
+tank.mp3 | d002371c14ee535852f208f5f701fa56627dc4847fd3221813c74e85c6718c93.wav | mickyman5000 | https://freesound.org/s/340496/
+tick.mp3 | equipmentclick.wav | OpenGameArt | https://opengameart.org/content/equipment-click
+token.mp3 | Cash Register Fake.wav | CapsLok | https://freesound.org/s/184438/
+voenkomat.mp3 | marching-concrete-loop.aif | stib | https://freesound.org/s/240732/
+warehouse.mp3 | Metal Gate.wav | CalGre | https://freesound.org/s/467136/
+warehouse.mp3 | 6c0cc806b1b3f1192615deb6cb988f3d17b6f73fb1100276a295a6bfadf98c4c.wav | Lunardrive | https://freesound.org/s/48980/
+win.mp3 | Trumpet Fanfare | bevibeldesign | https://freesound.org/s/350428/
+wind.mp3 | 3b4515cfa06a5e0ef6fac76ceeadd6afa2bc02e0c354a9ccd12705848b0485ec.wav | Kodack | https://freesound.org/s/256862/

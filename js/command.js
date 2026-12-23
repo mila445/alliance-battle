@@ -230,6 +230,12 @@ function thank(t,who){
  el.innerHTML=art('alliances')+'<div><b>'+(who?tr('Вы помогли')+' · '+plain(who):tr('Помощь альянсу')+' · '+tr('строек')+' '+t.n)+'</b><p>−'+duration(t.ms/1000)+' '+tr('стройки')+'</p><p>'+(each?entries({fuel:each,energy:each,food:each})+' '+tr('в рюкзак'):tr('Награда за помощь на сегодня уже получена'))+'</p></div>';
  clearTimeout(thankTimer);thankTimer=setTimeout(()=>el.remove(),4500);sound('reward');
 }
+// Итог боя слышно сразу: фанфары за победу и отбитую атаку, литавры за поражение.
+function verdict(list,since){
+ const r=(list||[]).filter(r=>r.t>since).at(-1);if(!r)return;
+ const has=k=>r.key===k||(r.text||'').startsWith(tr(k));
+ if(has('Победа')||has('Атака отбита'))sound('win');else if(has('Поражение')||has('Оборона прорвана'))sound('lose');else if(has('Добыча доставлена'))sound('reward');
+}
 async function send(action){
  if(pending)return false;
  pending=true;
@@ -278,11 +284,15 @@ async function send(action){
  if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.filter(u=>!u.category).map(picture)))}
  else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?say('built',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
- else if(['claim','login','open','buy'].includes(action.op))sound('reward');
+ else if(action.op==='buy')sound('token');
+ else if(['claim','login','open'].includes(action.op))sound('reward');
+ else if(['march','raid','aid'].includes(action.op))sound('march');
+ else if(action.op==='scout')sound('intel');
  else if(['build','hire'].includes(action.op))sound(action.op);
  else if(['study','heal'].includes(action.op))sound(kind(action.k));
  else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
- if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid)))say('raid',lang);
+ if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');say('raid',lang)}
+ if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
@@ -709,7 +719,7 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();estimate();
 }
-function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='bag')bagGroup='all';
+function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k)==='wind'?'gust':kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='bag')bagGroup='all';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
  render(false);if(k==='alliances'||k==='rank')send({op:k})}
 function times(){

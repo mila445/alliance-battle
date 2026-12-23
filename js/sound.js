@@ -10,8 +10,8 @@ const fx=savedLevel('fx',80);
 export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx),voice:savedLevel('voice',70)};
 // Записанные фразы командира: audio/voice/<язык>/<ключ>.mp3. Без записи фраза показывается только текстом.
 export const voiced={ru:'hello goods build1 build2 build3 reward1 reward2 shut hire1 hire2 hire3 hire4 map1 map2 map3 map4 map5 hq1 hq2 kitchen1 kitchen2 warehouse1 warehouse2 clan1 clan2 bye built raid u3 u4 u5 u7 u10 u20 bag shop1 shop2 shop3 hospital research intel factory hangar bunker barracks clan army login tasks strike calm full hurt'.split(' '),uk:[],en:[]};
-const ui=new Set('click tick open close maximize menu confirmation error reward'.split(' '));
-const cues=['finish','build','hire'];
+const ui=new Set('click tick open close maximize menu confirmation error reward token'.split(' '));
+const cues=['finish','build','hire','march','win','lose','raid'];
 const buses={};
 export function setVolume(k,v){
  if(!Object.hasOwn(volume,k))return;
@@ -34,7 +34,7 @@ function prepare(key){
  return cache.get(key);
 }
 let breeze,epoch=0,siteRequest=0;
-const levels={wind:.023,intro:.38,hospital:.29,tick:.24,click:.38,open:.42,close:.42,menu:.42,error:.45};
+const levels={wind:.06,intro:.6,tick:.3,click:.5,open:.5,close:.5,menu:.5,error:.55,confirmation:.5,maximize:.7,reward:.7,token:.8,gun:.4,raid:.6,win:.8};
 export async function sound(key){
  if(!key||(key==='wind'&&breeze))return;
  const loop=key==='wind',music=loop||key==='intro',isUI=ui.has(key);
@@ -51,12 +51,10 @@ export async function sound(key){
  const player=context.createBufferSource(),gain=context.createGain();
  player.buffer=clip;
  player.loop=loop;
- gain.gain.value=levels[key]??(isUI ? .56 : .68);
+ gain.gain.value=levels[key]??(isUI ? .56 : .9);
  player.connect(gain).connect(buses[music?'music':isUI?'ui':'fx']);
  if(loop){
   breeze=player;
-  // Six seconds encoded at 32 kbps, one quiet nine-second cycle in game.
-  player.playbackRate.value=clip.duration/9;
   gain.gain.setValueAtTime(0,context.currentTime);
   gain.gain.linearRampToValueAtTime(levels.wind,context.currentTime+.45);
  }else playing.add(player);
@@ -94,7 +92,7 @@ function wake(){
    context=new (window.AudioContext||window.webkitAudioContext)();
    master=context.createGain();master.gain.value=.32;master.connect(context.destination);
    for(const k in volume){const bus=buses[k]=context.createGain();bus.gain.value=volume[k]/100;bus.connect(master)}
-   for(const key of [...ui,...cues,'intro'])prepare(key);
+   for(const key of [...ui,'finish','build','hire','intro'])prepare(key);
   }
   if(context.state==='running'){
    if(ready&&!breeze)sound('wind');
