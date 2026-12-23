@@ -97,5 +97,9 @@ console.log('OK: quiet hours and grouped attack warning');
  await say('/delete');assert.equal(erased.length,0);
  await tell({callback_query:{id:'q',from,data:'keep',message:{chat,message_id:1}}});assert.equal(erased.length,0);
  await tell({callback_query:{id:'q',from,data:'erase',message:{chat,message_id:1}}});assert.deepEqual(erased,[['tg:77','erase']]);
+ // Без «Ответить»: сначала бот спрашивает, после /support принимает обычный текст.
+ const loose=async text=>tell({message:{from:{id:78,language_code:'ru',first_name:'Игрок'},chat,text}});
+ await loose('привет');assert.match(last().text,/Поддержка/);assert(last().reply_markup.force_reply);
+ await loose('/support');await loose('проверка');assert.match(calls.at(-2)[1].text,/^Вопрос от игрока[\s\S]*проверка[\s\S]*#78-ru$/);assert.match(last().text,/Передали/);
  console.log('OK: bot commands, support tickets, account deletion');
 }

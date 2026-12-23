@@ -115,7 +115,7 @@ async function command(env,text,send,call,world,confirmed){
  await world({op:'admin',act:cmd,name:user.account});return send('Готово');
 }
 // Поддержка: игрок отвечает на вопрос бота, владелец — на пересланное сообщение. Бот узнаёт обращение по номеру в тексте.
-const asked=new Map();
+const asked=new Map(),opened=new Map();
 const page=(l,name)=>SITE+name+'.html?lang='+l;
 async function talk(env,m,call,now=Date.now()){
  const id=m.from.id,l=lang(m.from.language_code),w=words[l],text=(m.text||'').trim(),admin=String(id)===env.ADMIN_TELEGRAM_ID;
@@ -130,21 +130,25 @@ async function talk(env,m,call,now=Date.now()){
  }
  if(name==='help'){await send(w.help,{reply_markup:{inline_keyboard:[[play]]}});return true}
  if(name==='terms'||name==='privacy'){await send(w[name+'Text'],{reply_markup:{inline_keyboard:[[doc(w[name],name)]]}});return true}
- if(name==='support'||name==='paysupport'){await send(name==='support'?w.ask:w.pay+(env.PAY_SUPPORT?'\n\n'+env.PAY_SUPPORT:''),{reply_markup:{force_reply:true}});return true}
+ if(name==='support'||name==='paysupport'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:name==='support'?'Вопрос':'Оплата'});await send(name==='support'?w.ask:w.pay+(env.PAY_SUPPORT?'\n\n'+env.PAY_SUPPORT:''),{reply_markup:{force_reply:true}});return true}
  if(name==='delete'){await send(w.erase,{reply_markup:{inline_keyboard:[[{text:w.eraseYes,callback_data:'erase'}],[{text:w.eraseNo,callback_data:'keep'}]]}});return true}
  const back=m.reply_to_message;
- if(cmd||!back?.from?.is_bot||!text)return false;
- const ticket=/#(\d{1,16})-(ru|uk|en)$/.exec(back.text||'');
+ if(cmd)return false;
+ // Многие пишут просто в чат, без «Ответить»: час после /support это тоже обращение, иначе бот сам задаёт вопрос.
+ const open=opened.get(id),plain=!back&&text&&open&&open.at>now-3600000?open.kind:null;
+ if(!back&&!plain){if(!(text||m.photo||m.video||m.voice||m.document))return false;await send(w.ask,{reply_markup:{force_reply:true}});return true}
+ if(!plain&&(!back?.from?.is_bot||!text))return false;
+ const ticket=/#(\d{1,16})-(ru|uk|en)$/.exec(back?.text||'');
  if(admin&&ticket){
   try{await telegram(env,'sendMessage',{chat_id:Number(ticket[1]),text:words[ticket[2]].answer+':\n\n'+text.slice(0,3500)});await send('Ответ отправлен')}
   catch{await send('Не дошло: игрок закрыл бота')}
   return true;
  }
- const kind=Object.values(words).some(v=>back.text===v.ask)?'Вопрос':Object.values(words).some(v=>back.text?.startsWith(v.pay))?'Оплата':null;
+ const kind=plain||(Object.values(words).some(v=>back.text===v.ask||back.text?.startsWith(v.answer+':'))?'Вопрос':Object.values(words).some(v=>back.text?.startsWith(v.pay))?'Оплата':null);
  if(!kind)return false;
  if(!env.ADMIN_TELEGRAM_ID){await send(w.off);return true}
  if((asked.get(id)||0)>now-60000){await send(w.wait);return true}
- if(asked.size>2000)asked.clear();asked.set(id,now);
+ if(asked.size>2000)asked.clear();asked.set(id,now);opened.delete(id);
  await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:kind+' от игрока '+(m.from.username?'@'+m.from.username:m.from.first_name||'')+'\n\n'+text.slice(0,3000)+'\n\nЧтобы ответить, ответьте на это сообщение.\n#'+id+'-'+l});
  await send(w.sent);return true;
 }
