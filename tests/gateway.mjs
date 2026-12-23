@@ -49,6 +49,14 @@ assert.equal((await request(a,'state',{arrival:true})).state.away.completed.leng
 const moved=back.sites['pump:1'];
 assert.equal((await request(a,'move',{...moved,r:1})).state.sites[moved.k].r,1);
 assert.equal((await request(a,'move',{...moved,x:.5,z:.5})).ok,false);
+{ // Обмен местами: одинаковый размер меняется, со штабом нельзя, за край нельзя.
+ const wind=back.sites['wind:0'],from=back.sites['pump:1'];
+ const after=(await request(a,'move',{k:from.k,x:wind.x,z:wind.z,r:0})).state.sites;
+ assert.deepEqual([after['pump:1'].x,after['pump:1'].z,after['wind:0'].x,after['wind:0'].z,after['wind:0'].l],[wind.x,wind.z,from.x,from.z,wind.l]);
+ await request(a,'move',{k:from.k,x:from.x,z:from.z,r:1});
+ assert.equal((await request(a,'move',{k:from.k,x:0,z:0,r:0})).error,'size');
+ assert.equal((await request(a,'move',{k:from.k,x:40.5,z:0.5,r:0})).ok,false);
+}
 assert.equal((await request(a,'state')).state.sites[moved.k].r,1);
 // Prepare two established bases for the clan and assistance tests.
 for(const id of [a,b,c]){

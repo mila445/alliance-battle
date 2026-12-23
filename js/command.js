@@ -55,7 +55,7 @@ const why=()=>({
  goal:tr('Следующий уровень штаба откроет новые здания и награду.')
 });
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
-const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
+const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),size:tr('Не помещается'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
@@ -116,8 +116,8 @@ function baseMenu(p){
  if(p.mine)return action('home','На базу','map')+action('eye','Штаб','go hq');
  const suffix=p.id,point=!!p.type;
  const info=action('eye','Обзор','go region:'+(point?'':'view:')+suffix,!point&&!s.seen?.[suffix]);
- const m=s.marches.find(m=>m.to===p.id&&!m.enemy&&m.kind!=='return');
- if(m)return info+action('back','Вернуть войско','recall '+m.uid);
+ const m=s.marches.find(m=>(m.to===p.id||m.target===p.id)&&!m.enemy&&m.kind!=='return');
+ if(m)return info+action('back',m.kind==='camp'?'Вернуть войско':'Отменить марш','recall '+m.uid);
  return info+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
   action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||p.occupied||p.shield>clock()||p.graceUntil>clock()));
 }
@@ -404,7 +404,7 @@ function radar(){
  const moving=s.marches.map(m=>{
   const origin=Array.isArray(m.from)?m.from.join(', '):m.from?coord(m.from):'';
   const actions=(m.at?btn(tr('Показать на карте'),'locate '+m.uid):'')+
-   (!m.enemy&&['attack','raid','recon'].includes(m.kind)?btn(tr('Вернуть войско'),'recall '+m.uid):'');
+   (!m.enemy&&['attack','raid','recon'].includes(m.kind)?btn(tr('Отменить марш'),'recall '+m.uid).replace('<button','<button class="cancelMarch"'):'');
   const info=m.army?cards(m.army):m.approx!=null?tr('Примерно')+' '+fmt(m.approx):tr('Состав скрыт');
   const boosts=!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now?fitting(Object.keys(s.bag).filter(id=>id.startsWith('march:')&&s.bag[id]>0),m.end).map(id=>btn(tr('Ускорить')+' · '+item(id),'boost '+id+' '+m.uid)).join('')+btn(tr('Купить ускорители'),'speedShop march'):'';
   const icon=art(m.scout?'drone':'column',m.scout?'M3 4H9M15 4H21M6 4V8L12 12L18 8V4M9 12H15V16H9ZM6 19L10 15M18 19L14 15M3 19H9M15 19H21':'M2 7H13V16H2ZM13 10H18L22 14V16H13ZM8 18A2 2 0 1 1 4 18A2 2 0 1 1 8 18M20 18A2 2 0 1 1 16 18A2 2 0 1 1 20 18');
@@ -480,17 +480,23 @@ function shop(){
  const head=tabsFor([['tags','Жетоны'],['speedups','Ускорители'],['shields','Щит'],['goods','Ресурсы']],active)+'<div class="balance">'+paid(s.tokens)+' · '+tr('потрачено')+' '+fmt(s.spent)+'</div>';
  if(active==='goods'){
   const sizes=[tr('Малая'),tr('Средняя'),tr('Большая')];
-  const items=['fuel','energy','food'].flatMap(id=>(q.goods?.[id]||[]).map((p,i)=>card(id,sizes[i]+' · '+name(id)+' × '+fmt(p.n),paid(p.price),'buy '+id+' '+i)));
-  if(s.steel&&q.steel)items.push(...q.steel.packs.map(([n,price],i)=>card('steel',name('steel')+' × '+fmt(n),paid(price),'buy steel '+i)));
-  if(q.movePrice)items.push(card('relocate',tr('Переезд'),paid(q.movePrice),'buy relocate'));
-  return head+'<p>'+tr('Пачки растут вместе со складом')+'</p>'+grid(items);
+  const pack=(id,title,n,price,cmd)=>'<article>'+art(id)+'<b>'+title+'</b><p>× '+fmt(n)+'</p>'+btn(paid(price),cmd)+'</article>';
+  // Один ресурс — один ряд, слева направо от маленькой пачки к большой.
+  const row=(id,list)=>'<h3>'+name(id)+'</h3><div class="products trio">'+list.join('')+'</div>';
+  let rows=['fuel','energy','food'].map(id=>row(id,(q.goods?.[id]||[]).map((p,i)=>pack(id,sizes[i],p.n,p.price,'buy '+id+' '+i)))).join('');
+  if(s.steel&&q.steel)rows+=row('steel',q.steel.packs.map(([n,price],i)=>pack('steel',sizes[i],n,price,'buy steel '+i)));
+  const items=q.movePrice?[card('relocate',tr('Переезд'),paid(q.movePrice),'buy relocate')]:[];
+  return head+'<p>'+tr('Пачки растут вместе со складом')+'</p>'+rows+grid(items);
  }
  if(active==='shields'){
   const Q=s.shields;
-  return head+'<p>'+tr('Щит закрывает базу от атак и разведки. Включается только когда нет маршей и атак на вас. Армию на точках щит не закрывает.')+'</p>'+grid(Q.durations.map((d,i)=>card('shield:'+d,'🛡 '+duration(d)+(d>=259200?' · '+tr('только в магазине'):''),paid(Q.fees[i]),'buy shield:'+d)));
+  return head+'<p>'+tr('Щит закрывает базу от атак и разведки. Включается только когда нет маршей и атак на вас. Армию на точках щит не закрывает.')+'</p>'+grid(Q.durations.map((d,i)=>card('shield:'+d,duration(d)+(d>=259200?' · '+tr('только в магазине'):''),paid(Q.fees[i]),'buy shield:'+d)));
  }
  if(active==='speedups')return head+q.types.map(k=>'<h3 data-type="'+k+'">'+name(k)+'</h3>'+grid(q.durations.map((d,i)=>card(k+':'+d,duration(d),paid(q.fees[i]),'buy '+k+':'+d)))).join('');
- return head+'<p>Telegram Stars '+(q.first?' · '+tr('Первая покупка')+' ×2':'')+'</p>'+grid(q.packs.map((n,i)=>card('tokens',fmt(n)+(q.bonus[i]?' +'+q.bonus[i]+'%':''),q.prices?'★ '+q.prices[i]:tr('скоро'),'invoice '+i,!q.prices)));
+ return head+'<p>Telegram Stars</p>'+grid(q.packs.map((n,i)=>{
+  const total=Math.round(n*(100+q.bonus[i])/100),twice=q.first&&i===q.packs.length-1;
+  return card('tokens',(twice?'<s>'+fmt(total)+'</s> '+fmt(2*total):fmt(total))+(twice?'<br>'+tr('×2 один раз'):q.bonus[i]?' · +'+q.bonus[i]+'%':''),q.prices?.[i]?'★ '+q.prices[i]:tr('скоро'),'invoice '+i,!q.prices?.[i]);
+ }));
 }
 let bagGroup='all';
 function inventory(){

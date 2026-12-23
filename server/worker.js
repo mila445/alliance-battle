@@ -5,7 +5,7 @@ import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
 import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
-import {invoice,payment,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
+import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
 const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
@@ -90,12 +90,17 @@ export class Player extends Legacy {
     if(path==='/region')return reply(regional(this.ctx.storage,await req.json(),Date.now()));
     if(path==='/snapshot')return this.ctx.blockConcurrencyWhile(async()=>Response.json(await snapshot(this.ctx.storage)));
     if(path==='/payment'){
-      const {id,check,p}=await req.json();
+      const {id,check,p,refund:charge}=await req.json();
       return this.ctx.blockConcurrencyWhile(async()=>{
-        let s=await this.ctx.storage.get(C.LAUNCH?slot:'base2');
+        let s=await this.ctx.storage.get(slot);
         if(s?.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
+        if(charge){
+          const result=await refund(s,id,charge,this.env,Date.now());
+          if(result.ok)await this.ctx.storage.put(slot,s);
+          return reply(result);
+        }
         if(!payment(s,id,p,check,Date.now()))return fail('payment');
-        await this.ctx.storage.put(C.LAUNCH?slot:'base2',s);
+        await this.ctx.storage.put(slot,s);
         return reply({ok:true});
       });
     }
@@ -345,7 +350,7 @@ export class Player extends Legacy {
     const state=view(s);
     state.reports=state.reports.map(r=>localReport(r,s.language));
     state.seen=Object.fromEntries(Object.entries(state.seen).map(([id,v])=>[id,{...v,text:localScout(v.text||'',k=>translate(k,s.language))}]));
-    state.shop.prices=prices(this.env);
+    state.shop.prices=prices(this.env,id);
     // Count additions, including offline rewards, without changing the inventory.
     if(Object.entries(s.bag).some(([k,n])=>n>(s.seenBag?.[k]||0)))s.bagRevision=(s.bagRevision||0)+1;
     s.seenBag={...s.bag};state.bagRevision=s.bagRevision||0;

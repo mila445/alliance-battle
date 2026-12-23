@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
-import {webhook,prices,payment,invoice,remind,deliver,nextAlert} from '../server/telegram.mjs';
+import {webhook,refund,prices,payment,invoice,remind,deliver,nextAlert} from '../server/telegram.mjs';
 const env={BOT_TOKEN:'test',WEBHOOK_SECRET:'local',ADMIN_TELEGRAM_ID:'1',PAY_SUPPORT:'test',SEND_NOTICES:'true',XTR_PRICES:JSON.stringify(CONFIG.packs.map((_,i)=>i+1))};
 const now=Date.UTC(2026,11,19,19),s=migrate(null,now,false);
 settle(s,now);
@@ -27,12 +27,40 @@ await send({pre_checkout_query:p});
 assert.equal(calls.at(-1)[1].ok,true);assert.equal(s.tokens,0);
 const receipt={message:{from:p.from,successful_payment:{...p,telegram_payment_charge_id:'charge'}}};
 await send(receipt);await send(receipt);
-assert.equal(s.tokens,204);
+assert.equal(s.tokens,102);
 await invoice(s,'tg:1',0,env,now);
 const other={...p,invoice_payload:calls.at(-1)[1].payload,total_amount:1};
 await send({pre_checkout_query:other});
 await send({message:{from:p.from,successful_payment:{...other,telegram_payment_charge_id:'second'}}});
-assert.equal(s.tokens,254);
+assert.equal(s.tokens,152);
+// Удваивается только пачка 5000 и только один раз.
+const top=CONFIG.packs.length-1,buy=async(index,charge)=>{
+ await invoice(s,'tg:1',index,env,now);
+ const q={...p,invoice_payload:calls.at(-1)[1].payload,total_amount:index+1};
+ await send({pre_checkout_query:q});
+ const before=s.tokens;await send({message:{from:p.from,successful_payment:{...q,telegram_payment_charge_id:charge}}});
+ return s.tokens-before;
+};
+assert(view(s).shop.first);
+assert.equal(await buy(top,'top1'),12000);assert(!view(s).shop.first);
+assert.equal(await buy(top,'top2'),6000);
+// Возврат: один раз, чужой и несуществующий чек не проходят.
+{
+ const before=s.tokens;
+ assert.equal((await refund(s,'tg:1','top2',env,now)).taken,6000);
+ assert.equal(calls.at(-1)[0],'refundStarPayment');assert.equal(s.tokens,before-6000);
+ assert((await refund(s,'tg:1','top2',env,now)).error);assert((await refund(s,'tg:1','constructor',env,now)).error);
+ assert.equal(s.tokens,before-6000);
+}
+// До запуска пробная покупка открыта только владельцу и только на маленькую пачку.
+CONFIG.SHOWCASE=true;
+{
+ const demo=migrate(null,now,true);
+ assert.equal(prices(env,'tg:2'),null);assert.deepEqual(prices(env,'tg:1'),[1,0,0,0,0,0,0]);
+ assert.equal(await invoice(demo,'tg:2',0,env,now),null);assert.equal(await invoice(demo,'tg:1',3,env,now),null);
+ assert(await invoice(demo,'tg:1',0,env,now));
+}
+CONFIG.SHOWCASE=false;
 for(const id of [2,1])await send({message:{from:{id},chat:{type:'private'},text:'/news hello'},update_id:id});
 assert.equal(calls.filter(([m])=>m==='publish').length,1);
 s.recipient='1';s.language='uk';s.streak=2;s.lastDay=s.day-1;
