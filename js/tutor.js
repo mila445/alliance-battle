@@ -1,14 +1,13 @@
 // Обучение: майор Грач ведёт новичка за руку. Экран темнеет, светится только нужная кнопка.
 // Какую подсказку показать, каждый раз решается по состоянию игры, поэтому сбить обучение с пути нельзя.
 import {tr,lang} from './i18n.js';
-import {say,hush,canSpeak} from './sound.js';
+import {say,hush,canSpeak,speaking,hasVoice,preload,tryAudio} from './sound.js';
 import {screenOf} from './sector.js';
 const box=document.createElement('div');box.id='lesson';box.hidden=true;
 box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><img class="hero" src="img/commander.webp" alt=""><section role="status"><img src="img/commander-face.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
 document.body.append(box);
 const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),finger=box.querySelector('.finger'),card=box.querySelector('section'),hero=box.querySelector('.hero');
 const next=box.querySelector('.next'),skip=box.querySelector('.skip');
-const spoken=new Set();
 let game=null,cue=null,tour=0,done=new Set(),owner='';
 const q=s=>[...document.querySelectorAll(s)].find(e=>e.offsetWidth&&!e.disabled);
 const store=()=>{try{localStorage.setItem('ab_lesson_'+owner,[...done].join())}catch{}};
@@ -111,7 +110,7 @@ const mapTour=()=>{
  return null;
 };
 // С вызова начинается касание экрана: без него телефон не даст включить голос.
-const firstTalk=()=>!done.has('call')&&!done.has('hello')?info('call'):!done.has('hello')?info('hello'):!done.has('goods')?info('goods',el('#ops header section')):null;
+const firstTalk=()=>!done.has('hello')&&!done.has('call')&&hasVoice('hello',lang)&&!canSpeak()?info('call'):!done.has('hello')?info('hello'):!done.has('goods')?info('goods',el('#ops header section')):null;
 // Повтор из настроек: то же самое, но без заданий, только рассказ.
 function replay(s){
  const talk=firstTalk();if(talk)return home()||talk;
@@ -184,8 +183,7 @@ function show(c){
  if(c.look){const p=screenOf(c.look);if(p)dispatchEvent(new CustomEvent('look-at',{detail:p.at}))}
  c.enter?.();
  const e=c.target?.();if(e?.closest?.('#sheet')&&!c.next)e.scrollIntoView({block:'center'});
- // Повторяющиеся фразы («закрой окно», «забирай») вслух звучат один раз.
- hush();
+ hush();c.voice='wait';c.tries=0;
 }
 const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
 function layout(){
@@ -221,14 +219,29 @@ function layout(){
  if(stand){top=stand.t;put(hero,stand.x,top-tall+sink,wide,tall)}
  card.style.top=Math.max(edge,Math.min(H-h-edge,top))+'px';
 }
+// Фраза включается сама, как только командир вышел. Оборвалась или не загрузилась — начинаем её снова.
+function talk(){
+ const c=cue;
+ if(!hasVoice(c.key,lang)||c.voice==='on'&&!c.cut||c.voice==='load'||c.tries>4)return;
+ if(!canSpeak()){tryAudio();return}
+ c.voice='load';c.cut=false;c.tries++;
+ say(c.key,lang).then(ok=>{c.voice=ok?'on':'wait'});
+}
+function hold(){
+ ring.hidden=true;finger.toggleAttribute('hidden',true);box.classList.add('dark');next.hidden=true;
+ veils.forEach((v,i)=>v.hidden=i>0);put(veils[0],0,0,innerWidth,innerHeight);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cue?.live)cue.cut=true});
 function tick(){
  if(!game?.state()||document.hidden)return;
  const pid=game.state().pid;
  if(owner!==pid){owner=pid;try{done=new Set((localStorage.getItem('ab_lesson_'+pid)||'').split(',').filter(Boolean))}catch{}}
  const c=off?null:choose();
+ // Игрок уже нажал, а командир ещё говорит: даём договорить и только потом показываем следующее.
+ if(cue&&!cue.quiet&&cue.voice==='on'&&speaking()&&c?.key!==cue.key)return hold();
  if(!c)return drop();
  if(!cue||cue.key!==c.key)show(c);else cue.target=c.target;
- if(!cue.quiet&&!spoken.has(cue.key)&&canSpeak()){spoken.add(cue.key);say(cue.key,lang)}
+ talk();cue.live=cue.voice==='on'&&speaking();
  layout();
 }
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
@@ -237,7 +250,7 @@ next.onclick=()=>{if(!cue)return;done.add(cue.key);
  if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,20])if(l<=+cue.key.slice(1))done.add('u'+l);
  if(cue.story&&!game.page())calmAt=performance.now()+60000;
  const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
-veils.forEach(v=>v.onclick=()=>{if(cue?.next)return next.onclick();card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});
+veils.forEach(v=>v.onclick=()=>{card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});
 skip.onclick=()=>{
  if(cue?.story){done.add('mute');store();return drop()}
  if(tour){tour=0;for(const k of ['call','hello','goods','hire3','hq2','map2','map3','map4','bye'])done.add(k);store();return drop()}
@@ -245,6 +258,7 @@ skip.onclick=()=>{
  skipped=true;calmAt=performance.now()+60000;drop();retry();
 };
 function retry(){if(skipped&&!game.state()?.coach?.skip)game.skip().then(ok=>{if(!ok)setTimeout(retry,2000)})}
-export function startTutor(g){game=g;setInterval(tick,140)}
-export function replayTutor(){tour=1;done=new Set();spoken.clear();store();tick()}
+export function startTutor(g){game=g;setInterval(tick,140);
+ setTimeout(()=>{if(!off&&game.state()&&!game.state().coach?.skip&&!done.has('bye'))preload(['hello','goods','build1','build2','build3','reward1','reward2','shut','hire1','hire2','hire3','hire4','map1','map2','map3','map4','map5','hq1','hq2'],lang)},1500)}
+export function replayTutor(){tour=1;done=new Set();store();tick()}
 export const teaching=()=>!!cue&&!cue.quiet;

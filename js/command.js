@@ -1,6 +1,6 @@
 import {warmCards} from './delivery.js';
 import {art} from './insignia.js';
-import {startAudio,sound,audible,toggleSound,volume,setVolume,say,voiced} from './sound.js';
+import {startAudio,sound,audible,toggleSound,volume,setVolume,announce,voiced} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
 import {quality,setGraphics} from './core.js';
 import {sync,visitBase,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb,naming} from './sector.js';
@@ -282,7 +282,7 @@ async function send(action){
  }
  const first=!s;
  if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.filter(u=>!u.category).map(picture)))}
- else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?say('built',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
+ else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?announce('built',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
  else if(action.op==='buy')sound('token');
  else if(['claim','login','open'].includes(action.op))sound('reward');
@@ -291,7 +291,7 @@ async function send(action){
  else if(['build','hire'].includes(action.op))sound(action.op);
  else if(['study','heal'].includes(action.op))sound(kind(action.k));
  else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
- if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');say('raid',lang)}
+ if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);

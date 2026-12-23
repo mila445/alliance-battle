@@ -61,24 +61,34 @@ export async function sound(key){
  player.onended=()=>{if(breeze===player)breeze=null;playing.delete(player);player.disconnect();gain.disconnect()};
  player.start();
 }
-// Одновременно звучит одна фраза; на это время музыка становится тише.
-let speaker=null,asked=0;
-export function hush(){asked++;speaker?.stop();speaker=null}
+// Голос. Одновременно звучит одна фраза; на это время музыка становится тише.
+let speaker=null,loading=false,asked=0;
+const duck=on=>{if(context)buses.music.gain.setTargetAtTime(volume.music/(on?300:100),context.currentTime,on?.1:.3)};
+export const speaking=()=>!!speaker||loading;
+export const hasVoice=(key,lang)=>audible&&volume.voice>0&&!!voiced[lang]?.includes(key);
+export function hush(){asked++;loading=false;if(speaker){speaker.onended=null;try{speaker.stop()}catch{}speaker=null;duck(false)}}
+// Возвращает true, когда фраза зазвучала. Не вышло (сеть, звонок, свёрнутая игра) — false, и командир попробует снова.
 export async function say(key,lang){
+ if(!hasVoice(key,lang)||context?.state!=='running'||document.hidden)return false;
  hush();
- const turn=asked;
- if(!audible||!volume.voice||!voiced[lang]?.includes(key)||!context||context.state!=='running'||document.hidden)return;
- const clip=await prepare('voice/'+lang+'/'+key);
- if(!clip||turn!==asked||!audible||document.hidden)return;
- const player=speaker=context.createBufferSource();
- const loud=context.createGain();loud.gain.value=1.8;
- player.buffer=clip;player.connect(loud).connect(buses.voice);
- buses.music.gain.setTargetAtTime(volume.music/300,context.currentTime,.1);
- player.onended=()=>{if(speaker===player)speaker=null;if(!speaker)buses.music.gain.setTargetAtTime(volume.music/100,context.currentTime,.3);player.disconnect()};
- player.start();
+ const turn=asked;loading=true;
+ const clip=await Promise.race([prepare('voice/'+lang+'/'+key),new Promise(r=>setTimeout(r,8000,null))]);
+ if(turn!==asked)return false;
+ loading=false;
+ if(!clip||!audible||document.hidden||context.state!=='running')return false;
+ const player=speaker=context.createBufferSource(),loud=context.createGain();
+ loud.gain.value=1.8;player.buffer=clip;player.connect(loud).connect(buses.voice);duck(true);
+ player.onended=()=>{if(speaker===player){speaker=null;duck(false)}};
+ player.start();return true;
 }
+// Короткое сообщение о событии командира не перебивает.
+export const announce=(key,lang)=>speaking()?false:say(key,lang);
+// Заранее кладём записи в кэш браузера, чтобы фраза начиналась сразу.
+export async function preload(keys,lang){for(const k of keys)if(hasVoice(k,lang))await fetch(new URL('../audio/voice/'+lang+'/'+k+'.mp3',import.meta.url)).then(r=>r.arrayBuffer()).catch(()=>{})}
 // Браузер разрешает звук только после первого касания.
 export const canSpeak=()=>context?.state==='running';
+// Где телефон разрешает звук без касания, он включится сам.
+export function tryAudio(){if(ready&&audible&&context?.state!=='running')wake()}
 function silence(){
  epoch++;hush();
  breeze?.stop();breeze=null;

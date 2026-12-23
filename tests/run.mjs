@@ -1030,7 +1030,7 @@ try {
  await page.reload({waitUntil:'load',timeout:60000});
  await page.waitForSelector('#boot',{state:'detached',timeout:60000});
  const box=page.locator('#lesson');await box.waitFor({state:'visible',timeout:8000});
- await box.locator('.next').click();await page.waitForTimeout(1200);
+ if(await box.locator('.next').textContent()==='Ответить')await box.locator('.next').click();await page.waitForTimeout(1200);
  const hello=await box.locator('p').textContent();
  await box.locator('.next').click();await page.waitForTimeout(1200);
  const goods=await box.locator('p').textContent();
