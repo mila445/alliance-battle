@@ -13,7 +13,7 @@ import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
-root.innerHTML='<div id="coach" hidden></div><header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
+root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -387,17 +387,7 @@ function status(first){
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':'<i class="worldDisc" aria-hidden="true"></i><small>'+tr('Мир')+'</small>';
  $('#planet').setAttribute('aria-label',tr(region?'База':'Мир'));
  $('#planet').classList.toggle('home',!!region);
- coach();
  $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
-}
-// Само обучение живёт в tutor.js. Здесь только короткая сводка, какие здания открыл новый уровень штаба.
-const opens={5:['intel','hospital'],7:['research'],10:['factory','range'],20:['hangar','airfield']};
-function coach(){
- const el=$('#coach');if(!s){el.hidden=true;return}
- let html='';
- const level=Object.keys(opens).map(Number).reverse().find(l=>s.sites.hq.l>=l&&!(s.coach?.seen||[]).includes(l));
- if(level&&!s.demo)html='<b>'+tr('Штаб')+' '+level+' · '+tr('Новые здания')+'</b>'+opens[level].map(b=>'<p><b>'+name(b)+'</b> — '+desc()[b]+'</p>').join('')+(level===7?'<p>'+story().studyStart[1]+'</p>':'')+btn(tr('Обзор'),'go look:'+opens[level][0])+btn(tr('Понятно'),'coach seen '+level);
- el.innerHTML=html;el.hidden=!html||!!page||teaching()||document.body.classList.contains('editing');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
@@ -700,7 +690,6 @@ function render(keep=true){
  clearTimeout(closing);
  sheet.classList.toggle('socialPanel',page==='alliances'||page==='clan');
  if(!page){
-  coach();
   sheet.classList.remove('open');
   closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(false)}},180);
   return;
@@ -718,7 +707,7 @@ function render(keep=true){
  if(bagScroll&&sheet.querySelector('.slots'))sheet.querySelector('.slots').scrollTop=bagScroll;
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
- sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();coach();estimate();
+ sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();estimate();
 }
 function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k]&&kind(k)!=='wind')sound(kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='bag')bagGroup='all';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
@@ -905,10 +894,7 @@ root.addEventListener('click',async e=>{
  if(op==='go')return go(id);
  if(op==='close')return go('');
  if(op==='move'){go('');closeStrip();startEdit();return}
- if(op==='coach'){
-  if(id==='again'){go('');replayTutor();return}
-  if(id==='seen'){if(await send({op:'coach',seen:+value}))coach();return}
- }
+ if(op==='coach'){go('');replayTutor();return}
  if(op==='filter'&&page==='bag'){bagGroup=id;tab='';sound('tick');render(false);return}
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));

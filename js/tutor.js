@@ -42,6 +42,31 @@ const lines=()=>({
  warehouse2:tr('Склад хранит еду и энергию. Полный склад — и добыча встала. Улучши его.'),
  clan1:tr('Один в пустыне долго не живёт. Нажми на здание альянса.'),
  clan2:tr('Поставь здание альянса.'),
+ u3:tr('Открыт бункер. Он прячет часть ресурсов и бойцов: при налёте их не заберут. Не тяни, построй его.'),
+ u4:tr('Теперь можно ставить забор. Забор и вышки усиливают защиту базы, даже когда тебя нет в игре.'),
+ u5:tr('Штаб вырос, и земли стало больше. Открыты радар и госпиталь. Радар предупредит об атаке, госпиталь поднимет раненых.'),
+ u7:tr('Открыт центр исследований. Исследования остаются с тобой навсегда: больше добычи, сильнее удар, быстрее марш.'),
+ u10:tr('Открыты танковый завод и полигон. Завод выпускает технику, полигон даёт для неё места. Для брони нужна сталь, ищи её на карте мира.'),
+ u20:tr('Открыты ангар и аэродром. Авиация бьёт сильнее всех, но базу не защищает. Броню всегда оставляй дома.'),
+ bag:tr('Это рюкзак, сюда падают награды. Ускорители сокращают время, пачки пополняют запасы. Большие ускорители береги для долгих строек.'),
+ shop1:tr('Жетоны — особая валюта. Их покупают за звёзды Телеграма, но можно и добыть: на точках карты и за ежедневный вход.'),
+ shop2:tr('За жетоны берут ускорители, щиты и ресурсы. Ими же возвращают в строй лучших раненых. Они экономят время, но играть можно и без покупок.'),
+ shop3:tr('Потраченные жетоны поднимают твой ВИП. Он ускоряет стройку и найм, а с третьего уровня даёт второго строителя.'),
+ hospital:tr('Здесь лежат раненые после боя. На лечение есть сутки, потом они потеряны. Обычных лечат за еду, лучших возвращают за жетоны.'),
+ research:tr('Начни с экономики: больше добычи — быстрее всё остальное. Потом усиливай тех, кем воюешь.'),
+ intel:tr('Радар видит, кто идёт на твою базу. Здесь же нанимают дронов для разведки. Чем выше уровень радара, тем труднее разведать тебя.'),
+ factory:tr('Броня держит оборону, грузовики возят добычу, танки бьют. Смотри метки на карточке: там сказано, куда ставить машину.'),
+ hangar:tr('Самолёты и вертолёты только атакуют. «Кабан» вывозит добычу, «Титан» бьёт сильнее всех.'),
+ bunker:tr('Выбери, что спрятать, и нажми «Сохранить». Чем выше уровень бункера, тем больше он укроет.'),
+ barracks:tr('Казармы дают места для пехоты. Кончились места — строй ещё одну казарму или улучшай эту.'),
+ clan:tr('Помогай союзникам каждый день: у них быстрее стройка, у тебя ресурсы. Союзнику можно прислать и подкрепление.'),
+ army:tr('Это твоя армия. Перед выходом из игры проверь, кто остался охранять базу.'),
+ login:tr('Заходи каждый день, тебя ждёт новый подарок. На седьмой день получишь жетоны.'),
+ tasks:tr('Каждый день тут три новых задания. Сделаешь все три — получишь ещё одну награду сверху.'),
+ strike:tr('Выбери, кто пойдёт в бой. Внизу видно, сколько унесёшь и хватит ли силы. Сила неизвестна — сначала отправь разведку.'),
+ calm:tr('Щит новичка скоро спадёт, и базу смогут атаковать. Найми щитовиков и спрячь лишнее в бункер.'),
+ full:tr('Хранилище заполнено, добыча стоит. Трать запасы или улучшай склад и резервуары.'),
+ hurt:tr('После боя есть раненые. Открой госпиталь, на лечение только сутки.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -88,13 +113,32 @@ function replay(s){
  if(!done.has('hq2'))return game.page()==='hq'?info('hq2',el('#sheet .plate')):home()||{...press('hq1',site('hq')),look:'hq'};
  return mapTour()||home()||info('bye');
 }
+// После обучения майор остаётся рядом: один раз объясняет каждое новое здание, окно и событие.
+let calmAt=0;
+const screens={shop:['shop1','shop2','shop3'],alliances:['clan'],clan:['clan']};
+function later(s){
+ if(done.has('mute'))return null;
+ const page=game.page(),fresh=k=>!done.has(k);
+ if(page){
+  if(['clan','alliances'].includes(page)&&!s.clan)return null;
+  const own=page.startsWith('region:attack:')?['strike']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
+  const k=own.find(fresh);
+  return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
+ }
+ // На базе не чаще одного рассказа в минуту и только когда игрок ничем не занят.
+ if(game.region()||q('#strip')||q('#confirmBuild .yes')||q('#ops nav.expanded')||performance.now()<calmAt)return null;
+ const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[20,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),
+  [s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]>=s.caps[r]),'full']].find(([on,k])=>on&&fresh(k))?.[1];
+ if(!k)return null;
+ return {...info(k,k==='hurt'?site('hospital'):/^u/.test(k)?el('#build'):null),story:true,look:k==='hurt'?'hospital':undefined};
+}
 function choose(){
  const s=game.state();
  if(!s||game.busy()||document.querySelector('#boot,#ops dialog[open]'))return null;
  if(tour)return replay(s);
  const task=s.steps.find(x=>x.i!=null);
- if(skipped||s.coach?.skip)return null;
- if(!task)return done.has('hello')&&!done.has('bye')?home()||info('bye'):null;
+ if(skipped||s.coach?.skip)return later(s);
+ if(!task)return done.has('hello')&&!done.has('bye')?home()||info('bye'):later(s);
  const talk=firstTalk();if(talk)return talk;
  if(task.done){
   if(game.page()==='tasks')return press('reward2',()=>{const e=q('#sheet [data-c="claim '+task.id+'"]');e?.scrollIntoView({block:'nearest'});return e});
@@ -125,7 +169,7 @@ function show(c){
  cue=c;box.hidden=false;box.classList.toggle('quiet',!!c.quiet);
  box.querySelector('b').textContent=tr('Майор Грач');
  box.querySelector('p').textContent=lines()[c.key];
- next.textContent=tr(c.key==='bye'?'Есть!':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr('Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
+ next.textContent=tr(c.key==='bye'?'Есть!':c.story?'Понятно':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr(c.story?'Больше не подсказывать':'Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
  card.style.animation='none';void card.offsetWidth;card.style.animation='';
  if(c.look){const p=screenOf(c.look);if(p)dispatchEvent(new CustomEvent('look-at',{detail:p.at}))}
  c.enter?.();
@@ -178,10 +222,15 @@ function tick(){
  layout();
 }
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
-next.onclick=()=>{if(!cue)return;done.add(cue.key);const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
+next.onclick=()=>{if(!cue)return;done.add(cue.key);
+ // Высокий штаб: сообщения о прежних уровнях уже не нужны.
+ if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,20])if(l<=+cue.key.slice(1))done.add('u'+l);
+ if(cue.story&&!game.page())calmAt=performance.now()+60000;
+ const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
 veils.forEach(v=>v.onclick=()=>{if(cue?.next)return next.onclick();card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});
 skip.onclick=()=>{
- if(tour){tour=0;for(const k of Object.keys(lines()))done.add(k);store();return drop()}
+ if(cue?.story){done.add('mute');store();return drop()}
+ if(tour){tour=0;for(const k of ['call','hello','goods','hire3','hq2','map2','map3','map4','bye'])done.add(k);store();return drop()}
  // Экран освобождается сразу; если сервер занят, отметка уйдёт чуть позже.
  skipped=true;drop();retry();
 };

@@ -544,7 +544,6 @@ try {
  });
  report.checks.push({name:'v2 sound settings and decoding',ok:audioOK});
  await press('close');await settleUI();
- await page.locator('#coach').evaluate(el=>el.hidden=true);
  await capture('closed');
  await page.locator('#planet').screenshot({path:path.join(OUT,'sector-world-button.png')});
  report.checks.push({name:'v2 prompt 11 webp globe and HTML label',ok:await page.evaluate(()=>getComputedStyle(document.querySelector('#planet .worldDisc')).backgroundImage.includes('image/webp')&&!!document.querySelector('#planet small').textContent)});
