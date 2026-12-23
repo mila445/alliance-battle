@@ -183,14 +183,16 @@ addEventListener('resize', () => {
 });
 
 // ---------- цикл ----------
-const clock = new THREE.Clock();
+// Не чаще 60–90 кадров на быстрых экранах: ровный шаг важнее лишних кадров, и телефон не греется.
+let begin=0;
 const focus=target.clone();
 let yaw=angle,tilt=pitch,distance=dist,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let measured=0,drawn=0;
-function animate() {
+function animate(stamp=performance.now()) {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  // Время самого кадра, а не часов: движение не дрожит, даже если расчёт задержался.
+  begin||=stamp;const t=(stamp-begin)/1000;
 
   if(document.hidden)return;
   if(scene.userData.region){previous=t;return}
@@ -205,8 +207,7 @@ function animate() {
   scene.userData.modalWidth=0;
   const dt=t-previous;
   // Overlays still allow timers to advance independently on the server.
-  const step=scene.userData.panelOpen ? .10:scene.userData.lowPower ? .032:0;
-  if(dt<step)return;
+  if(dt<(scene.userData.lowPower?.0150:.0105))return;
   previous=t;
   const ease=reduced.matches?1:1-Math.exp(-dt/.042);
   if(lookAt&&!homing){
@@ -237,7 +238,7 @@ function animate() {
   // Замер для «Авто»: 4 секунды спокойной работы базы, первые секунды загрузки не в счёт.
   if(t>6&&measured<4){
     if(dt<.25){measured+=dt;drawn++}
-    if(measured>=4&&drawn/measured<34)tooSlow();
+    if(measured>=4&&drawn/measured<26)tooSlow();
   }
   for (const fn of updaters) fn(t);
   renderer.render(scene, camera);

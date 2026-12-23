@@ -312,8 +312,10 @@ export class Player extends Legacy {
     if(this.env.BOT_TOKEN&&this.env.SEND_NOTICES==='true')for(const m of s.marches){
       if(m.kind==='raid'&&!m.warned&&m.end>now+16000)t=Math.min(t,Math.max(now+1000,m.end-600000));
     }
-    if(Number.isFinite(t))await this.ctx.storage.setAlarm(t);
-    else await this.ctx.storage.deleteAlarm();
+    // Будильник переставляем, только если время изменилось: каждая запись считается в суточный предел.
+    const db=this.ctx.storage,set=db.getAlarm?await db.getAlarm():undefined;
+    if(Number.isFinite(t)){if(set!==t)await db.setAlarm(t)}
+    else if(set!==null)await db.deleteAlarm();
   }
   async alarm(){
     const db=this.ctx.storage,env=this.env,now=Date.now();
@@ -494,7 +496,8 @@ export class Player extends Legacy {
     }
     if(flagPhoto)state.photo=flagPhoto;
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
-    await db.put(slot,compact(s));
+    // Простое обновление экрана ничего нового не создаёт: добыча и таймеры точно пересчитаются от прошлой записи.
+    if(op!=='state'||!saved||body.arrival||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
@@ -514,6 +517,15 @@ export class Player extends Legacy {
     return reply({ok:true,state,link,...(squad?{squad}:{})});
   }
 }
+// Спамер останавливается ещё до базы данных: не больше 150 запросов в минуту от одного игрока.
+const flood=new Map();
+function spam(id,now=Date.now()){
+  const minute=Math.floor(now/60000),f=flood.get(id);
+  if(f?.minute===minute)return ++f.n>C.perMinute;
+  if(flood.size>5000)flood.clear();
+  flood.set(id,{minute,n:1});return false;
+}
+const essence=({t,res,lastSeen,lastVisit,...rest})=>JSON.stringify(rest);
 const state0Name=s=>s.name||'AB-'+s.pid.slice(0,5);
 const valid=name=>typeof name==='string'&&/^[\p{L}\p{N} _.-]{2,22}$/u.test(name.trim());
 async function hmac(key, msg) {
@@ -558,7 +570,10 @@ export default {
     try { body = await req.json(); } catch { return Response.json({ ok: false, error: 'Плохой запрос' }, { status: 400, headers: CORS }); }
 
     if(!body||typeof body!=='object'||JSON.stringify(body).length>16384)return fail('invalid');
-    for(const k of ['op','id','name','key','target','k','initData','act','answer','text'])if(k in body&&typeof body[k]!=='string')return fail('invalid');
+    for(const k of ['op','id','name','key','target','base','k','initData','act','answer','text'])if(k in body&&typeof body[k]!=='string')return fail('invalid');
+    for(const k of ['uid','n','x','y','z','slot','at','size','seq','after','seen','emblem'])if(body[k]!=null&&!Number.isFinite(body[k]))return fail('invalid');
+    for(const k of ['army','center','choice'])if(body[k]!=null&&(typeof body[k]!=='object'||Array.isArray(body[k])))return fail('invalid');
+    if(({raid:'base',aid:'base',visit:'target',friend:'target',help:'target'})[body.op]&&!body[({raid:'base',aid:'base'})[body.op]||'target'])return fail('invalid');
     let id = null;
     if (env.BOT_TOKEN&&(body.initData||url.pathname!=='/v2'||C.LAUNCH)) {
       try{id = body.initData ? await telegramId(body.initData, env.BOT_TOKEN) : null}catch{return fail('invalid',401)}
@@ -567,6 +582,7 @@ export default {
     }
     if (!id) return Response.json({ ok: false, error: 'Вход не подтверждён' }, { status: 401, headers: CORS });
 
+    if(spam(id))return fail('rate',429);
     if(url.pathname==='/v2'){
       const params=new URLSearchParams(body.initData);
       if(id.startsWith('tg:')&&!(Math.abs(Date.now()/1000-Number(params.get('auth_date')))<86400))return fail('expired',401);

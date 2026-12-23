@@ -71,7 +71,7 @@ const duration=(n,limit=2)=>{
  return out.join(' ')||'0 '+tr('с');
 };
 const item=id=>kind(id)==='squad'?tr(s.roster.find(u=>u.id===id.slice(6))?.name||id):name(kind(id))+(id.includes(':')?' '+duration(+id.split(':')[1]):'');
-const entries=o=>Object.entries(o).map(([k,n])=>k==='squad'?'<span class="price"><img class="mini" alt="" src="'+picture(s.roster.find(u=>u.id===n.id))+'">'+tr(s.roster.find(u=>u.id===n.id).name)+' × '+n.n+'</span>':['fuel','food','energy','steel','tokens'].includes(k)?'<span class="price" title="'+name(k)+'" aria-label="'+name(k)+' '+fmt(n)+'">'+art(k)+fmt(n)+'</span>':item(k)+' '+fmt(n)).join(' ');
+const entries=o=>Object.entries(o).map(([k,n])=>k==='squad'?'<span class="price"><img class="mini" alt="" src="'+picture(s.roster.find(u=>u.id===n.id))+'">'+tr(s.roster.find(u=>u.id===n.id).name)+' × '+n.n+'</span>':['fuel','food','energy','steel','tokens'].includes(k)?'<span class="price" title="'+name(k)+'" aria-label="'+name(k)+' '+fmt(n)+'">'+art(k)+fmt(n)+'</span>':'<span class="price goods" title="'+item(k)+'" aria-label="'+item(k)+' × '+fmt(n)+'"><i>'+art(k)+'</i><b>'+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</b><small>'+(k.includes(':')?name(kind(k)):'')+'</small><em>× '+fmt(n)+'</em></span>').join(' ');
 const colors=['#b4bfc6','#da9166','#d4e4fa','#90df74','#4ee4b6','#60c8ff','#8e99ff','#c089ff','#ff80b8','#ffc24b','#ff6348'];
 const vipBadge=()=>'<strong class="tier" style="--tone:'+colors[s.vip]+';--pace:'+(8-s.vip*.44)+'s;--angle:'+(90+s.vip*9)+'deg">VIP '+s.vip+'</strong>';
 let crestIndex=0;
@@ -273,7 +273,7 @@ async function send(action){
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
- sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
+ sync(s,send);region?.update(s);if(first){import('./boot.js').then(m=>m.revealBase());setTimeout(()=>import('./worldmap.js').then(m=>(globalThis.requestIdleCallback||setTimeout)(()=>region||m.prepare())),2500)}
  drawBar();
  status(first);
  render();
@@ -810,11 +810,12 @@ root.addEventListener('click',async e=>{
   if(region)return region.focus(at);
   loadingMap=true;
   try{
-   await send({op:'state',map:true});
    const {openRegion}=await import('./worldmap.js');
    region=openRegion(root,s,at||s.map.me,regionName,p=>p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,
     center=>{if(!pending&&!page&&!offline)send({op:'window',center})},motifs);
    status(false);
+   // Карта уже на экране, свежие точки и базы подтягиваются следом.
+   send({op:'state',map:true});
   }catch(err){console.error(err);toast(tr('Не удалось загрузить карту'))}
   finally{loadingMap=false}
   return;

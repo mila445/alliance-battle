@@ -404,7 +404,8 @@ try {
   !document.querySelector('[data-c^="boost tokens"]'))});
  await press('go tasks');await capture('tasks-live');
  await press('close');await settleUI();
- const lazyMap=await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>/worldmap|region-models/.test(r.name)));
+ // Карта грузится заранее, но только после базы: первый экран она не задерживает.
+ const lazyMap=await page.evaluate(()=>{const all=performance.getEntriesByType('resource'),base=all.find(r=>/js\/command\.js/.test(r.name));return all.filter(r=>/worldmap|region-models/.test(r.name)).every(r=>r.startTime>base.responseEnd+1000)});
  await press('map');await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1600);
  await capture('region');
  await page.locator('#nav').click();await settleUI();

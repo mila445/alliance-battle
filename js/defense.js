@@ -138,5 +138,5 @@ updaters.push(t => {
   drone.position.set((scene.userData.home?.x||0)+Math.cos(da) * DRONE_R, DRONE_Y + Math.sin(t * 1.3) * 0.4, (scene.userData.home?.z||0)+Math.sin(da) * DRONE_R);
   drone.rotation.y = -da;          // нос в сторону движения по кругу
   drone.rotation.z = -0.18;        // крен в вираже
-  for (const r of rotors) r.rotation.y += 1.4;
+  for (const r of rotors) r.rotation.y = t * 21;
 });

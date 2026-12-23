@@ -300,11 +300,13 @@ export function tryPickHQ(clientX, clientY) {
   }
 }
 
+let bounceAt = 0;
 updaters.push(t => {
+  const dt = Math.min(.1, t - bounceAt); bounceAt = t;
   dishYaw.rotation.y = Math.sin(t * 0.4) * 0.9;
   for (let i = 0; i < beacons.length; i++) beacons[i].visible = Math.sin(t * 2.8 + i * 1.2) > 0.1;
   if (bounceT >= 0) {
-    bounceT += 0.045;
+    bounceT += dt * 2.7;
     hq.position.y = Math.abs(Math.sin(bounceT * 7)) * 0.5 * Math.max(0, 1 - bounceT);
     if (bounceT >= 1) { bounceT = -1; hq.position.y = 0; }
   }

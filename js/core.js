@@ -17,11 +17,11 @@ scene.fog = new THREE.Fog(SKY, 70, 185);
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 260);
 const staging=new URLSearchParams(location.search).get('base')==='2';
 let weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
-try{if(localStorage.getItem('ab_slow'))weak=true}catch{}
+try{if(localStorage.getItem('ab_slow2'))weak=true}catch{}
 // «Авто»: если телефон не тянет, один раз и навсегда переходим на лёгкую графику.
 export function tooSlow(){
  if(weak||quality!=='auto')return;
- weak=true;try{localStorage.setItem('ab_slow','1')}catch{}
+ weak=true;try{localStorage.setItem('ab_slow2','1')}catch{}
  setGraphics('auto',false);
 }
 export const modes=['auto','low','medium','high'];

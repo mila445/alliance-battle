@@ -1,4 +1,5 @@
 import {syncTurrets} from "./walls.js";
+import {art} from './insignia.js';
 import {rebuildBatches} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
@@ -183,6 +184,18 @@ const tags=document.createElement('canvas'),ctx=tags.getContext('2d'),v=new THRE
 tags.style.cssText='position:fixed;inset:0;pointer-events:none;width:100%;height:100%';
 document.body.append(tags);
 const memory=new Map(),bursts=new Map();
+// Наши значки сырья для всплывающей добычи: рисуются один раз, дальше только показ картинки.
+const icons=new Map();
+function goodsIcon(k){
+ if(!icons.has(k)){
+  icons.set(k,null);
+  const box=document.createElement('div');box.innerHTML=art(k);const svg=box.firstChild;
+  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width',96);svg.setAttribute('height',96);
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.shadowColor='#000b';g.shadowBlur=7;g.shadowOffsetY=3;g.drawImage(img,8,6,80,80);icons.set(k,c)};
+  img.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ }
+ return icons.get(k);
+}
 tags.id='markers';
 function salute(k,x,y,t){
  if(!bursts.has(k))return;
@@ -219,7 +232,8 @@ export function annotate(name,clock,duration){
    const ease=Math.abs(px-m.x)+Math.abs(py-m.y)>60?1:1-Math.exp(-dt/23);
    m.x+=(px-m.x)*ease;m.y+=(py-m.y)*ease;
    m.far=depth>(m.far?2704:3364);memory.set(k,m);
-   const x=Math.round(m.x),y=Math.round(m.y);
+   // Шаг в один настоящий пиксель экрана: табличка едет плавно и остаётся чёткой.
+   const x=Math.round(m.x*d)/d,y=Math.round(m.y*d)/d;
    if(y<96||y>h-18||x<7||x>w-7)continue;
    salute(k,x,y,now);
    const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===k.replace(/:0$/,'');
@@ -265,7 +279,8 @@ export function annotate(name,clock,duration){
    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
    else if(state.plans[k]?.output){
     const f=(now/3000+p.z*.1+2)%1;
-    ctx.globalAlpha=A*.66*Math.sin(f*Math.PI);ctx.font='15px system-ui';ctx.fillText(({wind:'⚡',pump:'⛽',kitchen:'🍖'})[kind],x,Math.round(y-15-23*f));ctx.font='bold 11px system-ui';
+    const icon=goodsIcon(({wind:'energy',pump:'fuel',kitchen:'food'})[kind]),size=20+3*Math.sin(f*Math.PI);
+    if(icon){ctx.globalAlpha=A*Math.min(1,1.5*Math.sin(f*Math.PI));ctx.drawImage(icon,x-size/2,y-20-30*(1-(1-f)**2)-size/2,size,size)}
    }
    ctx.globalAlpha=1;
   }

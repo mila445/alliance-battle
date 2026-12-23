@@ -276,10 +276,12 @@ for (const [x, z] of [[20, 4], [20, -8], [-21, 10]]) {
   scene.add(k);
 }
 
+let before = 0;
 updaters.push(t => {
+  const dt = Math.min(.1, Math.max(0, t - before)); before = t;
   for (const p of allPuffs) {
     const d = p.userData;
-    d.t = (d.t + 0.005) % 1;
+    d.t = (d.t + dt * .3) % 1;
     const k = d.t;
     p.position.set(
       d.ox + Math.sin(k * 6 + p.id) * d.spread + k * 0.35,

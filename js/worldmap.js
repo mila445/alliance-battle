@@ -586,3 +586,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
+
+// Песок карты готовится заранее, пока игрок смотрит на базу: кнопка «Мир» открывает карту сразу.
+export const prepare=()=>{landscape(new T.Scene(),200)};
