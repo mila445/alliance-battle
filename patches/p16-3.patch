@@ -1,0 +1,268 @@
+diff --git a/tests/base.mjs b/tests/base.mjs
+--- a/tests/base.mjs
++++ b/tests/base.mjs
+@@ -36,6 +36,6 @@ advance(2500000);
+ assert.equal(s.army.rifle,100);
+-s.army['10446']=5;assert.equal(casualties(s,'rifle',20),10);
++s.army['10446']=5;assert.equal(casualties(s,'rifle',20),12);
+ doIt({op:'heal',k:'hospital',id:'rifle',n:5});
+-assert.equal(s.wounded.rifle,10);
+-advance(16000);assert.equal(s.wounded.rifle,5);assert.equal(s.army.rifle,85);
++assert.equal(s.wounded.rifle,12);
++advance(16000);assert.equal(s.wounded.rifle,7);assert.equal(s.army.rifle,85);
+ const choice={res:{fuel:600,food:0,energy:0},army:{rifle:10,'10459':10}};
+@@ -52,4 +52,5 @@ s.res.fuel=20000;s.res.energy=20000;s.res.food=20000;s.sites.barracks.l=10;
+ doIt({op:'build',k:'barracks'});const uid=s.seq;
+-for(let i=0;i<10;i++)assert(help(s,uid,String(i),t));
++for(let i=0;i<5;i++)assert(help(s,uid,String(i),t));
+ assert(!help(s,uid,'11',t));assert(!help(s,uid,'0',t));
++s.sites.clan={k:'clan',l:3};assert(help(s,uid,'6',t));assert(!help(s,uid,'7',t));
+ doIt({op:'boost',uid,id:'any:60'});assert.equal(s.bag['any:60'],1);
+@@ -68,3 +69,3 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
+  assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='rifle').maxHire,1);
+- base.wounded.rifle=3;base.res.food=21;
++ base.wounded.rifle=3;base.res.food=21;settle(base,base.t);
+  assert.equal(view(base).healing.rifle.maxHeal,1);
+@@ -94,7 +95,7 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
+  assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:fuel:1'},t),/locked/);
+- assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
+- d.tech['economy:fuel:0']=5;act(d,{op:'study',k:'research',id:'economy:fuel:1'},t);
+- d.jobs=[];d.tech['economy:fuel:0']=9;
+- assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
+- d.tech['economy:fuel:0']=10;act(d,{op:'study',k:'research',id:'economy:energy:0'},t);
++ assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:tanks:0'},t),/locked/);
++ d.tech['economy:fuel:0']=3;act(d,{op:'study',k:'research',id:'economy:fuel:1'},t);
++ d.jobs=[];d.tech['economy:fuel:0']=2;d.tech['economy:fuel:1']=0;
++ assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:tanks:0'},t),/locked/);
++ d.tech['economy:fuel:0']=3;act(d,{op:'study',k:'research',id:'economy:tanks:0'},t);
+  console.log('OK: economy 5M, slots, research order, timers');
+@@ -190,22 +191,21 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
+ {
+- const base=fresh(false);base.army={rifle:100};
+- base.sites.hospital={k:'hospital',l:5,x:4.5,z:4.5,r:0};
+- assert.equal(casualties(base,'rifle',10),0);
+- base.army['10446']=2;
+- assert.equal(battleLosses(base,{rifle:7}),3);
+- const march={rifle:20,shield:20,'10453':1};
+- assert.equal(battleLosses(base,{rifle:2,shield:18},march),5);
+- assert.deepEqual(base.wounded,{rifle:5,shield:3});
+- assert.equal(base.army.rifle,83);
+- assert.equal(march.rifle,18);
+-}
+-{
+- // Койки и приоритет госпиталя: при нехватке мест первыми ложатся типы из приоритета.
+- const base=fresh(false);base.army={rifle:100,'10459':10,'10446':100};
++ // Госпиталь: 30% потерь всегда ранены, медики поднимают до 60%, без госпиталя раненых нет.
++ const none=fresh(false);none.army={rifle:100,'10446':50};assert.equal(battleLosses(none,{rifle:10}),0);
++ const base=fresh(false);base.army={rifle:200,'10459':20};
+  base.sites.hospital={k:'hospital',l:1,x:4.5,z:4.5,r:0};
+- base.wounded={rifle:55};
+- act(base,{op:'priority',order:['vehicles','troops','air']},t);
+- assert.equal(battleLosses(base,{rifle:20,'10459':10}),5);
+- assert.equal(base.wounded['10459'],5);assert.equal(base.wounded.rifle,55);
+- assert.throws(()=>act(base,{op:'priority',order:['troops','troops','air']},t));
++ assert.equal(battleLosses(base,{rifle:100,'10459':10}),33);
++ assert.deepEqual(base.wounded,{rifle:30,'10459':3});assert.equal(base.army.rifle,100);
++ base.army['10446']=100;assert.equal(battleLosses(base,{rifle:50}),30);
++ // Лечить всех одной работой; кто лечится, уже не погибнет. Остальные теряются через сутки.
++ base.res.food=50;act(base,{op:'heal',k:'hospital',id:'rifle',n:1},t);assert.equal(view(base).healing.rifle.maxHeal>0,true);
++ const free=structuredClone(base);
++ settle(free,t+3600000);assert.equal(free.wounded.rifle,59);
++ free.res.food=3000;free.sites.warehouse.l=10;const n=view(free).ward.n;assert.equal(n,62);
++ act(free,{op:'healAll'},t+3600000);assert.equal(free.jobs[0].n,62);assert.throws(()=>act(free,{op:'healAll'},t+3600000));
++ settle(free,t+86400000*3);assert.equal(free.wounded.rifle,0);assert.equal(free.army.rifle,50+60);
++ settle(base,t+86400001);assert.equal(base.wounded.rifle,0);assert.equal(base.army.rifle,51);
++ assert.equal(base.reports.at(-1).title,'Раненые потеряны');
++ // Прежнее сохранение без сроков получает полные сутки.
++ const old=fresh(false);old.wounded={rifle:4};delete old.hurt;delete old.queue;settle(old,t+1000);
++ assert.equal(old.hurt[0].end,old.hurt[0].end);settle(old,t+86000000);assert.equal(old.wounded.rifle,4);settle(old,t+86500000);assert.equal(old.wounded.rifle,0);
+  const r=fresh(false);r.sites.hangar={k:'hangar',l:20,x:4.5,z:4.5,r:0};r.army={'10739':3};
+@@ -443,7 +443,7 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
+   assert.equal(hit.loot.fuel,d<14?100:200)
+-  assert.equal(x.graceUntil,d<14?0:at+7200000)
++  assert.equal(x.graceUntil,d<14?0:at+14400000)
+   if(d===14){
+    assert.deepEqual(defend(x,a,at+1),hit)
+-   assert(defend(x,{...a,uid:2},at+7199999).shielded)
+-   assert(!defend(x,{...a,uid:3},at+7200000).shielded)
++   assert(defend(x,{...a,uid:2},at+14399999).shielded)
++   assert(!defend(x,{...a,uid:3},at+14400000).shielded)
+   }
+@@ -490 +490,50 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
+ }
++{
++ // Очередь стройки: оплата сразу, старт сам по себе, отмена возвращает всё.
++ const x=fresh(false);Object.assign(x.res,{fuel:2500,energy:3000,food:3000});
++ assert.throws(()=>act(x,{op:'queue',k:'warehouse'},t),/invalid/);x.sites.hq.l=3;
++ act(x,{op:'build',k:'warehouse'},t);
++ const before={...x.res};act(x,{op:'queue',k:'warehouse'},t);
++ assert.equal(x.queue[0].target,3);assert(x.res.fuel<before.fuel);
++ assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);
++ act(x,{op:'unqueue',uid:x.queue[0].uid},t);assert.deepEqual(x.res,before);
++ act(x,{op:'queue',k:'warehouse'},t);settle(x,t+86400000);
++ assert.equal(x.sites.warehouse.l,3);assert(!x.queue.length&&!x.jobs.length);
++}
++{
++ // Налёты: тот же игрок раз в 12 часов, за сутки не больше 40%, гарнизон защищает пустую базу.
++ const x=fresh(false),at=t+20*86400000;x.t=at;
++ Object.assign(x.res,{fuel:1000,energy:1000,food:1000,steel:0});
++ const army={rifle:900},hit=(from,uid,time)=>{x.graceUntil=0;return defend(x,{from,uid,name:from,tech:{},army,might:1},time)};
++ assert.equal(defend(fresh(false),{from:'z',uid:1,name:'z',tech:{},army:{rifle:1},might:1},at).win,false);
++ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
++ const a=sum(hit('a',1,at).loot);assert.equal(a,999);
++ const again=hit('a',2,at+3600000);assert.equal(sum(again.loot),0);assert.match(again.reason,/12 часов/);
++ const b=hit('b',1,at+7200000);assert(sum(b.loot)<=201&&sum(b.loot)>190);assert.match(b.reason,/разграблена/);
++ assert(x.dryUntil>at);assert.equal(sum(hit('c',1,at+7200001).loot),0);
++ assert(sum(hit('c',2,at+86400001).loot)>0);
++}
++{
++ // Наука: 3 уровня вместо целого ряда, техника только с заводом, начатое не закрывается.
++ const x=fresh(false);x.sites.hq.l=9;x.sites.research={k:'research',l:15};
++ const lock=id=>view(x).tech.find(n=>n.id===id).lock;
++ assert.equal(lock('economy:storage:0'),'previous');x.tech['economy:food:0']=3;assert.equal(lock('economy:storage:0'),'');
++ assert.equal(lock('economy:food:1'),'');assert.equal(lock('vehicles:damage:0'),'site');
++ x.sites.factory={k:'factory',l:1};assert.equal(lock('vehicles:damage:0'),'');
++ x.tech={'troops:armor:0':1};assert.equal(lock('troops:armor:0'),'');
++}
++{
++ // Ежедневный вход: 7 разных дней, отряд только из открытого рода войск, полный склад — в рюкзак.
++ for(const [level,kind,extra] of [[1,'troops'],[12,'vehicles','factory'],[22,'air','hangar']]){
++  const x=fresh(false);for(const k in x.sites)x.sites[k].l=level;
++  if(extra)x.sites[extra]={k:extra,l:level,x:4.5,z:-3.5,r:0};
++  const gifts=view(x).dailyGifts;assert.equal(gifts.length,7);
++  for(let i=0;i<5;i++)assert(gifts[i].fuel>0&&gifts[i].fuel<=view(x).caps.fuel*.31);
++  assert.equal(!!gifts[5].steel,level>=10);
++  assert.equal(view(x).roster.find(u=>u.id===gifts[6].squad.id).kind,kind);
++  x.streak=6;x.lastDay=x.day-1;act(x,{op:'login'},t);
++  const {id,n}=gifts[6].squad;assert.equal((x.army[id]||0)+(x.bag['squad:'+id]||0),n);
++ }
++ const x=fresh(false);x.bag['squad:rifle']=5;act(x,{op:'open',id:'squad:rifle',n:5},t);assert.equal(x.army.rifle,5);
++}
++console.log('OK: build queue, raid limits, garrison, research links, daily login');
+diff --git a/tests/gateway.mjs b/tests/gateway.mjs
+--- a/tests/gateway.mjs
++++ b/tests/gateway.mjs
+@@ -31,3 +31,3 @@ async function request(guest,op,values={},path='/v2',advance=1001){
+  now+=advance;
+- const res=await worker.fetch(new Request('https://game'+path,{method:'POST',body:JSON.stringify({guest,op,...values})}),env);
++ const res=await worker.fetch(new Request('https://game'+path,{method:'POST',body:JSON.stringify({guest,op,map:true,...values})}),env);
+  return res.json();
+@@ -99,3 +99,3 @@ assert.equal((await bulletin(1,'x',9,'bad')).status,403);
+ await bulletin(2,'test');await bulletin(1,'stale');await bulletin(3,'other',5);
+-assert.equal((await request(a,'state')).state.news,'test');
++now+=300001;assert.equal((await request(a,'state')).state.news,'test');
+ assert.equal((await request(a,'invoice',{index:0})).error,'payment');
+@@ -109,2 +109,5 @@ await invoke({...row,notify:false});
+ assert.equal((await invoke({op:'recipients',cursor:''})).length,0);
++// Дальше игроки воюют между собой, поэтому альянс на время распускаем: своих атаковать нельзя.
++const social=objects.get('registry:base2').ctx.storage.sql;
++social.exec('UPDATE users SET clan=NULL');
+ // Use the actual DO protocol and two independent player stores.
+@@ -295,4 +298,5 @@ for(const id of [a,b]){
+ const launchRaid=async (id,other)=>{
++ for(const who of [id,other])edit(who,s=>{delete s.raidAt;delete s.raidLog;delete s.plunder});
+  const r=await request(id,'raid',{base:player(other).get('base2').pid,army:{rifle:200}});
+- assert(r.ok);return r.state.marches.find(m=>m.kind==='raid');
++ assert(r.ok,r.error);return r.state.marches.find(m=>m.kind==='raid');
+ };
+@@ -333,3 +337,3 @@ assert((await response.json()).result.win);
+ const cooldown=player(b).get('base2').graceUntil;
+-assert.equal(cooldown,now+7200000);
++assert.equal(cooldown,now+14400000);
+ assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shield');
+@@ -337 +341,73 @@ assert.equal((await request(b,'state')).state.graceUntil,cooldown);
+ console.log('OK: post-raid timer and regional dispatch guard');
++{
++ // Точка, где осталось меньше трети, через 12 часов снова полная и с охраной; где больше — не меняется.
++ const list=read("SELECT id,data FROM sites WHERE owner IS NULL AND id NOT IN (SELECT site FROM challenges) LIMIT 2");
++ for(const [i,p] of list.entries()){
++  const total=JSON.parse(p.data).total;
++  read('UPDATE sites SET owner=?,due=?,after=?,respawn=NULL WHERE id=?','ghost',now+1,JSON.stringify({total,left:Math.floor(total*(i?.5:.2)),guard:null,owner:null}),p.id);
++ }
++ const left=i=>JSON.parse(read('SELECT data FROM sites WHERE id=?',list[i].id)[0].data);
++ await request(b,'state');const half=left(1).left;assert(left(0).left<left(0).total/3);
++ now+=11*3600000;await request(b,'state');assert(left(0).left<left(0).total/3);
++ now+=3600001;await request(b,'state');
++ assert.equal(left(0).left,left(0).total);assert(left(0).guard);assert.equal(left(1).left,half);
++ console.log('OK: depleted sites refill in 12 hours');
++}
++{
++ // Дружба, подкрепления, альянс, чат, нагрузка.
++ const A=player(a).get('base2').pid,B=player(b).get('base2').pid,Cc=player(c).get('base2').pid;
++ for(const pid of [A,B])social.exec('UPDATE users SET clan=? WHERE pid=?',clan.id,pid);
++ for(const id of [a,b])edit(id,s=>{s.clan=clan});
++ for(const id of [a,b,c])edit(id,s=>{s.marches=[];s.shield=0;s.graceUntil=0;delete s.raidAt;delete s.aid;s.army={rifle:300};s.res={fuel:2000,energy:2000,food:2000,steel:0}});
++ assert.equal((await request(a,'raid',{base:B,army:{rifle:5}})).error,'friend','соклановцы');
++ assert.equal((await request(c,'aid',{base:A,army:{rifle:5}})).error,'locked');
++ assert((await request(c,'friend',{target:A,answer:'ask'})).ok);
++ assert.equal((await request(c,'friend',{target:A,answer:'ask'})).error,'busy');
++ const seen=(await request(a,'state')).state;assert.equal(seen.asks[0].pid,Cc);
++ assert.equal((await request(c,'friend',{target:A,answer:'yes'})).error,'unavailable','сам себя не подтвердит');
++ assert((await request(a,'friend',{target:Cc,answer:'yes'})).ok);
++ assert.equal((await request(c,'raid',{base:A,army:{rifle:5}})).error,'friend');
++ assert.equal((await request(c,'scout',{base:A,army:{drone1:1}})).error,'friend');
++ // Подкрепление защищает базу друга и возвращается по отзыву с уцелевшими.
++ const sent=await request(c,'aid',{base:A,army:{rifle:100}});assert(sent.ok,sent.error);
++ const m=sent.state.marches.find(x=>x.kind==='aid');now=m.end;await alarm(c);
++ assert.equal(player(c).get('base2').marches.find(x=>x.uid===m.uid).kind,'guard');
++ const host=(await request(a,'state')).state;assert.equal(host.aid[0].army.rifle,100);
++ const alone=player(a).get('base2');
++ await objects.get('g:'+a).fetch(new Request('https://x/raid',{method:'POST',body:JSON.stringify({uid:777,from:'enemy',name:'e',tech:{},army:{rifle:9000},might:9e9})}));
++ const left=player(a).get('base2').aid[0].army.rifle;assert(left<100&&left>=50);
++ assert((await request(a,'state')).state.foes.enemy);
++ const home=(await request(c,'recall',{uid:m.uid})).state;
++ assert.equal(home.marches.find(x=>x.uid===m.uid).army.rifle,left);assert.equal(player(a).get('base2').aid.length,0);
++ // Просмотр базы: друг видит, посторонний нет.
++ assert((await request(c,'visit',{target:A})).visit.sites.hq);assert.equal((await request(c,'visit',{target:B})).error,'locked');
++ // Разрыв защищает ещё сутки.
++ assert((await request(a,'friend',{target:Cc,answer:'break'})).ok);
++ assert.equal((await request(c,'raid',{base:A,army:{rifle:5}})).error,'friend');
++ now+=86400001;edit(c,s=>{s.marches=[]});edit(a,s=>{s.shield=0;s.graceUntil=0});await request(a,'state');
++ assert((await request(c,'raid',{base:A,army:{rifle:5}})).ok);
++ // Чат, лидер, исключение, выход.
++ const say=(await request(b,'squad',{act:'say',text:' <b>привет</b> '}));assert.equal(say.squad.chat.at(-1).text,'<b>привет</b>');
++ assert.equal((await request(b,'squad',{act:'say',text:'ещё'})).error,'rate');
++ assert.equal((await request(b,'squad',{act:'kick',target:A})).error,'leader');
++ assert.equal((await request(a,'alliances')).state.leader,A);
++ assert((await request(a,'squad',{act:'erase',seq:say.squad.chat.at(-1).seq})).ok);
++ assert((await request(a,'squad',{act:'kick',target:B})).ok);
++ assert.equal((await request(b,'state')).state.clan,null);
++ assert.equal((await request(b,'join',{key:clan.id})).error,'rejoin');
++ now+=86400001;assert((await request(b,'join',{key:clan.id})).ok);
++ assert((await request(a,'squad',{act:'leave'})).ok);assert.equal((await request(a,'state')).state.clan,null);
++ assert.equal((await request(b,'alliances')).state.leader,B);
++ assert((await request(b,'squad',{act:'leave'})).ok);
++ assert(!(await request(c,'alliances')).state.alliances.some(x=>x.id===clan.id),'пустой альянс удалён');
++ console.log('OK: friends, reinforcements, visits, alliance leader, kick, chat');
++ // Спокойная база не дёргает карту и общий список на каждый запрос.
++ for(const id of [a,b,c])edit(id,s=>{s.marches=[]});
++ await request(b,'state');
++ const calls={region:0,registry:0};
++ const get=env.PLAYER.get;env.PLAYER.get=id=>{for(const k in calls)if(id.startsWith(k))calls[k]++;return get.call(env.PLAYER,id)};
++ for(let i=0;i<10;i++)assert((await request(b,'state',{map:false},'/v2',60000)).ok);
++ env.PLAYER.get=get;
++ assert(calls.region<=2&&calls.registry<=2,JSON.stringify(calls));
++ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
++}
+diff --git a/tests/views.mjs b/tests/views.mjs
+--- a/tests/views.mjs
++++ b/tests/views.mjs
+@@ -4,3 +4,3 @@ assert.equal(choose(null,'uk-UA'),'uk');
+ assert.equal(choose('en','uk-UA'),'en');
+-assert.equal(choose(null,'it'),'ru');
++assert.equal(choose(null,'it'),'en');assert.equal(choose(null,undefined),'ru');
+ for(const pair of Object.values(dictionary))assert(pair.length===2&&pair.every(Boolean));
+@@ -17,2 +17,4 @@ const run=new Function('art','volume','quality','audible','tr','lang','languages
+  'return content();');
++// «Улучшить» в окне здания запускает стройку сразу, а не режим установки.
++assert.match(source,/op==='build'&&!s\.sites\[id\]\?\.l/);
+ CONFIG.map.demoNeighbors=true;
+@@ -55,5 +57,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
+  assert.match(test('shop','speedups'),/buy march:86400/);
+- if(demo)assert.match(test('hospital','priority'),/order 0 1/);
+  if(!demo){assert.match(test('sites'),/go look:/);assert(test('look:hangar').length)}
+  s.jobs.pop();
++ s.ward={n:5,list:{rifle:5},price:{food:100},seconds:50};s.hurt=[{id:'rifle',n:5,end:s.now+1000}];
++ if(s.sites.hospital)assert.match(test('hospital','wounded'),/healAll/);
++ s.ward={n:0,list:{},price:{food:0},seconds:0};s.hurt=[];
+  if(demo){
