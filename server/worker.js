@@ -106,7 +106,8 @@ export class Player extends Legacy {
         }
         if(!payment(s,id,p,check,Date.now()))return fail('payment');
         await this.ctx.storage.put(slot,s);
-        return reply({ok:true,amount:check?undefined:s.receipts[p.telegram_payment_charge_id]?.amount});
+        const paid=check?null:s.receipts[p.telegram_payment_charge_id];
+        return reply({ok:true,amount:paid?.amount,before:paid?.before});
       });
     }
     if(path==='/erase'){const {id}=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.erase(id))}
@@ -190,6 +191,11 @@ export class Player extends Legacy {
       if(!s)return fail('unavailable');
       const v=view(s);
       return reply({ok:true,base:{pid:s.pid,name:state0Name(s),sites:s.sites,radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k,op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
+    }
+    // Кошелёк игрока для карточки владельца.
+    if(path==='/wallet'){
+      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      return reply({ok:true,tokens:s.demo?Math.max(s.tokens,C.demoTokens):s.tokens,bought:Object.values(s.receipts||{}).sort((a,b)=>b.t-a.t).slice(0,5).map(({t,stars,amount,before,refunded})=>({t,stars,amount,before,refunded}))});
     }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');

@@ -50,8 +50,11 @@ export function payment(s,id,p,check,now){
  if(!o.approved||!charge||typeof charge!=='string'||charge==='__proto__')return false;
  // Удваивается только самая большая пачка и только один раз на игрока.
  const amount=o.qty*(o.top&&!s.doubled?2:1);
+ // На тестовой базе жетоны доливаются до 5000. Доливаем до зачисления, иначе покупку не будет видно.
+ if(s.demo)s.tokens=Math.max(s.tokens,C.demoTokens);
+ const before=s.tokens;
  s.tokens+=amount;s.paid=true;if(o.top)s.doubled=true;
- s.receipts[charge]={key,amount,t:now,stars:o.stars};delete s.orders[key];
+ s.receipts[charge]={key,amount,t:now,stars:o.stars,before};delete s.orders[key];
  return true;
 }
 // Возврат звёзд: сначала Telegram, потом списание. Повтор уже возвращённой оплаты ничего не списывает дважды.
@@ -104,7 +107,10 @@ async function command(env,text,send,call,world,confirmed){
  const {user,banned}=await world({op:'admin',act:'find',name:who});
  if(!user)return send('Игрок не найден');
  const card=user.name+' · БМ '+user.might;
- if(cmd==='player')return send(card+'\n'+user.account+'\nПервый вход: '+day(user.first)+'\nПоследний вход: '+day(user.at)+(banned?'\nЗаблокирован':''));
+ if(cmd==='player'){
+  const w=await call(user.account,'wallet',{}).catch(()=>({}));
+  return send(card+(w.ok?'\nЖетонов сейчас: '+w.tokens:'')+'\n'+user.account+'\nПервый вход: '+day(user.first)+'\nПоследний вход: '+day(user.at)+(banned?'\nЗаблокирован':'')+(w.bought?.length?'\n\nПокупки:\n'+w.bought.map(r=>day(r.t)+' · '+r.stars+' ⭐ → '+r.amount+' жетонов'+(Number.isFinite(r.before)?' (было '+r.before+')':'')+(r.refunded?' · возвращено':'')).join('\n'):''));
+ }
  if(cmd==='gift'){
   const [,,key,n]=gift,[kind,sec]=key.split(':');
   if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy'].includes(key))||+n<1)return send('Такого предмета нет');
@@ -279,7 +285,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
     const paid=m.successful_payment;
     // Для статистики. Не записалось — Telegram повторит, а жетоны второй раз не начислятся.
     await world({op:'stats',act:'sale',charge:paid.telegram_payment_charge_id,account:'tg:'+sender,stars:paid.total_amount,amount:res.amount});
-    if(env.ADMIN_TELEGRAM_ID)try{await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id})}catch{/* сообщение владельцу не должно мешать начислению */}
+    if(env.ADMIN_TELEGRAM_ID)try{await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+(Number.isFinite(res.before)?'\nЖетонов было '+res.before+', стало '+(res.before+res.amount):'')+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id})}catch{/* сообщение владельцу не должно мешать начислению */}
    }
   }else if(['group','supergroup'].includes(m?.chat?.type)){if(world)await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
