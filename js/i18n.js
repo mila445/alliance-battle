@@ -1,5 +1,6 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Мои данные":["Мої дані","My data"],
 "Сначала примите условия":["Спершу прийміть умови", "Please accept the terms first"],
 "Перед началом прочитайте два коротких документа.":["Перед початком прочитайте два короткі документи.", "Please read two short documents before you start."],
 "Условия":["Умови", "Terms"],
