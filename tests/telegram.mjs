@@ -13,7 +13,7 @@ const calls=[];
 globalThis.fetch=async(url,req)=>{
  calls.push([url.split('/').at(-1),JSON.parse(req.body)]);
  const method=url.split('/').at(-1);
- return Response.json({ok:true,result:method==='getChatMemberCount'?members:method==='getChatMember'?{status}:method==='sendMessage'?{message_id:++posts}:'https://t.me/$example'});
+ return Response.json({ok:true,result:method==='getChatMemberCount'?members:method==='getChatAdministrators'?[{status:'creator',user:{id:301}}]:method==='getChatMember'?{status:JSON.parse(req.body).user_id===301?'creator':status}:method==='sendMessage'?{message_id:++posts}:'https://t.me/$example'});
 };
 CONFIG.SHOWCASE=true;
 assert.equal(prices(env),null);
@@ -88,6 +88,7 @@ console.log('OK: quiet hours and grouped attack warning');
 // Команды бота: условия, поддержка с ответом владельца, удаление аккаунта с подтверждением.
 {
  const base=new DatabaseSync(':memory:'),store={sql:{exec:(q,...a)=>{if(!a.length&&/;\s*\S/.test(q)){base.exec(q);return {toArray:()=>[]}}const x=base.prepare(q).all(...a);return {toArray:()=>x}}},transactionSync:f=>f()};
+ base.exec('CREATE TABLE boxes(chat TEXT PRIMARY KEY,lang TEXT,next INTEGER,post INTEGER,prize TEXT,n INTEGER,taker TEXT,done INTEGER)'); // таблица прошлого выпуска
  const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async d=>registry(store,d,Date.now()));
  const from={id:77,language_code:'uk',username:'taras'},chat={type:'private'},last=()=>calls.at(-1)[1];
  const say=(text,extra)=>tell({message:{from,chat,text,...extra}});
@@ -112,7 +113,7 @@ console.log('OK: quiet hours and grouped attack warning');
  await loose('привет');assert.match(last().text,/Поддержка/);assert(last().reply_markup.force_reply);
  await loose('/support');await loose('проверка');assert.match(calls.at(-2)[1].text,/^Вопрос от игрока[\s\S]*проверка[\s\S]*#78-ru$/);assert.match(last().text,/Передали/);
  // Клавиатура и баги: без группы — владельцу, с группой — туда, ответ из группы доходит игроку без его ID в тексте.
- const chatId=-100500,bug={id:90,language_code:'ru',username:'olya'},own={id:1,language_code:'ru'};
+ const chatId=-100500,bug={id:90,language_code:'ru',username:'olya'},own={id:1,language_code:'ru'},own1=own;
  const write=(from,text,extra)=>tell({message:{from,chat,text,...extra}}),group=(from,text,extra)=>tell({message:{message_id:5,from,chat:{id:chatId,type:'supergroup'},text,...extra}});
  await write(own,'/start');await pick(own,'ru');assert.match(last().reply_markup.inline_keyboard[0][0].url,/startgroup=bugs/);assert.equal(calls.at(-2)[1].reply_markup.keyboard.length,7);
  await write(bug,'🎮 Играть');assert(last().reply_markup.inline_keyboard[0][0].web_app);
@@ -148,7 +149,13 @@ console.log('OK: quiet hours and grouped attack warning');
  await tap(+winner.slice(3));assert.match(popup().text,/Ви вже брали/);assert.equal(erased.filter(e=>e[1]==='gift').length,1);
  for(const [,x] of calls)if(x?.show_alert)assert(x.text.length<=200);
  {const n={};for(let i=0;i<1000;i++){const [k]=roll((i+.5)/1000);n[k]=(n[k]||0)+1}assert.deepEqual(n,{'any:300':460,'any:3600':220,'shield:3600':180,'shield:36000':80,relocate:40,tokens:15,steel:5})}
- for(const w of Object.values(giftWords))for(const v of [w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
+ // Создатель чата: один подарок в сутки; чужому и повтору отказ. Маленькую группу включает только владелец игры.
+ {const own=id=>tell({callback_query:{id:'q',from:{id,language_code:'ru'},data:'bonus',message:{message_id:1,chat:{id,type:'private'}}}}),given=()=>erased.filter(e=>e[1]==='gift').length,n=given();
+  await own(302);assert.match(popup().text,/для создателя/);assert.equal(given(),n);
+  await own(301);assert.match(popup().text,/^Ваше/);assert.equal(given(),n+1);await own(301);assert.match(popup().text,/уже получили/);assert.equal(given(),n+1);
+  members=3;await group(own1,'/gifts');assert.match(last().text,/проверочную/);assert.deepEqual(registry(store,{op:'boxes',act:'mine',account:'tg:301'},1).chats,[]);
+  const p=posts;clock+=3600000;await drop(env,ask,clock);assert(base.prepare('SELECT post FROM boxes').get().post>p);members=500;}
+ for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
  console.log('OK: bot commands, menu, bug group, support tickets, account deletion');
 }

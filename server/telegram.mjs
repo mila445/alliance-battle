@@ -1,7 +1,7 @@
 // Telegram is optional. Never send real invoices from the showcase slot.
 import {CONFIG as C} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
-import {takeBox,enough,RULES} from './boxes.mjs';
+import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
 import {keyboard,pressed,chooser,game,giftWords,commandList,BOT,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
 // До запуска пробную покупку самой маленькой пачки может сделать только владелец.
 const owner=(env,id)=>!!env.ADMIN_TELEGRAM_ID&&id==='tg:'+env.ADMIN_TELEGRAM_ID;
@@ -149,8 +149,10 @@ async function groupTalk(env,m,world){
   const l=(await world({op:'lang',account:'tg:'+m.from.id})).lang||lang(m.from.language_code),w=giftWords[l];
   if(!anonymous&&!await isAdmin(env,chat,m.from.id))return boxed[1]?send(w.admin):undefined;
   if(boxed[2]?.toLowerCase()==='giftsoff'){await world({op:'boxes',act:'off',chat});return send(w.off)}
-  if(!await enough(env,chat))return send(w.few);
-  await world({op:'boxes',act:'on',chat,lang:l});return send(w.on);
+  const big=await enough(env,chat);
+  // Владелец игры может проверить ящики в маленькой группе.
+  if(!big&&!owner)return send(w.few);
+  await world({op:'boxes',act:'on',chat,lang:l,owner:await creator(env,chat),free:!big});return send(w.on+(big?'':'\n\nГруппа меньше '+RULES.members+' человек: включил как проверочную, только для вас как владельца игры.'));
  }
  if(/^\/(start(@\w+)? bugs|bugs(@\w+)?)$/i.test(text)){
   if(owner){await world({op:'bugs',act:'set',chat});return send('Готово! Сообщения о багах будут приходить сюда. Чтобы ответить игроку, ответьте на сообщение бота. Отвечать могут владелец и администраторы группы.')}
@@ -186,7 +188,7 @@ async function talk(env,m,call,world,now=Date.now()){
  if(name==='terms'||name==='privacy'){await send(w[name+'Text'],{reply_markup:{inline_keyboard:[[doc(w[name],name)]]}});return true}
  if(name==='support'||name==='paysupport'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:name==='support'?'Вопрос':'Оплата'});await send(name==='support'?w.ask:w.pay+(env.PAY_SUPPORT?'\n\n'+env.PAY_SUPPORT:''),{reply_markup:{force_reply:true}});return true}
  if(name==='commands'){await send(commandList(l)+(admin?'\n\n'+helpText:''));return true}
- if(name==='gifts'){await send(giftWords[l].pitch.replace('{prizes}',RULES.prizes.map(([key])=>giftWords[l].icon[key]+' '+giftWords[l].prize[key]).join('\n')),{reply_markup:{inline_keyboard:[[{text:giftWords[l].add,url:BOT+'?startgroup=gifts'}]]}});return true}
+ if(name==='gifts'){await send(giftWords[l].pitch.replace('{prizes}',RULES.prizes.map(([key])=>giftWords[l].icon[key]+' '+giftWords[l].prize[key]).join('\n')),{reply_markup:{inline_keyboard:[[{text:giftWords[l].add,url:BOT+'?startgroup=gifts'}],[{text:giftWords[l].bonus,callback_data:'bonus'}]]}});return true}
  if(name==='language'){await send(chooser.text,{reply_markup:chooser.reply_markup});return true}
  if(name==='bug'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:'Баг'});await send(w.bugAsk,{reply_markup:{force_reply:true}});return true}
  if(name==='delete'){await send(w.erase,{reply_markup:{inline_keyboard:[[{text:w.eraseYes,callback_data:'erase'}],[{text:w.eraseNo,callback_data:'keep'}]]}});return true}
@@ -227,6 +229,9 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
    return new Response('ok');
   }
   if(press?.data==='box'&&press.message?.chat&&press.message.chat.type!=='private'){await takeBox(env,press,world,call);return new Response('ok')}
+  if(press?.data==='bonus'&&press.message?.chat?.type==='private'){
+   await ownerBonus(env,press,(await world({op:'lang',account:'tg:'+press.from.id})).lang||lang(press.from.language_code),world,call);return new Response('ok');
+  }
   if(press&&/^lang:(uk|ru|en)$/.test(press.data)&&press.message?.chat?.type==='private'){
    const id=press.from.id,l=press.data.slice(5),quiet=(method,data)=>telegram(env,method,{chat_id:id,...data}).catch(()=>{});
    await quiet('answerCallbackQuery',{callback_query_id:press.id});

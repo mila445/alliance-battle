@@ -433,7 +433,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  const real=globalThis.fetch,sent=[];let posts=500;
  globalThis.fetch=async(url,req)=>{
   const method=String(url).split('/').at(-1),x=JSON.parse(req.body);sent.push([method,x]);
-  return Response.json({ok:true,result:method==='getChatMemberCount'?900:method==='getChatMember'?{status:'creator'}:{message_id:++posts}});
+  return Response.json({ok:true,result:method==='getChatMemberCount'?900:method==='getChatAdministrators'?[]:method==='getChatMember'?{status:'creator'}:{message_id:++posts}});
  };
  const bot={...env,BOT_TOKEN:'stub',WEBHOOK_SECRET:'local',ADMIN_TELEGRAM_ID:'9',SEND_NOTICES:'true'},hub=objects.get('registry:base2');hub.env=bot;
  const hook=body=>worker.fetch(new Request('https://game/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(body)}),bot);

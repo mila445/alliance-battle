@@ -20,11 +20,13 @@ export function registry(storage,d,t){
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
  `+boxSchema+socialSchema);
+ // Колонки, появившиеся позже самой таблицы.
+ if(!ready.has(storage)){const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name='boxes'").sql;for(const c of ['owner TEXT','free INTEGER'])if(!have.includes(c))rows('ALTER TABLE boxes ADD COLUMN '+c)}
  ready.add(storage);
  const S=social(sql,t);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account=?',d.id||'')}
+  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id)}
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);

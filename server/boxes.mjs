@@ -12,15 +12,15 @@ export function roll(random=Math.random()){
  for(const [key,n,w] of RULES.prizes){x-=w;if(x<0)return [key,n]}
  return RULES.prizes[0].slice(0,2);
 }
-export const boxSchema=`CREATE TABLE IF NOT EXISTS boxes(chat TEXT PRIMARY KEY,lang TEXT,next INTEGER,post INTEGER,prize TEXT,n INTEGER,taker TEXT,done INTEGER);
+export const boxSchema=`CREATE TABLE IF NOT EXISTS boxes(chat TEXT PRIMARY KEY,lang TEXT,next INTEGER,post INTEGER,prize TEXT,n INTEGER,taker TEXT,done INTEGER,owner TEXT,free INTEGER);
  CREATE TABLE IF NOT EXISTS boxers(account TEXT PRIMARY KEY,at INTEGER);
  `;
 export function boxes(rows,exec,d,t){
  const one=()=>rows('SELECT * FROM boxes WHERE chat=?',String(d.chat))[0];
  if(d.act==='on'){
   const old=one();
-  if(old)exec('UPDATE boxes SET lang=? WHERE chat=?',d.lang,String(d.chat));
-  else exec('INSERT INTO boxes(chat,lang,next) VALUES(?,?,?)',String(d.chat),d.lang,t);
+  if(!old)exec('INSERT INTO boxes(chat,next) VALUES(?,?)',String(d.chat),t);
+  exec('UPDATE boxes SET lang=?,owner=?,free=? WHERE chat=?',d.lang,d.owner||null,d.free?1:null,String(d.chat));
   return {fresh:!old};
  }
  if(d.act==='off'){const old=one();exec('DELETE FROM boxes WHERE chat=?',String(d.chat));return {was:!!old}}
@@ -30,6 +30,16 @@ export function boxes(rows,exec,d,t){
  if(d.act==='later'){exec('UPDATE boxes SET next=? WHERE chat=?',d.at,String(d.chat));return {}}
  if(d.act==='posted'){exec('UPDATE boxes SET post=?,prize=?,n=?,taker=NULL,done=NULL WHERE chat=?',d.post,d.prize,d.n,String(d.chat));return {}}
  if(d.act==='done'){exec('UPDATE boxes SET done=1 WHERE chat=? AND post=? AND taker=?',String(d.chat),d.post,d.account);return {}}
+ // Личный подарок создателю чата: раз в сутки, без гонки, сколько бы групп у него ни было.
+ if(d.act==='mine')return {chats:rows('SELECT chat FROM boxes WHERE owner=? AND free IS NULL ORDER BY chat LIMIT 5',d.account).map(b=>b.chat)};
+ if(d.act==='bonus'){
+  if(!rows('SELECT pid FROM users WHERE account=? AND name IS NOT NULL',d.account)[0])return {no:'guest'};
+  if(rows('SELECT account FROM bans WHERE account=?',d.account)[0])return {no:'none'};
+  const key='own:'+d.account,last=rows('SELECT at FROM boxers WHERE account=?',key)[0]?.at||0;
+  if(last>t-RULES.wait)return {no:'wait',left:last+RULES.wait-t};
+  exec('INSERT OR REPLACE INTO boxers VALUES(?,?)',key,t);return {ok:true};
+ }
+ if(d.act==='unbonus'){exec('DELETE FROM boxers WHERE account=?','own:'+d.account);return {}}
  // Без await внутри: два нажатия не могут забрать один ящик.
  if(d.act==='take'){
   const b=one(),lang=b?.lang||'en';
@@ -56,7 +66,7 @@ export async function drop(env,ask,now=Date.now()){
   ask({act:'later',chat:b.chat,at:now+RULES.every});
   try{
    if(b.post&&!b.done)await telegram(env,'deleteMessage',{chat_id:b.chat,message_id:b.post}).catch(()=>{});
-   if(!await enough(env,b.chat))continue;
+   if(!b.free&&!await enough(env,b.chat))continue;
    const w=W[b.lang]||W.en,[prize,n]=roll(),ads=rare(prize)?w.rare:w.ads;
    const m=await telegram(env,'sendMessage',{chat_id:b.chat,disable_notification:true,
     text:ads[Math.floor(Math.random()*ads.length)]+'\n\n'+w.icon[prize]+' '+w.prize[prize]+'\n\n'+w.rule,
@@ -69,12 +79,35 @@ export async function drop(env,ask,now=Date.now()){
  }
  return ask({act:'next'}).at;
 }
+const left=ms=>{const m=Math.max(1,Math.ceil(ms/60000));return [Math.floor(m/60),m%60]};
+export async function creator(env,chat){
+ const all=await telegram(env,'getChatAdministrators',{chat_id:chat}).catch(()=>null);
+ const user=Array.isArray(all)&&all.find(a=>a.status==='creator')?.user;
+ return user&&!user.is_bot?'tg:'+user.id:null;
+}
+export async function ownerBonus(env,press,l,world,call){
+ const account='tg:'+press.from.id,w=W[l];
+ const say=text=>telegram(env,'answerCallbackQuery',{callback_query_id:press.id,text:text.slice(0,200),show_alert:true}).catch(()=>{});
+ // Владение и размер группы проверяем при каждой выдаче: чат могли передать или он опустел.
+ let mine=false;
+ for(const chat of (await world({op:'boxes',act:'mine',account})).chats||[]){
+  const seat=await telegram(env,'getChatMember',{chat_id:chat,user_id:press.from.id}).catch(()=>null);
+  if(seat?.status==='creator'&&await enough(env,chat).catch(()=>false)){mine=true;break}
+ }
+ if(!mine)return say(w.notOwner);
+ const r=await world({op:'boxes',act:'bonus',account});
+ if(r.no==='wait')return say(w.ownWait(...left(r.left)));
+ if(!r.ok)return say(r.no==='guest'?w.ownGuest:w.notOwner);
+ const [key,n]=roll(),given=await call(account,'gift',{key,n}).catch(()=>({}));
+ if(!given.ok){await world({op:'boxes',act:'unbonus',account});return say(w.ownRetry)}
+ return say(w.won(w.prize[key]));
+}
 // Нажатие на ящик. Отказ виден только нажавшему, в маленьком окне.
 export async function takeBox(env,press,world,call){
  const chat=press.message.chat.id,post=press.message.message_id,account='tg:'+press.from.id;
  const r=await world({op:'boxes',act:'take',chat,post,account}),w=W[r.lang]||W.en;
  const say=text=>telegram(env,'answerCallbackQuery',{callback_query_id:press.id,text:text.slice(0,200),show_alert:true}).catch(()=>{});
- if(r.no==='wait'){const m=Math.max(1,Math.ceil(r.left/60000));return say(w.wait(Math.floor(m/60),m%60))}
+ if(r.no==='wait')return say(w.wait(...left(r.left)));
  if(r.no||!r.key)return say(w[r.no||'late']);
  const given=await call(account,'gift',{key:r.key,n:r.n,once:chat+':'+post}).catch(()=>({}));
  if(!given.ok)return say(w.retry);
