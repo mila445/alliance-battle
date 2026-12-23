@@ -568,7 +568,7 @@ try {
  await press('go tasks');await capture('tasks');
  const mission=page.locator('.mission.complete').first();
  const claimKey=await mission.getAttribute('data-task');
- const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===192));
+ const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===384));
  await mission.locator('summary').click();await capture('task-details');
  await press('claim '+claimKey);await page.waitForTimeout(750);
  report.checks.push({name:'v2 prompt 11 task thumbnails and claim',ok:modelsReady&&!(await page.locator('#sheet').innerText()).includes('29 → 29')&&!await page.locator('[data-task="'+claimKey+'"]').count()});
