@@ -5,6 +5,8 @@ main = "server/worker.js"
 compatibility_date = "2025-04-01"
 account_id = "e82fbebfd944a915b5095719d7c00c32"
 workers_dev = true
+# Переменные, добавленные в панели Cloudflare, не стирать при выкладке.
+keep_vars = true
 
 # Один Durable Object на игрока: его ресурсы, уровни и армия.
 [[durable_objects.bindings]]
