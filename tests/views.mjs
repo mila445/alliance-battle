@@ -115,3 +115,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  }
 }
 console.log('OK: panels for normal and showcase bases');
+
+// Список файлов в index.html полный: пропущенный файл обновлялся бы с опозданием.
+{const page=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),list=JSON.parse(/const MODULES=("[^"]+")/.exec(page)[1]).split(' ');
+ assert.deepEqual(list.sort(),fs.readdirSync(new URL('../js/',import.meta.url)).filter(f=>f.endsWith('.js')).map(f=>f.slice(0,-3)).sort())}

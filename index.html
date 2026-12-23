@@ -71,7 +71,8 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
 <script>
 let bootTranslate=x=>x;
 if(new URLSearchParams(location.search).get('base')==='2'){
- import('./js/i18n.js').then(({tr,localizeShell})=>{bootTranslate=tr;localizeShell()});
+ // Строго после карты адресов: старый WebView не принимает её, если модули уже начали грузиться.
+ addEventListener('addresses',()=>import('./js/i18n.js').then(({tr,localizeShell})=>{bootTranslate=tr;localizeShell()}));
 }
 function bootMessage(message){
  const box=document.getElementById('boot');
@@ -99,10 +100,23 @@ addEventListener('boot-progress',e=>{const {done,total}=e.detail||{};if(total)bo
 
 <div id="hint">Смахните для движения · Два пальца для масштаба</div>
 
-<script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
-</script>
-<script type="module">
+<script>
+// Браузер хранит старые файлы игры до 10 минут, и обновление приходило с опозданием или по частям.
+// Поэтому у каждого файла в адресе стоит время последней выкладки сайта: новая выкладка — новые адреса.
+const MODULES="army arrange barracks base-batches base-tools base-visibility batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar ui vehicles voenkomat walls warehouse worldmap";
+const ready=(async()=>{
+ let v='';
+ try{
+  const r=await Promise.race([fetch(location.pathname,{method:'HEAD',cache:'no-store'}),new Promise((_,no)=>setTimeout(no,3000))]);
+  const at=Date.parse(r.headers.get('last-modified'));if(at)v='?v='+(at/1000).toString(36);
+ }catch{}
+ window.BUILD=v;
+ const imports={three:'https://unpkg.com/three@0.160.0/build/three.module.js'};
+ if(v)for(const name of MODULES.split(' '))imports['./js/'+name+'.js']='./js/'+name+'.js'+v;
+ const map=document.createElement('script');map.type='importmap';map.textContent=JSON.stringify({imports});document.head.append(map);
+ if(v){const css=document.createElement('link');css.rel='stylesheet';css.href='base.css'+v;document.head.append(css)}
+ dispatchEvent(new Event('addresses'));
+})();
 // Экран загрузки висит, пока база полностью не готова, затем плавное открытие.
 function openGame(){
  const box=document.getElementById('boot');if(!box||box.dataset.leaving)return;box.dataset.leaving='1';
@@ -114,7 +128,7 @@ function leaveBoot(box){
 }
 addEventListener('base-ready',openGame);
 bootBar.target=.22;
-import('./js/main.js').then(async()=>{
+ready.then(()=>import('./js/main.js')).then(async()=>{
  bootBar.target=Math.max(bootBar.target,.3);
  if(new URLSearchParams(location.search).get('base')!=='2'){const m=await import('./js/boot.js');m.revealBase()}
  setTimeout(openGame,25000);
