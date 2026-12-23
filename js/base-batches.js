@@ -1,6 +1,5 @@
 // Only used by base 2. Keep original hierarchies for animation, picking and portraits.
 // Combine opaque parts with matching surface parameters, baking tint into vertex RGB.
-import {clipBase} from './base-visibility.js';
 import {THREE as T,scene} from './core.js';
 
 // Близкие блеск и шероховатость на глаз одинаковы: общий набор вместо десятков почти одинаковых.
@@ -16,7 +15,6 @@ function keyFor(mesh){
  return [surface,mesh.castShadow,mesh.renderOrder,!!mesh.userData.moving].join('/');
 }
 
-const frustum=new T.Frustum(),projection=new T.Matrix4();
 const vector=new T.Vector3(),normal=new T.Matrix3(),rgb=new T.Color();
 // Many imported or baked surfaces are triangle lists. Reuse nearby corners
 // only when position, shading normal and tint all match, including hard edges.
@@ -82,6 +80,7 @@ function assemble(parts){
   }
   let reindex=false;
   for(const row of rows){
+   if(row.free)continue;
    const {node,g,source,count,offset,world,tint}=row;
    // Fading tanks and switched beacon materials temporarily draw through their originals.
    let shown=node.material===source&&source.visible&&!source.transparent&&node.geometry===g;
@@ -89,8 +88,7 @@ function assemble(parts){
    row.batched=shown;
    if(shown){
     node.layers.mask=0;
-    // On high graphics keep offscreen shadow casters in the light pass.
-    if(!node.castShadow||scene.userData.lowPower)shown=frustum.intersectsObject(node);
+    // Обрезку по краю экрана не делаем: при движении камеры она каждый кадр заново собирала и слала весь набор.
    }
    if(shown!==row.shown)reindex=true;
    const a=g.attributes;
@@ -104,7 +102,11 @@ function assemble(parts){
    }
    if(row.shown===shown&&(!shown||world.equals(node.matrixWorld)&&row.version===a.position.version))continue;
    // Движущиеся детали переедут в свой маленький набор: иначе каждый кадр видеочипу заново шлются мегабайты.
-   if(shown&&row.shown&&!world.equals(node.matrixWorld)&&!node.userData.moving){node.userData.moving=true;movers++}
+   if(shown&&row.shown&&!world.equals(node.matrixWorld)&&!node.userData.moving){
+    node.userData.moving=true;movers++;
+    // После загрузки набор не пересобирается на ходу: деталь просто рисуется сама.
+    if(settled){row.free=true;row.shown=row.batched=false;node.layers.mask=1;reindex=true;continue}
+   }
    row.shown=shown;
    if(shown){
     world.copy(node.matrixWorld);row.version=a.position.version;normal.getNormalMatrix(world);
@@ -142,9 +144,13 @@ function join(attr){
  attr.clearUpdateRanges();
  for(const r of out)attr.addUpdateRange(r.start,r.count);
 }
-let batches=[],movers=0,frames=0,known=[];
+let batches=[],movers=0,known=[],settled=false;
+// Вызывается один раз под экраном загрузки, когда всё движущееся уже замечено.
+export function settleBatches(){settled=true;if(movers)rebuildBatches(known)}
+// Пока игрок смотрит в окно и база стоит, собираем отдельно нарисованные детали обратно в наборы.
+export function regroup(){if(settled&&movers>15)setTimeout(()=>rebuildBatches(known),350)}
 export function rebuildBatches(buildings){
- known=buildings;movers=0;frames=0;
+ known=buildings;movers=0;
  for(const b of batches)b.dispose();
  const groups=new Map();
  for(const {holder} of buildings)holder.traverse(node=>{
@@ -157,10 +163,7 @@ export function rebuildBatches(buildings){
 }
 // Three.js calls these hooks after updating world matrices and around the main pass.
 // Other scenes, including animated portraits and the region, keep their own objects.
-scene.onBeforeRender=(_renderer,_scene,camera)=>{
- frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
- clipBase(frustum,projection);
- if(movers&&++frames>45)rebuildBatches(known);
+scene.onBeforeRender=()=>{
  for(const b of batches)b.update();
 };
 scene.onAfterRender=()=>{for(const b of batches)b.restore()};

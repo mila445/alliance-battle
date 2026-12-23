@@ -96,6 +96,7 @@ export const ground = new THREE.Mesh(
   groundGeo,
   new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false })
 );
+ground.name = 'BaseSand';
 ground.receiveShadow = true;
 scene.add(ground);
 

@@ -273,7 +273,7 @@ async function send(action){
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
- sync(s,send);region?.update(s);if(first){import('./boot.js').then(m=>m.revealBase());setTimeout(()=>import('./worldmap.js').then(m=>(globalThis.requestIdleCallback||setTimeout)(()=>region||m.prepare())),2500)}
+ sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
  drawBar();
  status(first);
  render();

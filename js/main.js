@@ -188,14 +188,14 @@ let begin=0;
 const focus=target.clone();
 let yaw=angle,tilt=pitch,distance=dist,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let measured=0,drawn=0;
+let measured=0,drawn=0,ticks=0;
 function animate(stamp=performance.now()) {
   requestAnimationFrame(animate);
   // Время самого кадра, а не часов: движение не дрожит, даже если расчёт задержался.
   begin||=stamp;const t=(stamp-begin)/1000;
 
   if(document.hidden)return;
-  if(scene.userData.region){previous=t;return}
+  if(scene.userData.region){previous=t;renderer.shadowMap.autoUpdate=true;return}
   if(scene.userData.panelOpen){
     // A preview has its own target. Hold the exact camera pose during the modal.
     previous=t;homing=false;target.copy(focus);angle=yaw;pitch=tilt;dist=distance;
@@ -241,6 +241,8 @@ function animate(stamp=performance.now()) {
     if(measured>=4&&drawn/measured<26)tooSlow();
   }
   for (const fn of updaters) fn(t);
+  // Тени через кадр: глазу незаметно, а работы видеочипу вдвое меньше.
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++ticks%2);
   renderer.render(scene, camera);
 }
 animate();

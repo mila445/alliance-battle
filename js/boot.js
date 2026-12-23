@@ -7,6 +7,13 @@ export async function revealBase() {
   if (done) return; done = true;
   await whenLoaded();
   try { renderer.compile(scene, camera); } catch {}
-  for (let i = 0; i < 4; i++) await frame();
+  // Всё тяжёлое делаем под экраном загрузки, чтобы первые секунды игры не дёргались.
+  if (scene.userData.sectorV2) {
+    try { (await import('./worldmap.js')).prepare(); } catch {}
+    const until = performance.now() + 1200;
+    for (let i = 0; i < 60 && performance.now() < until; i++) await frame();
+    (await import('./base-batches.js')).settleBatches();
+  }
+  for (let i = 0; i < 6; i++) await frame();
   dispatchEvent(new Event('base-ready'));
 }

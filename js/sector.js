@@ -1,6 +1,6 @@
 import {syncTurrets} from "./walls.js";
 import {art} from './insignia.js';
-import {rebuildBatches} from './base-batches.js';
+import {rebuildBatches,regroup} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
 import { icon } from './topbar.js';
@@ -176,7 +176,7 @@ export function startEdit(){
  scene.userData.edit=edit;tool.textContent=tr('Готово');document.body.classList.add('editing');tip.textContent=tr('Выберите здание для переноса');
 }
 export function panelOpen(active){
- scene.userData.panelOpen=active;
+ scene.userData.panelOpen=active;if(active)regroup();
  tags.hidden=active;
  tags.style.display=active?'none':'block';
 }

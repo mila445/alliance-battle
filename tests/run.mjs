@@ -607,7 +607,7 @@ try {
    return {preset,peak,backend:'SwiftShader',width:innerWidth,height:innerHeight,frames,ms:Math.round(ms),
     fps:+(frames*1000/ms).toFixed(2),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     // count is the camera-visible subset. The instance buffers hold all placements.
-    chunks:yard.children.length,terrainTriangles:scene.getObjectByName('BaseSand').geometry.drawRange.count/3,
+    chunks:yard.children.length,terrainTriangles:scene.getObjectByName('BaseSand').geometry.index.count/3,
     frozen,tracked:keys.length,...yard.userData};
   }finally{setGraphics(quality,false)}
  },preset);
@@ -623,7 +623,7 @@ try {
    ok:sample.calls>0&&sample.peak<=limit&&sample.fps>0&&Number.isFinite(sample.fps)&&!sample.frozen.length});
  }
  report.checks.push({name:'v2 motion on all 6 pumps, 6 turbines, 24 soldiers',ok:report.mobile.tracked===36&&!report.mobile.frozen.length&&report.mobile.frames>0});
- report.checks.push({name:'v2 terrain and perimeter frustum culling',ok:report.mobile.terrainTriangles>0&&report.mobile.terrainTriangles<33800});
+ report.checks.push({name:'v2 terrain size',ok:report.mobile.terrainTriangles>0&&report.mobile.terrainTriangles<=33800});
  report.checks.push({name:'v2 instanced yard and warnings',ok:report.mobile.chunks===4&&report.mobile.wrecks>=8&&report.mobile.kinds>=14&&report.mobile.mines<=32});
  for(const [id,shot] of [['pump:5','pump-motion'],['wind:5','wind-motion'],['barracks:2','patrol']]){
   await show(id);await page.waitForSelector('#model canvas');
