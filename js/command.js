@@ -136,6 +136,7 @@ function estimate(){
  }
  const v=s.seen?.[row.dataset.id],p=s.map.points.find(p=>p.id===row.dataset.id);
  const d=p&&p.rev!==v?.rev?null:v?.defense,b=s.estimate.band;
+ if(p&&p.type!=='steel')cargo*=s.estimate.haul?.[p.tier-1]||1;
  const key=d==null?'Неизвестно':power<d*(1-b)?'Слабее':power>d*(1+b)?'Сильнее':'Равны';
  row.textContent=(p?tr('Унесёте')+' '+fmt(p.type==='tokens'?p.left:Math.min(cargo,p.left))+' '+tr('из')+' '+fmt(p.left)+' · ':'')+tr('Грузоподъёмность')+' · '+fmt(cargo)+' / '+tr('Ваш отряд')+' · '+tr(key);
 }

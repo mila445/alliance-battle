@@ -16,7 +16,14 @@ scene.fog = new THREE.Fog(SKY, 70, 185);
 // тем точнее буфер глубины и тем меньше поверхности мигают друг через друга.
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 260);
 const staging=new URLSearchParams(location.search).get('base')==='2';
-const weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+let weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+try{if(localStorage.getItem('ab_slow'))weak=true}catch{}
+// «Авто»: если телефон не тянет, один раз и навсегда переходим на лёгкую графику.
+export function tooSlow(){
+ if(weak||quality!=='auto')return;
+ weak=true;try{localStorage.setItem('ab_slow','1')}catch{}
+ setGraphics('auto',false);
+}
 export const modes=['auto','low','medium','high'];
 export let quality='auto';
 try{const q=localStorage.getItem('ab_gfx');if(staging&&modes.includes(q))quality=q}catch{}

@@ -71,7 +71,7 @@ export const CONFIG={
  LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
- resourcePacks:{share:[.2,.45,.85],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
+ resourcePacks:{share:[.2,.45,.85],price:[40,80,140],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
  coachLevels:[5,7,10,20],
@@ -84,6 +84,7 @@ export const CONFIG={
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
   hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,refill:{below:1/3,ms:43200000},
+  haul:[15,8,8],
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
   guardChance:1,variance:.4,guardAttack:.5,loss:.5,
   guards:[{rifle:60,shield:30},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
@@ -106,7 +107,7 @@ export const CONFIG={
  medical:{base:2,growth:1.6,share:.3,maxFraction:.6,hours:24,discount:.3},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
- pace:{earlyCost:.55,early:.4,middle:.75,late:.70,output:1.15},
+ pace:{earlyCost:.55,early:.35,middle:.9,late:1.12,output:1.15},
  timeNew:30,minBuild:30,unitScale:2,constructionFactor:.5,techCostGrowth:1.24,techTimeGrowth:1.36,
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
@@ -327,6 +328,8 @@ function ahead(s,k){
  return plan({...s,sites},k);
 }
 const building=s=>s.jobs.filter(j=>j.type==='build').length;
+// До штаба 10 в очередь входит на одну работу больше: кто заходит редко, не простаивает.
+const queueSize=s=>builders(s)+(s.sites.hq.l<10?1:0);
 function startQueue(s){
  for(const q of [...s.queue]){
   if(building(s)>=builders(s))return;
@@ -660,7 +663,7 @@ export function act(s,a,t){
  }
  if(op==='queue'){
   check(site,'locked');check(building(s)>=builders(s),'invalid');
-  check(s.queue.length<builders(s)&&!s.queue.some(q=>q.k===k),'busy');
+  check(s.queue.length<queueSize(s)&&!s.queue.some(q=>q.k===k),'busy');
   const offer=ahead(s,k);check(!offer.need.length,'locked');
   pay(s,offer.price);s.queue.push({uid:++s.seq,k,target:offer.target,price:offer.price});return;
  }
@@ -909,11 +912,11 @@ export function view(s){
   const offer=treatment(s,u);
   return [u.id,{...offer,maxHeal:Math.min(waiting(s,u.id),floor(s.res.food/offer.price.food))}];
  })),
- foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<builders(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
+ foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<queueSize(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
- estimate:{band:C.map.equalBand,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
+ estimate:{band:C.map.equalBand,haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,row:C.tech.row,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

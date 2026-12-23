@@ -50,6 +50,8 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   return s.map;
  }
  const point=(s,m)=>s.map.points.find(p=>p.id===m.to);
+ // На точке отряд грузит сырьё ходками, поэтому увозит больше, чем при налёте на базу.
+ const haul=p=>p.type==='steel'?1:c.haul[p.tier-1];
  const hold=(s,p)=>s.demo?c.demoHold:c.hold[p.type==='tokens'?'tokens':'res'];
  function eta(s,p,speed=metrics(s).stats[3]){
   return Math.min(s.demo?c.demoMarch:Infinity,Math.max(1,Math.ceil(distance(s.map.me,p)*c.secPerCoord*(1-speed/100))));
@@ -58,7 +60,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   const u=byId[id];return a+n*u.stats[i]*(1+bonus(s,u.kind,['damage','armor','cargo'][i]));
  },0);
  function amount(s,m,t){
-  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)));
+  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)*haul(p)));
   return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.end-m.start)))};
  }
  function report(s,t,m,title,text,extra={}){

@@ -174,9 +174,9 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  act(base,{op:'open',id:'steel',n:500},t);
  assert.equal(base.res.steel,500);
  const packs=view(base).shop.goods.fuel;
- assert.deepEqual(packs.map(p=>p.price),[40,90,160]);
+ assert.deepEqual(packs.map(p=>p.price),[40,80,140]);
  assert(packs.every((p,i)=>!i||p.n>packs[i-1].n));
- base.sites.hq.l=20;assert.deepEqual(view(base).shop.goods.fuel.map(p=>p.price),[160,360,640]);
+ base.sites.hq.l=20;assert.deepEqual(view(base).shop.goods.fuel.map(p=>p.price),[160,320,560]);
  base.tokens=160;act(base,{op:'buy',id:'fuel',size:0},t);assert.equal(base.bag.fuel,packs[0].n);
  assert.equal(CONFIG.durations.at(-1),86400);
  base.sites.hq.l=9;assert(!view(base).steps.some(x=>x.reward.steel));
@@ -495,7 +495,8 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
  act(x,{op:'build',k:'warehouse'},t);
  const before={...x.res};act(x,{op:'queue',k:'warehouse'},t);
  assert.equal(x.queue[0].target,3);assert(x.res.fuel<before.fuel);
- assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);
+ act(x,{op:'queue',k:'tank'},t);act(x,{op:'unqueue',uid:x.queue[1].uid},t); // до штаба 10 — две работы в очереди
+ x.sites.hq.l=10;assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);x.sites.hq.l=3;
  act(x,{op:'unqueue',uid:x.queue[0].uid},t);assert.deepEqual(x.res,before);
  act(x,{op:'queue',k:'warehouse'},t);settle(x,t+86400000);
  assert.equal(x.sites.warehouse.l,3);assert(!x.queue.length&&!x.jobs.length);

@@ -109,12 +109,12 @@ function player(id){
    const delta=r==='tokens'?s.tokens-tokens:s.res[r]-before[r]
    if(delta>0)add('earn.'+r,delta)
    if(delta<0){
-    add('spent.'+r,-delta);add((op==='buy'?'shop.'+p.id:op)+'.'+r,-delta)
-    if(op==='heal'||op==='hire'&&debt)add('restore.'+r,-delta*(op==='heal'?1:Math.min(debt,p.n)/p.n))
+    add('spent.'+r,-delta);add((op==='buy'?'shop.'+p.id:op==='healAll'?'heal':op==='queue'?'build':op)+'.'+r,-delta)
+    if(op==='healAll'||op==='hire'&&debt)add('restore.'+r,-delta*(op==='healAll'?1:Math.min(debt,p.n)/p.n))
    }
   }
   if(op==='hire')debt=Math.max(0,debt-p.n)
-  if(j&&!s.jobs.includes(j))finish(j)
+  if(j&&!s.jobs.includes(j)){finish(j);if(s.queue.length)settle(s,s.t)}
   bag()
   if(op==='buy'&&C.vip.some(n=>n>s.spent-(tokens-s.tokens)&&n<=s.spent)||p.id==='builder'||changed)refresh()
   if(v.vip===10&&!times.vip10)times.vip10=(s.t-T)/D
@@ -130,6 +130,7 @@ function player(id){
   }
   while((s.goal||1)<hq())doIt('claim',{id:'hq'+((s.goal||1)+1)})
   for(const k of s.daily.tasks)if(s.daily.count[k]>=C.daily[k]&&!s.daily.claimed.includes(k))doIt('claim',{id:'daily:'+k})
+  for(const id of Object.keys(s.bag))if(id.startsWith('squad:')&&s.bag[id])try{doIt('open',{id,n:s.bag[id]})}catch{}
   for(const id of ['tokens','steel','builder'])if(s.bag[id]&&(id!=='builder'||v.builders===1))doIt('open',{id,n:s.bag[id]})
  }
  const funds=(p,n=1)=>Object.entries(p).every(([r,c])=>s.res[r]>=n*c)
@@ -143,9 +144,10 @@ function player(id){
   }
   return funds(price)
  }
- function choice(){
-  const plans=v.plans,offer=k=>plans[k]||Object.values(v.offers).find(o=>o.k===k)
-  const ready=x=>x&&!x.need.length&&!job(x.k)
+ // later — следующая работа в очередь: только уже стоящие здания, цена следующего уровня.
+ function choice(later){
+  const plans=later||v.plans,offer=k=>plans[k]||!later&&Object.values(v.offers).find(o=>o.k===k)
+  const ready=x=>x&&!x.need.length&&(later||!job(x.k))
   const candidates=[]
   const addPlan=(k,l=hq())=>{const x=offer(k);if(ready(x)&&x.target<=l)candidates.push(x)}
   for(const k of ['pump:1','wind:1','kitchen:1','pump:2','wind:2','kitchen:2'])addPlan(k,1)
@@ -155,19 +157,19 @@ function player(id){
   for(const k of ['pump:0','wind:0','kitchen:0'])addPlan(k,Math.min(15,Math.max(2,hq()-2)))
   if(hq()<30){
    addPlan('hq',30)
-   for(const k of plans.hq.need)addPlan(k)
+   for(const k of plans.hq?.need||[])addPlan(k)
   }
   for(const k of C.hqNeeds[hq()+1]||[])addPlan(k)
   for(const k of ['pump:0','wind:0','kitchen:0'])addPlan(k,Math.min(15,hq()))
   for(const k of ['barracks','voenkomat','hospital'])addPlan(k,Math.min(10,hq()))
   for(const x of candidates){
    if(x.price.fuel>v.caps.fuel){
-    const tank=[...Object.values(plans),v.offers.tank].filter(y=>ready(y)&&y.k.startsWith('tank')&&y.price.fuel<=v.caps.fuel).sort((a,b)=>a.seconds/(a.after[0]-(a.effect[0]||0))-b.seconds/(b.after[0]-(b.effect[0]||0)))[0]
+    const tank=[...Object.values(plans),later?null:v.offers.tank].filter(y=>ready(y)&&y.k.startsWith('tank')&&y.price.fuel<=v.caps.fuel).sort((a,b)=>a.seconds/(a.after[0]-(a.effect[0]||0))-b.seconds/(b.after[0]-(b.effect[0]||0)))[0]
     if(tank)return tank
     continue
    }
    if(x.price.food>v.caps.food||x.price.energy>v.caps.energy){
-    if(ready(plans.warehouse))return plans.warehouse
+    if(ready(plans.warehouse)&&!s.queue.some(q=>q.k==='warehouse'))return plans.warehouse
     continue
    }
    return x
@@ -207,6 +209,12 @@ function player(id){
    }
    accelerate(j,gap)
   }
+  for(let i=0;i<4&&s.queue.length<v.builders+(hq()<10?1:0)&&s.jobs.filter(j=>j.op==='build').length>=v.builders;i++){
+   refresh()
+   const x=choice(v.nextPlans)
+   if(!x||!supply(x.price))break
+   doIt('queue',{k:x.k});add('queued')
+  }
  }
  function support(){
   const room=v.space.troops.max-sum(s.army)-sum(s.wounded)-s.marches.reduce((n,m)=>n+sum(m.army),0)-s.jobs.reduce((n,j)=>n+(j.op==='hire'?j.n:0),0)
@@ -222,10 +230,9 @@ function player(id){
    }
   }
   if(!job('hospital')&&s.sites.hospital?.l){
-   const id=Object.keys(s.wounded).find(k=>s.wounded[k])
-   if(id){
-    const n=Math.min(s.wounded[id],Math.floor(s.res.food/v.healing[id].price.food))
-    if(n)doIt('heal',{k:'hospital',id,n})
+   if(s.hurt.length){
+    const w=view(s).ward
+    if(w.n&&w.price.food<=s.res.food)doIt('healAll')
    }
   }
   if(s.sites.research?.l&&!job('research')){
@@ -297,6 +304,7 @@ function player(id){
    lastVisit=t
    if(active&&s.sites.clan?.l){s.clan={id:'sim'};assisted(s)}
    doIt('collect')
+   for(const j of s.jobs.filter(j=>j.op==='build'))accelerate(j,Infinity)
    const gap=((schedule[index+1]||start+29*H)-t)/1000
    const end=t+6*60000
    for(;;){

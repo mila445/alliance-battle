@@ -3,15 +3,17 @@
 import {clipBase} from './base-visibility.js';
 import {THREE as T,scene} from './core.js';
 
+// Близкие блеск и шероховатость на глаз одинаковы: общий набор вместо десятков почти одинаковых.
+const step=(v,size)=>v===undefined?'':Math.round(v/size);
 function keyFor(mesh){
  const m=mesh.material,g=mesh.geometry;
  if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||mesh.morphTargetInfluences||
     !(m.isMeshStandardMaterial||m.isMeshBasicMaterial)||m.transparent||m.map||
     m.alphaMap||m.normalMap||m.bumpMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||
-    m.envMap||m.alphaTest||!g.attributes.normal||g.drawRange.count!==Infinity)return;
- const surface=m.emissive?.getHex()?m.uuid:[m.type,m.metalness,m.roughness,m.flatShading,
+    m.envMap||m.alphaTest||mesh.userData.moving&&g.attributes.position.count>300||!g.attributes.normal||g.drawRange.count!==Infinity)return;
+ const surface=m.emissive?.getHex()?m.uuid:[m.type,step(m.metalness,.3),step(m.roughness,.45),m.flatShading,
   m.side,m.polygonOffset,m.polygonOffsetFactor,m.polygonOffsetUnits,m.depthWrite,m.depthTest].join();
- return [surface,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join('/');
+ return [surface,mesh.castShadow,mesh.renderOrder,!!mesh.userData.moving].join('/');
 }
 
 const frustum=new T.Frustum(),projection=new T.Matrix4();
@@ -36,6 +38,10 @@ function corners(g){
 }
 function assemble(parts){
  const first=parts[0],material=first.material.clone(),geometry=new T.BufferGeometry();
+ if(material.isMeshStandardMaterial&&!material.emissive.getHex())for(const k of ['metalness','roughness']){
+  let sum=0,all=0;for(const p of parts){const n=p.geometry.attributes.position.count;sum+=p.material[k]*n;all+=n}
+  material[k]=sum/all;
+ }
  material.vertexColors=true;material.color.setHex(0xffffff);
  let vertices=0,indices=0;
  const rows=parts.map(node=>{
@@ -65,7 +71,7 @@ function assemble(parts){
   color:new T.Color().setScalar(1-material.metalness*.75)
  }):null;
  const batch=new T.Mesh(geometry,material);
- batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;
+ batch.castShadow=first.castShadow;batch.receiveShadow=true;batch.renderOrder=first.renderOrder;
  // The index below selects visible pieces, so a stale sphere must not cull the batch.
  batch.frustumCulled=false;batch.name='BaseBatch';scene.add(batch);
  function update(){
@@ -97,6 +103,8 @@ function assemble(parts){
     color.addUpdateRange(offset*3,count*3);
    }
    if(row.shown===shown&&(!shown||world.equals(node.matrixWorld)&&row.version===a.position.version))continue;
+   // Движущиеся детали переедут в свой маленький набор: иначе каждый кадр видеочипу заново шлются мегабайты.
+   if(shown&&row.shown&&!world.equals(node.matrixWorld)&&!node.userData.moving){node.userData.moving=true;movers++}
    row.shown=shown;
    if(shown){
     world.copy(node.matrixWorld);row.version=a.position.version;normal.getNormalMatrix(world);
@@ -117,7 +125,7 @@ function assemble(parts){
   }
   for(const attr of [position,normals,color]){
    if(!attr.updateRanges.length)continue;
-   if(attr.updateRanges.length>12)attr.clearUpdateRanges();
+   join(attr);
    attr.needsUpdate=true;
   }
  }
@@ -125,8 +133,18 @@ function assemble(parts){
   dispose(){scene.remove(batch);geometry.dispose();material.dispose();simple?.dispose()}};
 }
 
-let batches=[];
+// Соседние куски шлются одним: и вызовов мало, и лишнего почти нет.
+function join(attr){
+ const list=attr.updateRanges;if(list.length<2)return;
+ list.sort((a,b)=>a.start-b.start);
+ const out=[{...list[0]}];
+ for(const r of list.slice(1)){const p=out.at(-1),end=p.start+p.count;if(r.start-end<400)p.count=Math.max(end,r.start+r.count)-p.start;else out.push({...r})}
+ attr.clearUpdateRanges();
+ for(const r of out)attr.addUpdateRange(r.start,r.count);
+}
+let batches=[],movers=0,frames=0,known=[];
 export function rebuildBatches(buildings){
+ known=buildings;movers=0;frames=0;
  for(const b of batches)b.dispose();
  const groups=new Map();
  for(const {holder} of buildings)holder.traverse(node=>{
@@ -142,6 +160,7 @@ export function rebuildBatches(buildings){
 scene.onBeforeRender=(_renderer,_scene,camera)=>{
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  clipBase(frustum,projection);
+ if(movers&&++frames>45)rebuildBatches(known);
  for(const b of batches)b.update();
 };
 scene.onAfterRender=()=>{for(const b of batches)b.restore()};
