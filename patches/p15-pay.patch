@@ -1,0 +1,139 @@
+diff --git a/server/telegram.mjs b/server/telegram.mjs
+--- a/server/telegram.mjs
++++ b/server/telegram.mjs
+@@ -3,7 +3,9 @@ import {CONFIG as C} from '../domain/engine.mjs';
+ import {translate} from '../js/i18n.js';
+-export function prices(env){
+- if(C.SHOWCASE||!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!env.PAY_SUPPORT)return null;
++// До запуска пробную покупку самой маленькой пачки может сделать только владелец.
++const owner=(env,id)=>!!env.ADMIN_TELEGRAM_ID&&id==='tg:'+env.ADMIN_TELEGRAM_ID;
++export function prices(env,id){
++ if(C.SHOWCASE&&!owner(env,id)||!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!env.PAY_SUPPORT)return null;
+  let a;
+  try{a=JSON.parse(env.XTR_PRICES)}catch{return null}
+- return Array.isArray(a)&&a.length===C.packs.length&&a.every(n=>Number.isSafeInteger(n)&&n>0)?a:null;
++ return Array.isArray(a)&&a.length===C.packs.length&&a.every(n=>Number.isSafeInteger(n)&&n>0)?C.SHOWCASE?a.map((n,i)=>i?0:n):a:null;
+ }
+@@ -15,3 +17,3 @@ export async function telegram(env,method,params){
+  const data=await res.json();
+- if(!res.ok||!data.ok)throw Error('telegram');
++ if(!res.ok||!data.ok)throw Error('telegram '+(data.description||''));
+  return data.result;
+@@ -19,4 +21,4 @@ export async function telegram(env,method,params){
+ export async function invoice(s,id,index,env,now){
+- const list=prices(env);
+- if(!list||s.demo||!/^tg:[0-9]+$/.test(id)||!Number.isInteger(index)||!list[index])return null;
++ const list=prices(env,id);
++ if(!list||s.demo&&!C.SHOWCASE||!/^tg:[0-9]+$/.test(id)||!Number.isInteger(index)||!list[index])return null;
+  for(const [k,o] of Object.entries(s.orders))if(!o.approved&&o.until<now)delete s.orders[k];
+@@ -25,8 +27,8 @@ export async function invoice(s,id,index,env,now){
+  const stars=list[index],payload=crypto.randomUUID(),qty=Math.round(C.packs[index]*(100+C.bonus[index])/100);
+- const label=translate('Жетоны',s.language);
++ const top=index===C.packs.length-1,label=translate('Жетоны',s.language);
+  const link=await telegram(env,'createInvoiceLink',{title:label+' × '+qty,
+-  description:label+' × '+qty+(s.paid?'':' · '+translate('Первая покупка',s.language)+' ×2'),payload,
++  description:label+' × '+qty+(top&&!s.doubled?' ×2':''),payload,
+   provider_token:'',currency:'XTR',prices:[{label,amount:stars}]});
+  if(typeof link!=='string'||!link.startsWith('https://t.me/'))return null;
+- s.orders[payload]={stars,qty,until:now+900000,id};
++ s.orders[payload]={stars,qty,until:now+900000,id,...(top?{top}:{}),...(s.demo?{trial:true}:{})};
+  return link;
+@@ -35,3 +37,3 @@ export function payment(s,id,p,check,now){
+  const key=p.invoice_payload,charge=p.telegram_payment_charge_id;
+- if(!s||s.demo||p.currency!=='XTR'||typeof key!=='string')return false;
++ if(!s||p.currency!=='XTR'||typeof key!=='string')return false;
+  if(!check&&charge&&Object.hasOwn(s.receipts,charge))return s.receipts[charge].key===key;
+@@ -39,3 +41,3 @@ export function payment(s,id,p,check,now){
+  const o=s.orders[key];
+- if(o.id!==id||p.total_amount!==o.stars)return false;
++ if(s.demo&&!o.trial||o.id!==id||p.total_amount!==o.stars)return false;
+  if(check){
+@@ -45,4 +47,5 @@ export function payment(s,id,p,check,now){
+  if(!o.approved||!charge||typeof charge!=='string'||charge==='__proto__')return false;
+- const amount=o.qty*(s.paid?1:2);
+- s.tokens+=amount;s.paid=true;
++ // Удваивается только самая большая пачка и только один раз на игрока.
++ const amount=o.qty*(o.top&&!s.doubled?2:1);
++ s.tokens+=amount;s.paid=true;if(o.top)s.doubled=true;
+  s.receipts[charge]={key,amount,t:now,stars:o.stars};delete s.orders[key];
+@@ -50,2 +53,13 @@ export function payment(s,id,p,check,now){
+ }
++// Возврат звёзд: сначала Telegram, потом списание. Повтор уже возвращённой оплаты ничего не списывает дважды.
++export async function refund(s,id,charge,env,now){
++ const r=s&&typeof charge==='string'&&Object.hasOwn(s.receipts,charge)?s.receipts[charge]:null;
++ if(!r)return {error:'Оплата не найдена'};
++ if(r.refunded)return {error:'Уже возвращено'};
++ try{await telegram(env,'refundStarPayment',{user_id:Number(id.slice(3)),telegram_payment_charge_id:charge})}
++ catch(e){if(!/ALREADY_REFUNDED/.test(e.message))return {error:'Telegram не принял возврат'}}
++ const taken=Math.min(s.tokens,r.amount);
++ s.tokens-=taken;r.refunded=now;
++ return {ok:true,stars:r.stars,taken,amount:r.amount};
++}
+ export async function webhook(req,env,rpc,publish){
+@@ -58,9 +72,18 @@ export async function webhook(req,env,rpc,publish){
+   if(q||m?.successful_payment){
+-   const res=q&&(!prices(env)||C.MAINTENANCE)?{ok:false}:await rpc('tg:'+sender,{check:!!q,p:q||m.successful_payment});
++   const res=q&&(!prices(env,'tg:'+sender)||C.MAINTENANCE)?{ok:false}:await rpc('tg:'+sender,{check:!!q,p:q||m.successful_payment});
+    if(q){
+-    const ok=res.ok&&!!prices(env)&&!C.MAINTENANCE;
++    const ok=res.ok&&!!prices(env,'tg:'+sender)&&!C.MAINTENANCE;
+     await telegram(env,'answerPreCheckoutQuery',{pre_checkout_query_id:q.id,ok,...(ok?{}:{error_message:translate('Действие недоступно',q.from.language_code)})});
+    }else if(!res.ok)return new Response('payment pending',{status:503});
++   else if(env.ADMIN_TELEGRAM_ID)try{
++    const paid=m.successful_payment;
++    await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id});
++   }catch{/* сообщение владельцу не должно мешать начислению */}
+   }else if(m?.chat?.type==='private'){
+    if(m.text==='/paysupport'&&env.PAY_SUPPORT)await telegram(env,'sendMessage',{chat_id:sender,text:env.PAY_SUPPORT});
++   const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
++   if(back&&String(sender)===env.ADMIN_TELEGRAM_ID){
++    const r=await rpc('tg:'+back[1],{refund:back[2]});
++    await telegram(env,'sendMessage',{chat_id:sender,text:r.ok?'Возвращено ★'+r.stars+'. Списано жетонов: '+r.taken+' из '+r.amount:r.error||'Не получилось'});
++   }
+    if(m.text?.startsWith('/news ')&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){
+diff --git a/tests/telegram.mjs b/tests/telegram.mjs
+--- a/tests/telegram.mjs
++++ b/tests/telegram.mjs
+@@ -2,3 +2,3 @@ import assert from 'node:assert/strict';
+ import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
+-import {webhook,prices,payment,invoice,remind,deliver,nextAlert} from '../server/telegram.mjs';
++import {webhook,refund,prices,payment,invoice,remind,deliver,nextAlert} from '../server/telegram.mjs';
+ const env={BOT_TOKEN:'test',WEBHOOK_SECRET:'local',ADMIN_TELEGRAM_ID:'1',PAY_SUPPORT:'test',SEND_NOTICES:'true',XTR_PRICES:JSON.stringify(CONFIG.packs.map((_,i)=>i+1))};
+@@ -29,3 +29,3 @@ const receipt={message:{from:p.from,successful_payment:{...p,telegram_payment_ch
+ await send(receipt);await send(receipt);
+-assert.equal(s.tokens,204);
++assert.equal(s.tokens,102);
+ await invoice(s,'tg:1',0,env,now);
+@@ -34,3 +34,31 @@ await send({pre_checkout_query:other});
+ await send({message:{from:p.from,successful_payment:{...other,telegram_payment_charge_id:'second'}}});
+-assert.equal(s.tokens,254);
++assert.equal(s.tokens,152);
++// Удваивается только пачка 5000 и только один раз.
++const top=CONFIG.packs.length-1,buy=async(index,charge)=>{
++ await invoice(s,'tg:1',index,env,now);
++ const q={...p,invoice_payload:calls.at(-1)[1].payload,total_amount:index+1};
++ await send({pre_checkout_query:q});
++ const before=s.tokens;await send({message:{from:p.from,successful_payment:{...q,telegram_payment_charge_id:charge}}});
++ return s.tokens-before;
++};
++assert(view(s).shop.first);
++assert.equal(await buy(top,'top1'),12000);assert(!view(s).shop.first);
++assert.equal(await buy(top,'top2'),6000);
++// Возврат: один раз, чужой и несуществующий чек не проходят.
++{
++ const before=s.tokens;
++ assert.equal((await refund(s,'tg:1','top2',env,now)).taken,6000);
++ assert.equal(calls.at(-1)[0],'refundStarPayment');assert.equal(s.tokens,before-6000);
++ assert((await refund(s,'tg:1','top2',env,now)).error);assert((await refund(s,'tg:1','constructor',env,now)).error);
++ assert.equal(s.tokens,before-6000);
++}
++// До запуска пробная покупка открыта только владельцу и только на маленькую пачку.
++CONFIG.SHOWCASE=true;
++{
++ const demo=migrate(null,now,true);
++ assert.equal(prices(env,'tg:2'),null);assert.deepEqual(prices(env,'tg:1'),[1,0,0,0,0,0,0]);
++ assert.equal(await invoice(demo,'tg:2',0,env,now),null);assert.equal(await invoice(demo,'tg:1',3,env,now),null);
++ assert(await invoice(demo,'tg:1',0,env,now));
++}
++CONFIG.SHOWCASE=false;
+ for(const id of [2,1])await send({message:{from:{id},chat:{type:'private'},text:'/news hello'},update_id:id});
