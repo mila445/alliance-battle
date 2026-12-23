@@ -57,7 +57,7 @@ const why=()=>({
  goal:tr('Следующий уровень штаба откроет новые здания и награду.')
 });
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
-const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
+const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
@@ -272,6 +272,7 @@ async function send(action){
   return true;
  }
  if(data.thanks)thanks=data.thanks;
+ if(action.op==='erase')return !!data.ok;
  if(action.op==='visit'){enterBase(data.visit);return true}
  if(data.squad?.chat){
   // Чат обновляется на месте, чтобы не сбивать набор текста.
@@ -296,7 +297,7 @@ async function send(action){
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
- sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase());
+ sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase()).then(()=>{let off;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}if(!off)consent()});
  drawBar();
  status(first);
  render();
@@ -602,6 +603,7 @@ function settings(){
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('haptic','Вибрация',!globalThis.localStorage?.getItem?.('ab_haptic_off'))+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
  (s.notify?'<details class="more"><summary>'+tr('О чём писать в Telegram')+' ▾</summary><div class="toggleRow">'+[['attack','Нападения'],['build','Стройка и наука'],['army','Найм и лечение'],['full','Склад полон'],['friend','Дружба'],['streak','Ежедневный вход']].map(([k,label])=>toggle('mute '+k,label,!(s.mute||[]).includes(k))).join('')+'</div></details>':'')+
  btn(tr('Пройти обучение заново'),'coach again')+
+ '<div class="docs">'+[['terms','Условия'],['privacy','Конфиденциальность'],['support','Поддержка'],['paysupport','Оплата и возврат']].map(([k,label])=>btn(tr(label),'doc '+k)).join('')+btn(tr('Удалить аккаунт'),'eraseMe').replace('<button','<button class="danger"')+'</div>'+
  ['music','fx','ui',...(voiced[lang].length?['voice']:[])].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':k==='voice'?'Голос командира':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
@@ -903,6 +905,13 @@ root.addEventListener('click',async e=>{
  if(op==='go')return go(id);
  if(op==='close')return go('');
  if(op==='move'){go('');closeStrip();startEdit();return}
+ if(op==='doc')return openDoc(id);
+ if(op==='eraseMe'){
+  if(!await ask(tr('Удалить аккаунт?'),tr('База, войска и жетоны, в том числе купленные, пропадут навсегда. Вернуть их не получится.'),tr('Дальше')))return;
+  if(!await ask(tr('Точно удалить?'),tr('Это последнее предупреждение.'),tr('Удалить навсегда')))return;
+  if(await send({op:'erase',text:'erase'})){for(const k of Object.keys(localStorage))if(/^(ab_lesson_|chat-)/.test(k))localStorage.removeItem(k);location.reload()}
+  return;
+ }
  if(op==='coach'){go('');replayTutor();return}
  if(op==='filter'&&page==='bag'){bagGroup=id;tab='';sound('tick');render(false);return}
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
@@ -957,7 +966,7 @@ root.addEventListener('click',async e=>{
  if(op==='help')Object.assign(a,{target:id,uid:+value});
  if(op==='boost')a.uid=+value;
  if(op==='create'||op==='profile')a.name=$('#title').value;
- if(op==='invoice')a.index=Number(id);
+ if(op==='invoice'){a.index=Number(id);if(!s.agreed)await consent()}
  if(op==='buy'&&value!=null)a.size=Number(value);
  if(op==='buy'&&id.startsWith('shield:')){if(await send(a)){go('bag');tab=id;render(false);toast(tr('Щит в рюкзаке'))}return}
  if(op==='scout'){a.drill=true;if(await send(a)){tab='marches';render(false)}return}
@@ -976,6 +985,33 @@ root.addEventListener('click',async e=>{
   if(!['alliances','invoice'].includes(op))toast(tr('Готово'));
  }
 });
+// Страницы соглашения, политики и чат поддержки открываются поверх игры.
+const SITE_DOCS={terms:'terms.html',privacy:'privacy.html'};
+function openDoc(id){
+ const app=window.Telegram?.WebApp,url=SITE_DOCS[id]?new URL(SITE_DOCS[id]+'?lang='+lang,document.baseURI).href:'https://t.me/AllianceBattleGameBot?start='+id;
+ try{if(app?.initData){SITE_DOCS[id]?app.openLink(url):app.openTelegramLink(url);return}}catch{}
+ window.open(url,'_blank','noopener');
+}
+// При первом входе и после изменения условий: галочка и кнопка. Без согласия игра и покупки закрыты.
+let consenting=null;
+function consent(){
+ if(s.agreed||!s.terms||consenting)return consenting||Promise.resolve(true);
+ return consenting=new Promise(done=>{
+  const d=document.createElement('dialog');d.className='sure consent';
+  d.innerHTML='<b>Alliance Battle</b><p>'+tr('Перед началом прочитайте два коротких документа.')+'</p><div class="docs"><button type="button" data-doc="terms">'+tr('Условия')+'</button><button type="button" data-doc="privacy">'+tr('Конфиденциальность')+'</button></div><label><input type="checkbox"><span>'+tr('Я прочитал условия и политику конфиденциальности и согласен с ними. Мне есть 13 лет.')+'</span></label><p class="fault" hidden></p><div><button class="yes" disabled>'+tr('Принимаю и играю')+'</button></div>';
+  root.append(d);d.showModal();
+  const yes=d.querySelector('.yes'),box=d.querySelector('input'),fault=d.querySelector('.fault');
+  d.oncancel=e=>e.preventDefault();
+  d.querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>openDoc(b.dataset.doc));
+  box.onchange=()=>yes.disabled=!box.checked;
+  yes.onclick=async()=>{
+   yes.disabled=true;fault.hidden=true;let ok=false;
+   for(let i=0;i<8&&!ok;i++){ok=await send({op:'agree',text:s.terms});if(!ok)await new Promise(r=>setTimeout(r,400))}
+   if(!ok){fault.textContent=tr('Нет связи с сервером. Попробуйте ещё раз.');fault.hidden=false;yes.disabled=false;return}
+   d.close();d.remove();consenting=null;done(true);
+  };
+ });
+}
 function ask(title,text,yes){
  return new Promise(done=>{
   const d=document.createElement('dialog');d.className='sure';

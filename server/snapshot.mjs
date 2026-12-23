@@ -24,6 +24,6 @@ export async function savePage(req,env){
  }
  const text=JSON.stringify({format:1,records});
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
- await env.SNAPSHOTS.put(job.key,text,job.daily?{expirationTtl:32*86400}:undefined);
+ await env.SNAPSHOTS.put(job.key,text,{expirationTtl:32*86400});
  return Response.json({digest:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')});
 }

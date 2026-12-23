@@ -101,6 +101,14 @@ export function social(sql,t){
   if(!old)run('INSERT INTO visits VALUES(?,?,?)',pid,t,t);
   else if(old.at<t-S.visitEvery)run('UPDATE visits SET at=? WHERE pid=?',t,pid);
  }
+ // Игрок удалил аккаунт: стираем всё, что о нём знает общий реестр. Блокировка остаётся.
+ function erase({pid,id}){
+  const clan=clanOf(pid);if(clan)drop(pid,clan);
+  run('DELETE FROM chat WHERE pid=?',pid);run('DELETE FROM friends WHERE a=? OR b=?',pid,pid);
+  for(const table of ['faces','visits','leavers','users'])run('DELETE FROM '+table+' WHERE pid=?',pid);
+  run('DELETE FROM users WHERE account=?',id);run('DELETE FROM subscribers WHERE account=?',id);
+  return {ok:true};
+ }
  function admin({act,name,target}){
   const find=q=>first('SELECT u.pid,u.account,u.name,u.might,u.clan,v.at,v.first FROM users u LEFT JOIN visits v ON v.pid=u.pid WHERE u.pid=? OR u.account=? OR lower(u.name)=lower(?) ORDER BY u.might DESC LIMIT 1',q,q,q);
   if(act==='stats'){
@@ -115,5 +123,5 @@ export function social(sql,t){
   if(act==='unban')run('DELETE FROM bans WHERE account=?',user.account);
   return {user,banned:!!first('SELECT account FROM bans WHERE account=?',user.account)};
  }
- return {relation,circle,friend,leader,squad,visit,admin,account,banned:id=>!!first('SELECT account FROM bans WHERE account=?',id)};
+ return {relation,circle,friend,leader,squad,visit,admin,erase,account,banned:id=>!!first('SELECT account FROM bans WHERE account=?',id)};
 }

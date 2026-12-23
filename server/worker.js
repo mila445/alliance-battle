@@ -97,8 +97,10 @@ export class Player extends Legacy {
         let s=await this.ctx.storage.get(slot);
         if(s?.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
         if(charge){
-          const result=await refund(s,id,charge,this.env,Date.now());
-          if(result.ok)await this.ctx.storage.put(slot,s);
+          // Аккаунт удалён или начат заново: чек ищем в сохранённых платежах.
+          const ledger=await this.ctx.storage.get('ledger'),old=!s?.receipts[charge]&&ledger;
+          const result=await refund(old?{tokens:0,receipts:ledger.receipts}:s,id,charge,this.env,Date.now());
+          if(result.ok)await this.ctx.storage.put(old?'ledger':slot,old?ledger:s);
           return reply(result);
         }
         if(!payment(s,id,p,check,Date.now()))return fail('payment');
@@ -106,6 +108,7 @@ export class Player extends Legacy {
         return reply({ok:true});
       });
     }
+    if(path==='/erase'){const {id}=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.erase(id))}
     if(path==='/publish'){
       const news=await req.json(),store=this.ctx.storage;
       registry(store,{op:'recipients',cursor:''},Date.now());
@@ -284,6 +287,23 @@ export class Player extends Legacy {
     }
     return results;
   }
+  // Удаление аккаунта по просьбе игрока. Остаются только записи об оплате: они нужны для возвратов и налогов, до трёх лет.
+  async erase(id){
+    const db=this.ctx.storage;let s=await db.get(slot);
+    if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
+    if(!s)return reply({ok:true});
+    if(s.pid){
+      await regionCall(this.env,{op:'erase',pid:s.pid});
+      await world(this.env,{op:'erase',pid:s.pid,id});
+    }
+    const old=await db.get('ledger'),receipts={...old?.receipts,...s.receipts};
+    await db.deleteAlarm();await db.deleteAll();
+    if(Object.keys(receipts).length){
+      const until=Math.max(...Object.values(receipts).map(r=>r.t))+3*365*86400000;
+      await db.put('ledger',{receipts,doubled:!!(s.doubled||old?.doubled),until});await db.setAlarm(until);
+    }
+    return reply({ok:true,erased:true});
+  }
   async fetchAid(s,m,door){
     if(!door)return null;
     const r=await (await call(this.env,door,'aid',{op:'leave',from:s.pid,uid:m.uid})).json();
@@ -336,7 +356,7 @@ export class Player extends Legacy {
     await this.ctx.blockConcurrencyWhile(async()=>{
       let s=await db.get(slot);
       if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
-      if(!s)return;
+      if(!s){const ledger=await db.get('ledger');if(ledger?.until<=now)await db.deleteAll();else if(ledger)await db.setAlarm(ledger.until);return}
       await settlePlayer(env,s,now);
       await this.applyRaids(s,now,raids);
       if(s.notify&&s.recipient&&env.BOT_TOKEN&&env.SEND_NOTICES==='true')remind(s,now);
@@ -355,6 +375,8 @@ export class Player extends Legacy {
     const now=Date.now();
     const s=migrate(previous,now);alignRing(s);
     s.pid??=crypto.randomUUID();
+    // Удалил аккаунт и вернулся: скидка первой покупки второй раз не даётся.
+    if(!saved&&(await db.get('ledger'))?.doubled)s.doubled=true;
     const shared=!C.map.demoNeighbors||C.LAUNCH;
     if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
     s.lastSeen=now;
@@ -367,6 +389,7 @@ export class Player extends Legacy {
       return reply({ok:true,ms});
     }
     const {op}=body;
+    if(op==='erase')return body.text==='erase'?this.erase(id):fail('invalid');
     // Имя из Telegram обновляется, пока игрок не выбрал своё.
     if(tgName&&(!s.name||s.name===s.tgName))s.name=s.tgName=tgName;
     if(op==='profile'&&valid(body.name))s.name=body.name.trim();
@@ -407,7 +430,11 @@ export class Player extends Legacy {
       const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:aim});
       if(relation)return fail('friend');
     }
-    if(op==='invoice'){
+    if(op==='agree'){
+      if(body.text!==C.terms)return fail('terms');
+      s.agreed={v:C.terms,t:now};
+    }else if(op==='invoice'){
+      if(s.agreed?.v!==C.terms)return fail('terms');
       try{link=await invoice(s,id,body.index,this.env,now)}catch{return fail('payment')}
       if(!link)return fail('payment');
     }else if(op==='profile'){
@@ -488,7 +515,7 @@ export class Player extends Legacy {
     const state=view(s);
     state.reports=state.reports.map(r=>localReport(r,s.language));
     state.seen=Object.fromEntries(Object.entries(state.seen).map(([id,v])=>[id,{...v,text:localScout(v.text||'',k=>translate(k,s.language))}]));
-    state.shop.prices=prices(this.env,id);
+    state.shop.prices=prices(this.env,id);state.terms=C.terms;state.agreed=s.agreed?.v===C.terms;
     // Count additions, including offline rewards, without changing the inventory.
     if(Object.entries(s.bag).some(([k,n])=>n>(s.seenBag?.[k]||0)))s.bagRevision=(s.bagRevision||0)+1;
     s.seenBag={...s.bag};state.bagRevision=s.bagRevision||0;

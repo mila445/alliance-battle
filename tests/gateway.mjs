@@ -14,7 +14,7 @@ const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){
   const db=new Map(),sqlite=new DatabaseSync(':memory:');
-  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
+  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
    sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
   objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
  }
@@ -98,6 +98,10 @@ const bulletin=(seq,text,sender=9,secret='local')=>worker.fetch(new Request('htt
 assert.equal((await bulletin(1,'x',9,'bad')).status,403);
 await bulletin(2,'test');await bulletin(1,'stale');await bulletin(3,'other',5);
 now+=300001;assert.equal((await request(a,'state')).state.news,'test');
+// Без согласия с условиями купить нельзя; принять можно только текущую версию.
+assert.equal((await request(a,'invoice',{index:0})).error,'terms');
+assert.equal((await request(a,'agree',{text:'2000-01-01'})).error,'terms');
+assert.equal((await request(a,'agree',{text:CONFIG.terms})).state.agreed,true);
 assert.equal((await request(a,'invoice',{index:0})).error,'payment');
 assert.equal((await request(a,'payment',{qty:900})).ok,false);
 const reg=env.PLAYER.get('registry:base2');
@@ -409,5 +413,17 @@ console.log('OK: post-raid timer and regional dispatch guard');
  for(let i=0;i<10;i++)assert((await request(b,'state',{map:false},'/v2',60000)).ok);
  env.PLAYER.get=get;
  assert(calls.region<=2&&calls.registry<=2,JSON.stringify(calls));
- console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
+ // Удаление аккаунта: пропадают база, место на карте, имя в списках и чат; чеки оплат остаются для возврата.
+{
+ const g='eraseme01',me=(await request(g,'state')).state,box=objects.get('g:'+g).ctx.storage;
+ await request(b,'state');
+ const saved=box.get('show2')?'show2':'base2',record=box.get(saved);record.receipts.old={key:'k',amount:50,t:now,stars:50};record.doubled=true;box.put(saved,record);
+ assert.equal((await request(g,'erase')).error,'invalid');
+ assert.equal((await request(g,'erase',{text:'erase'})).erased,true);
+ assert.equal(box.get(saved),undefined);assert.equal(box.get('ledger').receipts.old.stars,50);
+ const all=[...objects.values()].filter(o=>o!==objects.get('g:'+g)).map(o=>{try{return ['users','bases','doors','visits','faces'].map(x=>{try{return JSON.stringify(o.ctx.storage.sql.exec('SELECT * FROM '+x).toArray())}catch{return ''}}).join('')}catch{return ''}}).join('');
+ assert(!all.includes(me.pid));
+ const again=(await request(g,'state')).state;assert.notEqual(again.pid,me.pid);assert.equal(again.agreed,false);assert(!again.shop.first);
+}
+console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
 }

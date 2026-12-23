@@ -64,6 +64,8 @@ export const CONFIG={
  airCost:{energy:.75,food:.25},
  clanLimit:60,emblems:10,
  // Друзья и альянс: пределы и паузы в миллисекундах.
+ // Версия соглашения. Меняешь текст в terms.html — меняй дату, и игроки примут его заново.
+ terms:'2026-12-23',
  social:{friends:20,askAgain:86400000,breakDelay:86400000,rejoin:86400000,leaderIdle:14*86400000,visitEvery:3*3600000,chatLength:200,chatKeep:100,chatPause:3000,foeDays:7,aidMax:3,aidHours:24},
  // Последний боец каждого рода войск возвращается из госпиталя сразу, но за жетоны: штук × цена, вверх до целого.
  healTokens:{night:.1,10474:5,10453:5,10764:5},

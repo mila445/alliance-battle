@@ -79,3 +79,23 @@ alert.notices.push({kind:'incoming',t:night,end:night+600000});
 await deliver(alert,env,night);assert.equal(calls.length,sent+1);
 assert(calls.at(-1)[1].disable_notification);assert.match(calls.at(-1)[1].text,/10/);
 console.log('OK: quiet hours and grouped attack warning');
+// Команды бота: условия, поддержка с ответом владельца, удаление аккаунта с подтверждением.
+{
+ const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async()=>({}));
+ const from={id:77,language_code:'uk',username:'taras'},chat={type:'private'},last=()=>calls.at(-1)[1];
+ const say=(text,extra)=>tell({message:{from,chat,text,...extra}});
+ await say('/start');assert.equal(calls.at(-1)[0],'sendPhoto');assert.equal(last().reply_markup.inline_keyboard[1].length,2);
+ for(const c of ['terms','privacy']){await say('/'+c);assert.match(last().reply_markup.inline_keyboard[0][0].url,new RegExp(c+'.html\\?lang=uk'))}
+ await say('/start terms');assert.match(last().reply_markup.inline_keyboard[0][0].url,/terms/);
+ await say('/paysupport');assert.match(last().text,/@BotSupport/);assert(last().reply_markup.force_reply);
+ await say('Де жетони?',{reply_to_message:{from:{is_bot:true},text:last().text}});
+ const ticket=calls.at(-2)[1];assert.equal(ticket.chat_id,'1');assert.match(ticket.text,/^Оплата от игрока @taras/);assert.match(ticket.text,/#77-uk$/);
+ await say('Ще раз',{reply_to_message:{from:{is_bot:true},text:'Підтримка «Alliance Battle». Дайте відповідь на це повідомлення: опишіть питання одним текстом, ми передамо його власнику гри.'}});assert.match(last().text,/за хвилину/);
+ await tell({message:{from:{id:1},chat,text:'Уже выдал',reply_to_message:{from:{is_bot:true},text:ticket.text}}});
+ assert.equal(calls.at(-2)[1].chat_id,77);assert.match(calls.at(-2)[1].text,/Уже выдал/);
+ const n=calls.length;await tell({message:{from:{id:5},chat,text:'взлом',reply_to_message:{from:{is_bot:true},text:ticket.text}}});assert.equal(calls.length,n); // чужой от имени поддержки не ответит
+ await say('/delete');assert.equal(erased.length,0);
+ await tell({callback_query:{id:'q',from,data:'keep',message:{chat,message_id:1}}});assert.equal(erased.length,0);
+ await tell({callback_query:{id:'q',from,data:'erase',message:{chat,message_id:1}}});assert.deepEqual(erased,[['tg:77','erase']]);
+ console.log('OK: bot commands, support tickets, account deletion');
+}

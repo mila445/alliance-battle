@@ -43,6 +43,16 @@ export function regional(storage,d,t){
    const base=first('SELECT id,x,y,name,shield,might,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id=?',d.target);
    return {door:first('SELECT door FROM doors WHERE pid=?',d.target)?.door||null,base:base||null};
   }
+  // Удаление аккаунта: база уходит с карты, занятые точки свободны, отряды противников повернут домой.
+  if(d.op==='erase'){
+   sql.exec('DELETE FROM challenges WHERE owner=?',pid);
+   sql.exec('UPDATE sites SET owner=NULL,due=NULL,after=NULL,rev=rev+1 WHERE owner=?',pid);
+   sql.exec('DELETE FROM trips WHERE owner=?',pid);sql.exec('DELETE FROM raids WHERE attacker=? OR target=?',pid,pid);
+   sql.exec('DELETE FROM outcomes WHERE owner=?',pid);
+   for(const table of ['receipts','doors'])sql.exec('DELETE FROM '+table+' WHERE pid=?',pid);
+   sql.exec('DELETE FROM bases WHERE id=?',pid);
+   return {ok:true};
+  }
   if(d.op==='raid'){
    sql.exec('INSERT OR REPLACE INTO raids VALUES(?,?,?,?,?,?)',pid,d.uid,d.target,d.arrival,d.name,JSON.stringify(d.data||{}));
    return {ok:true};

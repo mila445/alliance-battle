@@ -34,6 +34,6 @@ for(let i=0;i<ids.length;i+=25){
 }
 manifest.finished=Date.now();
 const text=JSON.stringify(manifest);
-await api(prefix+run+'-complete'+(daily?'?expiration_ttl='+31*86400:''),{method:'PUT',body:text});
+await api(prefix+run+'-complete?expiration_ttl='+31*86400,{method:'PUT',body:text});
 await verify(run+'-complete',v=>v===text);
 console.log('Backup verified '+run+'-complete');

@@ -18,8 +18,9 @@ export function registry(storage,d,t){
  `+socialSchema);
  ready.add(storage);
  const S=social(sql,t);
- if(['relation','friend','squad','admin'].includes(d.op)){
+ if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
+  if(d.op==='erase')boards.delete(storage);
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='banned')return {banned:S.banned(d.id)};

@@ -1029,6 +1029,12 @@ try {
  await page.evaluate(()=>{sessionStorage.lesson='1';localStorage.setItem('ab_guest','lesson'+Date.now())});
  await page.reload({waitUntil:'load',timeout:60000});
  await page.waitForSelector('#boot',{state:'detached',timeout:60000});
+ // Первый вход: пока галочка не стоит, кнопка закрыта.
+ const consent=page.locator('dialog.consent');
+ if(await consent.waitFor({state:'visible',timeout:5000}).then(()=>true,()=>false)){
+  const locked=await consent.locator('.yes').isDisabled();await consent.locator('input').check();await consent.locator('.yes').click();
+  await consent.waitFor({state:'detached',timeout:8000});report.checks.push({name:'consent before the game',ok:locked});
+ }
  const box=page.locator('#lesson');await box.waitFor({state:'visible',timeout:8000});
  if(await box.locator('.next').textContent()==='Ответить')await box.locator('.next').click();await page.waitForTimeout(1200);
  const hello=await box.locator('p').textContent();
