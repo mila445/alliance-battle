@@ -1,8 +1,12 @@
 {
-  "startedAt": "2026-12-23T20:37:21.387Z",
-  "consoleErrors": [],
+  "startedAt": "2026-12-23T21:12:16.765Z",
+  "consoleErrors": [
+    "[error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ],
   "pageErrors": [],
-  "failedRequests": [],
+  "failedRequests": [
+    "https://alliance-battle.mi-la.workers.dev/v2 — HTTP 503"
+  ],
   "checks": [
     {
       "name": "canvas appeared",
@@ -338,192 +342,25 @@
     },
     {
       "name": "v2 occupied site actions",
-      "ok": true
+      "ok": false
     },
     {
-      "name": "v2 occupied point without attack control",
-      "ok": true
-    },
-    {
-      "name": "v2 round minimap opens world overview",
-      "ok": true
-    },
-    {
-      "name": "v2 base menu over enemy",
-      "ok": true
-    },
-    {
-      "name": "v2 minimap and scout sliders",
-      "ok": true
-    },
-    {
-      "name": "v2 360px attack panel and touch targets",
-      "ok": true
-    },
-    {
-      "name": "v2 attack portraits and forecast",
-      "ok": true
-    },
-    {
-      "name": "v2 visible resource label fuel",
-      "ok": true
-    },
-    {
-      "name": "v2 visible resource label energy",
-      "ok": true
-    },
-    {
-      "name": "v2 visible resource label food",
-      "ok": true
-    },
-    {
-      "name": "v2 visible resource label tokens",
-      "ok": true
-    },
-    {
-      "name": "v2 region pan updates coordinates",
-      "ok": true
-    },
-    {
-      "name": "v2 relocation locked during march",
-      "ok": true
-    },
-    {
-      "name": "v2 map quality low",
-      "ok": true
-    },
-    {
-      "name": "v2 map quality medium",
-      "ok": true
-    },
-    {
-      "name": "v2 map quality high",
-      "ok": true
-    },
-    {
-      "name": "v2 prompt 10 six columns share and clear 24 escorts",
-      "ok": true
-    },
-    {
-      "name": "v2 prompt 10 scout",
-      "ok": true
-    },
-    {
-      "name": "v2 prompt 10 escort",
-      "ok": true,
-      "counts": [
-        4,
-        2,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "v2 prompt 10 dome",
-      "ok": true
-    },
-    {
-      "name": "v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances",
-      "ok": true,
-      "triangles": [
-        8895,
-        9557,
-        10616,
-        10630
-      ],
-      "detail": [
-        2680,
-        7533,
-        10630
-      ]
-    },
-    {
-      "name": "v2 prompt 9 resource sites · pump linkage, flags, crane, 3 LOD, 22 instances and smoke limit",
-      "ok": true,
-      "triangles": {
-        "energy": [
-          1283,
-          3446,
-          4958
-        ],
-        "fuel": [
-          1719,
-          4390,
-          5900
-        ],
-        "food": [
-          1613,
-          3261,
-          4637
-        ],
-        "steel": [
-          1595,
-          4591,
-          6135
-        ],
-        "tokens": [
-          1105,
-          3640,
-          5142
-        ]
-      }
-    },
-    {
-      "name": "v2 prompt 9 desert · oasis, savanna, paths, density, flat pads, clearance and horizon",
-      "ok": true,
-      "density": [
-        132,
-        178,
-        211
-      ],
-      "present": [
-        "path",
-        "grass",
-        "slab0",
-        "ridge",
-        "slab1",
-        "acacia",
-        "shrub",
-        "pond",
-        "slab3",
-        "wreck"
-      ]
-    },
-    {
-      "name": "map low CPU x1 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "map high CPU x1 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "map low CPU x4 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "consent before the game",
-      "ok": true
-    },
-    {
-      "name": "training: greeting, spotlight, skip",
-      "ok": true,
-      "hello": "Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.",
-      "goods": "Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.",
-      "ring": true
+      "name": "v2 live",
+      "ok": false,
+      "error": "TimeoutError: locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#baseMenu:not([hidden]) button').first()\n"
     }
   ],
   "mobile": {
     "preset": "low",
-    "peak": 179,
+    "peak": 170,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 26,
-    "ms": 4160,
-    "fps": 6.25,
-    "calls": 169,
-    "triangles": 318888,
+    "frames": 36,
+    "ms": 4061,
+    "fps": 8.87,
+    "calls": 163,
+    "triangles": 318460,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -538,11 +375,11 @@
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 19,
-    "ms": 4009,
-    "fps": 4.74,
-    "calls": 177,
-    "triangles": 318256,
+    "frames": 26,
+    "ms": 4040,
+    "fps": 6.44,
+    "calls": 172,
+    "triangles": 318832,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -551,158 +388,6 @@
     "wrecks": 9,
     "kinds": 17
   },
-  "mapMotion": [
-    {
-      "preset": "low",
-      "windows": 16,
-      "frames": 602,
-      "calls": 62,
-      "triangles": 68908,
-      "mean": 50,
-      "p95": 52.2,
-      "long": 204,
-      "before": {
-        "geometries": 1709,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1710,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1709,
-        "textures": 16
-      },
-      "rate": 1,
-      "seconds": 30,
-      "baseline": true
-    },
-    {
-      "preset": "low",
-      "windows": 16,
-      "frames": 893,
-      "calls": 15,
-      "triangles": 32316,
-      "mean": 33.69,
-      "p95": 36.1,
-      "long": 0,
-      "before": {
-        "geometries": 1708,
-        "textures": 20
-      },
-      "after": {
-        "geometries": 1709,
-        "textures": 21
-      },
-      "returned": {
-        "geometries": 1709,
-        "textures": 21
-      },
-      "rate": 1,
-      "seconds": 30,
-      "baseline": false
-    },
-    {
-      "preset": "high",
-      "windows": 4,
-      "frames": 180,
-      "calls": 43,
-      "triangles": 73772,
-      "mean": 33.33,
-      "p95": 34,
-      "long": 0,
-      "before": {
-        "geometries": 1710,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1711,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1710,
-        "textures": 16
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": true
-    },
-    {
-      "preset": "high",
-      "windows": 4,
-      "frames": 161,
-      "calls": 16,
-      "triangles": 48497,
-      "mean": 37.58,
-      "p95": 43.6,
-      "long": 0,
-      "before": {
-        "geometries": 1709,
-        "textures": 21
-      },
-      "after": {
-        "geometries": 1711,
-        "textures": 22
-      },
-      "returned": {
-        "geometries": 1711,
-        "textures": 22
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": false
-    },
-    {
-      "preset": "low",
-      "windows": 4,
-      "frames": 116,
-      "calls": 43,
-      "triangles": 63512,
-      "mean": 51.86,
-      "p95": 52.2,
-      "long": 53,
-      "before": {
-        "geometries": 1712,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1713,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1712,
-        "textures": 16
-      },
-      "rate": 4,
-      "seconds": 6,
-      "baseline": true
-    },
-    {
-      "preset": "low",
-      "windows": 4,
-      "frames": 129,
-      "calls": 15,
-      "triangles": 22802,
-      "mean": 46.87,
-      "p95": 55.4,
-      "long": 23,
-      "before": {
-        "geometries": 1711,
-        "textures": 20
-      },
-      "after": {
-        "geometries": 1711,
-        "textures": 21
-      },
-      "returned": {
-        "geometries": 1711,
-        "textures": 21
-      },
-      "rate": 4,
-      "seconds": 6,
-      "baseline": false
-    }
-  ],
-  "finishedAt": "2026-12-23T20:46:26.445Z",
-  "ok": true
+  "finishedAt": "2026-12-23T21:17:38.559Z",
+  "ok": false
 }
