@@ -1,5 +1,7 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Входящий вызов по рации. На связи майор Грач.":["Вхідний виклик по рації. На зв'язку майор Грач.", "Incoming radio call. Major Grach on the line."],
+"Ответить":["Відповісти", "Answer"],
 "На карточке бойца написано, куда его ставить: в атаку, домой, на точку или за добычей.":["На картці бійця написано, куди його ставити: в атаку, додому, на точку чи по здобич.", "Each unit card says where it belongs: attack, home, holding a point or hauling loot."],
 "Ночной спецназ, Т-98Н, Санавиацию и «Титан» госпиталь возвращает сразу, но только за жетоны.":["Нічний спецназ, Т-98Н, Санавіацію та «Титан» госпіталь повертає одразу, але лише за жетони.", "Night Ops, T-98N, Air Ambulance and Titan return from the hospital at once, but only for tokens."],
 "Одна помощь снимает 1% времени стройки, но не меньше минуты. Помощник получает ресурсы в рюкзак, до 10 раз в день. Чем выше уровень здания, тем больше союзников помогут.":["Одна допомога знімає 1% часу будівництва, але не менше хвилини. Помічник отримує ресурси в рюкзак, до 10 разів на день. Що вищий рівень будівлі, то більше союзників допоможе.", "One help removes 1% of the build time, at least a minute. The helper gets resources in the backpack, up to 10 times a day. A higher building level lets more allies help."],

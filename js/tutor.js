@@ -1,7 +1,7 @@
 // Обучение: майор Грач ведёт новичка за руку. Экран темнеет, светится только нужная кнопка.
 // Какую подсказку показать, каждый раз решается по состоянию игры, поэтому сбить обучение с пути нельзя.
 import {tr,lang} from './i18n.js';
-import {say,hush} from './sound.js';
+import {say,hush,canSpeak} from './sound.js';
 import {screenOf} from './sector.js';
 const box=document.createElement('div');box.id='lesson';box.hidden=true;
 box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><img class="hero" src="img/commander.webp" alt=""><section role="status"><img src="img/commander-face.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
@@ -14,6 +14,7 @@ const q=s=>[...document.querySelectorAll(s)].find(e=>e.offsetWidth&&!e.disabled)
 const store=()=>{try{localStorage.setItem('ab_lesson_'+owner,[...done].join())}catch{}};
 // Тексты совпадают с озвучкой слово в слово.
 const lines=()=>({
+ call:tr('Входящий вызов по рации. На связи майор Грач.'),
  hello:tr('Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.'),
  goods:tr('Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.'),
  build1:tr('Начнём с топлива. Нажми на молот, это стройка.'),
@@ -75,7 +76,8 @@ const mapTour=()=>{
  if(game.region())return home();
  return null;
 };
-const firstTalk=()=>!done.has('hello')?info('hello'):!done.has('goods')?info('goods',el('#ops header section')):null;
+// С вызова начинается касание экрана: без него телефон не даст включить голос.
+const firstTalk=()=>!done.has('call')&&!done.has('hello')?info('call'):!done.has('hello')?info('hello'):!done.has('goods')?info('goods',el('#ops header section')):null;
 // Повтор из настроек: то же самое, но без заданий, только рассказ.
 function replay(s){
  const talk=firstTalk();if(talk)return home()||talk;
@@ -123,13 +125,13 @@ function show(c){
  cue=c;box.hidden=false;box.classList.toggle('quiet',!!c.quiet);
  box.querySelector('b').textContent=tr('Майор Грач');
  box.querySelector('p').textContent=lines()[c.key];
- next.textContent=tr(c.key==='bye'?'Есть!':'Дальше');next.hidden=!c.next;skip.textContent=tr('Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
+ next.textContent=tr(c.key==='bye'?'Есть!':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr('Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
  card.style.animation='none';void card.offsetWidth;card.style.animation='';
  if(c.look){const p=screenOf(c.look);if(p)dispatchEvent(new CustomEvent('look-at',{detail:p.at}))}
  c.enter?.();
  const e=c.target?.();if(e?.closest?.('#sheet')&&!c.next)e.scrollIntoView({block:'center'});
  // Повторяющиеся фразы («закрой окно», «забирай») вслух звучат один раз.
- if(!c.quiet&&!spoken.has(c.key)){spoken.add(c.key);say(c.key,lang)}else hush();
+ hush();
 }
 const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
 function layout(){
@@ -172,6 +174,7 @@ function tick(){
  const c=off?null:choose();
  if(!c)return drop();
  if(!cue||cue.key!==c.key)show(c);else cue.target=c.target;
+ if(!cue.quiet&&!spoken.has(cue.key)&&canSpeak()){spoken.add(cue.key);say(cue.key,lang)}
  layout();
 }
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}

@@ -8,8 +8,8 @@ function savedLevel(key,fallback){
 }
 const fx=savedLevel('fx',80);
 export const volume={music:savedLevel('music',72),fx,ui:savedLevel('ui',fx),voice:savedLevel('voice',70)};
-// Записанные фразы командира: audio/voice/<язык>/<ключ>.mp3. Пока записи нет, фраза показывается только текстом.
-export const voiced={ru:[],uk:[],en:[]};
+// Записанные фразы командира: audio/voice/<язык>/<ключ>.mp3. Без записи фраза показывается только текстом.
+export const voiced={ru:'hello goods build1 build2 build3 reward1 reward2 shut hire1 hire2 hire3 hire4 map1 map2 map3 map4 map5 hq1 hq2 kitchen1 kitchen2 warehouse1 warehouse2 clan1 clan2 bye built raid'.split(' '),uk:[],en:[]};
 const ui=new Set('click tick open close maximize menu confirmation error reward'.split(' '));
 const cues=['finish','build','hire'];
 const buses={};
@@ -73,11 +73,14 @@ export async function say(key,lang){
  const clip=await prepare('voice/'+lang+'/'+key);
  if(!clip||turn!==asked||!audible||document.hidden)return;
  const player=speaker=context.createBufferSource();
- player.buffer=clip;player.connect(buses.voice);
+ const loud=context.createGain();loud.gain.value=1.8;
+ player.buffer=clip;player.connect(loud).connect(buses.voice);
  buses.music.gain.setTargetAtTime(volume.music/300,context.currentTime,.1);
  player.onended=()=>{if(speaker===player)speaker=null;if(!speaker)buses.music.gain.setTargetAtTime(volume.music/100,context.currentTime,.3);player.disconnect()};
  player.start();
 }
+// Браузер разрешает звук только после первого касания.
+export const canSpeak=()=>context?.state==='running';
 function silence(){
  epoch++;hush();
  breeze?.stop();breeze=null;
