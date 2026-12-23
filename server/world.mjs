@@ -13,6 +13,9 @@ export function registry(storage,d,t){
  CREATE TABLE IF NOT EXISTS users(pid TEXT PRIMARY KEY,account TEXT UNIQUE,name TEXT,might INTEGER DEFAULT 0,clan TEXT,builds TEXT DEFAULT '[]',chat TEXT);
  CREATE TABLE IF NOT EXISTS channels(chat TEXT PRIMARY KEY,title TEXT,photo TEXT);
  CREATE TABLE IF NOT EXISTS subscribers(account TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS langs(account TEXT PRIMARY KEY,lang TEXT);
+ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+ CREATE TABLE IF NOT EXISTS tickets(n INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT,lang TEXT,at INTEGER);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
  `+socialSchema);
@@ -20,8 +23,25 @@ export function registry(storage,d,t){
  const S=social(sql,t);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase')boards.delete(storage);
+  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs'])sql.exec('DELETE FROM '+table+' WHERE account=?',d.id||'')}
   return storage.transactionSync(()=>S[d.op](d));
+ }
+ if(d.op==='lang'){
+  if(d.set)sql.exec('INSERT OR REPLACE INTO langs VALUES(?,?)',d.account,d.set);
+  return {lang:first('SELECT lang FROM langs WHERE account=?',d.account)?.lang||null};
+ }
+ // Группа для сообщений о багах и номера обращений: в группе виден номер, а не ID игрока.
+ if(d.op==='bugs'){
+  const group=()=>first("SELECT value FROM settings WHERE key='bugs'")?.value||null;
+  if(d.act==='set')sql.exec("INSERT OR REPLACE INTO settings VALUES('bugs',?)",String(d.chat));
+  if(d.act==='move'&&group()===String(d.from))sql.exec("INSERT OR REPLACE INTO settings VALUES('bugs',?)",String(d.chat));
+  if(d.act==='get')return first('SELECT account,lang FROM tickets WHERE n=?',d.n)||{};
+  if(d.act==='add'){
+   sql.exec('DELETE FROM tickets WHERE at<?',t-180*86400000);
+   sql.exec('INSERT INTO tickets(account,lang,at) VALUES(?,?,?)',d.account,d.lang,t);
+   return {n:first('SELECT max(n) AS n FROM tickets').n,chat:group()};
+  }
+  return {chat:group()};
  }
  if(d.op==='banned')return {banned:S.banned(d.id)};
  if(d.op==='mates'){

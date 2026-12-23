@@ -865,6 +865,13 @@ try{
  const launch=app?.initData||new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
  telegram=app?.initDataUnsafe?.user?.language_code||JSON.parse(new URLSearchParams(launch).get('user'))?.language_code;
 }catch{}
+// Язык, выбранный в боте, приходит в адресе и применяется один раз: потом его можно сменить в настройках игры.
+try{
+ const bot=new URLSearchParams(location.search).get('lang');
+ if(Object.hasOwn(languages,bot||'')&&localStorage.getItem('ab_bot_language')!==bot){
+  preferred=bot;localStorage.setItem('ab_bot_language',bot);localStorage.setItem('ab_language',bot);
+ }
+}catch{}
 export let lang=choose(preferred,telegram);
 export function tr(key){return translate(key,lang)}
 export function translate(key,lang='ru'){

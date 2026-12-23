@@ -1,7 +1,7 @@
 // Telegram is optional. Never send real invoices from the showcase slot.
 import {CONFIG as C} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
-import {words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
+import {keyboard,pressed,chooser,game,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
 // До запуска пробную покупку самой маленькой пачки может сделать только владелец.
 const owner=(env,id)=>!!env.ADMIN_TELEGRAM_ID&&id==='tg:'+env.ADMIN_TELEGRAM_ID;
 export function prices(env,id){
@@ -63,9 +63,11 @@ export async function refund(s,id,charge,env,now){
  s.tokens-=taken;r.refunded=now;
  return {ok:true,stars:r.stars,taken,amount:r.amount};
 }
+// Поменялись команды или тексты — увеличить, тогда бот обновит меню, не дожидаясь суток.
+const HOOK=2;
 // Адрес для сообщений бота регистрирует сам сервер, когда в игру заходит владелец. Не чаще раза в сутки.
 export async function hook(env,db,origin,now){
- if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000)return;
+ if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000&&await db.get('hookV')===HOOK)return;
  try{
   await telegram(env,'setWebhook',{url:origin+'/telegram',secret_token:env.WEBHOOK_SECRET,allowed_updates:['message','callback_query','pre_checkout_query']});
   // Меню команд, описание и кнопка «Играть» рядом с полем ввода. Язык по умолчанию — английский, для ru и uk свои.
@@ -77,10 +79,10 @@ export async function hook(env,db,origin,now){
   }
   await telegram(env,'setChatMenuButton',{menu_button:{type:'web_app',text:'Alliance Battle',web_app:{url:GAME}}});
   if(env.ADMIN_TELEGRAM_ID)await telegram(env,'setMyCommands',{commands:[...adminCommands,...commands('ru')],scope:{type:'chat',chat_id:Number(env.ADMIN_TELEGRAM_ID)}});
-  await db.put('hookAt',now);
+  await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/stats — сводка\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600)\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — сводка\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600)\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
@@ -117,49 +119,110 @@ async function command(env,text,send,call,world,confirmed){
 // Поддержка: игрок отвечает на вопрос бота, владелец — на пересланное сообщение. Бот узнаёт обращение по номеру в тексте.
 const asked=new Map(),opened=new Map();
 const page=(l,name)=>SITE+name+'.html?lang='+l;
-async function talk(env,m,call,now=Date.now()){
- const id=m.from.id,l=lang(m.from.language_code),w=words[l],text=(m.text||'').trim(),admin=String(id)===env.ADMIN_TELEGRAM_ID;
+const groupHelp='Куда присылать баги?\n\n1. Нажмите кнопку ниже и выберите свою группу.\n2. Подтвердите добавление бота. Он сам напишет там, что всё готово.\n\nЕсли бот уже в группе, напишите в ней:\n/bugs@AllianceBattleGameBot\n\nПо ссылке на группу бот войти не может, Telegram это запрещает.';
+const askGroup=(env,chat)=>telegram(env,'sendMessage',{chat_id:chat,text:groupHelp,reply_markup:{inline_keyboard:[[{text:'Выбрать группу',url:'https://t.me/AllianceBattleGameBot?startgroup=bugs'}]]}});
+// Баг уходит в группу владельца. Группы нет или бота оттуда убрали — владельцу лично.
+async function report(env,m,l,text,world){
+ const {n,chat}=await world({op:'bugs',act:'add',account:'tg:'+m.from.id,lang:l});
+ const body='🐞 Баг №'+n+'\nИгрок: '+(m.from.username?'@'+m.from.username:m.from.first_name||'без имени')+'\n\n'+(text||'Без описания')+'\n\nОтветьте на это сообщение, и бот передаст ответ игроку.';
+ const photo=m.photo?.at(-1)?.file_id,video=m.video?.file_id;
+ const post=(to,note='')=>photo||video?telegram(env,photo?'sendPhoto':'sendVideo',{chat_id:to,...(photo?{photo}:{video}),caption:(body.length>1000?body.slice(0,850)+'…':body)+note}):telegram(env,'sendMessage',{chat_id:to,text:body.slice(0,3900)+note});
+ if(chat)try{return await post(chat)}catch(e){console.log('bugs',e.message)}
+ return post(env.ADMIN_TELEGRAM_ID,chat?'\n\n⚠️ Не смог написать в группу. Выберите её заново: /bugs':'\n\nГруппа для багов не выбрана: /bugs');
+}
+const ticketNo=m=>+(/^🐞 Баг №(\d+)/.exec(m?.text||m?.caption||'')?.[1]||0);
+async function answerBug(env,n,text,world){
+ const t=await world({op:'bugs',act:'get',n});
+ if(!t.account)return 'Обращение не найдено: старше полугода или аккаунт удалён';
+ try{await telegram(env,'sendMessage',{chat_id:Number(t.account.slice(3)),text:words[t.lang].answer+':\n\n'+text.slice(0,3500)});return 'Ответ отправлен'}
+ catch{return 'Не дошло: игрок закрыл бота'}
+}
+// Группа: назначает её только владелец, отвечают игрокам владелец и администраторы.
+async function groupTalk(env,m,world){
+ const chat=m.chat.id,text=(m.text||'').trim(),owner=String(m.from.id)===env.ADMIN_TELEGRAM_ID,anonymous=m.sender_chat?.id===chat;
+ const send=text=>telegram(env,'sendMessage',{chat_id:chat,text,reply_parameters:{message_id:m.message_id,allow_sending_without_reply:true}});
+ if(m.migrate_to_chat_id)return world({op:'bugs',act:'move',from:chat,chat:m.migrate_to_chat_id});
+ if(/^\/(start(@\w+)? bugs|bugs(@\w+)?)$/i.test(text)){
+  if(owner){await world({op:'bugs',act:'set',chat});return send('Готово! Сообщения о багах будут приходить сюда. Чтобы ответить игроку, ответьте на сообщение бота. Отвечать могут владелец и администраторы группы.')}
+  if(anonymous)return send('Вы пишете от имени группы, и я не вижу, кто вы. Выключите анонимность в правах администратора и повторите /bugs');
+  return;
+ }
+ const n=m.reply_to_message?.from?.is_bot&&text&&!text.startsWith('/')?ticketNo(m.reply_to_message):0;
+ if(!n||(await world({op:'bugs'})).chat!==String(chat))return;
+ if(!owner&&!anonymous){
+  const member=await telegram(env,'getChatMember',{chat_id:chat,user_id:m.from.id}).catch(()=>null);
+  if(!['creator','administrator'].includes(member?.status))return;
+ }
+ return send(await answerBug(env,n,text,world));
+}
+// Приветствие после выбора языка: картинка, условия, меню.
+async function greet(env,id,l,world){
+ const w=words[l],admin=String(id)===env.ADMIN_TELEGRAM_ID,send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
+ const keys={inline_keyboard:[[{text:w.play,web_app:{url:game(l)}}],[{text:w.terms,url:page(l,'terms')},{text:w.privacy,url:page(l,'privacy')}]]};
+ try{await telegram(env,'sendPhoto',{chat_id:id,photo:SITE+'img/bot-start.jpg',caption:w.hello,reply_markup:keys})}
+ catch{await send(w.hello,{reply_markup:keys})}
+ await send(w.menuHint,{reply_markup:keyboard(l,admin)});
+ if(admin&&!(await world({op:'bugs'})).chat)await askGroup(env,id);
+}
+async function talk(env,m,call,world,now=Date.now()){
+ const id=m.from.id,chosen=(await world({op:'lang',account:'tg:'+id})).lang,l=chosen||lang(m.from.language_code),w=words[l],text=(m.text||m.caption||'').trim(),admin=String(id)===env.ADMIN_TELEGRAM_ID;
  const send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
- const cmd=/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text),name=cmd?.[1].toLowerCase()==='start'&&['support','paysupport','terms','privacy','delete'].includes(cmd[2])?cmd[2]:cmd?.[1].toLowerCase();
- const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:w.play,web_app:{url:GAME}};
+ const cmd=/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text),name=cmd?.[1].toLowerCase()==='start'&&['support','paysupport','terms','privacy','delete','bug'].includes(cmd[2])?cmd[2]:cmd?cmd[1].toLowerCase():pressed.get(text);
+ if(['bugs','admin'].includes(name)){if(!admin)return true;await(name==='bugs'?askGroup(env,id):send(helpText));return true}
+ const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:w.play,web_app:{url:game(l)}};
+ if(name==='play'){await send(w.tapPlay,{reply_markup:{inline_keyboard:[[play]]}});return true}
  if(name==='start'){
-  const keys={inline_keyboard:[[play],[doc(w.terms,'terms'),doc(w.privacy,'privacy')]]};
-  try{await telegram(env,'sendPhoto',{chat_id:id,photo:SITE+'img/bot-start.jpg',caption:w.hello,reply_markup:keys})}
-  catch{await send(w.hello,{reply_markup:keys})}
+  if(chosen)await greet(env,id,l,world);else await send(chooser.text,{reply_markup:chooser.reply_markup});
   return true;
  }
  if(name==='help'){await send(w.help,{reply_markup:{inline_keyboard:[[play]]}});return true}
  if(name==='terms'||name==='privacy'){await send(w[name+'Text'],{reply_markup:{inline_keyboard:[[doc(w[name],name)]]}});return true}
  if(name==='support'||name==='paysupport'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:name==='support'?'Вопрос':'Оплата'});await send(name==='support'?w.ask:w.pay+(env.PAY_SUPPORT?'\n\n'+env.PAY_SUPPORT:''),{reply_markup:{force_reply:true}});return true}
+ if(name==='language'){await send(chooser.text,{reply_markup:chooser.reply_markup});return true}
+ if(name==='bug'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:'Баг'});await send(w.bugAsk,{reply_markup:{force_reply:true}});return true}
  if(name==='delete'){await send(w.erase,{reply_markup:{inline_keyboard:[[{text:w.eraseYes,callback_data:'erase'}],[{text:w.eraseNo,callback_data:'keep'}]]}});return true}
  const back=m.reply_to_message;
  if(cmd)return false;
+ if(admin&&!m.reply_to_message&&/^(https?:\/\/)?t\.me\/\S+$/i.test(text)){await askGroup(env,id);return true}
  // Многие пишут просто в чат, без «Ответить»: час после /support это тоже обращение, иначе бот сам задаёт вопрос.
- const open=opened.get(id),plain=!back&&text&&open&&open.at>now-3600000?open.kind:null;
+ const media=!!(m.photo||m.video),open=opened.get(id),plain=!back&&(text||media&&open?.kind==='Баг')&&open&&open.at>now-3600000?open.kind:null;
  if(!back&&!plain){if(!(text||m.photo||m.video||m.voice||m.document))return false;await send(w.ask,{reply_markup:{force_reply:true}});return true}
- if(!plain&&(!back?.from?.is_bot||!text))return false;
+ const bug=plain==='Баг'||!!back?.from?.is_bot&&Object.values(words).some(v=>back.text===v.bugAsk);
+ if(!plain&&(!back?.from?.is_bot||!text&&!(bug&&media)))return false;
+ if(admin&&ticketNo(back)&&text){await send(await answerBug(env,ticketNo(back),text,world));return true}
  const ticket=/#(\d{1,16})-(ru|uk|en)$/.exec(back?.text||'');
  if(admin&&ticket){
   try{await telegram(env,'sendMessage',{chat_id:Number(ticket[1]),text:words[ticket[2]].answer+':\n\n'+text.slice(0,3500)});await send('Ответ отправлен')}
   catch{await send('Не дошло: игрок закрыл бота')}
   return true;
  }
- const kind=plain||(Object.values(words).some(v=>back.text===v.ask||back.text?.startsWith(v.answer+':'))?'Вопрос':Object.values(words).some(v=>back.text?.startsWith(v.pay))?'Оплата':null);
+ const kind=bug?'Баг':plain||(Object.values(words).some(v=>back.text===v.ask||back.text?.startsWith(v.answer+':'))?'Вопрос':Object.values(words).some(v=>back.text?.startsWith(v.pay))?'Оплата':null);
  if(!kind)return false;
  if(!env.ADMIN_TELEGRAM_ID){await send(w.off);return true}
  if((asked.get(id)||0)>now-60000){await send(w.wait);return true}
  if(asked.size>2000)asked.clear();asked.set(id,now);opened.delete(id);
+ if(bug){await report(env,m,l,text,world);await send(w.bugSent,{reply_markup:keyboard(l,admin)});return true}
  await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:kind+' от игрока '+(m.from.username?'@'+m.from.username:m.from.first_name||'')+'\n\n'+text.slice(0,3000)+'\n\nЧтобы ответить, ответьте на это сообщение.\n#'+id+'-'+l});
- await send(w.sent);return true;
+ await send(w.sent,{reply_markup:keyboard(l,admin)});return true;
 }
-export async function webhook(req,env,rpc,publish,call,world){
+export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
  if(req.method!=='POST'||!env.BOT_TOKEN||!env.WEBHOOK_SECRET||
     req.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.WEBHOOK_SECRET)return new Response(null,{status:403});
  try{
   const update=await req.json(),m=update.message,q=update.pre_checkout_query,press=update.callback_query;
   const reply=chat=>(text,confirm)=>telegram(env,'sendMessage',{chat_id:chat,text:text+(confirm&&new TextEncoder().encode(confirm).length>=63?'\nДля подтверждения пришлите ту же команду со словом «да» в конце.':''),...(confirm&&new TextEncoder().encode(confirm).length<63?{reply_markup:{inline_keyboard:[[{text:'Да, выполнить',callback_data:'y'+confirm}]]}}:{})});
+  if(press&&/^lang:(uk|ru|en)$/.test(press.data)&&press.message?.chat?.type==='private'){
+   const id=press.from.id,l=press.data.slice(5),quiet=(method,data)=>telegram(env,method,{chat_id:id,...data}).catch(()=>{});
+   await quiet('answerCallbackQuery',{callback_query_id:press.id});
+   await world({op:'lang',account:'tg:'+id,set:l});
+   await quiet('deleteMessage',{message_id:press.message.message_id});
+   await quiet('setChatMenuButton',{menu_button:{type:'web_app',text:'Alliance Battle',web_app:{url:game(l)}}});
+   if(String(id)!==env.ADMIN_TELEGRAM_ID)await quiet('setMyCommands',{commands:commands(l),scope:{type:'chat',chat_id:id}});
+   await greet(env,id,l,world);
+   return new Response('ok');
+  }
   if(press&&['erase','keep'].includes(press.data)&&press.message?.chat?.type==='private'){
-   const w=words[lang(press.from.language_code)],chat=press.from.id;
+   const chat=press.from.id,w=words[(await world({op:'lang',account:'tg:'+chat})).lang||lang(press.from.language_code)];
    await telegram(env,'answerCallbackQuery',{callback_query_id:press.id});
    await telegram(env,'editMessageReplyMarkup',{chat_id:chat,message_id:press.message.message_id}).catch(()=>{});
    let done=true;if(press.data==='erase')try{done=(await call('tg:'+chat,'erase',{id:'tg:'+chat})).ok}catch{done=false}
@@ -187,8 +250,9 @@ export async function webhook(req,env,rpc,publish,call,world){
     const paid=m.successful_payment;
     await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id});
    }catch{/* сообщение владельцу не должно мешать начислению */}
+  }else if(['group','supergroup'].includes(m?.chat?.type)){if(world)await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
-   if(await talk(env,m,call)){/* ответили */}
+   if(await talk(env,m,call,world)){/* ответили */}
    else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text));
    const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
    if(back&&String(sender)===env.ADMIN_TELEGRAM_ID){

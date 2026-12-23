@@ -1,3 +1,5 @@
+import {DatabaseSync} from 'node:sqlite';
+import {registry} from '../server/world.mjs';
 import assert from 'node:assert/strict';
 import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
 import {webhook,refund,prices,payment,invoice,remind,deliver,nextAlert} from '../server/telegram.mjs';
@@ -81,10 +83,14 @@ assert(calls.at(-1)[1].disable_notification);assert.match(calls.at(-1)[1].text,/
 console.log('OK: quiet hours and grouped attack warning');
 // Команды бота: условия, поддержка с ответом владельца, удаление аккаунта с подтверждением.
 {
- const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async()=>({}));
+ const base=new DatabaseSync(':memory:'),store={sql:{exec:(q,...a)=>{if(!a.length&&/;\s*\S/.test(q)){base.exec(q);return {toArray:()=>[]}}const x=base.prepare(q).all(...a);return {toArray:()=>x}}},transactionSync:f=>f()};
+ const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async d=>registry(store,d,Date.now()));
  const from={id:77,language_code:'uk',username:'taras'},chat={type:'private'},last=()=>calls.at(-1)[1];
  const say=(text,extra)=>tell({message:{from,chat,text,...extra}});
- await say('/start');assert.equal(calls.at(-1)[0],'sendPhoto');assert.equal(last().reply_markup.inline_keyboard[1].length,2);
+ await say('/start');assert.equal(last().reply_markup.inline_keyboard.length,3); // самое первое — язык
+ const pick=(from,l)=>tell({callback_query:{id:'q',from,data:'lang:'+l,message:{message_id:3,chat}}});
+ await pick(from,'en');assert.match(calls.at(-2)[1].caption,/Commander/);assert.match(calls.at(-2)[1].reply_markup.inline_keyboard[0][0].web_app.url,/lang=en$/);
+ await pick(from,'uk');await say('/start');assert.equal(calls.at(-2)[0],'sendPhoto');assert.equal(calls.at(-2)[1].reply_markup.inline_keyboard[1].length,2);assert.equal(last().reply_markup.keyboard.length,5);
  for(const c of ['terms','privacy']){await say('/'+c);assert.match(last().reply_markup.inline_keyboard[0][0].url,new RegExp(c+'.html\\?lang=uk'))}
  await say('/start terms');assert.match(last().reply_markup.inline_keyboard[0][0].url,/terms/);
  await say('/paysupport');assert.match(last().text,/@BotSupport/);assert(last().reply_markup.force_reply);
@@ -101,5 +107,21 @@ console.log('OK: quiet hours and grouped attack warning');
  const loose=async text=>tell({message:{from:{id:78,language_code:'ru',first_name:'Игрок'},chat,text}});
  await loose('привет');assert.match(last().text,/Поддержка/);assert(last().reply_markup.force_reply);
  await loose('/support');await loose('проверка');assert.match(calls.at(-2)[1].text,/^Вопрос от игрока[\s\S]*проверка[\s\S]*#78-ru$/);assert.match(last().text,/Передали/);
- console.log('OK: bot commands, support tickets, account deletion');
+ // Клавиатура и баги: без группы — владельцу, с группой — туда, ответ из группы доходит игроку без его ID в тексте.
+ const chatId=-100500,bug={id:90,language_code:'ru',username:'olya'},own={id:1,language_code:'ru'};
+ const write=(from,text,extra)=>tell({message:{from,chat,text,...extra}}),group=(from,text,extra)=>tell({message:{message_id:5,from,chat:{id:chatId,type:'supergroup'},text,...extra}});
+ await write(own,'/start');await pick(own,'ru');assert.match(last().reply_markup.inline_keyboard[0][0].url,/startgroup=bugs/);assert.equal(calls.at(-2)[1].reply_markup.keyboard.length,6);
+ await write(bug,'🎮 Играть');assert(last().reply_markup.inline_keyboard[0][0].web_app);
+ {const n=calls.length;await write(bug,'📌 Группа для багов');assert.equal(calls.length,n)}
+ await write(bug,'🐞 Сообщить о баге');await write(bug,'Не строится качалка');
+ assert.equal(calls.at(-2)[1].chat_id,'1');assert.match(calls.at(-2)[1].text,/Баг №1[\s\S]*@olya[\s\S]*качалка[\s\S]*не выбрана/);
+ {const n=calls.length;await group(bug,'/bugs@AllianceBattleGameBot');assert.equal(calls.length,n)} // чужой группу не назначит
+ await group(own,'/start@AllianceBattleGameBot bugs');assert.match(last().text,/^Готово/);
+ bug.id=91;await write(bug,'/bug');await write(bug,undefined,{photo:[{file_id:'s'},{file_id:'big'}],caption:'Чёрный экран'});
+ const post=calls.at(-2);assert.equal(post[0],'sendPhoto');assert.equal(post[1].photo,'big');assert.equal(post[1].chat_id,String(chatId));assert(!post[1].caption.includes('91'));
+ const reply={reply_to_message:{from:{is_bot:true},caption:post[1].caption}};
+ {const n=calls.length;await group({id:55},'Я админ, верьте',reply);assert.equal(calls.filter(([,x])=>x?.chat_id===91&&/верьте/.test(x.text||'')).length,0);assert(calls.length<=n+1)}
+ await group(own,'Исправили',reply);assert.equal(calls.at(-2)[1].chat_id,91);assert.match(calls.at(-2)[1].text,/Исправили/);
+ await tell({message:{message_id:6,from:own,chat:{id:chatId,type:'group'},migrate_to_chat_id:-100777}});assert.equal(registry(store,{op:'bugs'},1).chat,'-100777');
+ console.log('OK: bot commands, menu, bug group, support tickets, account deletion');
 }
