@@ -1,0 +1,118 @@
+diff --git a/domain/engine.mjs b/domain/engine.mjs
+--- a/domain/engine.mjs
++++ b/domain/engine.mjs
+@@ -65,2 +65,6 @@ export const CONFIG={
+  clanLimit:60,emblems:10,
++ // Друзья и альянс: пределы и паузы в миллисекундах.
++ social:{friends:20,askAgain:86400000,breakDelay:86400000,rejoin:86400000,leaderIdle:14*86400000,visitEvery:3*3600000,chatLength:200,chatKeep:100,chatPause:3000,foeDays:7,aidMax:3,aidHours:24},
++ // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
++ sync:{map:300000,list:300000,rank:60000},
+  // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
+@@ -81,3 +85,3 @@ export const CONFIG={
+   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
+-  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,
++  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,refill:{below:1/3,ms:43200000},
+   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
+@@ -113,3 +121,3 @@ export const CONFIG={
+  price:{hq:1000,barracks:600,warehouse:800,voenkomat:800,bunker:800,factory:900,default:600,production:400},
+- growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
++ growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],hide:[[1000,1.269],[10,1.267]],
+  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
+@@ -119,6 +127,11 @@ export const CONFIG={
+  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan'],
+- power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
+- tech:{labs:[5,15,25],row:10,tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
++ power:[10,0.5,50],rate:[2,10,10,4],maxHelp:[5,15],helpGift:[50,1.25,10],helpPart:.01,minHelp:60,
++ tech:{labs:[5,15,25],row:3,tiers:3,levels:10,bonus:.01,price:90,seconds:45,
++  // Что от чего зависит по смыслу: достаточно 3 уровней предыдущего пункта.
++  parents:{economy:{storage:'food',tanks:'fuel',construction:'energy'},troops:{armor:'damage',speed:'damage',cargo:'march',beds:'armor'},vehicles:{armor:'damage',speed:'damage',cargo:'march'},air:{cargo:'damage',speed:'damage'}}},protected:.1,
+  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
+- dailyGifts:[{food:200},{'any:60':1,'shield:600':1},{tokens:3},{energy:500,'shield:3600':1},{'build:300':1},{fuel:800,'shield:36000':1},{'any:28800':1,tokens:20,'shield:86400':1}]
++ // Ежедневный вход: дни 1–5 — часы добычи игрока, день 6 — сталь, день 7 — отряд и жетоны.
++ dailyGifts:{hours:[2,2.5,3,3.5,4],share:.3,min:200,steel:[100,20],early:{'build:3600':2,'any:300':2},squadHours:6,tokens:20},
++ // За все три задания дня. Щиты и ускорители из прежнего календаря живут здесь.
++ dailyChain:[{'any:60':1,'shield:600':1},{'shield:3600':1},{'build:300':1,'any:300':1},{tokens:3},{'shield:36000':1},{'any:28800':1},{'shield:86400':1}]
+ };
+@@ -185,3 +198,3 @@ export function migrate(old,t,demo=C.SHOWCASE){
+  }
+- const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
++ const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[],queue:[],hurt:[]};
+  const small={warehouse:[-1.5,-1.5],'pump:0':[-1.5,1.5],'wind:0':[-2.5,-.5],'kitchen:0':[2.5,-1.5],tank:[1.5,2.5],voenkomat:[-2.5,2.5]};
+@@ -394,2 +444,33 @@ function plan(s,k){
+ const trees=Object.entries(branches).flatMap(([b,ids])=>ids.flatMap(id=>Array.from({length:C.tech.tiers},(_,tier)=>b+':'+id+':'+tier)));
++function take(s,id,n){
++ for(const h of s.hurt.filter(h=>h.id===id).sort((a,b)=>a.end-b.end)){const k=Math.min(n,h.n);h.n-=k;n-=k;if(!n)break}
++ s.hurt=s.hurt.filter(h=>h.n>0);
++}
++function wardOf(s){
++ const out={list:{},price:{food:0},seconds:0,n:0};
++ for(const u of units){
++  const n=waiting(s,u.id);if(!n)continue;
++  const offer=treatment(s,u);out.list[u.id]=n;out.n+=n;out.seconds+=offer.seconds*n;out.price.food+=offer.price.food*n;
++ }
++ return out;
++}
++// Отряд встаёт в строй, если хватает мест в казармах, на полигоне или аэродроме.
++function enlist(s,id,n){
++ const u=own(byId,id)&&byId[id];if(!u)return false;
++ const space=metrics(s).space[u.kind];
++ if(space.used+n>space.max)return false;
++ count(s.army,id,n);return true;
++}
++function dailyGift(s,i){
++ const G=C.dailyGifts,{income,caps}=metrics(s),h=s.sites.hq.l;
++ if(i<5)return Object.fromEntries(goods.map(r=>[r,Math.max(10,round(Math.min(caps[r]*G.share,Math.max(G.min,income[r]*G.hours[i]))/10)*10)]));
++ if(i===5)return h>=C.steel.hq&&C.STEEL_ENABLED?{steel:G.steel[0]+G.steel[1]*(h-C.steel.hq)}:{...G.early};
++ // Самый сильный боец из старшего открытого рода войск, на несколько часов добычи, не больше одной партии найма.
++ const b=['hangar','factory','voenkomat'].find(b=>highest(s,b));
++ const level=highest(s,b),u=sources[b].filter(u=>u.vk<=level&&!u.med&&!u.scout&&u.stats[0]>0).sort((a,b)=>b.stats[0]-a.stats[0])[0];
++ if(!u)return {tokens:G.tokens};
++ const cost=vals(u.cost).reduce((a,b)=>a+b,0)*C.unitScale,[base,step]=C.batch[b];
++ const n=Math.max(1,Math.min(base+step*level,floor(G.squadHours*vals(income).reduce((a,b)=>a+b,0)/cost)));
++ return {tokens:G.tokens,squad:{id:u.id,n}};
++}
+ function node(s,id){
+@@ -580,2 +693,3 @@ export function act(s,a,t){
+    else if(id==='tokens')s.tokens+=n;
++  else if(id.startsWith('squad:'))check(enlist(s,id.slice(6),n),'full');
+    else if(id==='builder')s.builderUntil=Math.max(t,s.builderUntil||0)+C.builderDays*dayMs*n;
+@@ -755,11 +908,12 @@ export function view(s){
+  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
+-  const offer=treatment(u);
+-  return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
++  const offer=treatment(s,u);
++  return [u.id,{...offer,maxHeal:Math.min(waiting(s,u.id),floor(s.res.food/offer.price.food))}];
+  })),
++ foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<builders(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
+  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
+  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
+- builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
+- shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
++ builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
++ shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
+  estimate:{band:C.map.equalBand,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
+- techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
++ techRules:{levels:C.tech.levels,step:C.tech.bonus,row:C.tech.row,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
+ }
+diff --git a/tests/gateway.mjs b/tests/gateway.mjs
+--- a/tests/gateway.mjs
++++ b/tests/gateway.mjs
+@@ -39,3 +39,3 @@ const legacy=objects.get('g:'+a).ctx.storage.get('s');
+ const s=(await request(a,'state',{tokens:999999,now:0})).state;
+-assert(s.bagRevision>0);assert.equal(s.rankRevision,0);assert.equal(s.allianceRevision,0);
++assert(s.bagRevision>0);assert.equal(s.allianceRevision,0);
+ assert.equal(s.tokens,0);assert(!s.demo);assert(s.steel);assert.equal(s.now,now);
+diff --git a/tests/telegram.mjs b/tests/telegram.mjs
+--- a/tests/telegram.mjs
++++ b/tests/telegram.mjs
+@@ -68,2 +68,3 @@ remind(s,now);remind(s,now);assert.equal(s.notices.length,1);
+ await deliver(s,env,now);assert.match(calls.at(-1)[1].text,/години/);
++{const n=calls.length;await deliver({...s,mute:['army'],alertAt:0,sentAt:0,notices:[{kind:'hire',t:now}]},env,now);assert.equal(calls.length,n)} // выключенный вид уведомлений не приходит
+ s.notices.push({kind:'hire',t:now});await deliver(s,env,now+1000);assert.equal(s.notices.length,1);
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -403 +403,3 @@
+ - 23.12.2026 · Claude · Браузерный тест с 22.12 обрывался на окне склада старой версии: после появления BOT_TOKEN рабочий /api не пускает гостей, а test-results/report.json оставался от 21.12. Поэтому запись «108/108» про экран загрузки от 22.12 была по старому отчёту. Теперь /api в тесте обслуживает Worker в памяти (tests/local-api.mjs). Смотрите в отчёте startedAt, а не только ok.
++- 23.12.2026 · Claude · Задачи 16–24. ВАЖНО: «Улучшить» в окне здания открывала режим установки вместо стройки, исправлено. Госпиталь: коек нет, раненых 30% (медики до 60%), s.hurt — сроки по 24 часа, healAll лечит всех одной работой, приоритеты удалены. Наука: C.tech.parents и row=3, замок site ждёт завод или ангар. Очередь: s.queue, op queue/unqueue, старт в startQueue. Налёты: again 12 ч, 40% за сутки (s.plunder, dryUntil), передышка 2 → 4 ч, гарнизон C.garrison 100×1,2 за уровень. Вход: dailyGift считает от добычи игрока; прежние щиты и ускорители — в dailyChain за три задания дня. Добыча сверх склада — в рюкзак (region.mjs store). Точки: таблица refills. Язык Telegram, которого у нас нет → английский. Симуляция пока не обновлена (задача 34).
++- Задачи 25–28: дружба, подкрепления, гости, лидер и чат альянса, команды владельца, экономные запросы.
