@@ -1,0 +1,8 @@
+diff --git a/js/command.js b/js/command.js
+--- a/js/command.js
++++ b/js/command.js
+@@ -1081,3 +1091,3 @@ function drawBar(){
+  document.querySelector('#build')?.setAttribute('aria-label',tr('Стройка'));
+- const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">БМ</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
++ const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">'+tr('БМ')+'</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';

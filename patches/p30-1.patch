@@ -1,0 +1,213 @@
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -405 +405,2 @@
+ - Задачи 25–28: дружба, подкрепления, гости, лидер и чат альянса, команды владельца, экономные запросы.
++- 23.12.2026 · Claude · Задача 30: единый стиль всех окон, верхней панели, меню, ленты стройки и вопросов в theme.css (подключается после command.css). Рейтинг: «Топ 100», медали, своя строка закреплена. Армия: полосы заполнения.
+diff --git a/PROGRESS.md b/PROGRESS.md
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -35,3 +35,3 @@
+ | 29 | Инструменты владельца (команды боту, только ADMIN_TELEGRAM_ID) | готово | Claude | /admin показывает список |
+-| 30 | Единый стиль всех окон | ждёт |  |  |
++| 30 | Единый стиль всех окон | готово | Claude | theme.css: рамка, герб, вкладки, кнопки и карточки одним набором (генератор рисунков в нём же, SVG) |
+ | 31 | Плитки под забор и вышки | ждёт |  |  |
+diff --git a/js/command.js b/js/command.js
+--- a/js/command.js
++++ b/js/command.js
+@@ -11,3 +11,4 @@ import {picture} from './vehicles.js';
+ import {initData} from './topbar.js';
+-const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';document.head.append(css);
++const css=document.createElement('link');css.rel='stylesheet';css.href='command.css';
++const look=css.cloneNode();look.href='theme.css';document.head.append(css,look);
+ const root=document.createElement('div');root.id='ops';
+@@ -150,3 +151,3 @@ function aidCard(id){
+ function allies(){
+- const row=(f,extra)=>panel(face(f.photo)+plain(f.name)+' · <b class="bm">БМ</b> '+fmt(f.might||0),'<div class="allyButtons">'+extra+'</div>');
++ const row=(f,extra)=>panel(face(f.photo)+plain(f.name)+' · <b class="bm">'+tr('БМ')+'</b> '+fmt(f.might||0),'<div class="allyButtons">'+extra+'</div>');
+  const asks=(s.asks||[]).map(f=>row(f,btn(tr('Принять'),'friend yes '+f.pid).replace('<button','<button class="brass"')+btn(tr('Отклонить'),'friend no '+f.pid))).join('');
+@@ -210,3 +211,3 @@ function mapSummary(){
+  const total=own.reduce((n,m)=>n+Object.values(m.army||{}).reduce((a,b)=>a+b,0),0);
+- return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+(s.shield>clock()?'<p>🛡 '+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
++ return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
+ }
+@@ -299,3 +300,6 @@ function scouting(){
+ }
+-function army(){return panel(tr('Состав армии'),'<p>'+s.stats.map((v,i)=>name(['damage','armor','cargo','march'][i])+' '+fmt(v)).join(' · ')+'</p>')+Object.entries(s.space).map(([k,m])=>group(name(k)+' · '+m.used+' / '+m.max,s.roster.filter(u=>u.kind===k&&held(u)>0))).join('')}
++function army(){return panel(tr('Состав армии'),'<p class="figures">'+s.stats.map((v,i)=>'<span>'+name(['damage','armor','cargo','march'][i])+' <b>'+fmt(v)+'</b></span>').join('')+'</p>')+Object.entries(s.space).map(([k,m])=>{
++ const list=s.roster.filter(u=>u.kind===k&&held(u)>0);
++ return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress></article>'+(list.length?group('',list).replace('<h3></h3>',''):'');
++}).join('')}
+ const role=()=>({rifle:tr('Пехота с грузом и бонусом марша.'),shield:tr('Прикрывает отряд в пути и на базе.'),mg:tr('Огневая поддержка пехоты.'),sniper:tr('Высокий урон по цели.'),mortar:tr('Тяжёлая огневая поддержка без груза.'),night:tr('Ударный отряд с большим грузом.'),10459:tr('Защищает базу и колонну.'),10460:tr('Ускоряет марш и везёт припасы.'),10468:tr('Вооружённая машина снабжения.')});
+@@ -378,3 +382,3 @@ function details(b,plan){
+  const metric=plan.output?tr('Добыча в час'):space?tr('Места'):b==='bunker'?tr('Запасы / пехота'):b==='hospital'?tr('Скидка на лечение, %'):['warehouse','tank'].includes(b)?tr('Вместимость'):tr('Мощь здания');
+- return '<p>'+note+'</p><small>'+metric+'</small>';
++ return [note,metric];
+ }
+@@ -425,2 +429,3 @@ const chatLines=()=>chatLog.map(c=>'<div class="line'+(c.pid===s.pid?' own':'')+
+ const chatBox=()=>'<div class="chatLog">'+chatLines()+'</div><div class="chatForm"><input id="say" maxlength="200" placeholder="'+tr('Сообщение')+'">'+btn('➤','squad say')+'</div>';
++const ranked=(n,m,own)=>'<div class="ranked'+(n<4?' medal m'+n:'')+(own?' own':'')+'"><i>'+(n<4?'<svg viewBox="0 0 48 48" aria-hidden="true"><path class="leaf" d="M13 8Q2 20 8 34Q13 42 22 44M35 8Q46 20 40 34Q35 42 26 44M9 14L4 10M7 21L1 19M7 28L1 29M10 35L5 39M39 14L44 10M41 21L47 19M41 28L47 29M38 35L43 39"/></svg>':'')+'<b>'+n+'</b></i>'+face(m.photo)+(m.clan?crest(m.emblem):'')+'<span>'+plain(m.name)+'</span><b class="bm">'+tr('БМ')+'</b> <b>'+fmt(m.might||0)+'</b></div>';
+ function social(){
+@@ -429,4 +434,4 @@ function social(){
+   '<div class="allyButtons">'+btn(tr('Обновить'),'alliances')+btn(tr('Помочь всем'),'helpAll',!members.some(m=>m.pid!==s.pid&&m.builds.length)).replace('<button','<button class="brass"')+'</div>'+
+-  (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">БМ</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
+- return '<div class="banner">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+btn(tr('Создать'),'create')+btn(tr('Обновить'),'alliances')+((s.alliances||[]).map(a=>panel(crest(a.emblem)+plain(a.name)+' · '+a.n+' / '+limit,btn(tr('Вступить'),'join '+a.id,a.n>=limit))).join('')||'<p>'+tr('Пусто')+'</p>');
++  (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">'+tr('БМ')+'</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
++ return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать'),'create').replace('<button','<button class="brass"')+'</div>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
+ }
+@@ -508,4 +513,9 @@ function building(){
+  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
+- const plate='<div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div>';
+- return tabs+out+plate+'<p>'+desc()[b]+'</p>'+detail(more()[b])+details(b,plan)+panel(tr('Уровень')+' '+p.l+' · '+plan.effect.join(' / ')+(plan.need.includes('max')?'':' → '+plan.after.join(' / ')),locked?(plan.need.includes('max')?'':'<p>'+duration(plan.seconds)+'</p>')+requirements(plan,p):'<p>'+entries(plan.price)+' · '+duration(plan.seconds)+'</p>'+buildButton(plan,!!job))+
++ const guard=b==='hq'&&s.shield>clock()?'<div class="guard">'+art('shield:36000')+'<span>'+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></span></div>':'';
++ const plate='<div class="plate"><div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="facts">'+guard+'<p>'+desc()[b]+'</p><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div></div></div>';
++ const last=plan.need.includes('max');
++ const costs='<div class="costs">'+entries(plan.price)+'<span>◷ '+duration(plan.seconds)+'</span></div>';
++ return tabs+(b==='hq'?'':out)+plate+(b==='hq'?out:'')+
++ '<article class="next"><b>'+(last?tr('Уровень')+' '+p.l:tr('Следующий уровень'))+'</b><p>'+details(b,plan)[1]+' · '+plan.effect.join(' / ')+(last?'':' → '+plan.after.join(' / '))+'</p>'+(last?'':costs)+(locked?requirements(plan,p):'')+'</article>'+
++ (locked?'':'<div class="upgradeRow">'+buildButton(plan,!!job)+'</div>')+(details(b,plan)[0]?'<p>'+details(b,plan)[0]+'</p>':'')+detail(more()[b])+
+  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
+@@ -639,3 +649,3 @@ function content(){
+  case 'shop':return shop();
+- case 'rank':return '<p>'+tr('Место')+' · '+(s.rank||'…')+'</p>'+(s.top||[]).map((m,i)=>panel((i+1)+'. '+face(m.photo)+(m.clan?crest(m.emblem):'')+plain(m.name),' · <b class="bm">БМ</b> '+m.might)).join('')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
++ case 'rank':return '<h3 class="topTitle">'+tr('Топ 100')+'</h3>'+(s.top||[]).map((m,i)=>ranked(i+1,m.pid===s.pid?{...m,might:s.might}:m,m.pid===s.pid)).join('')+ranked(s.rank||'…',{name:s.name,photo:s.photo,might:s.might},true).replace('class="ranked','class="ranked self')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
+  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
+diff --git a/js/i18n.js b/js/i18n.js
+--- a/js/i18n.js
++++ b/js/i18n.js
+@@ -189,2 +189,5 @@ export const dictionary={
+ "Раненых нет. После боя часть бойцов попадёт сюда, на лечение есть 24 часа.":["Поранених немає. Після бою частина бійців потрапить сюди, на лікування є 24 години.","No wounded. After a battle some soldiers arrive here and must be treated within 24 hours."],
++"Следующий уровень":["Наступний рівень","Next level"],
++"Топ 100":["Топ 100","Top 100"],
++"БМ":["БМ","CP"],
+ "К моей базе":["До моєї бази","To my base"],
+diff --git a/tests/run.mjs b/tests/run.mjs
+--- a/tests/run.mjs
++++ b/tests/run.mjs
+@@ -493,3 +493,3 @@ try {
+   }
+-  for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.cards'],['hospital','wounded','p']]){
++  for(const [k,tab,selector] of [['research','research','.line'],['bunker','reserve','.qty'],['hq','army','.force'],['hospital','wounded','p']]){
+    await show(k);
+diff --git a/theme.css b/theme.css
+new file mode 100644
+--- /dev/null
++++ b/theme.css
+@@ -0,0 +1,117 @@
++/* Единый набор окон: рамка, шапка с гербом, вкладки, кнопки, карточки. Всё рисует SVG внутри этого файла. */
++body{--frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cdefs%3E%3ClinearGradient id='m' x2='1' y2='1'%3E%3Cstop stop-color='%236b777e'/%3E%3Cstop offset='.22' stop-color='%232a343a'/%3E%3Cstop offset='.55' stop-color='%23161d21'/%3E%3Cstop offset='1' stop-color='%233f4a50'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ffe9a8'/%3E%3Cstop offset='.5' stop-color='%23e2a33a'/%3E%3Cstop offset='1' stop-color='%238f5a17'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill-rule='evenodd' fill='url(%23m)' stroke='%23070b0d' stroke-width='1.5' d='M25 1H95L119 25V95L95 119H25L1 95V25ZM33 17H87L103 33V87L87 103H33L17 87V33Z'/%3E%3Cpath fill='%230c1317' d='M33 17H87L103 33V87L87 103H33L17 87V33Z'/%3E%3Cpath fill='none' stroke='%2393a0a6' stroke-opacity='.6' d='M26.4 3H93.6L117 26.4V93.6L93.6 117H26.4L3 93.6V26.4Z'/%3E%3Cpath fill='none' stroke='url(%23g)' stroke-width='1.8' d='M31 13H89L107 31V89L89 107H31L13 89V31Z'/%3E%3Cpath fill='none' stroke='%2305090b' stroke-width='2' d='M33 17H87L103 33V87L87 103H33L17 87V33Z'/%3E%3Cg transform=''%3E%3Cpath d='M8 30L30 8' stroke='%235a350c' stroke-width='7'/%3E%3Cpath d='M9 29L29 9' stroke='%23ffb52e' stroke-width='3.6'/%3E%3Cpath d='M12 26L26 12' stroke='%23fff0b4' stroke-width='1.4'/%3E%3C/g%3E%3Cg transform='translate(120 0) scale(-1 1)'%3E%3Cpath d='M8 30L30 8' stroke='%235a350c' stroke-width='7'/%3E%3Cpath d='M9 29L29 9' stroke='%23ffb52e' stroke-width='3.6'/%3E%3Cpath d='M12 26L26 12' stroke='%23fff0b4' stroke-width='1.4'/%3E%3C/g%3E%3Cg transform='translate(0 120) scale(1 -1)'%3E%3Cpath d='M8 30L30 8' stroke='%235a350c' stroke-width='7'/%3E%3Cpath d='M9 29L29 9' stroke='%23ffb52e' stroke-width='3.6'/%3E%3Cpath d='M12 26L26 12' stroke='%23fff0b4' stroke-width='1.4'/%3E%3C/g%3E%3Cg transform='translate(120 120) scale(-1 -1)'%3E%3Cpath d='M8 30L30 8' stroke='%235a350c' stroke-width='7'/%3E%3Cpath d='M9 29L29 9' stroke='%23ffb52e' stroke-width='3.6'/%3E%3Cpath d='M12 26L26 12' stroke='%23fff0b4' stroke-width='1.4'/%3E%3C/g%3E%3Ccircle cx='35' cy='8' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='34.5' cy='7.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='85' cy='8' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='84.5' cy='7.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='35' cy='112' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='34.5' cy='111.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='85' cy='112' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='84.5' cy='111.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='8' cy='35' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='7.5' cy='34.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='112' cy='35' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='111.5' cy='34.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='8' cy='85' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='7.5' cy='84.5' r='1.6' fill='%23e6bd6a'/%3E%3Ccircle cx='112' cy='85' r='2.6' fill='%230c1114'/%3E%3Ccircle cx='111.5' cy='84.5' r='1.6' fill='%23e6bd6a'/%3E%3C/svg%3E");--gold-key:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cdefs%3E%3ClinearGradient id='f' x2='0' y2='1'%3E%3Cstop stop-color='%23f3bb4d'/%3E%3Cstop offset='.5' stop-color='%23c17d1d'/%3E%3Cstop offset='1' stop-color='%238d540f'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop stop-color='%23ffe9a6'/%3E%3Cstop offset='1' stop-color='%23a9701f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M11.7 0.7H48.3L59.3 11.7V48.3L48.3 59.3H11.7L0.7 48.3V11.7Z' fill='%23080c0e'/%3E%3Cpath d='M13.0 2.6H47.0L57.4 13.0V47.0L47.0 57.4H13.0L2.6 47.0V13.0Z' fill='url(%23r)'/%3E%3Cpath d='M14.6 5H45.4L55 14.6V45.4L45.4 55H14.6L5 45.4V14.6Z' fill='%230a0e10'/%3E%3Cpath d='M15.399999999999999 6.2H44.599999999999994L53.8 15.399999999999999V44.599999999999994L44.599999999999994 53.8H15.399999999999999L6.2 44.599999999999994V15.399999999999999Z' fill='url(%23f)'/%3E%3Cpath d='M16.299999999999997 7.6H43.7L52.4 16.299999999999997V43.7L43.7 52.4H16.299999999999997L7.6 43.7V16.299999999999997Z' fill='none' stroke='%23fff1bd' stroke-opacity='.55'/%3E%3C/svg%3E");--dark-key:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cdefs%3E%3ClinearGradient id='f' x2='0' y2='1'%3E%3Cstop stop-color='%232c383f'/%3E%3Cstop offset='.5' stop-color='%231a2329'/%3E%3Cstop offset='1' stop-color='%2310171b'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop stop-color='%238b989e'/%3E%3Cstop offset='1' stop-color='%23414c52'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M11.7 0.7H48.3L59.3 11.7V48.3L48.3 59.3H11.7L0.7 48.3V11.7Z' fill='%23080c0e'/%3E%3Cpath d='M13.0 2.6H47.0L57.4 13.0V47.0L47.0 57.4H13.0L2.6 47.0V13.0Z' fill='url(%23r)'/%3E%3Cpath d='M14.6 5H45.4L55 14.6V45.4L45.4 55H14.6L5 45.4V14.6Z' fill='%230a0e10'/%3E%3Cpath d='M15.399999999999999 6.2H44.599999999999994L53.8 15.399999999999999V44.599999999999994L44.599999999999994 53.8H15.399999999999999L6.2 44.599999999999994V15.399999999999999Z' fill='url(%23f)'/%3E%3Cpath d='M16.299999999999997 7.6H43.7L52.4 16.299999999999997V43.7L43.7 52.4H16.299999999999997L7.6 43.7V16.299999999999997Z' fill='none' stroke='%239fb0b7' stroke-opacity='.55'/%3E%3C/svg%3E");--steel:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cdefs%3E%3ClinearGradient id='f' x2='0' y2='1'%3E%3Cstop stop-color='%2338464e'/%3E%3Cstop offset='.5' stop-color='%23202b31'/%3E%3Cstop offset='1' stop-color='%23131b1f'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop stop-color='%23e4b45c'/%3E%3Cstop offset='1' stop-color='%237d5520'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M11.7 0.7H48.3L59.3 11.7V48.3L48.3 59.3H11.7L0.7 48.3V11.7Z' fill='%23080c0e'/%3E%3Cpath d='M13.0 2.6H47.0L57.4 13.0V47.0L47.0 57.4H13.0L2.6 47.0V13.0Z' fill='url(%23r)'/%3E%3Cpath d='M14.6 5H45.4L55 14.6V45.4L45.4 55H14.6L5 45.4V14.6Z' fill='%230a0e10'/%3E%3Cpath d='M15.399999999999999 6.2H44.599999999999994L53.8 15.399999999999999V44.599999999999994L44.599999999999994 53.8H15.399999999999999L6.2 44.599999999999994V15.399999999999999Z' fill='url(%23f)'/%3E%3Cpath d='M16.299999999999997 7.6H43.7L52.4 16.299999999999997V43.7L43.7 52.4H16.299999999999997L7.6 43.7V16.299999999999997Z' fill='none' stroke='%23a9b7bd' stroke-opacity='.55'/%3E%3C/svg%3E");--card:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cdefs%3E%3ClinearGradient id='f' x2='0' y2='1'%3E%3Cstop stop-color='%2319242b'/%3E%3Cstop offset='.5' stop-color='%23121b21'/%3E%3Cstop offset='1' stop-color='%230d1519'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop stop-color='%235d6a71'/%3E%3Cstop offset='1' stop-color='%232b363c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M11.7 0.7H48.3L59.3 11.7V48.3L48.3 59.3H11.7L0.7 48.3V11.7Z' fill='%23080c0e'/%3E%3Cpath d='M13.0 2.6H47.0L57.4 13.0V47.0L47.0 57.4H13.0L2.6 47.0V13.0Z' fill='url(%23r)'/%3E%3Cpath d='M14.6 5H45.4L55 14.6V45.4L45.4 55H14.6L5 45.4V14.6Z' fill='%230a0e10'/%3E%3Cpath d='M15.399999999999999 6.2H44.599999999999994L53.8 15.399999999999999V44.599999999999994L44.599999999999994 53.8H15.399999999999999L6.2 44.599999999999994V15.399999999999999Z' fill='url(%23f)'/%3E%3Cpath d='M16.299999999999997 7.6H43.7L52.4 16.299999999999997V43.7L43.7 52.4H16.299999999999997L7.6 43.7V16.299999999999997Z' fill='none' stroke='%236f7f87' stroke-opacity='.55'/%3E%3C/svg%3E");--crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 44'%3E%3Cdefs%3E%3ClinearGradient id='w' x2='0' y2='1'%3E%3Cstop stop-color='%23aeb9be'/%3E%3Cstop offset='1' stop-color='%2339444a'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x2='1' y2='1'%3E%3Cstop stop-color='%23fff0b0'/%3E%3Cstop offset='.5' stop-color='%23eda92f'/%3E%3Cstop offset='1' stop-color='%2394560f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg id='a' fill='url(%23w)' stroke='%230b1013' stroke-width='1.2'%3E%3Cpath d='M66 12L16 6L24 14L62 21Z'/%3E%3Cpath d='M64 20L28 16L35 23L62 28Z'/%3E%3Cpath d='M63 28L40 25L46 31L64 34Z'/%3E%3C/g%3E%3Cuse href='%23a' transform='translate(160 0) scale(-1 1)'/%3E%3Cpath d='M80 4L102 11V24Q99 36 80 43Q61 36 58 24V11Z' fill='%23182126' stroke='%23d79a35' stroke-width='2.4'/%3E%3Cpath d='M80 7L84.6 17.2L95.7 18.4L87.4 25.9L89.7 36.8L80 31.2L70.3 36.8L72.6 25.9L64.3 18.4L75.4 17.2Z' fill='url(%23s)' stroke='%235a340a'/%3E%3Cpath d='M80 7V24L72.6 25.9L64.3 18.4L75.4 17.2ZM80 24L89.7 36.8L80 31.2ZM80 24L95.7 18.4L87.4 25.9Z' fill='%237a4508' fill-opacity='.35'/%3E%3C/svg%3E")}
++#ops #sheet.open,#ops #sheet.open.socialPanel,.regionMode #ops #sheet.open,#ops #sheet.open:is([data-screen=bag],[data-screen=tasks]){
++ border:18px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/27px;padding:0 5px 6px;box-shadow:none;filter:drop-shadow(0 10px 22px #000b);
++ background:none;scrollbar-width:none;width:min(97vw,500px)}
++#ops #sheet.open::-webkit-scrollbar{display:none}
++#ops #sheet.open:before{content:none}
++#ops #sheet .cap,#ops #sheet:is([data-screen=bag],[data-screen=tasks]) .cap{margin:0 -5px 10px;padding:27px 4px 7px;min-height:44px;border:0;border-bottom:2px solid #c08a35;box-shadow:0 1px #000,0 6px 10px #0007;
++ background:var(--crest) center 0/118px 32px no-repeat,repeating-linear-gradient(115deg,#ffffff08 0 1px,transparent 1px 4px),linear-gradient(#263138,#121a1f)}
++#ops #sheet #windowTitle{font-size:clamp(16px,5vw,22px);letter-spacing:.06em;text-transform:uppercase;line-height:1.1;text-align:center;color:transparent;background:linear-gradient(#fff,#cfd6d9 48%,#8d989d);background-clip:text;-webkit-background-clip:text;text-shadow:none;filter:drop-shadow(0 2px 1px #000)}
++#ops #sheet .cap button{width:46px;height:44px;margin-top:-18px;flex:none;font-size:18px;padding:0}
++#ops #sheet .cap button[data-c=close]{border-image-source:var(--dark-key);color:#eef2f3}
++#ops #sheet button{border:9px solid transparent;border-radius:0;border-image:var(--dark-key) 14 fill/13px;background:none!important;box-shadow:none!important;color:#eaf0f2;padding:3px 6px;font-weight:750}
++#ops #sheet button:is(.brass,[data-c^="build "],[data-c^="hire "],[data-c^="study "],[data-c^="buy "],[data-c^="claim "],[data-c="reserve"],[data-c^="open "],[data-c^="invoice "],[data-c^="attack "],[data-c^="raid "],[data-c^="recon "],[data-c^="aid "],[data-c^="heal "],[data-c="healAll"],[data-c^="queue "]):not(:disabled),
++#ops #sheet :is(.switchTabs,.branches,.quality) button:disabled{border:9px solid transparent;border-image:var(--gold-key) 14 fill/13px;background:none;color:#fffdf4;text-shadow:0 1px 2px #4a2900,0 0 1px #4a2900;box-shadow:none}
++#ops #sheet :is(.switchTabs,.branches,.quality) button{padding:4px 0}
++#ops #sheet article{border:9px solid transparent;border-radius:0;border-image:var(--card) 14 fill/13px;background:none;box-shadow:none;padding:4px 5px}
++#ops #sheet[data-screen=tasks] button[data-c^="claim "]{border:9px solid transparent!important;border-image:var(--gold-key) 14 fill/13px!important;color:#fffdf4!important;text-shadow:0 1px 2px #4a2900!important}
++#ops #sheet[data-screen=tasks] button[data-c^="claim "]:disabled{border-image-source:var(--dark-key)!important}
++#ops time{white-space:nowrap}
++#ops #sheet progress{height:12px;border:1px solid #536068;border-radius:3px;background:#05090b;overflow:hidden}
++#ops #sheet progress::-webkit-progress-bar{background:#05090b}
++#ops #sheet progress::-webkit-progress-value{background:linear-gradient(#ffe48c,#eaa82c)}
++#ops #sheet progress::-moz-progress-bar{background:linear-gradient(#ffe48c,#eaa82c)}
++/* Окно здания: слева здание, справа описание и уровень. */
++#ops .plate{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:9px;align-items:stretch;margin:6px 0}
++#ops #sheet .plate #model{display:grid;align-items:center;min-height:150px;border:11px solid transparent;border-radius:0;border-image:var(--card) 14/13px;box-shadow:none;background-clip:padding-box;overflow:hidden;justify-content:center}
++#ops .plate #model canvas{width:235px;max-width:none;margin:0;border:0;border-radius:0;background:none;box-shadow:none}
++#ops .plate .level{left:-3px;top:-3px;border-radius:2px;box-shadow:none;padding:1px 7px 3px;font-size:10px}
++#ops .plate .level strong{font-size:17px}
++#ops .facts{display:flex;flex-direction:column;gap:7px;justify-content:space-between;font-size:14px;line-height:1.35}
++#ops .facts p{margin:0}
++#ops .facts .guard{display:flex;align-items:center;gap:6px;font-weight:700;border-bottom:1px solid #3d4a51;padding-bottom:6px}
++#ops .facts .guard svg{width:24px;flex:none}
++#ops .facts .upgradeTrack{margin:0;border:9px solid transparent;border-image:var(--card) 14 fill/12px;padding:0 1px;gap:6px}
++#ops .facts .upgradeTrack progress{min-width:0;flex:1}
++#ops .facts .upgradeTrack b{color:#ffd970;white-space:nowrap}
++#ops #sheet .next>b{display:block;color:#e9eff1;padding-bottom:6px;border-bottom:1px solid #3d4a51}
++#ops #sheet .next>b:before{content:"";display:inline-block;width:18px;height:12px;margin-right:7px;background:#ffc648;clip-path:polygon(50% 0,100% 60%,100% 100%,50% 45%,0 100%,0 60%)}
++#ops .next .costs{display:flex;flex-wrap:wrap;margin:7px 0 2px}
++#ops .next .costs>*{flex:1 1 21%;display:flex;align-items:center;justify-content:center;gap:4px;font-weight:750;padding:4px 2px;white-space:nowrap}
++#ops .next .costs>*+*{border-left:1px solid #3d4a51}
++#ops .next .costs svg{width:22px}
++#ops #sheet .next~button,#ops #sheet .upgradeRow button{width:100%;margin:4px 0}
++#ops #sheet .upgradeRow button[data-c^="build "]{min-height:56px!important;font-size:19px}
++#ops #sheet .switchTabs button{font-size:clamp(9.5px,2.75vw,13px);border-width:9px 5px;letter-spacing:-.01em}
++#ops #sheet .week button.brass{border-image:var(--gold-key) 14 fill/13px!important}
++#ops #sheet .day.today{filter:brightness(1.25)}
++/* Рейтинг */
++#ops .topTitle{text-align:center;margin:0 0 8px;font-size:18px}
++#ops .ranked{display:flex;align-items:center;gap:7px;border:8px solid transparent;border-image:var(--card) 14 fill/12px;padding:0 4px;margin:3px 0;font-size:14px;min-height:30px}
++#ops .ranked i:first-child{font-style:normal;flex:0 0 34px;text-align:center;position:relative;display:grid;place-items:center}
++#ops .ranked span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#edf2f4}
++#ops .ranked .badge{width:30px;margin:0}
++#ops .ranked .bm{font-size:11px;opacity:.7}
++#ops .ranked.medal{min-height:46px;font-size:16px;--tone:#ffcf55}
++#ops .ranked.m2{--tone:#d9e4ea}#ops .ranked.m3{--tone:#e39a62}
++#ops .ranked.medal>i:first-child svg{position:absolute;width:44px;height:44px;fill:none;stroke:var(--tone);stroke-width:2.4;stroke-linecap:round}
++#ops .ranked.medal>i:first-child b,#ops .ranked.medal>b:last-child{color:var(--tone);font-size:20px}
++#ops .ranked.medal>b:last-child{font-size:17px}
++#ops .ranked.medal{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 55%,transparent)}
++#ops .ranked.own{border-image-source:var(--gold-key)}
++#ops .ranked.own :is(span,b,i){color:#fff!important;text-shadow:0 1px 2px #4a2900}
++#ops .ranked.self{position:sticky;bottom:-2px;z-index:2;box-shadow:0 -8px 12px #0b1115;min-height:40px}
++/* Армия */
++#ops #sheet .force b{display:flex;justify-content:space-between}
++#ops #sheet .force progress{width:100%;display:block;margin:5px 0 2px}
++#ops #sheet .force b i{font-style:normal;color:#ffd970}
++#ops #sheet .figures{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:4px 0}
++#ops #sheet .figures span{display:flex;justify-content:space-between;gap:5px}
++#ops #sheet .figures b{white-space:nowrap}
++body:has(#ops) #ctrl #home span{white-space:nowrap;font-size:clamp(9px,2.7vw,14px)}
++/* Альянсы */
++#ops #sheet .banner.members{font-weight:800;color:#ffd886;border:8px solid transparent;border-image:var(--card) 14 fill/12px;padding:2px;text-align:center}
++#ops #sheet .emblems{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
++#ops #sheet .emblems button{margin:0;padding:0}
++#ops #sheet .emblems [aria-pressed=true]{border-image-source:var(--gold-key)}
++#ops #sheet .emblems+input{width:100%;margin:7px 0}
++#ops #sheet .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
++#ops #sheet .pair button{margin:0;min-height:50px!important;font-size:15px}
++#ops #sheet .clanRow{display:flex;align-items:center;gap:8px}
++#ops #sheet .clanRow .badge{width:44px;margin:0}
++#ops #sheet .clanRow b{flex:1;min-width:0;overflow-wrap:anywhere}
++#ops #sheet .clanRow small{display:block;opacity:.75}
++#ops #sheet .clanRow button{margin:0}
++/* Верхняя панель и кнопки поверх базы */
++#ops header{border:10px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/20px;background:none;box-shadow:none;padding:0;filter:drop-shadow(0 4px 7px #0009)}
++#ops header>button{border:0;background:none!important;box-shadow:none}
++#ops header section button{border:5px solid transparent;border-radius:0;border-image:var(--card) 14 fill/9px;background:none;box-shadow:none;min-height:36px!important}
++#ops #nav,#ops aside button,body:has(#ops) #ctrl #home,#ops #tools button{border:8px solid transparent;border-radius:0;border-image:var(--steel) 14 fill/12px;background:none;box-shadow:none;filter:drop-shadow(0 2px 3px #0008)}
++#ops #nav{padding:0}
++#ops aside button,body:has(#ops) #ctrl #home{padding:0 2px}
++#ops #tools button{padding:0 14px 0 5px;min-height:42px!important}
++body:has(#ops):not(.editing) #ctrl #build{border:8px solid transparent;border-radius:0;border-image:var(--gold-key) 14 fill/13px;background:none;box-shadow:none;color:#fff;filter:drop-shadow(0 3px 5px #000a)}
++/* Лента стройки */
++#ops:has(#sheet.open) #strip,.regionMode #ops #strip{display:none}
++#ops #strip{border:14px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/22px;background:none;box-shadow:none;backdrop-filter:none;padding:0;filter:drop-shadow(0 8px 18px #000b)}
++#ops #strip .tabs button{border:8px solid transparent;border-radius:0;border-image:var(--dark-key) 14 fill/12px;background:none;box-shadow:none;margin:0;padding:0;color:#eaf0f2}
++#ops #strip .tabs button.on{border-image-source:var(--gold-key);background:none;color:#fff;text-shadow:0 1px 2px #4a2900}
++#ops #strip .card>button:first-child{border:7px solid transparent;border-radius:0;border-image:var(--card) 14 fill/12px;background:none;box-shadow:none;margin:0;width:112px}
++#ops #strip .card:not(:has(button:disabled))>button:first-child{border-image-source:var(--steel)}
++#ops #strip .card .count{left:0;right:0;bottom:0;border-radius:2px;background:#05090bd9;color:#ffd886;font-weight:700}
++#ops #strip .card>button:last-child{background:#0d1519;border:1px solid #d79a35;color:#ffe0a0;box-shadow:none}
++#ops #strip .card small{color:#ffd886}
++/* Окошки вопроса, подсказки, гость */
++#ops dialog.sure{border:18px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/27px;background:none;box-shadow:none;padding:4px 6px;overflow:visible}
++#ops dialog.sure b{color:#ffe0a0}
++#ops dialog.sure button{border:9px solid transparent;border-radius:0;border-image:var(--dark-key) 14 fill/13px;background:none;box-shadow:none;color:#eaf0f2;padding:2px 10px;margin:0}
++#ops dialog.sure .yes{border-image-source:var(--gold-key);background:none;color:#fff;text-shadow:0 1px 2px #4a2900}
++#ops #visit,#ops #coach{border:12px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/20px;background:none;box-shadow:none;padding:2px 6px}
++#ops :is(#visit,#coach) button{border:8px solid transparent;border-radius:0;border-image:var(--dark-key) 14 fill/12px;background:none;box-shadow:none;color:#eaf0f2}
++#ops :is(#visit,#coach) button:not(.no):first-of-type{border-image-source:var(--gold-key);color:#fff;text-shadow:0 1px 2px #4a2900}
++#ops output{border:8px solid transparent;border-radius:0;border-image:var(--card) 14 fill/12px;background:none;box-shadow:none;padding:1px 5px}
++.regionMode #ops #mapPlaces{border:8px solid transparent;border-radius:0;border-image:var(--steel) 14 fill/12px;background:none;box-shadow:none}
++#ops #sheet .cap #windowTitle{min-width:0}
++#ops #sheet[data-screen=login] #windowTitle{font-size:15px;letter-spacing:.02em}
++.regionMode #ops #baseMenu span{border:1px solid #d79a35;border-radius:3px;background:#0d1519f2}
