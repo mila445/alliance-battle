@@ -69,6 +69,10 @@ const lines=()=>({
  hurt:tr('После боя есть раненые. Открой госпиталь, на лечение только сутки.'),
  point:tr('Захватить точку мало, её надо удержать. Отряд останется там собирать добычу, и на него могут напасть. Возьми щитовиков: на восемьдесят стрелков хватит двадцати.'),
  loot:tr('Идёшь грабить игрока — щитовики не нужны. Там решает урон, а добычу уносит груз. Бери стрелков и грузовики, а щитовиков оставь охранять базу.'),
+ join:tr('Альянс — это твоя команда. Вместе вы быстрее строитесь и прикрываете друг друга. Вступи в готовый или собери свой.'),
+ mates:tr('Соклановцы друг друга не атакуют. Загляни к любому на базу и ускорь ему стройку. Договаривайтесь в чате, кого прикрыть.'),
+ allies:tr('Здесь твои друзья. Подружиться можно с любым соседом на карте, даже из чужого альянса. После этого вы не нападаете друг на друга.'),
+ aid:tr('Подкрепление встанет на базу союзника и поможет ей выстоять. Сюда как раз нужны щитовики и броня. Через сутки отряд сам вернётся домой.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -117,13 +121,14 @@ function replay(s){
 }
 // После обучения майор остаётся рядом: один раз объясняет каждое новое здание, окно и событие.
 let calmAt=0;
-const screens={shop:['shop1','shop2','shop3'],alliances:['clan'],clan:['clan']};
+const screens={shop:['shop1','shop2','shop3'],alliances:['clan','mates'],clan:['clan','mates'],allies:['allies']};
 function later(s){
  if(done.has('mute'))return null;
  const page=game.page(),fresh=k=>!done.has(k);
  if(page){
-  if(['clan','alliances'].includes(page)&&!s.clan)return null;
-  const own=page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
+  const outside=['clan','alliances'].includes(page)&&!s.clan;
+  if(outside&&(!s.sites.clan?.l||page==='clan'&&game.tab()!=='invite'))return null;
+  const own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
   const k=own.find(fresh);
   return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
  }
@@ -159,7 +164,7 @@ function choose(){
   return {...press('hire4',el('#sheet [data-c="hire rifle"]')),enter:()=>game.amount('rifle',5)};
  }
  if(task.id==='clan'){
-  if(game.page())return null;
+  if(game.page())return later(s);
   if(s.sites.clan)return s.sites.clan.l?{...press('clan1',site('clan')),look:'clan'}:{key:'wait',quiet:true};
   return s.offers.clan&&!s.offers.clan.need.length?construct('clan','[data-drag^="clan"]'):null;
  }
