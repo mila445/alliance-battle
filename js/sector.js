@@ -31,12 +31,32 @@ let state,send,chosen,lastLayout,grid;
 const tip=document.querySelector('#hint'),tool=document.querySelector('#build');
 const rotate=document.createElement('button');
 rotate.hidden=true;rotate.textContent='↻ 90°';tool.before(rotate);
+// Закрытая земля: затемнённая рамка вокруг открытого участка и подпись, с какого штаба она откроется.
+let land=null,landRadius=5;
+function lockLand(s){
+ const r=s.radius;if(land&&landRadius===r)return;
+ const opened=land&&r>landRadius;landRadius=r;
+ if(land){scene.remove(land);land.geometry.dispose();land.material.dispose()}
+ const shape=new THREE.Shape([[-25,-25],[25,-25],[25,25],[-25,25]].map(p=>new THREE.Vector2(...p)));
+ if(r<5)shape.holes.push(new THREE.Path([[-5*r,-5*r],[-5*r,5*r],[5*r,5*r],[5*r,-5*r]].map(p=>new THREE.Vector2(...p))));
+ land=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x20160c,transparent:true,opacity:.5,depthWrite:false}));
+ land.position.y=.34;land.renderOrder=1;land.visible=r<5;scene.add(land);
+ if(opened){tip.textContent=tr('Открыта новая земля');dispatchEvent(new CustomEvent('land-opened'))}
+}
+// В гостях показываем чужую базу. Свои обновления в это время не перерисовывают сцену.
+let guest=null;
+export function visitBase(base){
+ guest=null;
+ if(base){const view={...base,plans:{},steps:[]};sync(view,()=>{});guest=base}
+}
 export function sync(s,submit){
+ if(guest)return;
 
  syncTurrets(s);
  if(state)for(const p of Object.values(s.sites)){
   if(state.sites[p.k]&&p.l>state.sites[p.k].l)bursts.set(p.k,0);
  }
+ lockLand(s);
  state=s;send=submit;
  const layout=JSON.stringify(s.sites);if(lastLayout===layout)return;
  lastLayout=layout;
@@ -243,11 +263,20 @@ export function annotate(name,clock,duration){
     ctx.globalAlpha=A;
    }
    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
-   else if(state.plans[k].output){
+   else if(state.plans[k]?.output){
     const f=(now/3000+p.z*.1+2)%1;
     ctx.globalAlpha=A*.66*Math.sin(f*Math.PI);ctx.font='15px system-ui';ctx.fillText(({wind:'⚡',pump:'⛽',kitchen:'🍖'})[kind],x,Math.round(y-15-23*f));ctx.font='bold 11px system-ui';
    }
    ctx.globalAlpha=1;
+  }
+  // Подпись на закрытой земле, по одной на видимую сторону.
+  if(landRadius<5)for(const [a,b] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
+   const m=5*(landRadius+(5-landRadius)/2);v.set(a*m,.4,b*m).project(camera);
+   if(Math.abs(v.z)>1)continue;
+   const x=(1+v.x)*w/2,y=(1-v.y)*h/2,text='🔒 '+tr('Штаб')+' '+(landRadius<4?5:10),width=ctx.measureText(text).width+16;
+   if(x<width/2||x>w-width/2||y<150||y>h-70)continue;
+   ctx.fillStyle='#0d161bcc';ctx.beginPath();ctx.roundRect(x-width/2,y-13,width,20,7);ctx.fill();
+   ctx.fillStyle='#ffdf9c';ctx.fillText(text,x,y+1);
   }
   scene.userData.markers=used;
  });

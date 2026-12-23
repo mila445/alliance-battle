@@ -29,7 +29,7 @@ let now=Date.now();
 Date.now=()=>now;
 async function request(guest,op,values={},path='/v2',advance=1001){
  now+=advance;
- const res=await worker.fetch(new Request('https://game'+path,{method:'POST',body:JSON.stringify({guest,op,...values})}),env);
+ const res=await worker.fetch(new Request('https://game'+path,{method:'POST',body:JSON.stringify({guest,op,map:true,...values})}),env);
  return res.json();
 }
 const a='player001',b='player002',c='player003';
@@ -37,7 +37,7 @@ assert.equal((await request('','state')).ok,false);
 assert((await request(a,'state',{},'/api')).ok);
 const legacy=objects.get('g:'+a).ctx.storage.get('s');
 const s=(await request(a,'state',{tokens:999999,now:0})).state;
-assert(s.bagRevision>0);assert.equal(s.rankRevision,0);assert.equal(s.allianceRevision,0);
+assert(s.bagRevision>0);assert.equal(s.allianceRevision,0);
 assert.equal(s.tokens,0);assert(!s.demo);assert(s.steel);assert.equal(s.now,now);
 assert((await request(a,'hire',{k:'voenkomat',id:'rifle',n:1})).ok);
 assert.equal((await request(a,'hire',{k:'voenkomat',id:'rifle',n:-1})).ok,false);
@@ -97,7 +97,7 @@ const bulletin=(seq,text,sender=9,secret='local')=>worker.fetch(new Request('htt
 }),botEnv);
 assert.equal((await bulletin(1,'x',9,'bad')).status,403);
 await bulletin(2,'test');await bulletin(1,'stale');await bulletin(3,'other',5);
-assert.equal((await request(a,'state')).state.news,'test');
+now+=300001;assert.equal((await request(a,'state')).state.news,'test');
 assert.equal((await request(a,'invoice',{index:0})).error,'payment');
 assert.equal((await request(a,'payment',{qty:900})).ok,false);
 const reg=env.PLAYER.get('registry:base2');
@@ -107,6 +107,9 @@ assert.equal((await invoke(row)).chats[0].title,'Chat');
 assert.equal((await invoke({op:'recipients',cursor:''})).length,1);
 await invoke({...row,notify:false});
 assert.equal((await invoke({op:'recipients',cursor:''})).length,0);
+// Дальше игроки воюют между собой, поэтому альянс на время распускаем: своих атаковать нельзя.
+const social=objects.get('registry:base2').ctx.storage.sql;
+social.exec('UPDATE users SET clan=NULL');
 // Use the actual DO protocol and two independent player stores.
 const geo=objects.get('region:base2').ctx.storage;
 const read=(q,...args)=>geo.sql.exec(q,...args).toArray();
@@ -293,8 +296,9 @@ for(const id of [a,b]){
  await request(id,'state');
 }
 const launchRaid=async (id,other)=>{
+ for(const who of [id,other])edit(who,s=>{delete s.raidAt;delete s.raidLog;delete s.plunder});
  const r=await request(id,'raid',{base:player(other).get('base2').pid,army:{rifle:200}});
- assert(r.ok);return r.state.marches.find(m=>m.kind==='raid');
+ assert(r.ok,r.error);return r.state.marches.find(m=>m.kind==='raid');
 };
 const r1=await launchRaid(a,b),r2=await launchRaid(b,a);
 now=Math.max(r1.end,r2.end);
@@ -331,7 +335,79 @@ const response=await def.fetch(new Request('https://local/raid',{method:'POST',b
 })}));
 assert((await response.json()).result.win);
 const cooldown=player(b).get('base2').graceUntil;
-assert.equal(cooldown,now+7200000);
+assert.equal(cooldown,now+14400000);
 assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shield');
 assert.equal((await request(b,'state')).state.graceUntil,cooldown);
 console.log('OK: post-raid timer and regional dispatch guard');
+{
+ // Точка, где осталось меньше трети, через 12 часов снова полная и с охраной; где больше — не меняется.
+ const list=read("SELECT id,data FROM sites WHERE owner IS NULL AND id NOT IN (SELECT site FROM challenges) LIMIT 2");
+ for(const [i,p] of list.entries()){
+  const total=JSON.parse(p.data).total;
+  read('UPDATE sites SET owner=?,due=?,after=?,respawn=NULL WHERE id=?','ghost',now+1,JSON.stringify({total,left:Math.floor(total*(i?.5:.2)),guard:null,owner:null}),p.id);
+ }
+ const left=i=>JSON.parse(read('SELECT data FROM sites WHERE id=?',list[i].id)[0].data);
+ await request(b,'state');const half=left(1).left;assert(left(0).left<left(0).total/3);
+ now+=11*3600000;await request(b,'state');assert(left(0).left<left(0).total/3);
+ now+=3600001;await request(b,'state');
+ assert.equal(left(0).left,left(0).total);assert(left(0).guard);assert.equal(left(1).left,half);
+ console.log('OK: depleted sites refill in 12 hours');
+}
+{
+ // Дружба, подкрепления, альянс, чат, нагрузка.
+ const A=player(a).get('base2').pid,B=player(b).get('base2').pid,Cc=player(c).get('base2').pid;
+ for(const pid of [A,B])social.exec('UPDATE users SET clan=? WHERE pid=?',clan.id,pid);
+ for(const id of [a,b])edit(id,s=>{s.clan=clan});
+ for(const id of [a,b,c])edit(id,s=>{s.marches=[];s.shield=0;s.graceUntil=0;delete s.raidAt;delete s.aid;s.army={rifle:300};s.res={fuel:2000,energy:2000,food:2000,steel:0}});
+ assert.equal((await request(a,'raid',{base:B,army:{rifle:5}})).error,'friend','соклановцы');
+ assert.equal((await request(c,'aid',{base:A,army:{rifle:5}})).error,'locked');
+ assert((await request(c,'friend',{target:A,answer:'ask'})).ok);
+ assert.equal((await request(c,'friend',{target:A,answer:'ask'})).error,'busy');
+ const seen=(await request(a,'state')).state;assert.equal(seen.asks[0].pid,Cc);
+ assert.equal((await request(c,'friend',{target:A,answer:'yes'})).error,'unavailable','сам себя не подтвердит');
+ assert((await request(a,'friend',{target:Cc,answer:'yes'})).ok);
+ assert.equal((await request(c,'raid',{base:A,army:{rifle:5}})).error,'friend');
+ assert.equal((await request(c,'scout',{base:A,army:{drone1:1}})).error,'friend');
+ // Подкрепление защищает базу друга и возвращается по отзыву с уцелевшими.
+ const sent=await request(c,'aid',{base:A,army:{rifle:100}});assert(sent.ok,sent.error);
+ const m=sent.state.marches.find(x=>x.kind==='aid');now=m.end;await alarm(c);
+ assert.equal(player(c).get('base2').marches.find(x=>x.uid===m.uid).kind,'guard');
+ const host=(await request(a,'state')).state;assert.equal(host.aid[0].army.rifle,100);
+ const alone=player(a).get('base2');
+ await objects.get('g:'+a).fetch(new Request('https://x/raid',{method:'POST',body:JSON.stringify({uid:777,from:'enemy',name:'e',tech:{},army:{rifle:9000},might:9e9})}));
+ const left=player(a).get('base2').aid[0].army.rifle;assert(left<100&&left>=50);
+ assert((await request(a,'state')).state.foes.enemy);
+ const home=(await request(c,'recall',{uid:m.uid})).state;
+ assert.equal(home.marches.find(x=>x.uid===m.uid).army.rifle,left);assert.equal(player(a).get('base2').aid.length,0);
+ // Просмотр базы: друг видит, посторонний нет.
+ assert((await request(c,'visit',{target:A})).visit.sites.hq);assert.equal((await request(c,'visit',{target:B})).error,'locked');
+ // Разрыв защищает ещё сутки.
+ assert((await request(a,'friend',{target:Cc,answer:'break'})).ok);
+ assert.equal((await request(c,'raid',{base:A,army:{rifle:5}})).error,'friend');
+ now+=86400001;edit(c,s=>{s.marches=[]});edit(a,s=>{s.shield=0;s.graceUntil=0});await request(a,'state');
+ assert((await request(c,'raid',{base:A,army:{rifle:5}})).ok);
+ // Чат, лидер, исключение, выход.
+ const say=(await request(b,'squad',{act:'say',text:' <b>привет</b> '}));assert.equal(say.squad.chat.at(-1).text,'<b>привет</b>');
+ assert.equal((await request(b,'squad',{act:'say',text:'ещё'})).error,'rate');
+ assert.equal((await request(b,'squad',{act:'kick',target:A})).error,'leader');
+ assert.equal((await request(a,'alliances')).state.leader,A);
+ assert((await request(a,'squad',{act:'erase',seq:say.squad.chat.at(-1).seq})).ok);
+ assert((await request(a,'squad',{act:'kick',target:B})).ok);
+ assert.equal((await request(b,'state')).state.clan,null);
+ assert.equal((await request(b,'join',{key:clan.id})).error,'rejoin');
+ now+=86400001;assert((await request(b,'join',{key:clan.id})).ok);
+ assert((await request(a,'squad',{act:'leave'})).ok);assert.equal((await request(a,'state')).state.clan,null);
+ assert.equal((await request(b,'alliances')).state.leader,B);
+ assert((await request(b,'squad',{act:'leave'})).ok);
+ assert(!(await request(c,'alliances')).state.alliances.some(x=>x.id===clan.id),'пустой альянс удалён');
+ console.log('OK: friends, reinforcements, visits, alliance leader, kick, chat');
+ // Спокойная база не дёргает карту и общий список на каждый запрос.
+ for(const id of [a,b,c])edit(id,s=>{s.marches=[]});
+ await request(b,'state');
+ const calls={region:0,registry:0};
+ const get=env.PLAYER.get;env.PLAYER.get=id=>{for(const k in calls)if(id.startsWith(k))calls[k]++;return get.call(env.PLAYER,id)};
+ for(let i=0;i<10;i++)assert((await request(b,'state',{map:false},'/v2',60000)).ok);
+ env.PLAYER.get=get;
+ assert(calls.region<=2&&calls.registry<=2,JSON.stringify(calls));
+ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
+}

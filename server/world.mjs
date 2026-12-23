@@ -1,17 +1,32 @@
 import {CONFIG} from '../domain/engine.mjs';
+import {social,socialSchema} from './social.mjs';
+// Память объекта: таблицы создаются один раз, рейтинг пересчитывается не чаще раза в минуту.
+const ready=new WeakSet(),boards=new WeakMap();
 // Only the Worker can address this object. Never return player storage keys to clients.
 export function registry(storage,d,t){
  const sql=storage.sql;
  const rows=(q,...args)=>sql.exec(q,...args).toArray();
  const first=(...a)=>rows(...a)[0];
- sql.exec(`CREATE TABLE IF NOT EXISTS badges(id TEXT PRIMARY KEY,emblem INTEGER);
+ if(!ready.has(storage))sql.exec(`CREATE TABLE IF NOT EXISTS badges(id TEXT PRIMARY KEY,emblem INTEGER);
  CREATE TABLE IF NOT EXISTS faces(pid TEXT PRIMARY KEY,photo TEXT);
  CREATE TABLE IF NOT EXISTS alliances(id TEXT PRIMARY KEY,name TEXT,slug TEXT UNIQUE);
  CREATE TABLE IF NOT EXISTS users(pid TEXT PRIMARY KEY,account TEXT UNIQUE,name TEXT,might INTEGER DEFAULT 0,clan TEXT,builds TEXT DEFAULT '[]',chat TEXT);
  CREATE TABLE IF NOT EXISTS channels(chat TEXT PRIMARY KEY,title TEXT,photo TEXT);
  CREATE TABLE IF NOT EXISTS subscribers(account TEXT PRIMARY KEY);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
- CREATE INDEX IF NOT EXISTS members ON users(clan);`);
+ CREATE INDEX IF NOT EXISTS members ON users(clan);
+ `+socialSchema);
+ ready.add(storage);
+ const S=social(sql,t);
+ if(['relation','friend','squad','admin'].includes(d.op)){
+  if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
+  return storage.transactionSync(()=>S[d.op](d));
+ }
+ if(d.op==='banned')return {banned:S.banned(d.id)};
+ if(d.op==='mates'){
+  if(!d.clan)return {list:[]};
+  return {list:rows('SELECT pid,account,builds FROM users WHERE clan=? AND pid<>?',d.clan,d.pid).map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)})).filter(u=>u.builds.length)};
+ }
  if(d.op==='recipients')return rows('SELECT account FROM subscribers WHERE account>? ORDER BY account LIMIT 10',d.cursor);
  if(d.op==='sync'){
    if(d.id.startsWith('tg:')){
@@ -25,6 +40,7 @@ export function registry(storage,d,t){
    return first('SELECT account AS id FROM users WHERE pid=? AND clan=?',d.target,d.clan)||{};
  }
  if(d.op==='create'||d.op==='join')return storage.transactionSync(()=>{
+   if(first('SELECT at FROM leavers WHERE pid=? AND at>?',d.pid,t))return {error:'rejoin'};
    const old=first('SELECT a.id,a.name,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem FROM users u JOIN alliances a ON a.id=u.clan WHERE account=?',d.id);
    if(old)return {clan:old};
    let clan;
@@ -40,21 +56,31 @@ export function registry(storage,d,t){
      if(first('SELECT count(*) AS n FROM users WHERE clan=?',clan.id).n>=CONFIG.clanLimit)return {error:'limit'};
    }
    sql.exec('INSERT INTO users(pid,account,clan) VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET clan=excluded.clan,pid=excluded.pid',d.pid,d.id,clan.id);
+   if(d.op==='create')sql.exec('INSERT OR REPLACE INTO leaders VALUES(?,?)',clan.id,d.pid);
    return {clan};
  });
  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
  if(d.photo&&first('SELECT photo FROM faces WHERE pid=?',d.pid)?.photo!==d.photo)sql.exec('INSERT OR REPLACE INTO faces VALUES(?,?)',d.pid,d.photo);
- const signals={
-  rankRevision:first('SELECT count(*) AS n FROM users WHERE might>? OR (might=? AND pid<?)',d.might,d.might,d.pid).n,
-  allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n
+ S.visit(d.pid);
+ const mine=first('SELECT clan FROM users WHERE pid=?',d.pid)?.clan||null;
+ const signals={...S.circle(d.pid),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
+  allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n,
+  leader:mine?S.leader(mine):null,chatSeq:mine?first('SELECT max(seq) AS n FROM chat WHERE clan=?',mine).n||0:0
  };
- if(d.list==='rank')return {...signals,
+ if(d.list==='rank'){
+  let board=boards.get(storage);
+  if(!board||board.t<t-CONFIG.sync.rank*(board.all.length>2000?10:1)||board.t>t){
+   board={t,all:rows('SELECT pid,might FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid'),
    top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
-   rank:first('SELECT 1+count(*) AS n FROM users WHERE name IS NOT NULL AND (might>? OR (might=? AND pid<?))',d.might,d.might,d.pid).n,
    chats:rows('SELECT count(*) AS players,substr(u.chat,-5) AS tag,c.title,c.photo FROM users u LEFT JOIN channels c ON c.chat=u.chat WHERE u.chat IS NOT NULL GROUP BY u.chat ORDER BY players DESC LIMIT 100')
- };
+   };
+   boards.set(storage,board);
+  }
+  const at=board.all.findIndex(u=>u.pid===d.pid);
+  return {...signals,top:board.top,chats:board.chats,rank:1+(at>=0?at:board.all.filter(u=>u.might>d.might).length)};
+ }
  if(d.list==='alliances'){
    if(!d.clan)return {...signals,alliances:rows('SELECT a.name,a.id,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
    return {...signals,members:rows('SELECT pid,name,might,builds,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE clan=? ORDER BY might DESC',d.clan)

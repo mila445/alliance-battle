@@ -34,10 +34,10 @@ for(const [k,id,n] of [['voenkomat','rifle',100],['voenkomat:1','shield',50],['f
 assert.throws(()=>doIt({op:'hire',k:'factory:1',id:'10459',n:1}),/limit/);
 advance(2500000);
 assert.equal(s.army.rifle,100);
-s.army['10446']=5;assert.equal(casualties(s,'rifle',20),10);
+s.army['10446']=5;assert.equal(casualties(s,'rifle',20),12);
 doIt({op:'heal',k:'hospital',id:'rifle',n:5});
-assert.equal(s.wounded.rifle,10);
-advance(16000);assert.equal(s.wounded.rifle,5);assert.equal(s.army.rifle,85);
+assert.equal(s.wounded.rifle,12);
+advance(16000);assert.equal(s.wounded.rifle,7);assert.equal(s.army.rifle,85);
 const choice={res:{fuel:600,food:0,energy:0},army:{rifle:10,'10459':10}};
 doIt({op:'reserve',choice});assert.equal(s.army.rifle,75);assert.equal(s.safe.army['10459'],10);
 assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10}}}));
@@ -50,8 +50,9 @@ advance(172800000);doIt({op:'login'});assert.equal(s.streak,1);
 s=fresh(false);s.sites.hq.l=12;s.res.food=2999;s.bag.food=30;doIt({op:'open',id:'food',n:30});assert.equal(s.bag.food,29);
 s.res.fuel=20000;s.res.energy=20000;s.res.food=20000;s.sites.barracks.l=10;
 doIt({op:'build',k:'barracks'});const uid=s.seq;
-for(let i=0;i<10;i++)assert(help(s,uid,String(i),t));
+for(let i=0;i<5;i++)assert(help(s,uid,String(i),t));
 assert(!help(s,uid,'11',t));assert(!help(s,uid,'0',t));
+s.sites.clan={k:'clan',l:3};assert(help(s,uid,'6',t));assert(!help(s,uid,'7',t));
 doIt({op:'boost',uid,id:'any:60'});assert.equal(s.bag['any:60'],1);
 const old={lv:{hq:1,warehouse:3,voenkomat:5,barracks:2,pump:[2,3,1]},res:{fuel:4000},safe:{res:{food:100,energy:0,fuel:0},army:{rifle:1}},army:{shield:22},t};
 s=migrate(old,t,false);settle(s,t);assert.equal(s.army.shield,22);assert.equal(s.res.fuel,4000);assert.equal(s.sites['pump:1'].l,3);
@@ -66,7 +67,7 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='shield').maxHire,0);
  base.army.rifle=99;
  assert.equal(view(base).catalog.voenkomat.find(u=>u.id==='rifle').maxHire,1);
- base.wounded.rifle=3;base.res.food=21;
+ base.wounded.rifle=3;base.res.food=21;settle(base,base.t);
  assert.equal(view(base).healing.rifle.maxHeal,1);
 }
 
@@ -92,11 +93,11 @@ console.log('OK: migration, gates, queues, help, storage, casualties, reserve, r
  const lock=id=>view(d).research?.find?.(n=>n.id===id)?.lock;
  d.tech={};
  assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:fuel:1'},t),/locked/);
- assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
- d.tech['economy:fuel:0']=5;act(d,{op:'study',k:'research',id:'economy:fuel:1'},t);
- d.jobs=[];d.tech['economy:fuel:0']=9;
- assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:energy:0'},t),/locked/);
- d.tech['economy:fuel:0']=10;act(d,{op:'study',k:'research',id:'economy:energy:0'},t);
+ assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:tanks:0'},t),/locked/);
+ d.tech['economy:fuel:0']=3;act(d,{op:'study',k:'research',id:'economy:fuel:1'},t);
+ d.jobs=[];d.tech['economy:fuel:0']=2;d.tech['economy:fuel:1']=0;
+ assert.throws(()=>act(d,{op:'study',k:'research',id:'economy:tanks:0'},t),/locked/);
+ d.tech['economy:fuel:0']=3;act(d,{op:'study',k:'research',id:'economy:tanks:0'},t);
  console.log('OK: economy 5M, slots, research order, timers');
 }
 
@@ -188,26 +189,25 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert(d.res.steel>=CONFIG.demoStock&&d.tokens>=CONFIG.demoTokens);
 }
 {
- const base=fresh(false);base.army={rifle:100};
- base.sites.hospital={k:'hospital',l:5,x:4.5,z:4.5,r:0};
- assert.equal(casualties(base,'rifle',10),0);
- base.army['10446']=2;
- assert.equal(battleLosses(base,{rifle:7}),3);
- const march={rifle:20,shield:20,'10453':1};
- assert.equal(battleLosses(base,{rifle:2,shield:18},march),5);
- assert.deepEqual(base.wounded,{rifle:5,shield:3});
- assert.equal(base.army.rifle,83);
- assert.equal(march.rifle,18);
-}
-{
- // Койки и приоритет госпиталя: при нехватке мест первыми ложатся типы из приоритета.
- const base=fresh(false);base.army={rifle:100,'10459':10,'10446':100};
+ // Госпиталь: 30% потерь всегда ранены, медики поднимают до 60%, без госпиталя раненых нет.
+ const none=fresh(false);none.army={rifle:100,'10446':50};assert.equal(battleLosses(none,{rifle:10}),0);
+ const base=fresh(false);base.army={rifle:200,'10459':20};
  base.sites.hospital={k:'hospital',l:1,x:4.5,z:4.5,r:0};
- base.wounded={rifle:55};
- act(base,{op:'priority',order:['vehicles','troops','air']},t);
- assert.equal(battleLosses(base,{rifle:20,'10459':10}),5);
- assert.equal(base.wounded['10459'],5);assert.equal(base.wounded.rifle,55);
- assert.throws(()=>act(base,{op:'priority',order:['troops','troops','air']},t));
+ assert.equal(battleLosses(base,{rifle:100,'10459':10}),33);
+ assert.deepEqual(base.wounded,{rifle:30,'10459':3});assert.equal(base.army.rifle,100);
+ base.army['10446']=100;assert.equal(battleLosses(base,{rifle:50}),30);
+ // Лечить всех одной работой; кто лечится, уже не погибнет. Остальные теряются через сутки.
+ base.res.food=50;act(base,{op:'heal',k:'hospital',id:'rifle',n:1},t);assert.equal(view(base).healing.rifle.maxHeal>0,true);
+ const free=structuredClone(base);
+ settle(free,t+3600000);assert.equal(free.wounded.rifle,59);
+ free.res.food=3000;free.sites.warehouse.l=10;const n=view(free).ward.n;assert.equal(n,62);
+ act(free,{op:'healAll'},t+3600000);assert.equal(free.jobs[0].n,62);assert.throws(()=>act(free,{op:'healAll'},t+3600000));
+ settle(free,t+86400000*3);assert.equal(free.wounded.rifle,0);assert.equal(free.army.rifle,50+60);
+ settle(base,t+86400001);assert.equal(base.wounded.rifle,0);assert.equal(base.army.rifle,51);
+ assert.equal(base.reports.at(-1).title,'Раненые потеряны');
+ // Прежнее сохранение без сроков получает полные сутки.
+ const old=fresh(false);old.wounded={rifle:4};delete old.hurt;delete old.queue;settle(old,t+1000);
+ assert.equal(old.hurt[0].end,old.hurt[0].end);settle(old,t+86000000);assert.equal(old.wounded.rifle,4);settle(old,t+86500000);assert.equal(old.wounded.rifle,0);
  const r=fresh(false);r.sites.hangar={k:'hangar',l:20,x:4.5,z:4.5,r:0};r.army={'10739':3};
  act(r,{op:'reserve',choice:{res:{fuel:0,food:0,energy:0},army:{'10739':0}}},t);
 }
@@ -441,11 +441,11 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   const a={from:'a',uid:1,name:'A',tech:{},army:{rifle:200},might:1}
   const hit=defend(x,a,at)
   assert.equal(hit.loot.fuel,d<14?100:200)
-  assert.equal(x.graceUntil,d<14?0:at+7200000)
+  assert.equal(x.graceUntil,d<14?0:at+14400000)
   if(d===14){
    assert.deepEqual(defend(x,a,at+1),hit)
-   assert(defend(x,{...a,uid:2},at+7199999).shielded)
-   assert(!defend(x,{...a,uid:3},at+7200000).shielded)
+   assert(defend(x,{...a,uid:2},at+14399999).shielded)
+   assert(!defend(x,{...a,uid:3},at+14400000).shielded)
   }
  }
 }
@@ -488,3 +488,52 @@ console.log('OK: Kyiv daily and token reset in winter and summer, HQ3 tutorial')
   assert(!x.daily.tasks.includes('study'))
  }
 }
+{
+ // Очередь стройки: оплата сразу, старт сам по себе, отмена возвращает всё.
+ const x=fresh(false);Object.assign(x.res,{fuel:2500,energy:3000,food:3000});
+ assert.throws(()=>act(x,{op:'queue',k:'warehouse'},t),/invalid/);x.sites.hq.l=3;
+ act(x,{op:'build',k:'warehouse'},t);
+ const before={...x.res};act(x,{op:'queue',k:'warehouse'},t);
+ assert.equal(x.queue[0].target,3);assert(x.res.fuel<before.fuel);
+ assert.throws(()=>act(x,{op:'queue',k:'tank'},t),/busy/);
+ act(x,{op:'unqueue',uid:x.queue[0].uid},t);assert.deepEqual(x.res,before);
+ act(x,{op:'queue',k:'warehouse'},t);settle(x,t+86400000);
+ assert.equal(x.sites.warehouse.l,3);assert(!x.queue.length&&!x.jobs.length);
+}
+{
+ // Налёты: тот же игрок раз в 12 часов, за сутки не больше 40%, гарнизон защищает пустую базу.
+ const x=fresh(false),at=t+20*86400000;x.t=at;
+ Object.assign(x.res,{fuel:1000,energy:1000,food:1000,steel:0});
+ const army={rifle:900},hit=(from,uid,time)=>{x.graceUntil=0;return defend(x,{from,uid,name:from,tech:{},army,might:1},time)};
+ assert.equal(defend(fresh(false),{from:'z',uid:1,name:'z',tech:{},army:{rifle:1},might:1},at).win,false);
+ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+ const a=sum(hit('a',1,at).loot);assert.equal(a,999);
+ const again=hit('a',2,at+3600000);assert.equal(sum(again.loot),0);assert.match(again.reason,/12 часов/);
+ const b=hit('b',1,at+7200000);assert(sum(b.loot)<=201&&sum(b.loot)>190);assert.match(b.reason,/разграблена/);
+ assert(x.dryUntil>at);assert.equal(sum(hit('c',1,at+7200001).loot),0);
+ assert(sum(hit('c',2,at+86400001).loot)>0);
+}
+{
+ // Наука: 3 уровня вместо целого ряда, техника только с заводом, начатое не закрывается.
+ const x=fresh(false);x.sites.hq.l=9;x.sites.research={k:'research',l:15};
+ const lock=id=>view(x).tech.find(n=>n.id===id).lock;
+ assert.equal(lock('economy:storage:0'),'previous');x.tech['economy:food:0']=3;assert.equal(lock('economy:storage:0'),'');
+ assert.equal(lock('economy:food:1'),'');assert.equal(lock('vehicles:damage:0'),'site');
+ x.sites.factory={k:'factory',l:1};assert.equal(lock('vehicles:damage:0'),'');
+ x.tech={'troops:armor:0':1};assert.equal(lock('troops:armor:0'),'');
+}
+{
+ // Ежедневный вход: 7 разных дней, отряд только из открытого рода войск, полный склад — в рюкзак.
+ for(const [level,kind,extra] of [[1,'troops'],[12,'vehicles','factory'],[22,'air','hangar']]){
+  const x=fresh(false);for(const k in x.sites)x.sites[k].l=level;
+  if(extra)x.sites[extra]={k:extra,l:level,x:4.5,z:-3.5,r:0};
+  const gifts=view(x).dailyGifts;assert.equal(gifts.length,7);
+  for(let i=0;i<5;i++)assert(gifts[i].fuel>0&&gifts[i].fuel<=view(x).caps.fuel*.31);
+  assert.equal(!!gifts[5].steel,level>=10);
+  assert.equal(view(x).roster.find(u=>u.id===gifts[6].squad.id).kind,kind);
+  x.streak=6;x.lastDay=x.day-1;act(x,{op:'login'},t);
+  const {id,n}=gifts[6].squad;assert.equal((x.army[id]||0)+(x.bag['squad:'+id]||0),n);
+ }
+ const x=fresh(false);x.bag['squad:rifle']=5;act(x,{op:'open',id:'squad:rifle',n:5},t);assert.equal(x.army.rifle,5);
+}
+console.log('OK: build queue, raid limits, garrison, research links, daily login');

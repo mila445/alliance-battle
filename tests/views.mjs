@@ -2,7 +2,7 @@ import {art} from '../js/insignia.js';
 import {tr,lang,languages,selectLanguage,choose,dictionary} from '../js/i18n.js';
 assert.equal(choose(null,'uk-UA'),'uk');
 assert.equal(choose('en','uk-UA'),'en');
-assert.equal(choose(null,'it'),'ru');
+assert.equal(choose(null,'it'),'en');assert.equal(choose(null,undefined),'ru');
 for(const pair of Object.values(dictionary))assert(pair.length===2&&pair.every(Boolean));
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,6 +15,8 @@ const run=new Function('art','volume','quality','audible','tr','lang','languages
  section('const group=', 'const channel=')+
  section('function details(', 'let closing')+
  'return content();');
+// «Улучшить» в окне здания запускает стройку сразу, а не режим установки.
+assert.match(source,/op==='build'&&!s\.sites\[id\]\?\.l/);
 CONFIG.map.demoNeighbors=true;
 for(const code of Object.keys(languages))for(const demo of [true,false]){
  selectLanguage(code);
@@ -53,9 +55,11 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
  assert.match(test('hq'),/data-c="speedShop build"/);
  assert.match(test('shop','goods'),/buy fuel 2/);assert.match(test('shop','goods'),/buy steel 2/);
  assert.match(test('shop','speedups'),/buy march:86400/);
- if(demo)assert.match(test('hospital','priority'),/order 0 1/);
  if(!demo){assert.match(test('sites'),/go look:/);assert(test('look:hangar').length)}
  s.jobs.pop();
+ s.ward={n:5,list:{rifle:5},price:{food:100},seconds:50};s.hurt=[{id:'rifle',n:5,end:s.now+1000}];
+ if(s.sites.hospital)assert.match(test('hospital','wounded'),/healAll/);
+ s.ward={n:0,list:{},price:{food:0},seconds:0};s.hurt=[];
  if(demo){
   const hangar=test('hangar');
   assert.match(hangar,/tab rotor/);
@@ -102,7 +106,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert(radar.includes('class="crest drone"')&&radar.includes('<progress'));
   assert(radar.includes('× ?')&&radar.includes('× 3')&&!radar.includes('<tag>'));
   assert.match(test('research','research'),/economy:fuel:0/);
-  assert(test('hospital','wounded').includes(tr('Пусто')));
+  assert(test('hospital','wounded').includes(tr('Раненых нет. После боя часть бойцов попадёт сюда, на лечение есть 24 часа.')));
   assert.match(test('bunker','reserve'),/type="range"/);
   assert.match(test('voenkomat','hire'),/hire shield/);
   assert.match(test('bunker','reserve'),/capacity/);

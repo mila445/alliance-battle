@@ -479,3 +479,30 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .portrait{position:relative}
 #ops .toggleRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #ops .toggleRow button{margin:0}
+
+#ops .week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#ops .week .day{margin:0;text-align:center}
+#ops .week .big{grid-column:1/-1}
+#ops .week .today{border-color:#ffd27a;box-shadow:0 0 0 1px #ffd27a}
+#ops .week .done{opacity:.55}
+#ops .week .price{display:inline-flex;align-items:center;gap:3px;margin:1px 4px}
+#ops .chain{padding:8px 10px;border:1px dashed #b79854;border-radius:9px}
+#ops .queueNote{display:flex;align-items:center;justify-content:space-between;margin:6px 0 0}
+#ops .queueNote button{min-width:41px}
+#ops .slots img{width:46px;height:46px;object-fit:cover;object-position:50% 12%;border-radius:7px;margin:auto}
+
+#ops .allyButtons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#ops .allyButtons button{margin:0}
+#ops .chatLog{height:min(36dvh,380px);overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid #52646d;border-radius:10px;background:#0b1921b8}
+#ops .chatLog .line{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start;background:none;margin-bottom:9px;justify-content:start}
+#ops .chatLog .line span{overflow-wrap:anywhere}
+#ops .chatLog .line i{font-size:11px;opacity:.6;font-style:normal}
+#ops .chatLog .own b{color:#8ff0d0}
+#ops .chatLog .line button{width:auto;min-height:30px;padding:2px 9px}
+#ops .chatForm{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:6px;margin-top:7px}
+#ops .chatForm>*{margin:0}
+#ops #visit{position:fixed;z-index:9;left:50%;bottom:calc(max(12px,var(--inset-bottom)) + 4px);transform:translateX(-50%);width:min(94vw,460px);padding:11px 13px;border:1px solid #c5964d;border-radius:12px;background:linear-gradient(#22343d,#0f1c23);box-shadow:0 5px 20px #000a}
+#ops #visit p{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ops #visit>button{width:100%}
+.visiting :is(#ctrl,#hint,#strip){display:none!important}
+.visiting #ops :is(nav,aside,#planet,#coach){display:none!important}

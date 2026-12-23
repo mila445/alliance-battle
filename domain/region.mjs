@@ -92,17 +92,22 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   }
   Object.assign(m,{kind:'camp',start:t,end:t+1000*hold(s,p)});
  }
+ // Что не поместилось на склад, ложится в рюкзак. Привезённое не сгорает.
+ function store(s,k,n){
+  const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
+  s.res[k]+=add;
+  if(n>add)s.bag[k]=(s.bag[k]||0)+n-add;
+ }
  function deliver(s,m,t){
   for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
   if(m.scout||m.recalled){
    s.marches.splice(s.marches.indexOf(m),1);return;
   }
   if(m.raidLoot){
-   // Возврат после атаки базы: добыча нескольких ресурсов, склад не переполняется (сталь — целиком).
+   // Возврат после атаки базы: добыча нескольких ресурсов.
    const got={};
    for(const [k,n] of Object.entries(m.raidLoot)){
-    const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
-    s.res[k]+=add;got[k]=add;
+    store(s,k,n);got[k]=n;
    }
    s.marches.splice(s.marches.indexOf(m),1);
    report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{goods:got});
@@ -116,8 +121,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
    s.mapTokens.amount+=delivered;s.tokens+=delivered;
   }
   else{
-   if(k!=='steel')delivered=Math.min(delivered,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
-   s.res[k]+=delivered;
+   store(s,k,delivered);
   }
   s.marches.splice(s.marches.indexOf(m),1);
   report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered});

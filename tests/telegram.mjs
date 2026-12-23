@@ -66,6 +66,7 @@ assert.equal(calls.filter(([m])=>m==='publish').length,1);
 s.recipient='1';s.language='uk';s.streak=2;s.lastDay=s.day-1;
 remind(s,now);remind(s,now);assert.equal(s.notices.length,1);
 await deliver(s,env,now);assert.match(calls.at(-1)[1].text,/години/);
+{const n=calls.length;await deliver({...s,mute:['army'],alertAt:0,sentAt:0,notices:[{kind:'hire',t:now}]},env,now);assert.equal(calls.length,n)} // выключенный вид уведомлений не приходит
 s.notices.push({kind:'hire',t:now});await deliver(s,env,now+1000);assert.equal(s.notices.length,1);
 assert(nextAlert(s,view(s),now)>now);
 s.notify=false;await deliver(s,env,now+700000);assert.equal(s.notices.length,1);

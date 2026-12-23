@@ -63,6 +63,10 @@ export const CONFIG={
  ],
  airCost:{energy:.75,food:.25},
  clanLimit:60,emblems:10,
+ // Друзья и альянс: пределы и паузы в миллисекундах.
+ social:{friends:20,askAgain:86400000,breakDelay:86400000,rejoin:86400000,leaderIdle:14*86400000,visitEvery:3*3600000,chatLength:200,chatKeep:100,chatPause:3000,foeDays:7,aidMax:3,aidHours:24},
+ // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
+ sync:{map:300000,list:300000,rank:60000},
  // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
  LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,
  start,goods,prod,kinds,cycle,branches,sources,
@@ -70,7 +74,7 @@ export const CONFIG={
  resourcePacks:{share:[.2,.45,.85],price:[40,90,160],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
- healOrder:['troops','vehicles','air'],coachLevels:[5,7,10,20],
+ coachLevels:[5,7,10,20],
  hireTime:{troops:[25,60],vehicles:[60,180],air:[180,300],scouts:[25,60]},
  batch:{voenkomat:[20,10],factory:[4,2],hangar:[1,1],airMedic:[10,5],intel:[5,2]},
  // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
@@ -79,7 +83,7 @@ export const CONFIG={
   size:200,secPerCoord:240,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
-  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,
+  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,refill:{below:1/3,ms:43200000},
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
   guardChance:1,variance:.4,guardAttack:.5,loss:.5,
   guards:[{rifle:60,shield:30},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
@@ -88,14 +92,18 @@ export const CONFIG={
  // Щиты: новичок 3 дня; в магазине 10 мин…неделя; 3 дня и неделя только за жетоны. Ставится только в полном покое.
  shield:{newbie:259200,durations:[600,3600,36000,86400,259200,604800],fees:[20,60,300,500,1200,2500]},
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
- raid:{earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:7200000,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
+ // Один и тот же нападающий грабит базу раз в 12 часов, все вместе уносят за сутки не больше 40% запасов вне бункера.
+ raid:{againMs:43200000,dayShare:.4,earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:14400000,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
  // Пулемётные вышки: 4 шт. (штаб 4/4/10/15), 100 защиты на 1 уровне и рост с уровнем, строятся сразу (без таймера), но дорого.
+ // Гарнизон штаба: база без войск не беззащитна.
+ garrison:[100,1.2],
  turret:{unlock:[4,4,10,15],attack:150,defense:100,growth:1.16,price:6000,priceGrowth:1.3,seconds:0},
  // Забор: 40 секций по периметру (позиции в долях периметра — после расширения базы забор едет вместе с краем).
  // Каждая следующая секция дороже; +0,25% к защите базы за секцию, потолок +10%. Не улучшается. Открывается со штабом 4.
  fence:{slots:40,unlock:4,price:1500,growth:1.08,bonus:.0025,cap:.1},
- medical:{base:2,growth:1.6,maxFraction:.5},
+ // С госпиталем 30% потерь всегда ранены, медики поднимают долю до 60%. Раненых можно лечить сутки, потом они потеряны.
+ medical:{base:2,growth:1.6,share:.3,maxFraction:.6,hours:24,discount:.3},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
  pace:{earlyCost:.55,early:.4,middle:.75,late:.70,output:1.15},
@@ -111,16 +119,21 @@ export const CONFIG={
  slots:{troops:['barracks',100,1.2],vehicles:['range',10,1.18],air:['airfield',6,1.18],scouts:['intel',20,1.15]},
  levels:{voenkomat:[1,3,4,5,7,9,10],factory:[10,11,12,13,14,15,16,17,18,19,20,12,14,18,22],hangar:[20],intel:[1,5,10,15,20]},
  price:{hq:1000,barracks:600,warehouse:800,voenkomat:800,bunker:800,factory:900,default:600,production:400},
- growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],beds:[60,1.2],hide:[[1000,1.269],[10,1.267]],
+ growth:{production:1.27,building:1.28},storage:[3000,1.28],tankStorage:[2000,1.237],output:[100,1.213],hide:[[1000,1.269],[10,1.267]],
  initial:2500,demoStock:5000000,demoTokens:5000,demoTime:30,
  vip:[100,200,400,750,1400,2500,4200,7000,10500,15000],vipBoost:.02,second:3,
  packs:[50,100,250,500,1000,2500,5000],bonus:[0,2,5,8,12,16,20],durations:[60,300,3600,28800,86400],fees:[2,7,70,480,1150],types:['any','build','research','troops','vehicles','air','heal','march'],
  daily:{collect:3,recruit:10,study:1,assist:1,upgrade:1,boost:1},
  tutorial:['pump2','rifles','hq','kitchen','warehouse','clan'],
- power:[10,0.5,50],rate:[2,10,10,4],maxHelp:10,helpPart:.01,minHelp:60,
- tech:{labs:[5,15,25],row:10,tiers:3,levels:10,bonus:.01,price:90,seconds:45},protected:.1,
+ power:[10,0.5,50],rate:[2,10,10,4],maxHelp:[5,15],helpGift:[50,1.25,10],helpPart:.01,minHelp:60,
+ tech:{labs:[5,15,25],row:3,tiers:3,levels:10,bonus:.01,price:90,seconds:45,
+  // Что от чего зависит по смыслу: достаточно 3 уровней предыдущего пункта.
+  parents:{economy:{storage:'food',tanks:'fuel',construction:'energy'},troops:{armor:'damage',speed:'damage',cargo:'march',beds:'armor'},vehicles:{armor:'damage',speed:'damage',cargo:'march'},air:{cargo:'damage',speed:'damage'}}},protected:.1,
  blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
- dailyGifts:[{food:200},{'any:60':1,'shield:600':1},{tokens:3},{energy:500,'shield:3600':1},{'build:300':1},{fuel:800,'shield:36000':1},{'any:28800':1,tokens:20,'shield:86400':1}]
+ // Ежедневный вход: дни 1–5 — часы добычи игрока, день 6 — сталь, день 7 — отряд и жетоны.
+ dailyGifts:{hours:[2,2.5,3,3.5,4],share:.3,min:200,steel:[100,20],early:{'build:3600':2,'any:300':2},squadHours:6,tokens:20},
+ // За все три задания дня. Щиты и ускорители из прежнего календаря живут здесь.
+ dailyChain:[{'any:60':1,'shield:600':1},{'shield:3600':1},{'build:300':1,'any:300':1},{tokens:3},{'shield:36000':1},{'any:28800':1},{'shield:86400':1}]
 };
 if(CONFIG.LAUNCH){CONFIG.SHOWCASE=false;CONFIG.map.demoNeighbors=false}
 const C=CONFIG,entry=Object.entries,vals=Object.values,round=Math.round,floor=Math.floor;
@@ -183,7 +196,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
   old.turrets??=[0,0,0,0];old.towerAt??=[0,10,20,30];old.fence??=[];
   return old;
  }
- const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[]};
+ const s={schemaVersion:C.schema,demo,legacy:!!old,t:old?.t??t,sites:{},res:{...stock(C.initial),...old?.res,steel:old?.res?.steel??0},army:{...old?.army},safe:old?.safe||{army:{},res:stock(0)},clan:old?.clan||null,wounded:old?.wounded||{},marches:[],reports:[],jobs:[],seq:0,tech:{},bag:{...C.startBag},tokens:demo?C.demoTokens:0,spent:0,stars:old?.stars||0,progress:{},claims:{},day:null,streak:0,notices:[],notify:true,receipts:{},orders:{},log:[],queue:[],hurt:[]};
  const small={warehouse:[-1.5,-1.5],'pump:0':[-1.5,1.5],'wind:0':[-2.5,-.5],'kitchen:0':[2.5,-1.5],tank:[1.5,2.5],voenkomat:[-2.5,2.5]};
  for(const {k,b} of [...all].sort((a,b)=>Number(!!start[b.k])-Number(!!start[a.k]))){
   const ix=Number(k.split(':')[1]||0);
@@ -216,7 +229,8 @@ const rate=(s,b,l)=>curve(C.output,l)*(l<=15?C.pace.output:1)*boost(s,prod[b]);
 const store=(s,b,l)=>round((b==='tank'?curve(C.tankStorage,l)+500+400*(l-1):curve(C.storage,l)+500*(l-1))/100)*100*boost(s,b==='tank'?'tanks':'storage');
 const maxSlots=(kind,l)=>Math.max(round(curve(C.slots[kind].slice(1),l)),C.slots[kind][1]+l-1);
 const hidden=(l,i)=>round(curve(C.hide[i],l)/(i?1:10))*(i?1:10);
-const beds=(s,l)=>round(curve(C.beds,l)*(1+bonus(s,'troops','beds')));
+// Госпиталь удешевляет и ускоряет лечение до 30% на последнем уровне, наука «Полевая медицина» только ускоряет.
+const care=l=>C.medical.discount*Math.max(0,l-1)/(C.max-1);
 function metrics(s){
  const caps={},income={},space={},stats=[0,0,0,0];
  let might=vals(s.sites).reduce((n,p)=>n+p.l*p.l*C.power[0],0)+(s.turrets||[]).reduce((n,l)=>n+l*l*C.power[0],0)+vals(s.tech).reduce((n,l)=>n+l*C.power[2],0);
@@ -235,7 +249,7 @@ function metrics(s){
  }
  for(const j of s.jobs)if(j.op==='hire')space[j.type].used+=j.n;
  stats[3]=60*stats[3]/(100+stats[3]);
- return {income,caps,space,stats:stats.map(round),might:round(might),beds:sum(s,'hospital',l=>beds(s,l)),hide:{army:sum(s,'bunker',l=>hidden(l,1)),res:sum(s,'bunker',l=>hidden(l,0))}};
+ return {income,caps,space,stats:stats.map(round),might:round(might),hide:{army:sum(s,'bunker',l=>hidden(l,1)),res:sum(s,'bunker',l=>hidden(l,0))}};
 }
 
 const count=(obj,k,n=1)=>obj[k]=(obj[k]||0)+n;
@@ -285,45 +299,81 @@ function complete(s,j){
   count(s.army,j.id,j.n);event(s,'recruit',j.n);
   if(j.id==='rifle')event(s,'rifles',j.n);
  }else if(j.op==='heal'){
-  s.wounded[j.id]-=j.n;count(s.army,j.id,j.n);
+  for(const [id,n] of entry(j.list||{[j.id]:j.n})){s.wounded[id]-=n;count(s.army,id,n)}
  }else{
   count(s.tech,j.id);event(s,'study');gift(s,{energy:100,...(s.tech[j.id]===10?{'research:60':1}:{})});
  }
  s.log=[...s.log.slice(-39),{k:j.k,id:j.id,op:j.op,n:j.n||j.target||1,t:s.t}];
  notify(s,j.op,s.t);
 }
+// ---------- Раненые: сутки на лечение ----------
+const treated=(s,id)=>s.jobs.reduce((n,j)=>n+(j.op==='heal'?(j.list||{[j.id]:j.n})[id]||0:0),0);
+const waiting=(s,id)=>s.hurt.reduce((n,h)=>n+(h.id===id?h.n:0),0);
+function injure(s,id,n,end=s.t+C.medical.hours*3600000){s.hurt.push({id,n,end})}
+function expire(s,t){
+ s.hurt??=[];
+ // Раненые из прежних сохранений получают полный срок.
+ for(const [id,n] of entry(s.wounded)){const extra=n-treated(s,id)-waiting(s,id);if(extra>0)injure(s,id,extra,t+C.medical.hours*3600000)}
+ const dead=s.hurt.filter(h=>h.end<=t);if(!dead.length)return;
+ s.hurt=s.hurt.filter(h=>h.end>t);
+ const losses={};
+ for(const h of dead){s.wounded[h.id]=Math.max(0,s.wounded[h.id]-h.n);count(losses,h.id,h.n)}
+ s.reports=[...s.reports.slice(-19),{t,title:'Раненые потеряны',text:'Не вылечены за 24 часа',losses}];
+}
+// ---------- Очередь стройки ----------
+function ahead(s,k){
+ const sites={...s.sites};
+ for(const j of [...s.jobs.filter(j=>j.op==='build'),...s.queue])if(sites[j.k])sites[j.k]={...sites[j.k],l:j.target};
+ return plan({...s,sites},k);
+}
+const building=s=>s.jobs.filter(j=>j.type==='build').length;
+function startQueue(s){
+ for(const q of [...s.queue]){
+  if(building(s)>=builders(s))return;
+  const l=s.sites[q.k]?.l||0;
+  if(l>=q.target){s.queue.splice(s.queue.indexOf(q),1);refund(s,q);continue}
+  if(l+1!==q.target||s.jobs.some(j=>j.k===q.k))continue;
+  const offer=plan(s,q.k);if(offer.need.length)continue;
+  s.queue.splice(s.queue.indexOf(q),1);
+  s.jobs.push({op:'build',type:'build',k:q.k,target:q.target,helpers:[],start:s.t,end:s.t+1000*offer.seconds,uid:q.uid});
+ }
+}
+function refund(s,q){for(const [r,n] of entry(q.price))s.res[r]+=n}
 export function settle(s,t){
- s.jobs.sort((a,b)=>a.end-b.end);
+ s.queue??=[];expire(s,s.t);
  world.ensure(s);
  for(;;){
+  s.jobs.sort((a,b)=>a.end-b.end);
   const m=world.next(s),j=s.jobs[0];
   const end=Math.min(m?.end??Infinity,j?.end??Infinity);
   if(end>t)break;
   reset(s,end);accrue(s,end);
-  if(j?.end===end){complete(s,s.jobs.shift());world.ensure(s)}
+  expire(s,end);
+  if(j?.end===end){complete(s,s.jobs.shift());startQueue(s);world.ensure(s)}
   else world.advance(s,m);
  }
- reset(s,t);accrue(s,t);
+ reset(s,t);accrue(s,t);expire(s,t);startQueue(s);
  // Режим показа: ресурсы, сталь и жетоны не кончаются.
  if(s.demo){for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock);s.res.steel=Math.max(s.res.steel||0,C.demoStock);s.tokens=Math.max(s.tokens,C.demoTokens)}
 }
 // Resolve one side once, sharing the rescue budget across every unit type.
 // Pass the actual marching army for an attack. Defenders exclude reserves and marches.
 export function battleLosses(s,losses,army=s.army){
- const order=s.healOrder||C.healOrder;
- const rows=entry(losses).sort(([a],[b])=>order.indexOf(byId[a]?.kind)-order.indexOf(byId[b]?.kind));
+ const rows=entry(losses);
  for(const [id,n] of rows)check(own(byId,id)&&positive(n)&&n<=(army[id]||0));
  const points=medical.reduce((sum,u)=>sum+u.healing*(army[u.id]||0),0);
  const total=rows.reduce((sum,[,n])=>sum+n,0);
- // Раненым нужны свободные койки госпиталя; при нехватке первыми ложатся типы из s.healOrder.
- const free=Math.max(0,metrics(s).beds-vals(s.wounded).reduce((a,b)=>a+b,0));
- let remaining=floor(Math.min(total*C.medical.maxFraction,points,free));
- const saved=remaining;
- for(const [id,n] of rows){
-  const wounded=Math.min(n,remaining);
+ // Без госпиталя раненых нет. Места в нём не ограничены, доля одинакова для всех видов войск.
+ const share=highest(s,'hospital')?Math.min(C.medical.maxFraction,C.medical.share+points/Math.max(1,total)):0;
+ const saved=floor(total*share);
+ let remaining=saved;
+ const part=rows.map(([id,n])=>[id,n,Math.min(remaining,floor(n*share))]);
+ for(const row of part)remaining-=row[2];
+ for(const row of part){const extra=Math.min(remaining,row[1]-row[2]);row[2]+=extra;remaining-=extra}
+ s.hurt??=[];
+ for(const [id,n,wounded] of part){
   army[id]-=n;
-  if(wounded)count(s.wounded,id,wounded);
-  remaining-=wounded;
+  if(wounded){count(s.wounded,id,wounded);injure(s,id,wounded)}
  }
  return saved;
 }
@@ -384,7 +434,7 @@ function plan(s,k){
   if(!v)return [];
   if(production)return [round(rate(s,b,v))];
   if(b==='warehouse'||b==='tank')return [round(store(s,b,v))];
-  if(b==='hospital')return [beds(s,v)];
+  if(b==='hospital')return [round(100*care(v))];
   if(b==='bunker')return [hidden(v,0),hidden(v,1)];
   const kind=Object.keys(C.slots).find(kind=>C.slots[kind][0]===b);
   return [kind?maxSlots(kind,v):v*v*C.power[0]];
@@ -392,18 +442,51 @@ function plan(s,k){
  return {k,target,price,seconds,need:requirements(s,k),effect:effect(l),after:effect(target)};
 }
 const trees=Object.entries(branches).flatMap(([b,ids])=>ids.flatMap(id=>Array.from({length:C.tech.tiers},(_,tier)=>b+':'+id+':'+tier)));
+function take(s,id,n){
+ for(const h of s.hurt.filter(h=>h.id===id).sort((a,b)=>a.end-b.end)){const k=Math.min(n,h.n);h.n-=k;n-=k;if(!n)break}
+ s.hurt=s.hurt.filter(h=>h.n>0);
+}
+function wardOf(s){
+ const out={list:{},price:{food:0},seconds:0,n:0};
+ for(const u of units){
+  const n=waiting(s,u.id);if(!n)continue;
+  const offer=treatment(s,u);out.list[u.id]=n;out.n+=n;out.seconds+=offer.seconds*n;out.price.food+=offer.price.food*n;
+ }
+ return out;
+}
+// Отряд встаёт в строй, если хватает мест в казармах, на полигоне или аэродроме.
+function enlist(s,id,n){
+ const u=own(byId,id)&&byId[id];if(!u)return false;
+ const space=metrics(s).space[u.kind];
+ if(space.used+n>space.max)return false;
+ count(s.army,id,n);return true;
+}
+function dailyGift(s,i){
+ const G=C.dailyGifts,{income,caps}=metrics(s),h=s.sites.hq.l;
+ if(i<5)return Object.fromEntries(goods.map(r=>[r,Math.max(10,round(Math.min(caps[r]*G.share,Math.max(G.min,income[r]*G.hours[i]))/10)*10)]));
+ if(i===5)return h>=C.steel.hq&&C.STEEL_ENABLED?{steel:G.steel[0]+G.steel[1]*(h-C.steel.hq)}:{...G.early};
+ // Самый сильный боец из старшего открытого рода войск, на несколько часов добычи, не больше одной партии найма.
+ const b=['hangar','factory','voenkomat'].find(b=>highest(s,b));
+ const level=highest(s,b),u=sources[b].filter(u=>u.vk<=level&&!u.med&&!u.scout&&u.stats[0]>0).sort((a,b)=>b.stats[0]-a.stats[0])[0];
+ if(!u)return {tokens:G.tokens};
+ const cost=vals(u.cost).reduce((a,b)=>a+b,0)*C.unitScale,[base,step]=C.batch[b];
+ const n=Math.max(1,Math.min(base+step*level,floor(G.squadHours*vals(income).reduce((a,b)=>a+b,0)/cost)));
+ return {tokens:G.tokens,squad:{id:u.id,n}};
+}
 function node(s,id){
  const [b,name,i]=id.split(':'),l=s.tech[id]||0,tier=Number(i);
  const required=C.tech.labs[tier],rank=tier*C.tech.levels+Math.min(C.tech.levels,l+1);
- const previous=tier?b+':'+name+':'+(tier-1):null;
- // Узлы идут рядами: следующий в ряду открывается на половине предыдущего, следующий ряд — после десяти уровней ряда выше.
- const row=branches[b].indexOf(name),above=row>0?branches[b][row-1]:null;
- const order=(previous&&(s.tech[previous]||0)<C.tech.levels/2)||(above&&Array.from({length:C.tech.tiers},(_,t)=>s.tech[b+':'+above+':'+t]||0).reduce((a,b)=>a+b,0)<C.tech.row);
- const lock=l>=C.tech.levels?'max':order?'previous':s.demo?'':((b==='vehicles'&&s.sites.hq.l<C.unlock.factory[0])||(b==='air'&&s.sites.hq.l<C.unlock.hangar[0]))?'hq':highest(s,'research')<required?'research':'';
+ // Следующая ступень — после 3 уровней прошлой, связанный пункт — после 3 уровней того, от чего он зависит. Начатое не закрывается.
+ const parent=C.tech.parents[b][name];
+ const sumOf=k=>Array.from({length:C.tech.tiers},(_,t)=>s.tech[b+':'+k+':'+t]||0).reduce((a,b)=>a+b,0);
+ const wait=l?null:tier&&(s.tech[b+':'+name+':'+(tier-1)]||0)<C.tech.row?name:parent&&sumOf(parent)<C.tech.row?parent:null;
+ // Техника ждёт танковый завод, авиация — ангар.
+ const place=({vehicles:'factory',air:'hangar'})[b];
+ const lock=l>=C.tech.levels?'max':place&&!highest(s,place)?'site':wait?'previous':s.demo?'':highest(s,'research')<required?'research':'';
  const current=bonus(s,b,name);
  const price=stock(round(C.tech.price*C.techCostGrowth**(rank-1)));
  if(C.STEEL_ENABLED&&['vehicles','air'].includes(b))price.steel=steelCost(b,(rank-1)/(C.tech.tiers*C.tech.levels-1));
- return {id,l,required,lock,current,after:current+(lock==='max'?0:C.tech.bonus),price,seconds:time(s,C.tech.seconds*C.techTimeGrowth**(rank-1),'research')};
+ return {id,l,required,lock,wait,place,current,after:current+(lock==='max'?0:C.tech.bonus),price,seconds:time(s,C.tech.seconds*C.techTimeGrowth**(rank-1),'research')};
 }
 const hireSeconds=(u,n)=>Math.ceil(u.baseSeconds*n*100/u.percent);
 function recruit(s,k,u){
@@ -415,7 +498,10 @@ function recruit(s,k,u){
  const timing={baseSeconds:u.seconds,percent};
  return {...u,...timing,seconds:hireSeconds(timing,1),available,price,batch:base+step*s.sites[k].l};
 }
-const treatment=u=>({price:{food:Math.ceil(u.cost.food*C.unitScale/C.healDivisor[0])},seconds:Math.ceil(u.treatmentBase*C.recruitGrowth**(u.vk-1)/C.healDivisor[1])});
+const treatment=(s,u)=>{
+ const cut=1-care(highest(s,'hospital'));
+ return {price:{food:Math.max(1,Math.ceil(cut*u.cost.food*C.unitScale/C.healDivisor[0]))},seconds:Math.max(1,Math.ceil(cut*(1-bonus(s,'troops','beds'))*u.treatmentBase*C.recruitGrowth**(u.vk-1)/C.healDivisor[1]))};
+};
 const builders=s=>vip(s)>=C.second||s.builderUntil>s.t?2:1;
 const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const check=(ok,error='invalid')=>{if(!ok)throw new Error(error)};
@@ -449,10 +535,16 @@ function reserve(s,input){
  for(const [id,n] of entry(safe.army))count(s.army,id,(s.safe.army[id]||0)-n);
  s.safe=safe;
 }
-export function assisted(s){event(s,"assist")}
+export const helpLimit=s=>Math.min(C.maxHelp[1],C.maxHelp[0]+floor(Math.max(0,highest(s,'clan')-1)/2));
+// Помощнику — немного ресурсов, до 10 раз в день.
+export function assisted(s){
+ event(s,'assist');
+ if(s.assist?.day!==s.day)s.assist={day:s.day,n:0};
+ if(s.assist.n++<C.helpGift[2])gift(s,stock(round(C.helpGift[0]*C.helpGift[1]**(s.sites.hq.l-1)/10)*10));
+}
 export function help(s,job,ally,t){
  const j=s.jobs.find(j=>j.uid===job&&j.type==='build');
- if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=C.maxHelp)return false;
+ if(!j||!ally||j.end<=t||j.helpers.includes(ally)||j.helpers.length>=helpLimit(s))return false;
  j.helpers.push(ally);j.end=Math.max(t,j.end-Math.max(C.minHelp*1000,round((j.end-j.start)*C.helpPart)));
  settle(s,t);return true;
 }
@@ -547,7 +639,7 @@ export function act(s,a,t){
      check(sources[b]?.includes(u));offer=recruit(s,k,u);check(offer.available,'locked');
      job.type=u.kind;const space=metrics(s).space[u.kind];check(n<=offer.batch&&space.used+n<=space.max,'limit');
     }else{
-     check(b==='hospital'&&n<=s.wounded[id],'limit');offer=treatment(u);
+     check(b==='hospital'&&n<=waiting(s,id),'limit');offer=treatment(s,u);take(s,id,n);
     }
    }
   }
@@ -558,17 +650,38 @@ export function act(s,a,t){
   const duration=op==='hire'&&s.demo?Math.min(C.demoTime,seconds):seconds;
   s.jobs.push({...job,start:t,end:t+1000*duration,uid:++s.seq});return;
  }
+ if(op==='healAll'){
+  // Все раненые одной работой: цена и время складываются.
+  const spot=s.sites.hospital;check(spot?.l,'locked');check(!s.jobs.some(j=>j.k==='hospital'),'busy');
+  const all=wardOf(s);check(all.n>0,'limit');
+  pay(s,all.price);
+  for(const [id,n] of entry(all.list))take(s,id,n);
+  s.jobs.push({op:'heal',type:'heal',k:'hospital',id:Object.keys(all.list)[0],n:all.n,list:all.list,start:t,end:t+1000*all.seconds,uid:++s.seq});return;
+ }
+ if(op==='queue'){
+  check(site,'locked');check(building(s)>=builders(s),'invalid');
+  check(s.queue.length<builders(s)&&!s.queue.some(q=>q.k===k),'busy');
+  const offer=ahead(s,k);check(!offer.need.length,'locked');
+  pay(s,offer.price);s.queue.push({uid:++s.seq,k,target:offer.target,price:offer.price});return;
+ }
+ if(op==='unqueue'){
+  const i=s.queue.findIndex(q=>q.uid===a.uid);check(i>=0,'locked');
+  refund(s,s.queue.splice(i,1)[0]);return;
+ }
  if(op==='reserve'){reserve(s,a.choice);return}
  if(op==='release'){reserve(s,{res:stock(0)});return}
  if(op==='collect'){check(t>=(s.collectAt||0),'busy');event(s,'collect');s.collectAt=t+C.collectDelay*1000;return}
  if(op==='claim'){
   const task=tasks(s).find(x=>x.id===id);check(task?.done&&!task.claimed,'locked');
-  if(task.key)s.daily.claimed.push(task.key);else if(task.goal)s.goal=task.goal;else s.claims[id]=true;
+  if(task.key){s.daily.claimed.push(task.key);if(s.daily.claimed.length===s.daily.tasks.length)gift(s,C.dailyChain[s.day%7])}else if(task.goal)s.goal=task.goal;else s.claims[id]=true;
   gift(s,task.reward);return;
  }
  if(op==='login'){
   check(s.lastDay!==s.day,'claimed');
-  s.streak=s.streak%7+1;s.lastDay=s.day;gift(s,C.dailyGifts[s.streak-1]);return;
+  s.streak=s.streak%7+1;s.lastDay=s.day;
+  const {squad,...items}=dailyGift(s,s.streak-1);gift(s,items);
+  if(squad&&!enlist(s,squad.id,squad.n))count(s.bag,'squad:'+squad.id,squad.n);
+  return;
  }
  if(op==='open'){
   check(own(s.bag,id)&&positive(n)&&s.bag[id]>=n);
@@ -578,6 +691,7 @@ export function act(s,a,t){
    check(used>0,'full');s.res[id]+=used;
   }else if(id==='steel'&&C.STEEL_ENABLED)s.res.steel+=n;
   else if(id==='tokens')s.tokens+=n;
+  else if(id.startsWith('squad:'))check(enlist(s,id.slice(6),n),'full');
   else if(id==='builder')s.builderUntil=Math.max(t,s.builderUntil||0)+C.builderDays*dayMs*n;
   else check(false);
   s.bag[id]-=used;return;
@@ -633,12 +747,11 @@ export function act(s,a,t){
   }
   return;
  }
- if(op==='priority'){
-  const order=a.order;
-  check(Array.isArray(order)&&order.length===C.healOrder.length&&C.healOrder.every(k=>order.includes(k)));
-  s.healOrder=[...order];return;
- }
  if(op==='notify'){s.notify=!!a.enabled;if(!s.notify)s.notices=[];return}
+ if(op==='mute'){
+  check(['build','army','full','attack','friend','streak'].includes(id));
+  const set=new Set(s.mute||[]);if(a.enabled)set.delete(id);else set.add(id);s.mute=[...set];return;
+ }
  check(false);
 }
 export function fencePrice(s,n){
@@ -655,16 +768,46 @@ function turretPlan(s,slot){
 }
 // ---------- Атака базы (PvP) ----------
 const fightStat=(tech,army,i)=>entry(army).reduce((n,[id,k])=>{const u=byId[id];return u?n+k*u.stats[i]*(1+bonus({tech},u.kind,['damage','armor','cargo'][i])):n},0);
+// Враждуем неделю после последней атаки в любую сторону.
+export function foe(s,pid,t){s.foes={...Object.fromEntries(entry(s.foes||{}).filter(([,at])=>at>t-C.social.foeDays*dayMs)),[pid]:t}}
+// Подкрепление другу: войско уходит, стоит у него и само возвращается.
+export function aidStart(s,a,t,target){
+ check(target&&target.id!==s.pid,'locked');
+ const army={};
+ for(const [id,n] of entry(a.army||{})){
+  if(!n)continue;
+  check(own(byId,id)&&!byId[id].scout&&Number.isSafeInteger(n)&&n>0&&n<=(s.army[id]||0),'limit');army[id]=n;
+ }
+ check(Object.keys(army).length,'limit');
+ const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:Infinity,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
+ for(const [id,n] of entry(army))s.army[id]-=n;
+ const m={uid:++s.seq,kind:'aid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},eta:sec,start:t,end:t+sec*1000};
+ s.marches.push(m);return m;
+}
+// Отряд вернулся в подчинение владельца: потери считаются у него, раненые едут в его госпиталь.
+export function aidEnd(s,m,left,t){
+ if(left){
+  const losses=Object.fromEntries(entry(m.army).map(([id,n])=>[id,n-(left[id]||0)]).filter(([,n])=>n>0));
+  if(Object.keys(losses).length){
+   const saved=battleLosses(s,losses,m.army);
+   s.reports=[...s.reports.slice(-19),{t,title:'Подкрепление · '+m.name,text:'спасено '+saved,losses,saved}];
+  }
+  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
+ }
+ if(!Object.keys(m.army).length){s.marches=s.marches.filter(x=>x!==m);return}
+ Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,recalled:true,type:null});
+}
 export function raidStart(s,a,t,target){
  check(target&&target.id!==s.pid,'locked');
  check(!(target.shield>t||target.graceUntil>t),'shield');
+ check(!(s.raidAt?.[target.id]>t-C.raid.againMs),'again');
  const army={};
  for(const [id,n] of entry(a.army||{})){
   if(!n)continue;
   check(own(byId,id)&&!byId[id].scout&&Number.isSafeInteger(n)&&n>0&&n<=(s.army[id]||0),'limit');army[id]=n;
  }
  check(Object.keys(army).length&&entry(army).some(([id])=>!byId[id].med),'limit');
- s.shield=0;s.newbie=false;
+ s.shield=0;s.newbie=false;foe(s,target.id,t);
  const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:Infinity,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
  const m={uid:++s.seq,kind:'raid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
@@ -672,13 +815,14 @@ export function raidStart(s,a,t,target){
 }
 // Защитник считает бой у себя: армия дома + турели против отряда. Добыча — треть того, что вне бункера.
 export function resistance(s){
- const base=fightStat(s.tech,s.army,1)+fightStat(s.tech,s.army,0)/2+(s.turrets||[]).reduce((n,l,i)=>{
+ const base=curve(C.garrison,s.sites.hq?.l||1)+fightStat(s.tech,s.army,1)+fightStat(s.tech,s.army,0)/2+(s.turrets||[]).reduce((n,l,i)=>{
   const gun=turretPlan(s,i);return n+gun.defense+gun.attack/2;
  },0);
- return base*(1+Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus));
+ const guests=(s.aid||[]).reduce((n,g)=>n+fightStat(g.tech,g.army,1)+fightStat(g.tech,g.army,0)/2,0);
+ return (base+guests)*(1+Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus));
 }
 export function defend(s,raid,t){
- s.raided??={};
+ s.raided??={};if(raid.from)foe(s,raid.from,t);
  const key=raid.from+':'+raid.uid;
  if(s.raided[key])return s.raided[key];
  let result;
@@ -691,8 +835,9 @@ export function defend(s,raid,t){
   const cut=(army,f)=>Object.fromEntries(entry(army).map(([id,n])=>[id,floor(n*f)]).filter(([,n])=>n>0));
   const attackerLosses=cut(raid.army,own),defenderLosses=cut(s.army,theirs);
   const saved=Object.keys(defenderLosses).length?battleLosses(s,defenderLosses):0;
+  for(const g of s.aid||[])for(const [id,n] of entry(cut(g.army,theirs)))g.army[id]-=n;
   const survivors=Object.fromEntries(entry(raid.army).map(([id,n])=>[id,n-(attackerLosses[id]||0)]).filter(([,n])=>n>0));
-  let loot={};
+  let loot={},reason='';
   if(win){
    const ratio=metrics(s).might/(raid.might||1),farm=R.farm.find(([limit])=>ratio<limit);
    const factor=farm?farm[1]:1;
@@ -702,12 +847,19 @@ export function defend(s,raid,t){
    const resources=['fuel','energy','food','steel'];
    const stock=resources.reduce((n,r)=>n+(s.res[r]||0),0);
    const want=Object.fromEntries(resources.map(r=>[r,floor((s.res[r]||0)*share*factor)]));
-   const total=vals(want).reduce((a,b)=>a+b,0),k=total>cargo?cargo/total:1;
+   if(!s.plunder||t-s.plunder.start>=dayMs)s.plunder={start:t,base:stock,taken:0};
+   const P=s.plunder,left=Math.max(0,floor(P.base*R.dayShare-P.taken));
+   s.raidLog=Object.fromEntries(entry(s.raidLog||{}).filter(([,at])=>at>t-R.againMs));
+   const again=s.raidLog[raid.from]>0,total=vals(want).reduce((a,b)=>a+b,0);
+   const allowed=again?0:Math.min(cargo,left),k=total>allowed?allowed/total:1;
+   reason=again?'Эту базу вы уже грабили за последние 12 часов':left<total&&left<=cargo?'База уже разграблена за сутки':farm?'Противник намного слабее':cargo<total?'Груз ограничен отрядом':'';
    loot=Object.fromEntries(entry(want).map(([r,n])=>[r,floor(n*k)]).filter(([,n])=>n>0));
-   for(const [r,n] of entry(loot))s.res[r]-=n;
+   for(const [r,n] of entry(loot)){s.res[r]-=n;P.taken+=n}
+   if(entry(loot).length)s.raidLog[raid.from]=t;
+   if(P.taken>=P.base*R.dayShare*.98)s.dryUntil=P.start+dayMs;
    if(stock>0&&vals(loot).reduce((a,b)=>a+b,0)>=stock*R.graceThreshold)s.graceUntil=t+R.graceMs;
   }
-  result={win,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
+  result={win,reason,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
   s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot,saved,losses:defenderLosses}];
  }
  s.raided[key]=result;
@@ -722,7 +874,8 @@ export function raidEnd(s,m,result,t){
  const losses=result.attackerLosses||{};
  const saved=Object.keys(losses).length?battleLosses(s,losses,m.army):0;
  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
- s.reports=[...s.reports.slice(-19),{t,title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses}];
+ if(result.win)s.raidAt={...Object.fromEntries(entry(s.raidAt||{}).filter(([,at])=>at>t-C.raid.againMs)),[m.target]:t};
+ s.reports=[...s.reports.slice(-19),{t,note:result.reason||'',title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses}];
  if(!Object.keys(m.army).length){s.marches=s.marches.filter(x=>x!==m);return}
  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,raidLoot:result.loot||{}});
 }
@@ -753,13 +906,14 @@ export function view(s){
  return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
-  const offer=treatment(u);
-  return [u.id,{...offer,maxHeal:Math.min(s.wounded[u.id]||0,floor(s.res.food/offer.price.food))}];
+  const offer=treatment(s,u);
+  return [u.id,{...offer,maxHeal:Math.min(waiting(s,u.id),floor(s.res.food/offer.price.food))}];
  })),
+ foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<builders(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
- builderDays:C.builderDays,dailyGifts:C.dailyGifts,vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,news:C.NEWS,
- shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},healOrder:s.healOrder||C.healOrder,shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
+ builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
+ shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  estimate:{band:C.map.equalBand,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
- techRules:{levels:C.tech.levels,step:C.tech.bonus,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
+ techRules:{levels:C.tech.levels,step:C.tech.bonus,row:C.tech.row,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

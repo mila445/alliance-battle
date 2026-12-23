@@ -7,6 +7,7 @@ const uid=()=>crypto.randomUUID();
 const tier=l=>c.tiers.findIndex(n=>l<=n)+1;
 const schema=`
 CREATE TABLE IF NOT EXISTS spacing(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS refills(id TEXT PRIMARY KEY,at INTEGER);
 CREATE TABLE IF NOT EXISTS land(id INTEGER PRIMARY KEY,size INTEGER);
 CREATE TABLE IF NOT EXISTS bases(id TEXT PRIMARY KEY,x INTEGER,y INTEGER,tier INTEGER,name TEXT,l INTEGER,might INTEGER,shield INTEGER,moved INTEGER,info TEXT);
 CREATE INDEX IF NOT EXISTS location ON bases(x,y);
@@ -35,7 +36,7 @@ export function regional(storage,d,t){
   const pid=d.pid;
   // Атаки баз: адрес Player DO цели и входящие марши для тревоги защитника.
   if(d.op==='grace'){
-   sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?) WHERE id=?",d.until,pid);
+   sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?,'$.dryUntil',?) WHERE id=?",d.until,d.dry||0,pid);
    return {ok:true};
   }
   if(d.op==='door'){
@@ -142,6 +143,16 @@ export function regional(storage,d,t){
   for(const p of rows('SELECT * FROM sites WHERE due<=? ORDER BY due',t)){
    const final=JSON.parse(p.after);
    sql.exec('UPDATE sites SET data=?,rev=rev+1,owner=NULL,due=NULL,after=NULL,respawn=? WHERE id=?',p.after,final.left<=final.total*c.depleted?p.due+c.respawn*1000:null,p.id);
+   // Осталось меньше трети и точку никто не занял: через 12 часов она снова полная и с охраной.
+   if(final.left>final.total*c.depleted&&final.left<final.total*c.refill.below)sql.exec('INSERT OR REPLACE INTO refills VALUES(?,?)',p.id,p.due+c.refill.ms);
+   else sql.exec('DELETE FROM refills WHERE id=?',p.id);
+  }
+  for(const q of rows('SELECT r.id,s.tier,s.type,s.data FROM refills r LEFT JOIN sites s ON s.id=r.id WHERE r.at<=? AND s.owner IS NULL AND r.id NOT IN (SELECT site FROM challenges)',t)){
+   if(q.data){
+    const total=JSON.parse(q.data).total,guard=Object.fromEntries(Object.entries(c.guards[q.tier-1]).map(([k,v])=>[k,Math.round(v*(1+c.variance*(2*Math.random()-1)))]));
+    sql.exec('UPDATE sites SET data=?,rev=rev+1,respawn=NULL WHERE id=?',JSON.stringify({total,left:total,guard,owner:'Рубеж-'+(10+random(90))}),q.id);
+   }
+   sql.exec('DELETE FROM refills WHERE id=?',q.id);
   }
   for(const p of rows('SELECT * FROM sites WHERE respawn<=? AND id NOT IN (SELECT site FROM challenges)',t))add(p.tier,p.type,p);
   sql.exec('DELETE FROM trips WHERE home<=?',t);
@@ -199,7 +210,7 @@ export function regional(storage,d,t){
   const half=c.window/2;
   const axis=(n,f)=>Number.isFinite(n)?Math.max(0,Math.min(size,Math.round(n))):f;
   const x=axis(d.center?.x,at.x),y=axis(d.center?.y,at.y),bounds=[x-half,x+half,y-half,y+half];
-  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
+  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.dryUntil\') AS dryUntil FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
   if(d.scout){
    const b=bases.find(b=>b.id===d.scout);
    if(b){
@@ -213,7 +224,7 @@ export function regional(storage,d,t){
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
     const pending=!!first('SELECT site FROM challenges WHERE site=?',id);
     const contestable=!!(post?.garrison&&owner!==pid&&!pending);
-    return {id,x,y,type,tier,rev,...info,garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner||pending,contestable,due};
+    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner||pending,contestable,due};
    });
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
   const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));

@@ -4,8 +4,8 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd } from '../domain/engine.mjs';
-import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert} from './telegram.mjs';
+import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
 const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
@@ -27,13 +27,15 @@ function localReport(r,lang){
   if(r.lost!=null)text=tr('Разведка не удалась · потеряно')+' '+r.lost;
   else if(r.resources)text=tr('Ресурсы')+': '+r.resources.join(' / ')+(r.total!=null?' · '+tr('Армия')+': '+r.total:'');
   else text=localScout(text,tr);
- }else if(r.goods)text=goods(r.goods);
+ }else if(r.title==='Раненые потеряны')text=tr(text);
+ else if(r.goods)text=goods(r.goods);
  else if(r.delivered!=null)text=resource(r.type)+' · '+r.delivered;
  else if(key==='База под щитом')text=tr('Отряд вернулся без боя');
  else if(r.defense||r.loot||key==='Добыча доставлена'){
   text=text.replace(/^(Оборона прорвана|Атака отбита)/,tr)
     .replace(/(спасено|добыча|потеряно)/g,tr).replace(/(fuel|energy|food|steel|tokens)(?= )/g,resource);
  }
+ if(r.note)text+=' · '+tr(r.note);
  const title=tr(key)+(r.base?' · '+r.base:suffix.length?' · '+suffix.join(' · '):'');
  return {...r,key,title,text};
 }
@@ -61,7 +63,7 @@ function compact(s){
 async function refreshRegion(env,s,body,door,flagPhoto){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
   might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
-  info:{flagPhoto,graceUntil:s.graceUntil||0,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+  info:{flagPhoto,graceUntil:s.graceUntil||0,dryUntil:s.dryUntil||0,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
@@ -158,12 +160,54 @@ export class Player extends Legacy {
           s.notices=[...s.notices.filter(n=>n.key!==key).slice(-15),{kind:result.shielded?'protected':result.win?'lost':'repelled',t:now}];
         }
         await db.put(slot,compact(s));
-        if(s.graceUntil>now)await regionCall(this.env,{op:'grace',pid:s.pid,until:s.graceUntil});
+        if(result.win)await regionCall(this.env,{op:'grace',pid:s.pid,until:s.graceUntil||0,dry:s.dryUntil||0});
         if(s.notify&&!repeat)await this.schedule(s,view(s),now);
         return reply({ok:true,result});
       });
     }
     const data=await req.json();
+    if(path==='/note')return this.ctx.blockConcurrencyWhile(async()=>{
+      // Событие от другого игрока: при следующем запросе сверить карту и списки, при желании — сообщение в Telegram.
+      const s=await this.ctx.storage.get(slot),now=Date.now();
+      if(!s||s.pendingWorld)return reply({ok:true});
+      s.listAt=0;if(data.map)s.mapAt=0;
+      if(data.kind&&s.notify)s.notices=[...s.notices.slice(-15),{kind:data.kind,t:now}];
+      await this.ctx.storage.put(slot,s);
+      if(data.kind&&s.notify)await this.schedule(s,view(s),now);
+      return reply({ok:true});
+    });
+    if(path==='/peek'){
+      const s=await this.ctx.storage.get(slot);
+      if(!s)return fail('unavailable');
+      const v=view(s);
+      return reply({ok:true,base:{pid:s.pid,name:state0Name(s),sites:s.sites,radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k,op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
+    }
+    if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
+      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
+      await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
+    });
+    if(path==='/rename')return this.ctx.blockConcurrencyWhile(async()=>{
+      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      s.name=data.name;s.tgName=null;s.listAt=0;s.mapAt=0;await this.ctx.storage.put(slot,s);return reply({ok:true});
+    });
+    if(path==='/aid')return this.ctx.blockConcurrencyWhile(async()=>{
+      // Чужой отряд просится на базу. Повтор того же запроса не создаёт второй отряд.
+      const s=await this.ctx.storage.get(slot),now=Date.now();
+      if(!s||s.pendingWorld)return fail('unavailable');
+      s.aid??=[];
+      const old=s.aid.find(g=>g.from===data.from&&g.uid===data.uid);
+      if(data.op==='join'){
+        if(!old){
+          if(s.aid.length>=C.social.aidMax)return reply({ok:false,error:'full'});
+          s.aid.push({from:data.from,uid:data.uid,name:data.name,army:data.army,tech:data.tech,end:data.end});
+          await this.ctx.storage.put(slot,s);
+        }
+        return reply({ok:true});
+      }
+      if(old&&data.op==='leave'){s.aid=s.aid.filter(g=>g!==old);await this.ctx.storage.put(slot,s)}
+      return reply({ok:true,army:old?.army||null});
+    });
     const raids=path==='/base'?await this.resolveRaids():{};
     if(path==='/base'&&data.body.op==='help'){
       const s=await this.ctx.storage.get(slot);
@@ -174,6 +218,27 @@ export class Player extends Legacy {
       const done=await call(this.env,target.id,'assist',{ally:s.pid,clan:s.clan.id,uid:body.uid});
       if(!done.ok)return fail('unavailable');
     }
+    // Помочь всем: до 10 строек союзников за раз.
+    if(path==='/base'&&data.body.op==='helpAll'){
+      const s=await this.ctx.storage.get(slot);
+      if(!s?.clan)return fail('locked');
+      const {list}=await world(this.env,{op:'mates',clan:s.clan.id,pid:s.pid});
+      const tasks=(list||[]).flatMap(u=>u.builds.map(j=>[u.account,j.uid])).slice(0,10);
+      const done=await Promise.all(tasks.map(([account,uid])=>call(this.env,account,'assist',{ally:s.pid,clan:s.clan.id,uid}).then(r=>r.ok,()=>false)));
+      data.helped=done.filter(Boolean).length;
+      if(!data.helped)return fail('unavailable');
+    }
+    // Чужая база для просмотра: только соклановцы и друзья.
+    if(path==='/base'&&data.body.op==='visit'){
+      const s=await this.ctx.storage.get(slot),target=data.body.target;
+      if(!s||typeof target!=='string')return fail('invalid');
+      const {relation}=await world(this.env,{op:'relation',pid:s.pid,target});
+      if(!relation)return fail('locked');
+      const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target});
+      if(!door)return fail('unavailable');
+      const seen=await (await call(this.env,door,'peek',{pid:s.pid})).json();
+      return seen.ok?reply({ok:true,visit:{...seen.base,relation},now:Date.now()}):fail('unavailable');
+    }
     return this.ctx.blockConcurrencyWhile(()=>this.base(data,path,raids));
   }
 
@@ -182,6 +247,19 @@ export class Player extends Legacy {
     const s=await this.ctx.storage.get(slot),now=Date.now();
     const results={};
     for(const m of s?.marches||[]){
+      if(['aid','guard'].includes(m.kind)&&m.end<=now){
+        try{
+          const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
+          if(m.kind==='aid'){
+            // Пока отряд шёл, дружба могла закончиться.
+            const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:m.target});
+            const end=now+C.social.aidHours*3600000;
+            const r=door&&relation?await (await call(this.env,door,'aid',{op:'join',from:s.pid,uid:m.uid,name:state0Name(s),army:m.army,tech:m.tech,end})).json():{ok:false};
+            results[m.uid]=r.ok?{aid:'stay',end}:{aid:'back',army:null};
+          }else results[m.uid]={aid:'back',army:await this.fetchAid(s,m,door)};
+        }catch{/* повторим при следующем запросе */}
+        continue;
+      }
       if(m.kind!=='raid'||results[m.uid])continue;
       if(m.end>now){
         if(!m.warned&&m.end-now<=600000&&this.env.SEND_NOTICES==='true'&&this.env.BOT_TOKEN){
@@ -196,17 +274,30 @@ export class Player extends Legacy {
       try{
         const info=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});
         if(!info.door){results[m.uid]={shielded:true};continue}
+        // Подружились, пока отряд был в пути: боя нет.
+        const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:m.target});
+        if(relation){results[m.uid]={shielded:true,friend:true};continue}
         const r=await call(this.env,info.door,'raid',{from:s.pid,uid:m.uid,army:m.army,tech:m.tech,might:m.might,name:s.name||'AB-'+s.pid.slice(0,5)});
         const d=await r.json();if(d.ok)results[m.uid]=d.result;
       }catch{/* defender unavailable: retry on the next request */}
     }
     return results;
   }
+  async fetchAid(s,m,door){
+    if(!door)return null;
+    const r=await (await call(this.env,door,'aid',{op:'leave',from:s.pid,uid:m.uid})).json();
+    return r.army;
+  }
   async applyRaids(s,now,results){
     let changed=false;
     // Итоги боёв у баз, посчитанные защитниками до захода в замок.
     for(const [uid,result] of Object.entries(results||{})){
       const m=s.marches.find(m=>m.kind==='raid'&&m.uid===+uid);
+      const trip=result.aid&&s.marches.find(m=>['aid','guard'].includes(m.kind)&&m.uid===+uid);
+      if(result.aid){
+        if(trip){changed=true;if(result.aid==='stay')Object.assign(trip,{kind:'guard',start:now,end:result.end});else aidEnd(s,trip,result.army,now)}
+        continue;
+      }
       if(result.warningOnly){if(m){m.warned=true;changed=true}continue}
       if(m){changed=true;raidEnd(s,m,result,m.end);try{await regionCall(this.env,{op:'raidDone',pid:s.pid,uid:+uid})}catch{}}
     }
@@ -216,7 +307,7 @@ export class Player extends Legacy {
   async schedule(s,state,now){
     const notices=this.env.BOT_TOKEN&&s.recipient&&this.env.SEND_NOTICES==='true'&&s.notify;
     let t=(notices&&nextAlert(s,state,now))||Infinity;
-    for(const m of s.marches)if(m.kind==='raid'||m.kind==='attack'&&m.challenge)
+    for(const m of s.marches)if(['raid','aid','guard'].includes(m.kind)||m.kind==='attack'&&m.challenge)
       t=Math.min(t,m.end<=now?now+C.raid.retryMs:m.end);
     if(this.env.BOT_TOKEN&&this.env.SEND_NOTICES==='true')for(const m of s.marches){
       if(m.kind==='raid'&&!m.warned&&m.end>now+16000)t=Math.min(t,Math.max(now+1000,m.end-600000));
@@ -250,7 +341,7 @@ export class Player extends Legacy {
       await db.put(slot,s);await this.schedule(s,view(s),now);
     });
   }
-  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName},path,raids){
+  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName,helped},path,raids){
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
@@ -263,6 +354,7 @@ export class Player extends Legacy {
     s.pid??=crypto.randomUUID();
     const shared=!C.map.demoNeighbors||C.LAUNCH;
     if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
+    s.lastSeen=now;
     await settlePlayer(this.env,s,now);
     if(path==='/assist'){
       if(!clan||s.clan?.id!==clan||ally===s.pid||!help(s,uid,ally,now))return fail('unavailable');
@@ -278,13 +370,24 @@ export class Player extends Legacy {
       await db.put(slot,s);
       await this.schedule(s,view(s),now);
     }
-    if(shared)await refreshRegion(this.env,s,body,id,flagPhoto);
+    // К карте обращаемся, когда она открыта, есть марши или что-то важное изменилось, иначе раз в пять минут.
+    const mapKey=[s.sites.hq.l,s.name,s.shield>now?s.shield:0,s.graceUntil||0].join();
+    const wantMap=shared&&(body.map||body.center||!s.mapAt||now-s.mapAt>C.sync.map||s.mapAt>now||s.mapKey!==mapKey||s.marches.some(m=>m.kind!=='camp'||m.end<=now)||!['state','rank','alliances'].includes(op));
+    if(wantMap){await refreshRegion(this.env,s,body,id,flagPhoto);s.mapAt=now;s.mapKey=mapKey}
     if(op==='window'){
       const map=view(s).map;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
     const trip=s.marches.find(m=>!m.enemy&&m.uid===body.uid);
     if(trip?.kind==='raid'&&trip.end<=now&&op==='recall')return fail('busy');
+    if(op==='recall'&&['aid','guard'].includes(trip?.kind)){
+      // Отзыв подкрепления: в пути — разворот, на базе друга — забрать уцелевших.
+      if(trip.kind==='guard'){
+        const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target:trip.target});
+        aidEnd(s,trip,await this.fetchAid(s,trip,door),now);
+      }else{trip.eta=Math.max(1,Math.ceil((now-trip.start)/1000));aidEnd(s,trip,null,now)}
+      body.op='state';
+    }
     const command=op==='march'||op==='relocate'||((op==='recall'||op==='boost'&&body.id?.startsWith('march:'))&&(trip?.to||trip?.kind==='raid'));
     if(!shared&&op==='relocate')return fail('locked');
     const prior=shared&&command?compact(structuredClone(s)):null;
@@ -292,7 +395,14 @@ export class Player extends Legacy {
     const oldPoint=previousTrip&&structuredClone(s.map.points.find(p=>p.id===previousTrip.to));
     if(id.startsWith('tg:'))s.recipient=id.slice(3);
     if(['uk','ru','en'].includes(body.lang))s.language=body.lang;
-    let link;
+    let link,squad;
+    // Своих не атакуем и не разведываем: ни базу, ни захваченную точку.
+    const spot=['march','scout'].includes(op)&&s.map.points.find(p=>p.id===(body.target||body.base));
+    const aim=spot?spot.owner:['raid','scout'].includes(op)?body.base:null;
+    if(typeof aim==='string'&&aim!==s.pid&&(!spot||spot.busy)){
+      const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:aim});
+      if(relation)return fail('friend');
+    }
     if(op==='invoice'){
       try{link=await invoice(s,id,body.index,this.env,now)}catch{return fail('payment')}
       if(!link)return fail('payment');
@@ -305,8 +415,29 @@ export class Player extends Legacy {
       const result=await world(this.env,{op,id,pid:s.pid,name:body.name?.trim(),key:body.key,emblem:body.emblem});
       if(result.error)return fail(result.error);
       s.clan=result.clan;
-    }else if(op==='help'){
-      assisted(s);
+    }else if(['help','helpAll'].includes(op)){
+      for(let i=0;i<(op==='help'?1:helped||0);i++)assisted(s);
+      s.listAt=0;
+    }else if(op==='friend'){
+      const r=await world(this.env,{op,pid:s.pid,target:body.target,answer:body.answer});
+      if(r.error)return fail(r.error);
+      s.listAt=0;
+      if(r.notify)try{await call(this.env,r.notify,'note',{kind:r.kind,map:true})}catch{/* увидит при следующем входе */}
+    }else if(op==='squad'){
+      const r=await world(this.env,{op,pid:s.pid,act:body.act,target:body.target,text:body.text,after:body.after,seq:body.seq});
+      if(r.error)return fail(r.error);
+      if(r.left)s.clan=null;
+      if(r.notify)try{await call(this.env,r.notify,'note',{})}catch{}
+      squad=r;if(!['say','chat'].includes(body.act))s.listAt=0;
+    }else if(op==='aid'){
+      if(!shared||typeof body.base!=='string')return fail('locked');
+      const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:body.base});
+      if(!relation)return fail('locked');
+      const info=await regionCall(this.env,{op:'door',pid:s.pid,target:body.base});
+      if(!info.base)return fail('unavailable');
+      try{aidStart(s,body,now,info.base)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
+    }else if(op==='recall'&&body.op==='state'){
+      // уже сделано выше
     }else if(op==='raid'){
       // Атака базы: цель и её щит берём из общего мира, бой посчитает Player DO защитника по прибытии.
       if(!shared)return fail('locked');
@@ -366,9 +497,21 @@ export class Player extends Legacy {
     await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
-    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
-    try{Object.assign(state,await world(this.env,data))}catch{state.socialOffline=true}
-    return reply({ok:true,state,link});
+    const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
+    const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
+    if(!wantList)Object.assign(state,s.social);
+    const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
+    if(wantList)try{
+      const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,...kept}=all;
+      Object.assign(state,all);
+      if(banned)return fail('banned',403);
+      // Исключили из альянса: снимаем отметку у игрока.
+      if(gone){s.clan=null;state.clan=null}
+      s.social=kept;s.listAt=now;s.listKey=listKey;
+      await db.put(slot,compact(s));
+    }catch{state.socialOffline=true}
+    if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
+    return reply({ok:true,state,link,...(squad?{squad}:{})});
   }
 }
 const state0Name=s=>s.name||'AB-'+s.pid.slice(0,5);
@@ -406,7 +549,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if(url.pathname==='/telegram')return webhook(req,env,
       (id,data)=>call(env,id,'payment',{id,...data}),
-      data=>call(env,'registry:'+slot,'publish',data));
+      data=>call(env,'registry:'+slot,'publish',data),(id,path,data)=>call(env,id,path,data).then(r=>r.json()),data=>world(env,data));
     if(C.MAINTENANCE)return fail('maintenance',503);
     if (!['/v2','/api'].includes(url.pathname) || req.method !== 'POST') {
       return new Response('Битва альянсов: сервер работает', { headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -415,7 +558,7 @@ export default {
     try { body = await req.json(); } catch { return Response.json({ ok: false, error: 'Плохой запрос' }, { status: 400, headers: CORS }); }
 
     if(!body||typeof body!=='object'||JSON.stringify(body).length>16384)return fail('invalid');
-    for(const k of ['op','id','name','key','target','k','initData'])if(k in body&&typeof body[k]!=='string')return fail('invalid');
+    for(const k of ['op','id','name','key','target','k','initData','act','answer','text'])if(k in body&&typeof body[k]!=='string')return fail('invalid');
     let id = null;
     if (env.BOT_TOKEN&&(body.initData||url.pathname!=='/v2'||C.LAUNCH)) {
       try{id = body.initData ? await telegramId(body.initData, env.BOT_TOKEN) : null}catch{return fail('invalid',401)}
@@ -440,6 +583,7 @@ export default {
       const user=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}'):{};
       const first=String(user.first_name||'').replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,22);
       const tgName=/^\w{2,32}$/.test(user.username||'')?('@'+user.username).slice(0,22):first.length>1?first:undefined;
+      body.origin=url.origin;
       return call(env,id,'base',{id,body,chat,meta,flagPhoto,tgName});
     }
     const stub = env.PLAYER.get(env.PLAYER.idFromName(id));

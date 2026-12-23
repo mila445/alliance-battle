@@ -132,7 +132,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const own=data.map.me,now=clock();
   vehicles=[];
   for(const m of data.marches){
-   if(m.kind==='camp')continue;
+   if(m.kind==='camp'||m.kind==='guard')continue;
    const at=m.at||(m.enemy&&(m.from?.x!=null?m.from:m.bearing!=null?{x:own.x+Math.sin(m.bearing)*28,y:own.y+Math.cos(m.bearing)*28}:null));
    if(!at||!Number.isFinite(m.start))continue;
    const f=clamp((now-m.start)/Math.max(1,m.end-m.start),1);
@@ -289,7 +289,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
    if(a<0||b<68||a>w||b>h)continue;
-   const color=p.mine||p.occupied?'#69ffda':colors[p.type]||'#ffdfbe';
+   const color=p.mine||p.occupied?'#69ffda':p.friend?'#7dff8a':p.foe?'#ff5b4a':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
    const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
    const status=p.type?(owner||tr('Свободна')):'';
