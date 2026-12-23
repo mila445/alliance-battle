@@ -1,4 +1,5 @@
 import {CONFIG} from '../domain/engine.mjs';
+import {boxes,boxSchema} from './boxes.mjs';
 import {social,socialSchema} from './social.mjs';
 // Память объекта: таблицы создаются один раз, рейтинг пересчитывается не чаще раза в минуту.
 const ready=new WeakSet(),boards=new WeakMap();
@@ -18,14 +19,15 @@ export function registry(storage,d,t){
  CREATE TABLE IF NOT EXISTS tickets(n INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT,lang TEXT,at INTEGER);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
- `+socialSchema);
+ `+boxSchema+socialSchema);
  ready.add(storage);
  const S=social(sql,t);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs'])sql.exec('DELETE FROM '+table+' WHERE account=?',d.id||'')}
+  if(d.op==='erase'){boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account=?',d.id||'')}
   return storage.transactionSync(()=>S[d.op](d));
  }
+ if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='lang'){
   if(d.set)sql.exec('INSERT OR REPLACE INTO langs VALUES(?,?)',d.account,d.set);
   return {lang:first('SELECT lang FROM langs WHERE account=?',d.account)?.lang||null};

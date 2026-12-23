@@ -7,6 +7,7 @@ import { Player as Legacy } from './legacy.js';
 import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
+import {drop} from './boxes.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
 const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
@@ -122,6 +123,11 @@ export class Player extends Legacy {
     if(path==='/world'){
       const data=await req.json();
       const result=registry(this.ctx.storage,data,Date.now());
+      // Новая группа с подарками: первый ящик падает через несколько секунд.
+      if(data.op==='boxes'&&data.act==='on'){
+        const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+5000;
+        await db.put('boxes',true);if(at==null||at>soon)await db.setAlarm(soon);
+      }
       if(data.op==='sync'){
         const bulletin=await this.ctx.storage.get('bulletin');
         if(bulletin)result.news=bulletin.text;
@@ -187,6 +193,9 @@ export class Player extends Legacy {
     }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
+      if(data.once&&s.boxed===data.once)return reply({ok:true,tokens:s.tokens});
+      if(data.once)s.boxed=data.once;
       if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
       await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
     });
@@ -342,14 +351,24 @@ export class Player extends Legacy {
     const db=this.ctx.storage,env=this.env,now=Date.now();
     if(C.MAINTENANCE){await db.setAlarm(now+300000);return}
     const news=await db.get('bulletin');
-    if(news&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
+    if(news&&!news.done&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
       for(const u of users){
         try{await telegram(env,'sendMessage',{chat_id:u.account.slice(3),text:news.text})}catch{/* blocked bot or unavailable chat */}
       }
       if(users.length===10&&(await db.get('bulletin'))?.seq===news.seq){
-        news.cursor=users.at(-1).account;await db.put('bulletin',news);await db.setAlarm(Date.now()+2000);
+        news.cursor=users.at(-1).account;await db.put('bulletin',news);await db.setAlarm(Date.now()+2000);return;
       }
+      // Разослано всем: следующий будильник не должен повторить последних получателей.
+      const fresh=await db.get('bulletin');
+      if(fresh?.seq!==news.seq){await db.setAlarm(Date.now()+1000);return}
+      await db.put('bulletin',{...news,done:true});
+      if(!await db.get('boxes'))return;
+    }
+    if(await db.get('boxes')){
+      if(!env.BOT_TOKEN)return;
+      const next=await drop(env,d=>registry(db,{op:'boxes',...d},Date.now()),now);
+      if(next!=null)await db.setAlarm(Math.max(next,Date.now()+2000));
       return;
     }
     const raids=await this.resolveRaids();

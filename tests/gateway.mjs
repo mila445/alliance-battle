@@ -14,7 +14,7 @@ const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){
   const db=new Map(),sqlite=new DatabaseSync(':memory:');
-  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
+  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},getAlarm(){return this.due??null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
    sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
   objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
  }
@@ -426,4 +426,29 @@ console.log('OK: post-raid timer and regional dispatch guard');
  const again=(await request(g,'state')).state;assert.notEqual(again.pid,me.pid);assert.equal(again.agreed,false);assert(!again.shop.first);
 }
 console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
+}
+
+// Подарки для чата на настоящем воркере: включение, ящик по будильнику, одна выдача, новости не повторяются.
+{
+ const real=globalThis.fetch,sent=[];let posts=500;
+ globalThis.fetch=async(url,req)=>{
+  const method=String(url).split('/').at(-1),x=JSON.parse(req.body);sent.push([method,x]);
+  return Response.json({ok:true,result:method==='getChatMemberCount'?900:method==='getChatMember'?{status:'creator'}:{message_id:++posts}});
+ };
+ const bot={...env,BOT_TOKEN:'stub',WEBHOOK_SECRET:'local',ADMIN_TELEGRAM_ID:'9',SEND_NOTICES:'true'},hub=objects.get('registry:base2');hub.env=bot;
+ const hook=body=>worker.fetch(new Request('https://game/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(body)}),bot);
+ const invoke=async(id,path,value)=>(await env.PLAYER.get(id).fetch('https://internal/'+path,{method:'POST',body:JSON.stringify(value)})).json();
+ const chat={id:-1001,type:'supergroup'},db=hub.ctx.storage;
+ await invoke('registry:base2','world',{op:'sync',id:'tg:700',pid:'p700',name:'Seven',might:1,builds:[],notify:true});
+ objects.get('g:'+a)&&env.PLAYER.get('tg:700');objects.get('tg:700').ctx.storage.put('base2',objects.get('g:'+a).ctx.storage.get('base2'));
+ await hook({message:{message_id:1,from:{id:9,language_code:'ru'},chat,text:'/gifts'}});assert.equal(db.due,Date.now()+5000);
+ now=db.due;await hub.alarm();const post=sent.findLast(([m,x])=>m==='sendMessage'&&x.reply_markup);assert(post);assert(db.due>now+3590000);
+ const bag=()=>{const s=objects.get('tg:700').ctx.storage.get('base2');return JSON.stringify([s.bag,s.tokens])},before=bag();
+ const press={callback_query:{id:'1',from:{id:700,first_name:'S'},data:'box',message:{message_id:posts,chat}}};
+ await hook(press);const got=bag();assert.notEqual(got,before);await hook(press);assert.equal(bag(),got);
+ const news=()=>sent.filter(([,x])=>x.text==='новость').length;
+ await hook({update_id:900,message:{from:{id:9},chat:{id:9,type:'private'},text:'/news новость'}});
+ now=db.due;await hub.alarm();const once=news();assert(once>0);assert.equal(once,new Set(sent.filter(([,x])=>x.text==='новость').map(([,x])=>x.chat_id)).size);assert(db.due>now); // будильник ящиков жив и после новости
+ for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(news(),once);
+ globalThis.fetch=real;console.log('OK: hourly chat gifts on the real worker, news sent once');
 }

@@ -6,7 +6,7 @@ export const words={
  ru:{
   hello:'Командир, база ждёт!\n\nСтройте, захватывайте точки на карте и воюйте вместе с альянсом. Играть можно бесплатно.\n\nНачиная игру, вы принимаете условия и политику конфиденциальности.',
   play:'Играть',terms:'Условия',privacy:'Конфиденциальность',support:'Поддержка',
-  help:'Как начать:\n1. Постройте вторую качалку и наймите стрелков.\n2. Улучшайте штаб: он открывает новые здания.\n3. На карте захватывайте точки с ресурсами.\n4. Вступите в альянс: союзники ускоряют стройку.\n\nКоманды:\n/bug — сообщить о баге\n/support — задать вопрос\n/paysupport — вопрос об оплате или возврат\n/terms — условия\n/privacy — какие данные мы храним\n/delete — удалить аккаунт',
+  help:'Как начать:\n1. Постройте вторую качалку и наймите стрелков.\n2. Улучшайте штаб: он открывает новые здания.\n3. На карте захватывайте точки с ресурсами.\n4. Вступите в альянс: союзники ускоряют стройку.\n\nВсе команды: /commands',
   termsText:'Условия игры и покупок. Жетоны продаются только за звёзды Telegram. Возврат — командой /paysupport.',
   privacyText:'Какие данные мы храним, зачем и как их удалить.',
   ask:'Поддержка «Alliance Battle». Ответьте на это сообщение: опишите вопрос одним текстом, мы передадим его владельцу игры.',
@@ -17,12 +17,12 @@ export const words={
   erased:'Аккаунт и данные игры удалены. Из резервных копий они исчезнут в течение 32 дней.',kept:'Аккаунт на месте.',failed:'Не получилось. Попробуйте ещё раз чуть позже.',
   about:'Военная стратегия в Telegram. Стройте базу, нанимайте войска, захватывайте точки с ресурсами на общей карте и воюйте вместе с альянсом.\n\nИграть можно бесплатно. Условия: /terms',
   short:'Военная стратегия: база, армия, альянсы. Играйте прямо в Telegram.',
-  menu:['Играть','Как играть','Задать вопрос','Оплата и возврат','Условия','Конфиденциальность','Удалить аккаунт','Сообщить о баге','Язык']
+  menu:['Играть','Как играть','Задать вопрос','Оплата и возврат','Условия','Конфиденциальность','Удалить аккаунт','Сообщить о баге','Язык','Подарки для чата','Список команд']
  },
  uk:{
   hello:'Командире, база чекає!\n\nБудуйте, захоплюйте точки на мапі й воюйте разом з альянсом. Грати можна безкоштовно.\n\nПочинаючи гру, ви приймаєте умови й політику конфіденційності.',
   play:'Грати',terms:'Умови',privacy:'Конфіденційність',support:'Підтримка',
-  help:'Як почати:\n1. Збудуйте другу качалку й найміть стрільців.\n2. Покращуйте штаб: він відкриває нові будівлі.\n3. На мапі захоплюйте точки з ресурсами.\n4. Вступіть до альянсу: союзники прискорюють будівництво.\n\nКоманди:\n/bug — повідомити про баг\n/support — поставити питання\n/paysupport — питання про оплату або повернення\n/terms — умови\n/privacy — які дані ми зберігаємо\n/delete — видалити акаунт',
+  help:'Як почати:\n1. Збудуйте другу качалку й найміть стрільців.\n2. Покращуйте штаб: він відкриває нові будівлі.\n3. На мапі захоплюйте точки з ресурсами.\n4. Вступіть до альянсу: союзники прискорюють будівництво.\n\nУсі команди: /commands',
   termsText:'Умови гри й покупок. Жетони продаються лише за зірки Telegram. Повернення — командою /paysupport.',
   privacyText:'Які дані ми зберігаємо, навіщо і як їх видалити.',
   ask:'Підтримка «Alliance Battle». Дайте відповідь на це повідомлення: опишіть питання одним текстом, ми передамо його власнику гри.',
@@ -33,12 +33,12 @@ export const words={
   erased:'Акаунт і дані гри видалено. З резервних копій вони зникнуть протягом 32 днів.',kept:'Акаунт на місці.',failed:'Не вийшло. Спробуйте ще раз трохи згодом.',
   about:'Військова стратегія в Telegram. Будуйте базу, наймайте війська, захоплюйте точки з ресурсами на спільній мапі й воюйте разом з альянсом.\n\nГрати можна безкоштовно. Умови: /terms',
   short:'Військова стратегія: база, армія, альянси. Грайте просто в Telegram.',
-  menu:['Грати','Як грати','Поставити питання','Оплата й повернення','Умови','Конфіденційність','Видалити акаунт','Повідомити про баг','Мова']
+  menu:['Грати','Як грати','Поставити питання','Оплата й повернення','Умови','Конфіденційність','Видалити акаунт','Повідомити про баг','Мова','Подарунки для чату','Список команд']
  },
  en:{
   hello:'Commander, your base awaits!\n\nBuild, capture points on the map and fight alongside your alliance. The game is free to play.\n\nBy starting the game you accept the terms and the privacy policy.',
   play:'Play',terms:'Terms',privacy:'Privacy',support:'Support',
-  help:'How to start:\n1. Build a second pump and hire riflemen.\n2. Upgrade the HQ to unlock buildings.\n3. Capture resource points on the map.\n4. Join an alliance: allies speed up construction.\n\nCommands:\n/bug — report a bug\n/support — ask a question\n/paysupport — payments and refunds\n/terms — terms of use\n/privacy — what data we keep\n/delete — delete your account',
+  help:'How to start:\n1. Build a second pump and hire riflemen.\n2. Upgrade the HQ to unlock buildings.\n3. Capture resource points on the map.\n4. Join an alliance: allies speed up construction.\n\nAll commands: /commands',
   termsText:'Terms of the game and purchases. Tokens are sold only for Telegram Stars. For refunds use /paysupport.',
   privacyText:'What data we keep, why, and how to delete it.',
   ask:'Alliance Battle support. Reply to this message and describe your question in one text. We will pass it to the game owner.',
@@ -49,21 +49,54 @@ export const words={
   erased:'Your account and game data have been deleted. They will disappear from backups within 32 days.',kept:'Your account is safe.',failed:'That did not work. Please try again a little later.',
   about:'A military strategy game in Telegram. Build a base, hire troops, capture resource points on a shared map and fight alongside your alliance.\n\nFree to play. Terms: /terms',
   short:'Military strategy: base, army, alliances. Play right in Telegram.',
-  menu:['Play','How to play','Ask a question','Payments and refunds','Terms','Privacy','Delete account','Report a bug','Language']
+  menu:['Play','How to play','Ask a question','Payments and refunds','Terms','Privacy','Delete account','Report a bug','Language','Gifts for your chat','All commands']
  }
 };
 // Самое первое сообщение: язык ещё не известен, поэтому сразу на трёх.
 export const chooser={text:'🇺🇦 Оберіть мову\n🇷🇺 Выберите язык\n🇬🇧 Choose your language',reply_markup:{inline_keyboard:[[{text:'🇺🇦 Українська',callback_data:'lang:uk'}],[{text:'🇷🇺 Русский',callback_data:'lang:ru'}],[{text:'🇬🇧 English',callback_data:'lang:en'}]]}};
 // Игра открывается на языке, выбранном в боте.
 export const game=l=>GAME+'&lang='+l;
-export const commands=l=>['start','help','support','paysupport','terms','privacy','delete','bug','language'].map((command,i)=>({command,description:words[l].menu[i]}));
+export const BOT='https://t.me/AllianceBattleGameBot';
+const icon={'any:300':'⚡','any:3600':'🚀','shield:3600':'🛡','shield:36000':'🛡','relocate':'🚚','tokens':'💎','steel':'🔩'};
+// Подарки для чата: объявления, окошки и объяснение, зачем добавлять бота.
+export const giftWords={
+ ru:{icon,play:'🎮 Играть',take:'🎁 ЗАБРАТЬ',add:'➕ Добавить бота в группу',
+  prize:{'any:300':'3 общих ускорителя по 5 минут','any:3600':'Общий ускоритель на 1 час','shield:3600':'Щит на 1 час','shield:36000':'Щит на 10 часов',relocate:'Переезд базы',tokens:'20 жетонов',steel:'250 стали'},
+  ads:['💥 ЯЩИК УПАЛ!','🔥 Хватай, пока не увели!','⚡ Кто быстрее?','🎁 Подарок ждёт одного из вас!'],rare:['💎 РЕДКИЙ ЯЩИК! Такое выпадает нечасто!','🚨 ВОТ ЭТО УЛОВ! Забери первым!'],
+  rule:'Один ящик. Один счастливчик. Жми! 👇',
+  late:'Поздно, ящик уже забрали. Следующий будет через час!',guest:'Вы получите подарок после регистрации в игре. Это просто: нажмите «Играть» под этим постом, зайдите в игру и возвращайтесь за ящиком.',
+  retry:'Не получилось. Нажмите ещё раз: ящик пока за вами.',wait:(h,m)=>'Вы уже брали подарок. Следующий можно взять через '+h+' ч '+m+' мин. Пусть повезёт и другим!',
+  won:p=>'Ваше! '+p+'. Заберите в игре: подарок уже там.',taken:(name,p)=>name+' забирает: '+p+'!\nСледующий ящик — через час.',
+  pitch:'Подарки для вашего чата\n\nДобавьте бота в группу, и раз в час он будет сбрасывать туда ящик. Кто первым нажал, тот и забрал.\n\nЧто может выпасть:\n{prizes}\n\nУсловия:\n• в группе от 500 участников;\n• подарок получает тот, кто уже играет;\n• один человек берёт подарок раз в сутки.\n\nВключить: администратор пишет в группе /gifts. Выключить: /giftsoff',
+  on:'Готово! Раз в час здесь будет падать ящик с подарком. Первый нажавший забирает.\nВыключить: /giftsoff',few:'Подарки работают в группах от 500 участников. Когда вас станет больше, администратор может написать /gifts',admin:'Включить подарки может администратор группы: пусть напишет /gifts',off:'Подарки в этой группе выключены. Включить снова: /gifts'},
+ uk:{icon,play:'🎮 Грати',take:'🎁 ЗАБРАТИ',add:'➕ Додати бота до групи',
+  prize:{'any:300':'3 загальні прискорення по 5 хвилин','any:3600':'Загальне прискорення на 1 годину','shield:3600':'Щит на 1 годину','shield:36000':'Щит на 10 годин',relocate:'Переїзд бази',tokens:'20 жетонів',steel:'250 сталі'},
+  ads:['💥 ЯЩИК УПАВ!','🔥 Хапай, поки не забрали!','⚡ Хто швидший?','🎁 Подарунок чекає на одного з вас!'],rare:['💎 РІДКІСНИЙ ЯЩИК! Таке випадає нечасто!','🚨 ОЦЕ ТАК УЛОВ! Забери першим!'],
+  rule:'Один ящик. Один щасливчик. Тисни! 👇',
+  late:'Запізно, ящик уже забрали. Наступний буде за годину!',guest:'Ви отримаєте подарунок після реєстрації в грі. Це просто: натисніть «Грати» під цим постом, зайдіть у гру й повертайтеся по ящик.',
+  retry:'Не вийшло. Натисніть ще раз: ящик поки за вами.',wait:(h,m)=>'Ви вже брали подарунок. Наступний можна взяти за '+h+' год '+m+' хв. Нехай пощастить й іншим!',
+  won:p=>'Ваше! '+p+'. Подарунок уже чекає в грі.',taken:(name,p)=>name+' забирає: '+p+'!\nНаступний ящик — за годину.',
+  pitch:'Подарунки для вашого чату\n\nДодайте бота до групи, і раз на годину він скидатиме туди ящик. Хто перший натиснув, той і забрав.\n\nЩо може випасти:\n{prizes}\n\nУмови:\n• у групі від 500 учасників;\n• подарунок отримує той, хто вже грає;\n• одна людина бере подарунок раз на добу.\n\nУвімкнути: адміністратор пише в групі /gifts. Вимкнути: /giftsoff',
+  on:'Готово! Раз на годину тут падатиме ящик із подарунком. Хто перший натиснув, той і забирає.\nВимкнути: /giftsoff',few:'Подарунки працюють у групах від 500 учасників. Коли вас стане більше, адміністратор може написати /gifts',admin:'Увімкнути подарунки може адміністратор групи: нехай напише /gifts',off:'Подарунки в цій групі вимкнено. Увімкнути знову: /gifts'},
+ en:{icon,play:'🎮 Play',take:'🎁 GRAB IT',add:'➕ Add the bot to a group',
+  prize:{'any:300':'three 5-minute universal speed-ups','any:3600':'1-hour universal speed-up','shield:3600':'1-hour shield','shield:36000':'10-hour shield',relocate:'Base relocation',tokens:'20 tokens',steel:'250 steel'},
+  ads:['💥 CRATE DROP!','🔥 Grab it before someone else does!','⚡ Who is the fastest?','🎁 A gift is waiting for one of you!'],rare:['💎 RARE CRATE! You do not see this often!','🚨 WHAT A CATCH! Be the first!'],
+  rule:'One crate. One lucky winner. Tap! 👇',
+  late:'Too late, the crate is gone. The next one drops in an hour!',guest:'You will get a gift after you register in the game. It is easy: tap "Play" under this post, open the game and come back for a crate.',
+  retry:'That did not work. Tap again: the crate is still yours.',wait:(h,m)=>'You already took a gift. The next one is available in '+h+' h '+m+' min. Let others get lucky too!',
+  won:p=>'Yours: '+p+'. It is already in the game.',taken:(name,p)=>name+' grabs: '+p+'!\nNext crate in an hour.',
+  pitch:'Gifts for your chat\n\nAdd the bot to your group and it will drop a crate there once an hour. The first to tap takes it.\n\nWhat you can get:\n{prizes}\n\nConditions:\n• the group has 500 members or more;\n• gifts go to people who already play;\n• one gift per person per day.\n\nTo turn on, an admin writes /gifts in the group. To turn off: /giftsoff',
+  on:'Done! A gift crate will drop here once an hour. The first to tap takes it.\nTurn off: /giftsoff',few:'Gifts work in groups of 500 members or more. When there are more of you, an admin can write /gifts',admin:'A group admin can turn on gifts by writing /gifts',off:'Gifts are off in this group. Turn on again: /gifts'}
+};
+export const commandList=l=>({ru:'Все команды',uk:'Усі команди',en:'All commands'})[l]+':\n\n'+commands(l).map(c=>'/'+c.command+' — '+c.description).join('\n')+'\n\n'+({ru:'В группе, для администраторов',uk:'У групі, для адміністраторів',en:'In a group, for admins'})[l]+':\n/gifts, /giftsoff';
+export const commands=l=>['start','help','support','paysupport','terms','privacy','delete','bug','language','gifts','commands'].map((command,i)=>({command,description:words[l].menu[i]}));
 // Клавиатура под полем ввода. Кнопка присылает свою подпись, бот узнаёт по ней команду.
-const icons=[['🎮','play',0],['🐞','bug',7],['💬','support',2],['📖','help',1],['⭐','paysupport',3],['📄','terms',4],['🔒','privacy',5],['🌐','language',8]];
+const icons=[['🎮','play',0],['🐞','bug',7],['💬','support',2],['📖','help',1],['⭐','paysupport',3],['📄','terms',4],['🔒','privacy',5],['🌐','language',8],['🎁','gifts',9],['📋','commands',10]];
 const label=(l,[icon,,i])=>icon+' '+words[l].menu[i];
 const ownerKeys=[['📌 Группа для багов','bugs'],['🛠 Команды владельца','admin']];
 export const pressed=new Map([...Object.keys(words).flatMap(l=>icons.map(k=>[label(l,k),k[1]])),...ownerKeys]);
 export const keyboard=(l,owner)=>{
  const k=icons.map(x=>({text:label(l,x)}));
- return {resize_keyboard:true,keyboard:[[k[0]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7]],...(owner?[ownerKeys.map(([text])=>({text}))]:[])]};
+ return {resize_keyboard:true,keyboard:[[k[0]],[k[8]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7],k[9]],...(owner?[ownerKeys.map(([text])=>({text}))]:[])]};
 };
 export const adminCommands=[['bugs','Группа для сообщений о багах'],['stats','Сводка'],['player','Найти игрока: /player имя'],['gift','Выдать: /gift имя tokens 100'],['ban','Закрыть доступ: /ban имя'],['unban','Вернуть доступ: /unban имя'],['refund','Вернуть звёзды'],['news','Новость всем: /news текст'],['admin','Все команды владельца']].map(([command,description])=>({command,description}));
