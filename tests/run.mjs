@@ -382,7 +382,7 @@ try {
  await capture('voenkomat');
  const press=cmd=>page.locator('[data-c="'+cmd+'"]').first().evaluate(el=>el.click());
  await press('tab medical');
- report.checks.push({name:'v2 medic tab',ok:await page.locator('#sheet .unit').count()===1&&(await page.locator('#sheet .unit').innerText()).includes('Лечение: 2')});
+ report.checks.push({name:'v2 medic tab',ok:await page.locator('#sheet .unit').count()===1&&(await page.locator('#sheet .unit').innerText()).includes('от гибели до 2 бойцов')});
  await capture('medicine');
  await page.locator('[data-c="tab hire"]').evaluate(e=>e.click());
  await page.waitForSelector('#sheet .unit');
