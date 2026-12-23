@@ -4,9 +4,9 @@ import {tr,lang} from './i18n.js';
 import {say,hush} from './sound.js';
 import {screenOf} from './sector.js';
 const box=document.createElement('div');box.id='lesson';box.hidden=true;
-box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><section role="status"><img src="img/commander.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
+box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><img class="hero" src="img/commander.webp" alt=""><section role="status"><img src="img/commander-face.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
 document.body.append(box);
-const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),finger=box.querySelector('.finger'),card=box.querySelector('section');
+const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),finger=box.querySelector('.finger'),card=box.querySelector('section'),hero=box.querySelector('.hero');
 const next=box.querySelector('.next'),skip=box.querySelector('.skip');
 const spoken=new Set();
 let game=null,cue=null,tour=0,done=new Set(),owner='';
@@ -153,6 +153,16 @@ function layout(){
   if(top<edge)top=r.y+r.h/2>H/2?edge:H-h-edge;
   finger.style.transform='translate('+Math.round(Math.max(4,Math.min(W-44,hole.x+hole.w/2-20)))+'px,'+Math.round(below?r.y+r.h+4:r.y-54)+'px)'+(below?'':' rotate(180deg)');
  }
+ // Командир в полный рост стоит за табличкой, на стороне, свободной от кнопки. Не помещается — остаётся маленький портрет.
+ const tall=Math.min(290,Math.round(H*.34)),wide=Math.round(tall*hero.naturalWidth/(hero.naturalHeight||1))||tall*.8;
+ const left=Math.max(4,(W-Math.min(W*.94,430))/2+10),right=W-left-wide,sink=14;
+ const clear=(x,t)=>t-tall+sink>=4&&(!r||x+wide<hole.x-4||x>hole.x+hole.w+4||t+sink<r.y-4||t-tall+sink>r.y+r.h+4);
+ const spots=r&&r.x+r.w/2<W/2?[right,left]:[left,right],tops=[top];
+ if(cue.quiet)tops.length=0;else if(!r)tops[0]=Math.max(top,Math.min(H-h-edge,Math.round((H+tall-h)/2)));else if(below)tops.push(Math.round(r.y+r.h+tall+8));
+ let stand=null;
+ for(const t of tops)for(const x of spots)if(!stand&&t+h+edge<=H&&clear(x,t))stand={x,t};
+ box.classList.toggle('stage',!!stand);
+ if(stand){top=stand.t;put(hero,stand.x,top-tall+sink,wide,tall)}
  card.style.top=Math.max(edge,Math.min(H-h-edge,top))+'px';
 }
 function tick(){
