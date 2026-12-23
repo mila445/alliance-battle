@@ -8,6 +8,7 @@ import {alignRing,ringAction} from '../server/ring.mjs';
 import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
 import {CONFIG as mapConfig} from '../js/map-config.js';
 import {mapMotion} from './map-motion.mjs';
+import {localApi} from './local-api.mjs';
 import {createRegion} from '../domain/region.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -74,6 +75,7 @@ if(fs.existsSync(pinned))await page.route('https://unpkg.com/three@0.160.0/build
  await route.fulfill({path:pinned,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
 });
 
+await localApi(page);
 await page.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 60000 });
 
 try {
