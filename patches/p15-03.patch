@@ -1,0 +1,493 @@
+diff --git a/NOTES.md b/NOTES.md
+--- a/NOTES.md
++++ b/NOTES.md
+@@ -399,3 +399,4 @@
+ - 21.12.2026 · Claude → Астре · Перешли на Telegram. Бот @AllianceBattleGameBot создан в BotFather. Main App и кнопка меню «Играть» ведут на https://mila445.github.io/alliance-battle/?base=2, режим Fullsize (Fullscreen — после поддержки safe area, см. промпт 14, часть 1.2). Кун открыл игру через бота — работает. BOT_TOKEN Кун сам положил в Cloudflare → alliance-battle → Переменные и секреты (тип «Секрет»). В браузере игра по-прежнему пускает гостя, потому что вход только через Telegram включается вместе с LAUNCH; LAUNCH не трогать. Найдено: через бота в профиле нет ника и аватарки из Telegram (в старой версии были) — это задача промпта 14, часть 1.1. WEBHOOK_SECRET, ADMIN_TELEGRAM_ID, SEND_NOTICES, XTR_PRICES ещё не заданы. Секреты в репо не писать.
+ - 22.12.2026 · Claude · Новый экран загрузки по картинке Куна: img/loading-1.webp и loading-2.webp (верх и низ, ~38 КБ каждая, стыкуются без шва), полоска внизу заполняется по реальной загрузке моделей (js/models.js шлёт boot-progress), в конце доходит до 100% и плавно открывает игру. Старый радар и заголовок скрыты визуально, но остались в разметке для перевода и тестов.
+ - 23.12.2026 · Claude · Начал PROMPT-15-1.md и -2.md, ход в PROGRESS.md. Задачи 1–8. Кнопки: js/press.js + base.css, подсветка касания убрана. Магазин: ряд на ресурс, от малой к большой. Щиты: купол из сот (js/insignia.js). Карта: домик #mapHome, когда своя база за экраном. Кнопка «Отменить марш», в том числе у атакуемой базы. Картинки зданий рисуются с плотностью экрана и сглаживанием. ×2 только на пачку 5000 и один раз (s.doubled). До запуска владелец (ADMIN_TELEGRAM_ID) может купить пачку 50, есть /refund. Обмен зданий местами в op move. Тесты: telegram.mjs, gateway.mjs.
++- 23.12.2026 · Claude · Задачи 9–13 и 15. Имя (@username) и фото берёт worker из подписанных данных Telegram, фото для рейтинга и альянса лежит в таблице faces реестра. Отступы: --inset-top и --inset-bottom в base.css, карта читает их через readInset. Снимок точки: js/site-thumb.js, виды охраны до разведки: поле kinds. Список точек: кнопка #mapPlaces. Забор: событие look-at ведёт камеру к построенному. Карта: siteGap 12→15, siteBase 8→10, baseGap 6→8, gap 7→9, near 10→12, secPerCoord 300→240 (чтобы марш до ближайших точек не вырос); старые точки раздвигаются постепенно (spacing v3), базы не двигаются.
+diff --git a/PROGRESS.md b/PROGRESS.md
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -12,13 +12,13 @@
+ | 6 | Качество картинки здания в окне | готово | Claude |  |
+ | 7 | Жетоны и Telegram Stars | готово | Claude | пробная покупка владельца и /refund заработают после настройки бота (задача 27) |
+ | 8 | Перенос зданий: обмен местами | готово | Claude |  |
+-| 9 | Ник и аватарка из Telegram | ждёт |  |  |
+-| 10 | Удобство в Telegram (проверь js/mini-app.js, добавь недостающее) | ждёт |  |  |
+-| 11 | Пустые карточки точек на карте | ждёт |  |  |
+-| 12 | Список точек с модельками | ждёт |  |  |
+-| 13 | Забор на телефоне не ставится | ждёт |  |  |
++| 9 | Ник и аватарка из Telegram | готово | Claude |  |
++| 10 | Удобство в Telegram (проверь js/mini-app.js, добавь недостающее) | готово | Claude | полный экран Telegram: отступы учтены, вибрация выключается в настройках |
++| 11 | Пустые карточки точек на карте | готово | Claude |  |
++| 12 | Список точек с модельками | готово | Claude | список показывает точки вокруг центра карты |
++| 13 | Забор на телефоне не ставится | готово | Claude | строится касанием; камера показывает построенное; закрытая карточка объясняет, с какого штаба |
+ | 14 | Подёргивания | ждёт |  |  |
+-| 15 | Простор на карте | ждёт |  |  |
++| 15 | Простор на карте | готово | Claude | расстояния ×1,25–1,3, время марша до ближайших точек прежнее |
+ | 16 | Точки захвата: остаток и обновление | ждёт |  |  |
+ | 17 | Покупки и рюкзак | ждёт |  |  |
+ | 18 | Ежедневный вход, 7 дней | ждёт |  |  |
+diff --git a/base.css b/base.css
+--- a/base.css
++++ b/base.css
+@@ -1,4 +1,6 @@
+-#ctrl{position:fixed;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;z-index:4}
++/* Отступы: вырез телефона и кнопки самого Telegram в полном экране. Telegram меняет эти переменные на ходу. */
++:root{--inset-top:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));--inset-bottom:max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)))}
++#ctrl{position:fixed;right:14px;bottom:max(16px,var(--inset-bottom));display:flex;gap:8px;align-items:center;z-index:4}
+ #ctrl button{cursor:pointer;border:1px solid #8a969c;background:linear-gradient(#34454d,#162029);color:#fff;border-radius:12px;min-width:50px;height:48px;font:700 15px system-ui;padding:0 13px;box-shadow:inset 0 1px #ffffff44,0 3px 8px #0006}
+ #ctrl #build{font-size:25px;background:linear-gradient(#ffe1a0,#d99a39);border-color:#ffda82;color:#241c10}
+ .editing #ctrl #build{font-size:16px}
+diff --git a/command.css b/command.css
+--- a/command.css
++++ b/command.css
+@@ -1,7 +1,7 @@
+ #ops{font:14px/1.42 system-ui;color:#edf3ef;--rim:#607680;--ink:#101f26;--gold:#ffcd75}
+ #ops *{box-sizing:border-box}
+ #ops header,#ops #sheet,#ops output,#ops #nav{position:fixed;z-index:7;box-shadow:0 5px 25px #0007;border:1px solid var(--rim);background:linear-gradient(135deg,#334650,#111f27 70%);border-radius:13px}
+-#ops header{top:max(7px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(96vw,580px);padding:3px}
++#ops header{top:max(7px,var(--inset-top));left:50%;transform:translateX(-50%);width:min(96vw,580px);padding:3px}
+ #ops button,#ops input{font:inherit;color:inherit;background:var(--ink);border:1px solid var(--rim);border-radius:8px;min-height:41px;padding:7px;max-width:100%;margin:2px;cursor:pointer}
+ #ops button{font-weight:650;background:linear-gradient(#3c535b,#213239);touch-action:manipulation}
+ @media(hover:hover){#ops button:hover{border-color:var(--gold)}}
+@@ -10,7 +10,7 @@
+ #ops header>button{width:100%;color:var(--gold)}
+ #ops section{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+ #ops svg{width:17px;vertical-align:middle}
+-#ops #nav{bottom:max(16px,env(safe-area-inset-bottom));left:10px;font-size:21px;min-width:48px}
++#ops #nav{bottom:max(16px,var(--inset-bottom));left:10px;font-size:21px;min-width:48px}
+ #ops #sheet{display:none;inset:auto auto 1dvh 50%;transform:translateX(-50%);width:min(98vw,510px);max-height:89dvh;z-index:12;overflow:auto;overscroll-behavior:contain;padding:0 12px 18px}
+ #ops #sheet.open{display:block}
+ #ops .cap{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#15242dfc;margin:0 -12px 10px;padding:6px 10px;z-index:2;font-size:17px;border-bottom:1px solid var(--rim)}
+@@ -35,7 +35,7 @@
+ #ops output{z-index:22;bottom:13%;left:50%;transform:translateX(-50%);padding:12px;width:max-content;max-width:95vw;pointer-events:none}
+ #ops button:is([data-c^="build "],[data-c^="hire "],[data-c^="study "],[data-c="reserve"]){color:#192122;background:linear-gradient(#ffe1a2,#d9a04e);width:100%}
+ 
+-#ops aside{position:fixed;z-index:5;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,460px);text-align:center}
++#ops aside{position:fixed;z-index:5;top:calc(78px + var(--inset-top));left:50%;transform:translateX(-50%);width:min(94vw,460px);text-align:center}
+ #ops aside button{font-size:12px;min-height:32px;border-color:#a68b5e;background:#10232cec;color:#ffe3a6}
+ .editing #ops aside,#ops:has(.open) aside{display:none}
+ #ops .line svg{width:23px;height:23px}
+@@ -112,7 +112,7 @@
+ #ops header section .crest{width:clamp(18px,5.7vw,25px);flex:none}
+ #ops header [data-c="res tokens"]:after{content:'';position:absolute;inset:-4px auto -4px 0;width:6px;background:#fff9;animation:shineTag 5s infinite;pointer-events:none}
+ @keyframes shineTag{0%,85%{transform:translateX(-13px) skew(-23deg);opacity:0}89%{opacity:.84}96%,100%{transform:translateX(31px) skew(-23deg);opacity:0}}
+-#ops nav,#ops aside{position:fixed;top:calc(max(7px,env(safe-area-inset-top)) + 102px);left:max(2vw,50% - 290px);transform:none;z-index:8}
++#ops nav,#ops aside{position:fixed;top:calc(max(7px,var(--inset-top)) + 102px);left:max(2vw,50% - 290px);transform:none;z-index:8}
+ #ops nav{pointer-events:none}
+ #ops #nav,#ops #tools button{pointer-events:auto;background:var(--plate);position:relative;inset:auto;margin:0;border:1px solid #ae9666;border-radius:6px;box-shadow:0 2px 5px #0007,inset 0 1px #fff5}
+ #ops #nav{padding:1px 7px;min-height:38px}
+@@ -126,7 +126,7 @@
+ #ops #tools .opsAlert{position:absolute;right:1px;top:2px}
+ #ops .opsAlert.lit{opacity:1;text-shadow:0 0 6px #ffa100;animation:opsPulse 1.8s ease-in-out infinite}
+ @keyframes opsPulse{50%{opacity:.55}}
+-#ops #planet{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:10px;z-index:6;padding:0;width:56px;height:56px;border-radius:50%;background:#14232d;border:2px solid var(--brass);box-shadow:0 0 0 2px #12191f,0 3px 10px #0008}
++#ops #planet{position:fixed;bottom:max(14px,var(--inset-bottom));left:10px;z-index:6;padding:0;width:56px;height:56px;border-radius:50%;background:#14232d;border:2px solid var(--brass);box-shadow:0 0 0 2px #12191f,0 3px 10px #0008}
+ #ops #planet svg{width:51px}
+ #ops #planet small{position:absolute;bottom:-5px;left:0;width:100%;background:#202f34;border:1px solid var(--edge);border-radius:4px;font-size:10px}
+ .editing #ops :is(nav,#planet){display:none}
+@@ -204,9 +204,9 @@
+ #ops .sum .price{color:inherit}
+ @media(prefers-reduced-motion:reduce){#ops .price:after{display:none}}
+ 
+-#ops #planet{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 59px)}
++#ops #planet{bottom:calc(max(16px,var(--inset-bottom)) + 59px)}
+ body:has(#ops) #ctrl{left:10px;right:auto}
+-body:has(#ops):not(.editing) #ctrl #build{position:fixed;left:max(2vw + 54px,50% - 236px);top:calc(max(7px,env(safe-area-inset-top)) + 102px);height:38px;min-width:40px;border-radius:6px;padding:0;z-index:8}
++body:has(#ops):not(.editing) #ctrl #build{position:fixed;left:max(2vw + 54px,50% - 236px);top:calc(max(7px,var(--inset-top)) + 102px);height:38px;min-width:40px;border-radius:6px;padding:0;z-index:8}
+ body:has(#ops) #ctrl{z-index:9}
+ #ops aside{left:max(2vw + 100px,50% - 190px);width:min(66vw,325px)}
+ 
+@@ -227,16 +227,16 @@ body:has(#ops #sheet.open) #ctrl{visibility:hidden}
+ 
+ /* Промпт 5 · часть 2 (Claude): раскладка кнопок, прозрачность, подсказки, обучение */
+ body:has(#ops):not(.editing) #ctrl #build,body:has(#ops) #ctrl #build{position:static;height:48px;min-width:50px;border-radius:12px;padding:0 13px}
+-body:has(#ops) #ctrl{left:10px;right:auto;bottom:max(16px,env(safe-area-inset-bottom))}
+-body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,env(safe-area-inset-top)) + 102px);height:38px;border-radius:6px;font-size:13px;background:#14232eb0;border-color:#a68b5e99;color:#ffe3a6}
+-#ops #planet{top:calc(max(7px,env(safe-area-inset-top)) + 102px);bottom:auto;left:max(2vw + 54px,50% - 236px);width:40px;height:40px;z-index:8}
++body:has(#ops) #ctrl{left:10px;right:auto;bottom:max(16px,var(--inset-bottom))}
++body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,var(--inset-top)) + 102px);height:38px;border-radius:6px;font-size:13px;background:#14232eb0;border-color:#a68b5e99;color:#ffe3a6}
++#ops #planet{top:calc(max(7px,var(--inset-top)) + 102px);bottom:auto;left:max(2vw + 54px,50% - 236px);width:40px;height:40px;z-index:8}
+ #ops #planet svg{width:36px}
+ #ops #planet small{font-size:8px;bottom:-9px}
+ #ops aside{left:max(2vw + 100px,50% - 190px);width:min(48vw,260px)}
+ #ops #sheet,#ops #sheet.open{background:repeating-linear-gradient(112deg,transparent 0 4px,#fff1 4px 4.25px),linear-gradient(155deg,#283339ef,#10191ee8 63%,#1b2528ed)}
+ #ops #tools{background:#0b171db8}
+ #ops #shade{background:radial-gradient(ellipse at center,#08101640,#02050890)}
+-#ops output{top:calc(max(7px,env(safe-area-inset-top)) + 148px);bottom:auto;left:max(2vw,50% - 290px);transform:none;padding:7px 11px;font-size:12px;background:#10202ab3;max-width:70vw}
++#ops output{top:calc(max(7px,var(--inset-top)) + 148px);bottom:auto;left:max(2vw,50% - 290px);transform:none;padding:7px 11px;font-size:12px;background:#10202ab3;max-width:70vw}
+ #ops aside button{background:linear-gradient(105deg,#14232ec4,#1c303790)}
+ #ops details.more{margin:4px 0;font-size:13px}
+ #ops details.more summary{cursor:pointer;color:#e8c983;list-style:none}
+@@ -297,19 +297,19 @@ body:has(#ops) #ctrl #home{position:fixed;right:10px;left:auto;top:calc(max(7px,
+ #ops button,body:has(#ops) #ctrl :is(#home,#build){min-height:44px!important;min-width:44px!important}
+ #ops #coach{max-height:38dvh;overflow:auto;background:#0f1d25ee}
+ #ops #sheet.open,#ops #sheet.open.socialPanel{
+- top:calc(50dvh + 54px + env(safe-area-inset-top)/2);
+- max-height:min(830px,calc(100dvh - 136px - env(safe-area-inset-top)));
++ top:calc(50dvh + 54px + var(--inset-top)/2);
++ max-height:min(830px,calc(100dvh - 136px - var(--inset-top)));
+  box-sizing:border-box;overflow-wrap:anywhere
+ }
+ #ops #sheet .qty{flex-wrap:wrap}
+ #ops #sheet .qty input[type=range]{min-width:54px}
+-#ops #tools{max-height:calc(100dvh - 180px - env(safe-area-inset-top));overflow:auto}
++#ops #tools{max-height:calc(100dvh - 180px - var(--inset-top));overflow:auto}
+ /* A fading overlay may still be visible, but a closed panel must release taps. */
+ #ops:not(:has(nav.expanded,#sheet.open)) #shade,#ops #sheet:not(.open){pointer-events:none}
+ #ops .aviation .slide img{height:clamp(118px,calc(72dvh - 380px),30dvh)}
+ #ops .slide{grid-template-columns:48px minmax(0,1fr) 48px}
+ /* Лента стройки (молоток): выезжает снизу, карточки листаются свайпом. */
+-#ops #strip{position:fixed;left:50%;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 62px);transform:translateX(-50%);width:min(98vw,560px);z-index:11;padding:8px 8px 10px;border-radius:14px;background:#101a1fcc;backdrop-filter:blur(6px);border:1px solid #b89f6999;box-shadow:0 10px 34px #000a;animation:stripIn .26s cubic-bezier(.2,.9,.3,1.15)}
++#ops #strip{position:fixed;left:50%;bottom:calc(max(6px,var(--inset-bottom)) + 62px);transform:translateX(-50%);width:min(98vw,560px);z-index:11;padding:8px 8px 10px;border-radius:14px;background:#101a1fcc;backdrop-filter:blur(6px);border:1px solid #b89f6999;box-shadow:0 10px 34px #000a;animation:stripIn .26s cubic-bezier(.2,.9,.3,1.15)}
+ #ops #strip[hidden]{display:none}
+ @keyframes stripIn{from{transform:translate(-50%,110%);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+ #ops #strip .tabs{display:flex;gap:6px;margin-bottom:4px}
+@@ -458,9 +458,24 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
+ #ops .products.trio p{margin:2px 0 5px;color:#f3e7c4;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ #ops .products s{opacity:.6;font-weight:500}
+ #ops .cancelMarch{border-color:#c96a4c;color:#ffd9c8;background:linear-gradient(#6f3a2b,#3c1d15)}
+-#ops #mapHome{position:fixed;z-index:6;right:12px;bottom:calc(max(16px,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px)) + 8px);width:54px;height:54px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #e6cf93;background:radial-gradient(circle at 35% 26%,#3d5560,#14232b 70%);box-shadow:0 3px 9px #0009;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s,translate .08s,scale .08s}
++#ops #mapHome{position:fixed;z-index:6;right:12px;bottom:calc(max(16px,var(--inset-bottom)) + 8px);width:54px;height:54px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #e6cf93;background:radial-gradient(circle at 35% 26%,#3d5560,#14232b 70%);box-shadow:0 3px 9px #0009;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s,translate .08s,scale .08s}
+ #ops #mapHome.on{opacity:1;visibility:visible}
+ #ops #mapHome svg{width:34px;height:34px}
+ #ops #mapHome i{position:absolute;inset:-9px;pointer-events:none}
+ #ops #mapHome i:before{content:'';position:absolute;left:50%;top:-3px;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom:9px solid #ffd27a}
+ .regionMode:has(#ops #sheet.open) #ops #mapHome{visibility:hidden}
++
++#ops #mapPlaces{position:fixed;z-index:6;left:12px;bottom:calc(max(16px,var(--inset-bottom)) + 8px);width:54px;height:54px;min-height:0;margin:0;padding:0;border-radius:12px;border:2px solid #e6cf93;background:linear-gradient(#ffe1a2,#c98f3f);box-shadow:0 3px 9px #0009}
++#ops #mapPlaces svg{width:34px;height:34px}
++.regionMode:has(#ops #sheet.open) #ops #mapPlaces{visibility:hidden}
++#ops .siteArt{display:block;width:100%;aspect-ratio:5/3;object-fit:contain;border-radius:9px;border:1px solid #8b826b;background:radial-gradient(ellipse at 50% 62%,#7b6a4c,#2c2a25 72%)}
++#ops .place{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:9px;align-items:center;width:100%;margin:0 0 7px;padding:6px;text-align:left}
++#ops .place img[data-site]{width:92px;aspect-ratio:5/3;object-fit:contain;background:#2c2a25;border-radius:6px}
++#ops .place :is(b,em,small){display:block;font-style:normal}
++#ops .place u{text-decoration:none;font-size:12px;color:#cfe0e2}
++#ops .face{display:inline-block;position:relative;width:26px;height:26px;margin-right:6px;vertical-align:middle;border-radius:50%;overflow:hidden;background:#33454e;box-shadow:0 0 0 1px #d9b66c}
++#ops .face svg{width:100%;height:100%}
++#ops :is(.face,.portrait) img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
++#ops .portrait{position:relative}
++#ops .toggleRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
++#ops .toggleRow button{margin:0}
+diff --git a/js/hud.js b/js/hud.js
+--- a/js/hud.js
++++ b/js/hud.js
+@@ -37,7 +37,7 @@ import { mountBar, initData } from './topbar.js';
+ const css = document.createElement('style');
+ css.textContent = `
+ #hud,#hud *,#profile,#profile *{box-sizing:border-box}
+-#hud{position:fixed;z-index:5;top:max(7px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(1050px,calc(100% - 16px));display:flex;align-items:stretch;justify-content:space-between;gap:6px;padding:5px 9px;border:1px solid #181d21;border-radius:13px;
++#hud{position:fixed;z-index:5;top:max(7px,var(--inset-top));left:50%;transform:translateX(-50%);width:min(1050px,calc(100% - 16px));display:flex;align-items:stretch;justify-content:space-between;gap:6px;padding:5px 9px;border:1px solid #181d21;border-radius:13px;
+ background:linear-gradient(180deg,#ccd0cc 0,#7d878d 3%,#4c565e 7%,#242b32 10%,#141a20 89%,#525b60 94%,#2b3238 98%,#11161a);
+ box-shadow:0 3px 8px #0006,inset 1px 0 #a9b2b7,inset -1px 0 #7a8389;user-select:none;font:600 14px system-ui;color:#f9f5e9}
+ #hud:before,#hud:after{content:"";width:4px;height:4px;border-radius:50%;position:absolute;top:47%;background:#0d1115;box-shadow:0 1px #70777e}
+@@ -107,7 +107,7 @@ body:has(#sheet.open) #hud{pointer-events:none}
+ #sheet .btn{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:0;background:#c9a24a;color:#1a1a1a;font:bold 15px sans-serif}
+ #sheet .btn:disabled{background:#4a4d53;color:#8d8a80}
+ #sheet .no{color:#e07a72}
+-#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));width:max-content;max-width:92vw;text-align:center;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
++#toast{position:fixed;left:50%;top:calc(80px + var(--inset-top));width:max-content;max-width:92vw;text-align:center;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:8px;
+   background:rgba(20,22,26,.92);border:1px solid #c9a24a;color:#f0d98a;font:14px sans-serif;opacity:0;transition:opacity .3s;pointer-events:none}
+ #sheet.vk{inset:0;margin:auto;height:fit-content;max-height:88vh;max-height:88dvh;width:min(430px,94vw);padding:16px;border:1px solid #636353;border-radius:20px;background:linear-gradient(145deg,#29332f,#161e22 55%);box-shadow:0 0 0 100vmax #070d13aa,0 12px 36px #0007;font:15px system-ui;color:#f1f0e6;touch-action:auto;transition:none;font-variant-numeric:tabular-nums}
+ #sheet.vk *{box-sizing:border-box}
+diff --git a/js/i18n.js b/js/i18n.js
+--- a/js/i18n.js
++++ b/js/i18n.js
+@@ -92,6 +92,15 @@ export const dictionary={
+ "На базу":["На базу", "Returning"],
+ "К точке":["До точки", "Outbound"],
+ "Отменить марш":["Скасувати марш","Cancel march"],
++"Точки рядом":["Точки поруч","Nearby sites"],
++"Свободные":["Вільні","Free"],
++"Захваченные":["Захоплені","Captured"],
++"Ваша армия":["Ваша армія","Your army"],
++"Вибрация":["Вібрація","Vibration"],
++"Объект охраняется":["Об’єкт охороняється","Guarded site"],
++"Точное число покажет разведка":["Точну кількість покаже розвідка","Scout to see exact numbers"],
++"Рядом нет свободных точек. Сдвиньте карту.":["Поруч немає вільних точок. Посуньте карту.","No free sites nearby. Move the map."],
++"Рядом никто не захватил точки.":["Поруч ніхто не захопив точки.","No captured sites nearby."],
+ "К моей базе":["До моєї бази","To my base"],
+ "×2 один раз":["×2 один раз","×2 once"],
+ "Не помещается":["Не поміщається","Does not fit"],
+diff --git a/js/main.js b/js/main.js
+--- a/js/main.js
++++ b/js/main.js
+@@ -41,6 +41,9 @@ const PITCH_MIN = 0.14, PITCH_MAX = 1.45;
+ 
+ let angle = Math.PI / 4, pitch = 0.9, dist = 74;
+ const target = new THREE.Vector3(0, 0, 0);
++let lookAt=null;
++addEventListener('look-at',e=>{lookAt=e.detail});
++addEventListener('pointerdown',()=>{lookAt=null},{passive:true});
+ let homing = false;
+ 
+ let lastX = 0, lastY = 0, dragging = false, rotating = false;
+@@ -205,6 +208,11 @@ function animate() {
+   if(dt<step)return;
+   previous=t;
+   const ease=reduced.matches?1:1-Math.exp(-dt/.042);
++  if(lookAt&&!homing){
++    const follow=1-Math.exp(-dt/.16);
++    target.x+=(lookAt.x-target.x)*follow;target.z+=(lookAt.z-target.z)*follow;
++    if(Math.hypot(lookAt.x-target.x,lookAt.z-target.z)<.1)lookAt=null;
++  }
+   if(homing){
+     const {x,z}=scene.userData.home;
+     const follow=reduced.matches?1:1-Math.exp(-dt/.09);
+diff --git a/js/mini-app.js b/js/mini-app.js
+--- a/js/mini-app.js
++++ b/js/mini-app.js
+@@ -19,7 +19,7 @@ export function connectMiniApp(root,back,hasLayer){
+   }});
+   root.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('button'))pulse('light')},true);
+  }
+- function pulse(style){if(app)safe(()=>{if(supports('6.1'))app.HapticFeedback.impactOccurred(style)})}
++ function pulse(style){if(app&&!globalThis.localStorage?.getItem?.('ab_haptic_off'))safe(()=>{if(supports('6.1'))app.HapticFeedback.impactOccurred(style)})}
+  if(window.Telegram?.WebApp)attach();
+  else if(new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')){
+   const tag=document.createElement('script');
+diff --git a/js/site-thumb.js b/js/site-thumb.js
+new file mode 100644
+--- /dev/null
++++ b/js/site-thumb.js
+@@ -0,0 +1,26 @@
++// Снимок точки карты той же моделью, что стоит на карте. Один кадр на вид, хранится до закрытия игры.
++import {THREE as T,renderer} from './core.js';
++import {resourceSites} from './resource-sites.js';
++const shots=new Map();
++export function siteThumb(type){
++ if(shots.has(type))return shots.get(type);
++ const world=new T.Scene(),sites=resourceSites(world),W=480,H=288;
++ sites.begin(3.1);sites.show({type},0,0,0,1,1);sites.end();
++ world.add(new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
++ const sun=new T.DirectionalLight(0xffefcd,2.1);sun.position.set(-20,32,24);world.add(sun);
++ const box=new T.Box3(),part=new T.Box3();
++ world.traverse(o=>{if(o.isInstancedMesh&&o.name!=='site-smoke'){o.geometry.computeBoundingBox();box.union(part.copy(o.geometry.boundingBox))}});
++ const mid=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
++ const half=Math.max(size.y*.42+(size.x+size.z)*.19,(size.x+size.z)*.36*H/W)*1.02;
++ const camera=new T.OrthographicCamera(-half*W/H,half*W/H,half,-half,.1,200);
++ camera.position.set(mid.x+34,mid.y+34,mid.z+48);camera.lookAt(mid);
++ const target=new T.WebGLRenderTarget(W,H,{colorSpace:T.SRGBColorSpace,samples:4}),pixels=new Uint8Array(W*H*4);
++ const old=renderer.getRenderTarget(),color=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
++ try{renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.clear();renderer.render(world,camera);renderer.readRenderTargetPixels(target,0,0,W,H,pixels)}
++ finally{renderer.setRenderTarget(old);renderer.setClearColor(color,alpha);target.dispose();sites.dispose()}
++ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
++ const g=canvas.getContext('2d'),image=g.createImageData(W,H);
++ for(let i=0;i<H;i++)image.data.set(pixels.subarray(i*W*4,(i+1)*W*4),(H-1-i)*W*4);
++ g.putImageData(image,0,0);
++ const url=canvas.toDataURL('image/webp',.85);shots.set(type,url);return url;
++}
+diff --git a/js/walls.js b/js/walls.js
+--- a/js/walls.js
++++ b/js/walls.js
+@@ -293,3 +293,8 @@ export function wallThumb(kind) {
+   for (let i = 0; i < H; i++) img.data.set(px.subarray(i * W * 4, (i + 1) * W * 4), (H - 1 - i) * W * 4);
+   ctx.putImageData(img, 0, 0); const url = cv.toDataURL('image/webp', .85); thumbs.set(kind, url); return url;
+ }
++
++// Где стоит последняя секция забора или вышка: туда смотрит камера после постройки.
++export function lastPose({ fence, slot }) {
++  return slotPose(slot == null ? (24 + fence) % SLOTS : slot * 10);
++}
+diff --git a/js/worldmap.js b/js/worldmap.js
+--- a/js/worldmap.js
++++ b/js/worldmap.js
+@@ -66,7 +66,12 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+  let size=data.map.size,requested=-Infinity;
+  let hide;
+  let menuAt=null;
++ // Верхняя панель опускается под кнопки Telegram, мини-карта и подписи — вместе с ней.
++ let inset=0;
++ const readInset=()=>{inset=Math.max(0,Math.round((root.querySelector('header')?.getBoundingClientRect().top||7)-7))};
++ const insetTimer=setInterval(readInset,1000);
+  const back=document.createElement('button');back.id='mapHome';back.setAttribute('aria-label',tr('К моей базе'));back.innerHTML='<i></i>'+art('hq');back.onclick=()=>{showMenu(null);fly(data.map.me,Math.min(zoom,59))};root.append(back);
++ const listing=document.createElement('button');listing.id='mapPlaces';listing.dataset.c='go places';listing.setAttribute('aria-label',tr('Точки рядом'));listing.innerHTML=art('tasks');root.append(listing);
+  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
+  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
+  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
+@@ -264,7 +269,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    if(ty>82&&tx>=0&&tx<=w)tags.push(['◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),tx,ty,ink]);
+   }
+   labels=[];
+-  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop;
++  const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop+inset;
+   const busy=[],footprints=[];
+   for(const p of objects){
+    if(!nodes.get(p.id)?.group)continue;
+@@ -298,7 +303,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    // Keep both rows together. Slide away from the inset before hiding a label.
+    if(p.mine||span<(kept?110:102)){
+     for(const y of [y0,y0-23,y0+23,top+side+52+row,b+scaleFor(p)*2.35*h/span+row+15]){
+-     if(y<96+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
++     if(y<96+inset+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
+      const right=y-row<top+side+47?left-14:w-5;
+      const min=y-row<top+83?141:5;
+      if(right-min<width)continue;
+@@ -318,11 +323,11 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
+    if(visible){
+     busy.push([cx,cy,width]);
+-    if(troops&&cy>111&&span<85)busy.push([cx,cy-20,width]);
++    if(troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
+    }
+    if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
+     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
+-    if(troops&&cy>111&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
++    if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
+     ctx.globalAlpha=1}
+    if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
+    labels.push({a,b,p,cx,cy,width:visible?width:0});
+@@ -334,7 +339,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    const width=widthOf(label),cx=Math.max(width/2+3,Math.min(w-width/2-3,px));
+    for(const dy of [0,-22,22,-44,44,-66,66,-88,88]){
+     const cy=py+dy;
+-    if(cy<99||cy>h-13||busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<21))continue;
++    if(cy<99+inset||cy>h-13||busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+3&&Math.abs(j-cy)<21))continue;
+     badge(label,cx,cy,ink);busy.push([cx,cy,width]);break;
+    }
+   }
+@@ -483,7 +488,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+   if(document.hidden||ms-last<targetMs-1.4)return;
+   adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
+   if(w!==innerWidth||h!==innerHeight){
+-   w=innerWidth;h=innerHeight;const d=defaultRatio();
++   w=innerWidth;h=innerHeight;const d=defaultRatio();readInset();
+    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
+   }
+   const depth=Math.sqrt(1-tilt*tilt);
+@@ -500,7 +505,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    sun.shadow.needsUpdate=true;shadowTime=ms;
+   }
+   // Своя база ушла с экрана — показать домик, стрелка смотрит в её сторону.
+-  const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100||hy>h;
++  const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100+inset||hy>h;
+   if(away!==back.classList.contains('on'))back.classList.toggle('on',away);
+   if(away){const turn=Math.round(Math.atan2(hx-w+39,h-51-hy)*180/Math.PI);if(back.turn!==turn){back.turn=turn;back.firstChild.style.transform='rotate('+turn+'deg)'}}
+   build(ms/1000);marches(ms/1000);renderer.render(world,camera);
+@@ -554,7 +559,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+    for(const p of objects){const d=Math.hypot(aim.x-p.x,aim.y-p.y);if(d<dist){closest=p;dist=d}}
+    fly(closest);return;
+   }
+-  const u=a-w+mini+10,v=b-C.miniTop;
++  const u=a-w+mini+10,v=b-C.miniTop-inset;
+   if(Math.hypot(u-mini/2,v-mini/2)<=mini/2){overview=true;overviewKey='';miniDirty=true;return}
+   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
+    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
+@@ -578,6 +583,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
+   cancelAnimationFrame(frame);
+   for(const o of nodes.values())if(o.group)release(o);
+   scenery.dispose();
+-  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
++  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  }};
+ }
+diff --git a/server/region-store.mjs b/server/region-store.mjs
+--- a/server/region-store.mjs
++++ b/server/region-store.mjs
+@@ -99,7 +99,7 @@ export function regional(storage,d,t){
+    const [x,y]=c.centers[level-1];
+    const neighbor=first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
+    for(let i=0;i<256;i++){
+-    const radius=base?c.baseRadius[1]:i<30?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
++    const radius=base?c.baseRadius[1]:i<30?24:i<45?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
+     const a=i<60?neighbor:i<120?{x,y}:null;
+     const p=a?{x:a.x+random(2*radius+1)-radius,y:a.y+random(2*radius+1)-radius}:{x:random(size+1),y:random(size+1)};
+     if(a&&distance(a,p)>radius||previous&&distance(previous,p)<c.gap)continue;
+@@ -116,11 +116,11 @@ export function regional(storage,d,t){
+    sql.exec('INSERT INTO sites(id,x,y,tier,type,rev,data) VALUES(?,?,?,?,?,1,?)',uid(),x,y,level,type,JSON.stringify(data));
+   }
+   // Upgrade legacy spacing incrementally. Never move a reserved site or reset its yield.
+-  if(!first("SELECT id FROM spacing WHERE id='v2'")){
++  if(!first("SELECT id FROM spacing WHERE id='v3'")){
+    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
+-   sql.exec("INSERT INTO spacing VALUES('v2')");
++   sql.exec("INSERT INTO spacing VALUES('v3')");
+   }
+-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id<>'v2' AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
++  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
+    if(row.data){
+     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
+     const info=JSON.parse(row.data);
+diff --git a/server/worker.js b/server/worker.js
+--- a/server/worker.js
++++ b/server/worker.js
+@@ -250,7 +250,7 @@ export class Player extends Legacy {
+       await db.put(slot,s);await this.schedule(s,view(s),now);
+     });
+   }
+-  async base({id,body,ally,clan,uid,chat,meta,flagPhoto},path,raids){
++  async base({id,body,ally,clan,uid,chat,meta,flagPhoto,tgName},path,raids){
+     const db=this.ctx.storage;
+     let saved=await db.get(slot);
+     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
+@@ -271,6 +271,8 @@ export class Player extends Legacy {
+       return reply({ok:true});
+     }
+     const {op}=body;
++    // Имя из Telegram обновляется, пока игрок не выбрал своё.
++    if(tgName&&(!s.name||s.name===s.tgName))s.name=s.tgName=tgName;
+     if(op==='profile'&&valid(body.name))s.name=body.name.trim();
+     if(await this.applyRaids(s,now,raids)){
+       await db.put(slot,s);
+@@ -359,11 +361,12 @@ export class Player extends Legacy {
+     if(before&&body.arrival&&saved){
+       state.away={gain:Object.fromEntries(Object.keys(state.income).map(r=>[r,Math.max(0,Math.floor(s.res[r]-before.res[r]))])),completed:s.log.filter(j=>j.t>before.seq)};
+     }
++    if(flagPhoto)state.photo=flagPhoto;
+     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
+     await db.put(slot,compact(s));
+     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
+     // No callback to another player while the registry holds a transaction.
+-    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify};
++    const data={op:'sync',list:op,id,pid:s.pid,name:state.name,might:state.might,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
+     try{Object.assign(state,await world(this.env,data))}catch{state.socialOffline=true}
+     return reply({ok:true,state,link});
+   }
+@@ -433,7 +436,11 @@ export default {
+       // Only use the Telegram-signed profile field. Guests cannot supply flag URLs.
+       const photo=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}').photo_url:null;
+       const flagPhoto=typeof photo==='string'&&photo.length<=1024&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org)\//i.test(photo)?photo:undefined;
+-      return call(env,id,'base',{id,body,chat,meta,flagPhoto});
++      // Имя тоже только из подписанных данных: @username или имя без служебных символов.
++      const user=id.startsWith('tg:')?JSON.parse(params.get('user')||'{}'):{};
++      const first=String(user.first_name||'').replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,22);
++      const tgName=/^\w{2,32}$/.test(user.username||'')?('@'+user.username).slice(0,22):first.length>1?first:undefined;
++      return call(env,id,'base',{id,body,chat,meta,flagPhoto,tgName});
+     }
+     const stub = env.PLAYER.get(env.PLAYER.idFromName(id));
+     const res = await stub.fetch('https://player/', { method: 'POST', body: JSON.stringify(body) });
+diff --git a/server/world.mjs b/server/world.mjs
+--- a/server/world.mjs
++++ b/server/world.mjs
+@@ -5,6 +5,7 @@ export function registry(storage,d,t){
+  const rows=(q,...args)=>sql.exec(q,...args).toArray();
+  const first=(...a)=>rows(...a)[0];
+  sql.exec(`CREATE TABLE IF NOT EXISTS badges(id TEXT PRIMARY KEY,emblem INTEGER);
++ CREATE TABLE IF NOT EXISTS faces(pid TEXT PRIMARY KEY,photo TEXT);
+  CREATE TABLE IF NOT EXISTS alliances(id TEXT PRIMARY KEY,name TEXT,slug TEXT UNIQUE);
+  CREATE TABLE IF NOT EXISTS users(pid TEXT PRIMARY KEY,account TEXT UNIQUE,name TEXT,might INTEGER DEFAULT 0,clan TEXT,builds TEXT DEFAULT '[]',chat TEXT);
+  CREATE TABLE IF NOT EXISTS channels(chat TEXT PRIMARY KEY,title TEXT,photo TEXT);
+@@ -44,18 +45,19 @@ export function registry(storage,d,t){
+  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
+  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
+  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
++ if(d.photo&&first('SELECT photo FROM faces WHERE pid=?',d.pid)?.photo!==d.photo)sql.exec('INSERT OR REPLACE INTO faces VALUES(?,?)',d.pid,d.photo);
+  const signals={
+   rankRevision:first('SELECT count(*) AS n FROM users WHERE might>? OR (might=? AND pid<?)',d.might,d.might,d.pid).n,
+   allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n
+  };
+  if(d.list==='rank')return {...signals,
+-   top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
++   top:rows('SELECT pid,name,might,clan,coalesce((SELECT emblem FROM badges WHERE id=users.clan),0) AS emblem,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE name IS NOT NULL ORDER BY might DESC,pid LIMIT 100'),
+    rank:first('SELECT 1+count(*) AS n FROM users WHERE name IS NOT NULL AND (might>? OR (might=? AND pid<?))',d.might,d.might,d.pid).n,
+    chats:rows('SELECT count(*) AS players,substr(u.chat,-5) AS tag,c.title,c.photo FROM users u LEFT JOIN channels c ON c.chat=u.chat WHERE u.chat IS NOT NULL GROUP BY u.chat ORDER BY players DESC LIMIT 100')
+  };
+  if(d.list==='alliances'){
+    if(!d.clan)return {...signals,alliances:rows('SELECT a.name,a.id,coalesce((SELECT emblem FROM badges WHERE id=a.id),0) AS emblem,count(*) AS n FROM alliances a JOIN users u ON u.clan=a.id GROUP BY a.id ORDER BY n DESC,a.name LIMIT 100')};
+-   return {...signals,members:rows('SELECT pid,name,might,builds FROM users WHERE clan=? ORDER BY might DESC',d.clan)
++   return {...signals,members:rows('SELECT pid,name,might,builds,(SELECT photo FROM faces WHERE pid=users.pid) AS photo FROM users WHERE clan=? ORDER BY might DESC',d.clan)
+    .map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)}))};
+  }
+  return signals;
