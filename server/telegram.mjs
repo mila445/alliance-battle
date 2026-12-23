@@ -121,7 +121,7 @@ async function command(env,text,send,call,world,confirmed){
 const asked=new Map(),opened=new Map();
 const page=(l,name)=>SITE+name+'.html?lang='+l;
 const groupHelp='Куда присылать баги?\n\n1. Нажмите кнопку ниже и выберите свою группу.\n2. Подтвердите добавление бота. Он сам напишет там, что всё готово.\n\nЕсли бот уже в группе, напишите в ней:\n/bugs@AllianceBattleGameBot\n\nПо ссылке на группу бот войти не может, Telegram это запрещает.';
-const askGroup=(env,chat)=>telegram(env,'sendMessage',{chat_id:chat,text:groupHelp,reply_markup:{inline_keyboard:[[{text:'Выбрать группу',url:'https://t.me/AllianceBattleGameBot?startgroup=bugs'}]]}});
+const askGroup=(env,chat)=>telegram(env,'sendMessage',{chat_id:chat,text:groupHelp,reply_markup:{inline_keyboard:[[{text:'Выбрать группу',url:'https://t.me/AllianceBattleGameBot?startgroup=bugs',style:'primary'}]]}});
 // Баг уходит в группу владельца. Группы нет или бота оттуда убрали — владельцу лично.
 async function report(env,m,l,text,world){
  const {n,chat}=await world({op:'bugs',act:'add',account:'tg:'+m.from.id,lang:l});
@@ -167,7 +167,7 @@ async function groupTalk(env,m,world){
 // Приветствие после выбора языка: картинка, условия, меню.
 async function greet(env,id,l,world){
  const w=words[l],admin=String(id)===env.ADMIN_TELEGRAM_ID,send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
- const keys={inline_keyboard:[[{text:w.play,web_app:{url:game(l)}}],[{text:w.terms,url:page(l,'terms')},{text:w.privacy,url:page(l,'privacy')}]]};
+ const keys={inline_keyboard:[[{text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'}],[{text:'📄 '+w.terms,url:page(l,'terms')},{text:'🔒 '+w.privacy,url:page(l,'privacy')}]]};
  try{await telegram(env,'sendPhoto',{chat_id:id,photo:SITE+'img/bot-start.jpg',caption:w.hello,reply_markup:keys})}
  catch{await send(w.hello,{reply_markup:keys})}
  await send(w.menuHint,{reply_markup:keyboard(l,admin)});
@@ -178,7 +178,7 @@ async function talk(env,m,call,world,now=Date.now()){
  const send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
  const cmd=/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text),name=cmd?.[1].toLowerCase()==='start'&&['support','paysupport','terms','privacy','delete','bug'].includes(cmd[2])?cmd[2]:cmd?cmd[1].toLowerCase():pressed.get(text);
  if(['bugs','admin'].includes(name)){if(!admin)return true;await(name==='bugs'?askGroup(env,id):send(helpText));return true}
- const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:w.play,web_app:{url:game(l)}};
+ const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'};
  if(name==='play'){await send(w.tapPlay,{reply_markup:{inline_keyboard:[[play]]}});return true}
  if(name==='start'){
   if(chosen)await greet(env,id,l,world);else await send(chooser.text,{reply_markup:chooser.reply_markup});
@@ -188,10 +188,10 @@ async function talk(env,m,call,world,now=Date.now()){
  if(name==='terms'||name==='privacy'){await send(w[name+'Text'],{reply_markup:{inline_keyboard:[[doc(w[name],name)]]}});return true}
  if(name==='support'||name==='paysupport'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:name==='support'?'Вопрос':'Оплата'});await send(name==='support'?w.ask:w.pay+(env.PAY_SUPPORT?'\n\n'+env.PAY_SUPPORT:''),{reply_markup:{force_reply:true}});return true}
  if(name==='commands'){await send(commandList(l)+(admin?'\n\n'+helpText:''));return true}
- if(name==='gifts'){await send(giftWords[l].pitch.replace('{prizes}',RULES.prizes.map(([key])=>giftWords[l].icon[key]+' '+giftWords[l].prize[key]).join('\n')),{reply_markup:{inline_keyboard:[[{text:giftWords[l].add,url:BOT+'?startgroup=gifts'}],[{text:giftWords[l].bonus,callback_data:'bonus'}]]}});return true}
+ if(name==='gifts'){await send(giftWords[l].pitch.replace('{prizes}',RULES.prizes.map(([key])=>giftWords[l].icon[key]+' '+giftWords[l].prize[key]).join('\n')),{reply_markup:{inline_keyboard:[[{text:giftWords[l].add,url:BOT+'?startgroup=gifts',style:'success'}],[{text:giftWords[l].bonus,callback_data:'bonus',style:'primary'}]]}});return true}
  if(name==='language'){await send(chooser.text,{reply_markup:chooser.reply_markup});return true}
  if(name==='bug'){if(opened.size>2000)opened.clear();opened.set(id,{at:now,kind:'Баг'});await send(w.bugAsk,{reply_markup:{force_reply:true}});return true}
- if(name==='delete'){await send(w.erase,{reply_markup:{inline_keyboard:[[{text:w.eraseYes,callback_data:'erase'}],[{text:w.eraseNo,callback_data:'keep'}]]}});return true}
+ if(name==='delete'){await send(w.erase,{reply_markup:{inline_keyboard:[[{text:'🗑 '+w.eraseYes,callback_data:'erase',style:'danger'}],[{text:'✅ '+w.eraseNo,callback_data:'keep',style:'success'}]]}});return true}
  const back=m.reply_to_message;
  if(cmd)return false;
  if(admin&&!m.reply_to_message&&/^(https?:\/\/)?t\.me\/\S+$/i.test(text)){await askGroup(env,id);return true}
@@ -221,7 +221,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
     req.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.WEBHOOK_SECRET)return new Response(null,{status:403});
  try{
   const update=await req.json(),m=update.message,q=update.pre_checkout_query,press=update.callback_query;
-  const reply=chat=>(text,confirm)=>telegram(env,'sendMessage',{chat_id:chat,text:text+(confirm&&new TextEncoder().encode(confirm).length>=63?'\nДля подтверждения пришлите ту же команду со словом «да» в конце.':''),...(confirm&&new TextEncoder().encode(confirm).length<63?{reply_markup:{inline_keyboard:[[{text:'Да, выполнить',callback_data:'y'+confirm}]]}}:{})});
+  const reply=chat=>(text,confirm)=>telegram(env,'sendMessage',{chat_id:chat,text:text+(confirm&&new TextEncoder().encode(confirm).length>=63?'\nДля подтверждения пришлите ту же команду со словом «да» в конце.':''),...(confirm&&new TextEncoder().encode(confirm).length<63?{reply_markup:{inline_keyboard:[[{text:'✅ Да, выполнить',callback_data:'y'+confirm,style:'success'}]]}}:{})});
   const seat=update.my_chat_member;
   if(seat){
    // Бота убрали из группы — ящики туда больше не падают.

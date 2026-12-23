@@ -58,7 +58,7 @@ export function boxes(rows,exec,d,t){
 }
 export const enough=async(env,chat)=>(await telegram(env,'getChatMemberCount',{chat_id:chat}))>=RULES.members;
 const gone=/kicked|not a member|chat not found|deactivated|forbidden|not enough rights|upgraded/i;
-const playKey=w=>({text:w.play,url:BOT+'?start=gift'});
+const playKey=w=>({text:w.play,url:BOT+'?start=gift',style:'primary'});
 // Одна пачка групп за раз. Возвращает время следующего будильника.
 export async function drop(env,ask,now=Date.now()){
  for(const b of ask({act:'due'}).list){
@@ -70,7 +70,7 @@ export async function drop(env,ask,now=Date.now()){
    const w=W[b.lang]||W.en,[prize,n]=roll(),ads=rare(prize)?w.rare:w.ads;
    const m=await telegram(env,'sendMessage',{chat_id:b.chat,disable_notification:true,
     text:ads[Math.floor(Math.random()*ads.length)]+'\n\n'+w.icon[prize]+' '+w.prize[prize]+'\n\n'+w.rule,
-    reply_markup:{inline_keyboard:[[{text:w.take,callback_data:'box'}],[playKey(w)]]}});
+    reply_markup:{inline_keyboard:[[{text:w.take,callback_data:'box',style:'success'}],[playKey(w)]]}});
    ask({act:'posted',chat:b.chat,post:m.message_id,prize,n});
   }catch(e){
    if(gone.test(e.message))ask({act:'off',chat:b.chat});

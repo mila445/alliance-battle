@@ -53,7 +53,7 @@ export const words={
  }
 };
 // Самое первое сообщение: язык ещё не известен, поэтому сразу на трёх.
-export const chooser={text:'🇺🇦 Оберіть мову\n🇷🇺 Выберите язык\n🇬🇧 Choose your language',reply_markup:{inline_keyboard:[[{text:'🇺🇦 Українська',callback_data:'lang:uk'}],[{text:'🇷🇺 Русский',callback_data:'lang:ru'}],[{text:'🇬🇧 English',callback_data:'lang:en'}]]}};
+export const chooser={text:'🇺🇦 Оберіть мову\n🇷🇺 Выберите язык\n🇬🇧 Choose your language',reply_markup:{inline_keyboard:[[{text:'🇺🇦 Українська',callback_data:'lang:uk',style:'primary'}],[{text:'🇷🇺 Русский',callback_data:'lang:ru',style:'primary'}],[{text:'🇬🇧 English',callback_data:'lang:en',style:'primary'}]]}};
 // Игра открывается на языке, выбранном в боте.
 export const game=l=>GAME+'&lang='+l;
 export const BOT='https://t.me/AllianceBattleGameBot';
@@ -94,12 +94,13 @@ export const giftWords={
 export const commandList=l=>({ru:'Все команды',uk:'Усі команди',en:'All commands'})[l]+':\n\n'+commands(l).map(c=>'/'+c.command+' — '+c.description).join('\n')+'\n\n'+({ru:'В группе, для администраторов',uk:'У групі, для адміністраторів',en:'In a group, for admins'})[l]+':\n/gifts, /giftsoff';
 export const commands=l=>['start','help','support','paysupport','terms','privacy','delete','bug','language','gifts','commands'].map((command,i)=>({command,description:words[l].menu[i]}));
 // Клавиатура под полем ввода. Кнопка присылает свою подпись, бот узнаёт по ней команду.
-const icons=[['🎮','play',0],['🐞','bug',7],['💬','support',2],['📖','help',1],['⭐','paysupport',3],['📄','terms',4],['🔒','privacy',5],['🌐','language',8],['🎁','gifts',9],['📋','commands',10]];
+// Последнее поле — цвет: success зелёный, primary синий, danger красный. Старые версии Telegram покажут обычную кнопку.
+const icons=[['🎮','play',0,'success'],['🐞','bug',7,'danger'],['💬','support',2,'primary'],['📖','help',1,'primary'],['⭐','paysupport',3,'success'],['📄','terms',4],['🔒','privacy',5],['🌐','language',8],['🎁','gifts',9,'primary'],['📋','commands',10]];
 const label=(l,[icon,,i])=>icon+' '+words[l].menu[i];
 const ownerKeys=[['📌 Группа для багов','bugs'],['🛠 Команды владельца','admin']];
 export const pressed=new Map([...Object.keys(words).flatMap(l=>icons.map(k=>[label(l,k),k[1]])),...ownerKeys]);
 export const keyboard=(l,owner)=>{
- const k=icons.map(x=>({text:label(l,x)}));
- return {resize_keyboard:true,keyboard:[[k[0]],[k[8]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7],k[9]],...(owner?[ownerKeys.map(([text])=>({text}))]:[])]};
+ const k=icons.map(x=>({text:label(l,x),...(x[3]?{style:x[3]}:{})}));
+ return {resize_keyboard:true,keyboard:[[k[0]],[k[8]],[k[1],k[2]],[k[3],k[4]],[k[5],k[6]],[k[7],k[9]],...(owner?[ownerKeys.map(([text])=>({text,style:'primary'}))]:[])]};
 };
 export const adminCommands=[['bugs','Группа для сообщений о багах'],['stats','Сводка'],['player','Найти игрока: /player имя'],['gift','Выдать: /gift имя tokens 100'],['ban','Закрыть доступ: /ban имя'],['unban','Вернуть доступ: /unban имя'],['refund','Вернуть звёзды'],['news','Новость всем: /news текст'],['admin','Все команды владельца']].map(([command,description])=>({command,description}));
