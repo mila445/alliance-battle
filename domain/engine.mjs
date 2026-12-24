@@ -100,7 +100,7 @@ export const CONFIG={
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
  // Запуск включает только Кун: GitHub → Actions → «🚀 РУБИЛЬНИК». Боевой слот live1 пустой, тестовые базы (show2) лежат нетронутыми: выключить — вернуть их.
- LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,perMinute:150,
+ LAUNCH:true,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,perMinute:150,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
  resourcePacks:{share:[.2,.45,.85],price:[40,80,140],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
