@@ -1,4 +1,4 @@
-commit: 8e4f5bc260399aa90e4de0e865490b3ae51515e0
+commit: 32f89d49f8109a909ece47916fc6b905a48100fc
 maintenance: enabled
 api self-check: 401
 v2 self-check: 200
