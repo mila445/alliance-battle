@@ -241,6 +241,14 @@ function verdict(list,since){
  const said=[['Атака отбита','held'],['Оборона прорвана','robbed'],['Победа','won'],['Поражение','lost'],['Добыча доставлена','home']].find(([k])=>has(k))?.[1];
  if(said&&!teaching())announce(said,lang);
 }
+// После запуска игра живёт только в Telegram: в обычном браузере показываем дорогу к боту, а не вечную загрузку.
+function outside(old){
+ if(root.querySelector('#outside'))return;
+ offline=true;next=Infinity;
+ const el=document.createElement('div');el.id='outside';el.setAttribute('role','alert');
+ el.innerHTML='<h2>'+tr(old?'Открой игру заново':'Игра открывается в Telegram')+'</h2><p>'+tr(old?'Прошли сутки с прошлого входа. Закрой окно игры и снова нажми «Играть» в боте.':'Нажми кнопку, запусти бота и нажми «Играть».')+'</p><a href="https://t.me/AllianceBattleGameBot">'+tr('Открыть бота')+'</a>';
+ document.body.append(el);
+}
 async function send(action){
  if(pending)return false;
  pending=true;
@@ -261,6 +269,7 @@ async function send(action){
   }else toast(tr('Нет связи с сервером'));
   return false;
  }finally{pending=false}
+ if(!data.ok&&!s&&['Вход не подтверждён','expired'].includes(data.error)){outside(data.error==='expired');return false}
  if(!data.ok){
   sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;
   // Не хватает ресурсов: сначала пачки из рюкзака, если их нет — магазин ресурсов.

@@ -99,7 +99,7 @@ export const CONFIG={
    ['steel',100,4.5,1],['pool:scouts',0,3,1],['tokens',250,.2,2],['food',2,19,0],['pool:air',0,1.2,2],['steel',500,.6,2],['tokens',100,.7,2]]},
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
- // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
+ // Запуск включает только Кун: GitHub → Actions → «🚀 РУБИЛЬНИК». Боевой слот live1 пустой, тестовые базы (show2) лежат нетронутыми: выключить — вернуть их.
  LAUNCH:false,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,perMinute:150,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).

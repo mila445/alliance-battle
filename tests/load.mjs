@@ -7,7 +7,7 @@ registerHooks({resolve(id,ctx,next){
  return next(id,ctx);
 }});
 const {CONFIG:C,migrate}=await import('../domain/engine.mjs');
-C.SHOWCASE=false;C.rps=1e6;C.perMinute=1e9;
+C.LAUNCH=false;C.SHOWCASE=false;C.rps=1e6;C.perMinute=1e9;
 const {default:worker,Player}=await import('../server/worker.js');
 const N=+process.argv[2]||10000,ROUNDS=+process.argv[3]||4,LANES=200;
 const objects=new Map(),load={};let writes=0,rowsRead=0;

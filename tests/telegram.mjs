@@ -15,7 +15,7 @@ globalThis.fetch=async(url,req)=>{
  const method=url.split('/').at(-1);
  return Response.json({ok:true,result:method==='getChatMemberCount'?members:method==='getChat'?{title:'Чат Куна',username:'kunchat'}:method==='getChatAdministrators'?[{status:'creator',user:{id:301}}]:method==='getChatMember'?{status:JSON.parse(req.body).user_id===301?'creator':status}:method==='sendMessage'?{message_id:++posts}:'https://t.me/$example'});
 };
-CONFIG.SHOWCASE=true;
+CONFIG.LAUNCH=false;CONFIG.SHOWCASE=true;
 assert.equal(prices(env),null);
 CONFIG.SHOWCASE=false;
 assert.equal(prices({...env,XTR_PRICES:'[]'}),null);

@@ -1,0 +1,41 @@
+name: "🚀 РУБИЛЬНИК"
+# Нажимает только Кун. Тестовые базы при запуске не стираются, а лежат в стороне: их можно вернуть этим же рубильником.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Что сделать"
+        type: choice
+        default: "Ничего"
+        options: ["Ничего", "ЗАПУСТИТЬ для всех, с чистого листа", "Вернуть тестовый режим"]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: launch-switch
+jobs:
+  switch:
+    if: github.actor == github.repository_owner && inputs.action != 'Ничего'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Flip the switch
+        env:
+          ACTION: ${{ inputs.action }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$ACTION" in ЗАПУСТИТЬ*) to=true;; *) to=false;; esac
+          sed -i -E "s/LAUNCH:(true|false),SHOWCASE/LAUNCH:$to,SHOWCASE/" domain/engine.mjs
+          grep -q "LAUNCH:$to,SHOWCASE" domain/engine.mjs
+          node tests/launch.mjs && node tests/base.mjs && node tests/gateway.mjs && node tests/telegram.mjs
+          git config user.name "launch-switch"
+          git config user.email "bot@users.noreply.github.com"
+          git commit -am "Рубильник: $ACTION" || echo "уже в этом положении"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh workflow run deploy-server.yml --ref main

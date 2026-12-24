@@ -9,7 +9,7 @@ registerHooks({resolve(id,ctx,next){
  return next(id,ctx);
 }});
 const {CONFIG:C,migrate}=await import('../domain/engine.mjs');
-C.SHOWCASE=false;C.rps=1000;C.perMinute=1e9;
+C.LAUNCH=false;C.SHOWCASE=false;C.rps=1000;C.perMinute=1e9;
 const {default:worker,Player}=await import('../server/worker.js');
 const objects=new Map(),env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){

@@ -7,7 +7,7 @@ registerHooks({resolve(id,ctx,next){
 }});
 // Шлюз проверяем на боевой базе, даже когда для показа включён SHOWCASE.
 const {CONFIG}=await import('../domain/engine.mjs');
-CONFIG.SHOWCASE=false;
+CONFIG.LAUNCH=false;CONFIG.SHOWCASE=false;
 const {default:worker,Player}=await import('../server/worker.js');
 let dropReply=false;
 const objects=new Map();

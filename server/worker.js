@@ -420,7 +420,6 @@ export class Player extends Legacy {
     const db=this.ctx.storage;
     let saved=await db.get(slot);
     if(saved?.pendingWorld)saved=(await resolvePending(this.env,db,saved)).committed;
-    if(C.LAUNCH&&!saved)await db.delete(['show2','base2']);
     if(saved&&saved.schemaVersion!==C.schema)return fail('schema',409);
     const previous=saved||(C.LAUNCH?null:await db.get('s'));
     const before=saved?.lastVisit||previous&&{res:{...previous.res},seq:previous.log?.at(-1)?.t||0};

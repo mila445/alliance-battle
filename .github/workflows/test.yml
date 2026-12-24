@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install Playwright
         run: |
@@ -51,6 +51,8 @@ jobs:
           git show "$old:js/region-models.js" > js/before-region-models.js
 
       - name: Run browser test
+        env:
+          LOCAL: 1
         run: node tests/run.mjs
 
       - name: Check mobile rendering budgets

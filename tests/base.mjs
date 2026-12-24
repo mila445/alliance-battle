@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
+CONFIG.LAUNCH=false;CONFIG.SHOWCASE=true;
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
 let s=fresh(false);

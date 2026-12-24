@@ -3,6 +3,8 @@
 import {register} from 'node:module';
 const stub='data:text/javascript,'+encodeURIComponent('export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}');
 register('data:text/javascript,'+encodeURIComponent(`export async function resolve(id,context,next){return id==='cloudflare:workers'?{shortCircuit:true,url:${JSON.stringify(stub)}}:next(id,context)}`));
+// Браузерный тест проверяет режим показа: все здания открыты, вход гостем.
+const {CONFIG}=await import('../domain/engine.mjs');CONFIG.LAUNCH=false;CONFIG.SHOWCASE=true;
 const {default:worker,Player}=await import('../server/worker.js');
 // LOCAL=1 — проверить и новую версию без сети: нужен Node 22+ с node:sqlite.
 const {DatabaseSync}=process.env.LOCAL?await import('node:sqlite'):{};
