@@ -1,7 +1,7 @@
 Alliance Battle • Base audio
 CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 All sounds below are recordings published under CC0. They were trimmed, faded, layered and levelled, nothing is synthesized.
-Commander's voice (audio/voice) is generated with ElevenLabs and is NOT CC0.
+Commander's voice (audio/voice, ru/uk/en) is generated with ElevenLabs on a paid plan with a commercial licence (Creator, December 2026) and is NOT CC0.
 
 File | recording | author | source
 airfield.mp3 | 710485b1b93267145d1a37e78cb42c77a36997f1a47b0e7876a139885d256b34.wav | DRFX | https://freesound.org/s/401255/
