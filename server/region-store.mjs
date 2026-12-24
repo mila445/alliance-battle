@@ -225,7 +225,7 @@ export function regional(storage,d,t){
   const half=c.window/2;
   const axis=(n,f)=>Number.isFinite(n)?Math.max(0,Math.min(size,Math.round(n))):f;
   const x=axis(d.center?.x,at.x),y=axis(d.center?.y,at.y),bounds=[x-half,x+half,y-half,y+half];
-  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.dryUntil\') AS dryUntil FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
+  const bases=rows('SELECT id,name,x,y,tier,l,might,shield,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.dryUntil\') AS dryUntil,json_extract(info,\'$.flagPhoto\') AS photo FROM bases WHERE id<>? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',pid,...bounds);
   if(d.scout){
    const b=bases.find(b=>b.id===d.scout);
    if(b){

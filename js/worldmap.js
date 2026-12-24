@@ -9,6 +9,7 @@ import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
+import {plate,stamp} from './map-face.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
@@ -78,7 +79,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const point=new T.Vector3();
  const priorityRows=[[],[],[],[],[]];
  let height=landscape(world,size);
- let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100;
+ let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100,sharp=2;
  const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1:high?2:1.5);
  function graphics(mode=quality){
   chosen=mode!=='auto';autoStart=performance.now();frames=slowCount=0;
@@ -288,17 +289,22 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   for(const rowObjects of priorityRows)for(const p of rowObjects){
    const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
-   if(a<0||b<68||a>w||b>h)continue;
+   if(!(a>=0&&b>=68&&a<=w&&b<=h))continue;
    const color=p.mine||p.occupied?'#69ffda':p.friend?'#7dff8a':p.foe?'#ff5b4a':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
    const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
    const status=p.type?(owner||tr('Свободна')):'';
    const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
    const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?4.57+rank(p)*.14:p.type==='steel'?4.18:p.type==='tokens'?3.65:3.08);
-   const width=Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
+   // База — табличка с портретом, точка с ресурсом — прежняя подпись.
+   const camp=p.mine?'mine':p.friend?'friend':p.foe?'foe':'other',far=span>=85;
+   const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites.hq.l,might:data.might,side:camp}:{name:title(p),photo:p.photo,l:p.l,might:p.might,side:camp};
+   const card=who&&plate(who,far?'small':'full',sharp,tr('БМ'));
+   const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
    const old=fades.get(p.id),kept=old?.visible;
-   const row=troops&&span<85?20:0;
-   const y0=b-14-height*h/span;
+   const row=card?far?2:27:troops&&span<85?20:0;
+   // Табличка базы лежит на крыше своей постройки: выше она казалась бы подписью к соседней.
+   const y0=card?b-4-height*(far?.6:.66)*h/span:b-14-height*h/span;
    let cx=a,cy=y0,visible=false;
    // Keep both rows together. Slide away from the inset before hiding a label.
    if(p.mine||span<(kept?110:102)){
@@ -310,7 +316,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const u=Math.min(right-width/2,Math.max(min+width/2,a));
      if(Math.abs(u-a)>width*.55||busy.some(([i,j,d])=>
       Math.abs(i-u)<(d+width)/2+2&&j>y-row-21&&j<y+21))continue;
-     if(footprints.some(q=>q.p!==p&&Math.abs(q.a-u)<width/2+2.35*q.r&&y+10>q.b-3.7*q.r&&y-row-10<q.b+1.94*q.r))continue;
+     // Портрету с именем можно зайти на край чужой постройки, своей базе — тем более: важнее видеть, кто где.
+     const [fu,fd]=card?[2.5,.9]:[3.7,1.94],fw=card?1.5:2.35;
+     if(!p.mine&&footprints.some(q=>q.p!==p&&Math.abs(q.a-u)<width/2+fw*q.r&&y+10>q.b-fu*q.r&&y-row-10<q.b+fd*q.r))continue;
      cx=u;cy=y;visible=true;break;
     }
    }
@@ -323,14 +331,21 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
    if(visible){
     busy.push([cx,cy,width]);
-    if(troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
+    if(card?row>2:troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
    }
-   if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
+   if(card){
+    if(p.fade>.04){ctx.globalAlpha=p.fade;stamp(ctx,card,cx-card.w/2,cy+11-card.h,high,now,camp);ctx.globalAlpha=1}
+   }else if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
     if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
-   if(p.fade<.96){ctx.globalAlpha=(1-p.fade)*node.alpha;dot(a,b,3.4,color);ctx.globalAlpha=1}
-   labels.push({a,b,p,cx,cy,width:visible?width:0});
+   if(p.fade<.96){
+    ctx.globalAlpha=(1-p.fade)*node.alpha;
+    // Табличка не поместилась — остаётся портрет прямо над базой.
+    if(card){const tiny=plate(who,far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,(far?b:Math.max(112+inset,y0+8))-tiny.h/2,false,now,camp)}else dot(a,b,3.4,color);
+    ctx.globalAlpha=1;
+   }
+   labels.push({a,b,p,cx,cy,rise:card?row:0,width:visible?width:0});
   }
   const centered=labels.find(q=>q.p.type&&Math.hypot(q.p.x-x,q.p.y-z)<1&&q.width>0);
   const focusType=centered?.p.type||'';
@@ -489,7 +504,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
   if(w!==innerWidth||h!==innerHeight){
    w=innerWidth;h=innerHeight;const d=defaultRatio();readInset();
-   canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
+   sharp=d;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
   }
   const depth=Math.sqrt(1-tilt*tilt);
   camera.position.set(x+160*depth*Math.sin(yaw),160*tilt,z+160*depth*Math.cos(yaw));camera.lookAt(x,0,z);
@@ -561,7 +576,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   const u=a-w+mini+10,v=b-C.miniTop-inset;
   if(Math.hypot(u-mini/2,v-mini/2)<=mini/2){overview=true;overviewKey='';miniDirty=true;return}
-  const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&Math.abs(q.cy-b)<12)||
+  const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&b<q.cy+12&&b>q.cy-12-q.rise)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*scaleFor(hit.p)*h/span)))select(hit.p);
   else{
