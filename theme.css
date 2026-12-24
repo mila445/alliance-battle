@@ -187,3 +187,5 @@ body:has(#ops):not(.editing) #ctrl #build{border:8px solid transparent;border-ra
 #ops #sheet .docs .danger{grid-column:1/3;color:#ff9d80}
 #ops dialog.consent .docs{flex-direction:column}
 #ops #sheet .docs button{font-size:13px;padding:2px 2px;margin:0;width:100%}
+#ops #grand button{border:9px solid transparent;border-radius:0;border-image:var(--dark-key) 14 fill/13px;background:none;box-shadow:none;color:#eaf0f2;min-width:230px;font-size:17px;padding:6px 12px}
+#ops #grand button.brass{border-image-source:var(--gold-key);color:#fff;text-shadow:0 1px 2px #4a2900}

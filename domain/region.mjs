@@ -86,7 +86,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
     const [a,d]=byId[id].stats;defense+=n*(d+c.guardAttack*a);
    }
    const win=attack>defense,rate=c.loss*(win?defense/attack:1);
-   const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,fallen(id,n,rate)]).filter(([,n])=>n));
+   const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,fallen(id,n,rate,m.luck)]).filter(([,n])=>n));
    const saved=battleLosses(s,losses,m.army);
    report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved});
    if(!win)return back(s,m,t);
@@ -213,7 +213,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   const seconds=eta(s,p);
   if(p.busy){check(t+seconds*1000<p.due,'busy');s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',challenge:!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',luck:Math.random(),challenge:!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};

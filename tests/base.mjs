@@ -561,11 +561,15 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  const last=spin(s,10,()=>.6);assert.equal(last.filter(p=>p.key.startsWith('squad:cmd')).length,1);assert(last[9].key.startsWith('squad:cmd'));assert.equal(s.wheel.dry,0);assert.equal(s.bag.spin,0);
  const id=last[9].key;assert.throws(()=>act(s,{op:'open',id,n:1},t),/closed/);
  s.sites.hangar={k:'hangar',l:1,x:1,z:1,r:0};s.sites.factory={k:'factory',l:1,x:2,z:2,r:0};s.sites.intel={k:'intel',l:1,x:3,z:3,r:0};const used=JSON.stringify(view(s).space);act(s,{op:'open',id,n:1},t);assert.equal(s.army[id.slice(6)],1);assert.equal(JSON.stringify(view(s).space),used,'командир не занимает мест');
- // Проигранный бой: командир ранен без срока и возвращается за жетоны, в бункер не прячется.
- s.army={cmdtank:1};s.shield=0;s.sites.hospital={k:'hospital',l:1,x:0,z:-2,r:0};
- defend(s,{from:'x',uid:1,name:'x',army:{cmdghost:10},might:1e9},t);
- assert.equal(s.wounded.cmdtank,1);settle(s,t+40*86400000);assert.equal(s.wounded.cmdtank,1,'командир не умирает');
- s.tokens=30;act(s,{op:'heal',k:'hospital',id:'cmdtank',n:1},t+40*86400000);assert.equal(s.army.cmdtank,1);assert.equal(s.tokens,0);
+ // В бою командир гибнет редко: около 10% при поражении, при большом перевесе почти никогда. Выкуп в госпитале без срока.
+ s.shield=0;s.sites.hospital={k:'hospital',l:1,x:0,z:-2,r:0};
+ let dead=0;for(let i=0;i<3000;i++){s.army={cmdtank:1};s.wounded={};s.hurt=[];s.raided={};defend(s,{from:'x',uid:i,name:'x',army:{cmdghost:10},might:1e9},t);dead+=s.wounded.cmdtank||0}
+ assert(dead>220&&dead<390,'поражение '+dead);
+ dead=0;for(let i=0;i<1000;i++){s.army={cmdtank:20};s.wounded={};s.hurt=[];s.raided={};defend(s,{from:'x',uid:i,name:'x',army:{rifle:10},might:1e9},t);dead+=s.wounded.cmdtank||0}
+ assert(dead<5,'победа с перевесом '+dead);
+ s.army={};s.wounded={cmdtank:1};s.hurt=[{id:'cmdtank',n:1,end:CONFIG.commander.until}];
+ settle(s,t+40*86400000);assert.equal(s.wounded.cmdtank,1,'ждёт выкупа без срока');
+ s.tokens=CONFIG.commander.heal;act(s,{op:'heal',k:'hospital',id:'cmdtank',n:1},t+40*86400000);assert.equal(s.army.cmdtank,1);assert.equal(s.tokens,0);
  assert.throws(()=>act(s,{op:'reserve',choice:{res:{fuel:0,energy:0,food:0},army:{cmdtank:1}}},s.t),/limit/);
  // Разведчик не гибнет и усиливает отряд, но не больше чем на четверть.
  const enemy={sites:{intel:{k:'intel',l:30}},res:{},army:{}},x={army:{cmdstealth:20,drone1:1},reports:[]};
@@ -577,6 +581,6 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  for(const p of inside){assert(Math.abs(p.list.reduce((a,q)=>a+q.chance,0)-p.chance)<1e-9);assert(p.list.every((q,i,l)=>!i||q.chance<l[i-1].chance))}
  assert.equal(P.find(p=>p.key==='pool:air').list.at(-1).key,'squad:10764');assert.equal(P.find(p=>p.key==='pool:vehicles').list.at(-1).key,'squad:10474');
  // Вход: прокруты дают только при включённой рулетке.
- assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;assert.equal(view(s).dailyGifts[6].spin,10);
+ assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;s.sites.hq.l=9;assert.equal(view(s).wheel.open,false,'до 10 штаба закрыта');assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=10;assert.equal(view(s).wheel.open,true);assert.equal(view(s).dailyGifts[6].spin,10);
  console.log('OK: commanders and wheel');
 }

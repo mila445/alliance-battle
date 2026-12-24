@@ -77,13 +77,15 @@ export const CONFIG={
  social:{friends:20,askAgain:86400000,breakDelay:86400000,rejoin:86400000,leaderIdle:14*86400000,visitEvery:3*3600000,chatLength:200,chatKeep:100,chatPause:3000,foeDays:7,aidMax:3,aidHours:24},
  // Последний боец каждого рода войск возвращается из госпиталя сразу, но за жетоны: штук × цена, вверх до целого.
  healTokens:{night:.1,10474:5,10453:5,10764:5},
- // Командир не гибнет: он ранен и ждёт в госпитале сколько угодно. Возврат в строй — жетоны за каждого.
- commander:{heal:30,scoutBonus:.025,scoutCap:.25,until:4102444800000},
+ // Командир гибнет редко: шанс = доля потерь боя × death (проигрыш — 10%, победа — от 0 до 10%, чем больше перевес, тем меньше).
+ // Погибший ждёт выкупа в госпитале сколько угодно, heal — цена в жетонах за каждого.
+ commander:{death:.2,heal:20,scoutBonus:.025,scoutCap:.25,until:4102444800000},
  // Рулетка. Включает и выключает её владелец в боте. Бесплатные прокруты — на 7-й день входа, шансы видны игроку.
  // sure — на каком прокруте без командира он выпадает точно. Призы: [предмет, сколько, шанс в %, ценность 0–3].
  // Сырьё: число — часы добычи игрока. squad — лучший боец рода войск, выпадает, если есть здание, где его нанимают.
  // Шансы закрытых призов достаются сырью, поэтому сумма всегда 100.
- wheel:{free:10,pack:10,price:500,sure:150,batch:10,
+ // hq — с какого уровня штаба рулетка появляется у игрока.
+ wheel:{hq:10,free:10,pack:10,price:500,sure:150,batch:10,
   // Чей командир: какое здание и какого уровня нужно.
   heroes:{cmdtank:['factory',1],cmdghost:['voenkomat',1],cmdnuke:['hangar',1],cmdstealth:['intel',1]},
   // pool — любой боец рода войск. Сколько штук — в pools, от слабого к сильному, каждый следующий реже предыдущего (fall).
@@ -508,7 +510,7 @@ function dailyGift(s,i){
  // Самый сильный боец из старшего открытого рода войск, на несколько часов добычи, не больше одной партии найма.
  const b=['hangar','factory','voenkomat'].find(b=>highest(s,b));
  const level=highest(s,b),u=sources[b].filter(u=>u.vk<=level&&!u.med&&!u.scout&&u.stats[0]>0).sort((a,b)=>b.stats[0]-a.stats[0])[0];
- const spin=s.wheelOn?{spin:C.wheel.free}:{};
+ const spin=wheelReady(s)?{spin:C.wheel.free}:{};
  if(!u)return {tokens:G.tokens,...spin};
  const cost=vals(u.cost).reduce((a,b)=>a+b,0)*C.unitScale,[base,step]=C.batch[b];
  const n=Math.max(1,Math.min(base+step*level,floor(G.squadHours*vals(income).reduce((a,b)=>a+b,0)/cost)));
@@ -516,6 +518,7 @@ function dailyGift(s,i){
 }
 // ---------- Рулетка ----------
 // Где нанимают бойца и какой нужен уровень. Недоступный приз лежит в рюкзаке закрытым, пока игрок не построит здание.
+export const wheelReady=s=>!!s.wheelOn&&(s.demo||s.sites.hq.l>=C.wheel.hq);
 const homeOf=u=>C.wheel.heroes[u.id]||[Object.keys(sources).find(b=>sources[b].includes(u)),1];
 const unitOpen=(s,u)=>{const [b,l]=homeOf(u);return s.demo||highest(s,b)>=l};
 // Список упорядочен явно: ключи-числа объект сам пересортировал бы, поэтому порядок берём по силе из каталога.
@@ -640,7 +643,7 @@ function tasks(s){
  }
  return steps;
 }
-const world=region(C.map,{byId,fallen:(id,n,f)=>fallen(id,n,f),bonus,metrics,battleLosses,check,scout});
+const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),bonus,metrics,battleLosses,check,scout});
 export const siteBattle=world.battle;
 export const projectTrip=(s,m)=>world.project(s,m);
 export const basePower=s=>metrics(s).might;
@@ -905,8 +908,16 @@ export function resistance(s){
  const guests=(s.aid||[]).reduce((n,g)=>n+fightStat(g.tech,g.army,1)+fightStat(g.tech,g.army,0)/2,0);
  return (base+guests)*(1+Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus));
 }
-// Потери вниз до целого, но командир ранен уже при половине: иначе одиночный был бы вечным.
-const fallen=(id,n,f)=>byId[id]?.commander?round(n*f):floor(n*f);
+// Потери вниз до целого, у командиров — шанс на каждого. seed нужен там, где бой просчитывают заранее и потом повторяют.
+function fallen(id,n,f,seed){
+ if(!byId[id]?.commander)return floor(n*f);
+ let x=floor((seed??Math.random())*4294967296)^[...id].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0)|0,7),dead=0;
+ for(let i=0;i<n;i++){
+  x=x+0x6D2B79F5|0;let y=Math.imul(x^x>>>15,1|x);y=y+Math.imul(y^y>>>7,61|y)^y;
+  if(((y^y>>>14)>>>0)/4294967296<f*C.commander.death)dead++;
+ }
+ return dead;
+}
 export function defend(s,raid,t){
  s.raided??={};if(raid.from)foe(s,raid.from,t);
  const key=raid.from+':'+raid.uid;
@@ -966,7 +977,7 @@ export function raidEnd(s,m,result,t){
  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,raidLoot:result.loot||{}});
 }
 function detect(s,m){
- if(!m.enemy){const {brief,...publicMarch}=world.summary(s,m);return publicMarch}
+ if(!m.enemy){const {brief,luck,...publicMarch}=world.summary(s,m);return publicMarch}
  const l=highest(s,'intel'),data={enemy:true,bearing:m.from?Math.atan2(m.from.x-s.map.me.x,m.from.y-s.map.me.y):null,start:m.start,end:m.end,scout:!!m.scout};
  const total=vals(m.army||{}).reduce((a,b)=>a+b,0);
  // «Тень» прячет размер отряда от радара.
@@ -1002,7 +1013,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
- wheel:{open:!!s.wheelOn,sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
+ wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
  closed:Object.fromEntries(units.filter(u=>!unitOpen(s,u)).map(u=>[u.id,homeOf(u)])),
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  estimate:{band:C.map.equalBand,haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},

@@ -9,12 +9,12 @@ import {tryPickBuilding} from './labels.js';
 import {connectMiniApp} from './mini-app.js';
 import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
-import {disc,roll,tones} from './wheel.js';
+import {disc,roll,tones,wheelModel} from './wheel.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
-root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
+root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><button id="fortune" data-c="go wheel" hidden></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -333,7 +333,7 @@ const worth=u=>tr('Сила как у')+' '+u.worth+' × '+tr(u.like);
 const talent=u=>({cmdtank:tr('Бьёт, держит удар и увозит добычу.'),cmdghost:tr('Бьёт, увозит много добычи и ускоряет марш. Защиты нет.'),cmdnuke:tr('Самый сильный удар в игре. Защиты нет.'),cmdstealth:tr('Усиливает всю разведку на 2,5%, вместе до 25%. В атаке прячет размер отряда от вражеского радара.')})[u.id];
 function staff(){
  const list=s.roster.filter(u=>u.commander&&held(u)>0);
- return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3><div class="cards duo">'+list.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p><p>'+tr('В строю')+' '+(s.army[u.id]||0)+(s.wounded[u.id]?' · '+tr('Ранено')+' '+s.wounded[u.id]:'')+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div></div>':'';
+ return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3><div class="cards duo">'+list.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p><p>'+tr('В строю')+' '+(s.army[u.id]||0)+(s.wounded[u.id]?'<br>'+tr('Погиб, выкуп в госпитале')+' · '+s.wounded[u.id]:'')+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div></div>':'';
 }
 // ---------- Рулетка ----------
 let rolling=false,won=null;
@@ -356,7 +356,7 @@ function wheel(){
   '<article class="pity"><b>'+tr('Командир гарантирован')+'</b><progress max="'+w.sure+'" value="'+w.dry+'"></progress><p>'+tr('Самое позднее через')+' '+(w.sure-w.dry)+' '+tr('прокр.')+' '+tr('Повезёт раньше — отсчёт начнётся заново.')+'</p></article>'+
   '<p>'+tr('Бесплатно')+': '+w.free+' '+tr('прокр.')+' '+tr('на 7-й день ежедневного входа.')+'</p>'+
   '<h3>'+tr('Командиры')+'</h3><div class="cards duo">'+s.roster.filter(u=>u.commander).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p>'+(closedBy(u.id)?'<p>🔒 '+closedBy(u.id)+'</p>':''))).join('')+'</div>'+
-  '<h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>p.list?'<details><summary>'+odd(p,p.tier)+'</summary>'+p.list.map(q=>odd(q,p.tier)).join('')+'</details>':odd(p,p.tier)).join('')+'</div><p>'+tr('Все четыре командира выпадают с равным шансом. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
+  '<p>'+tr('В бою командир гибнет редко. Погибшего можно выкупить в госпитале.')+' '+entries({tokens:s.healing.cmdtank.tokens})+'</p><h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>p.list?'<details><summary>'+odd(p,p.tier)+'</summary>'+p.list.map(q=>odd(q,p.tier)).join('')+'</details>':odd(p,p.tier)).join('')+'</div><p>'+tr('Все четыре командира выпадают с равным шансом. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
 }
 async function turnWheel(n){
  if(rolling||!s.wheel?.have)return;
@@ -427,7 +427,21 @@ const story=()=>({
 });
 let branch='economy',summary='',unread=false;
 const channel=document.createElement('aside');root.append(channel);
+// Баннер открытия: один раз, когда рулетка впервые доступна и экран свободен от окон и обучения.
+let bannerTimer;
+function wheelBanner(){
+ const key='ab_wheel-'+s.pid;
+ try{if(!s.wheel?.open||localStorage.getItem(key))return}catch{return}
+ clearTimeout(bannerTimer);
+ // Занято окном, картой или обучением — подождём, пока освободится.
+ if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
+ localStorage.setItem(key,'1');
+ const el=document.createElement('div');el.id='grand';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Рулетка открыта!'));
+ el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel('g')+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p><p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
+ root.append(el);sound('win');pulse('medium');
+}
 function status(first){
+ setTimeout(wheelBanner,first?6000:900);
  if(first&&s.away){
   const earned=Object.fromEntries(Object.entries(s.away.gain).filter(([,n])=>n));
   const log=s.away.completed;
@@ -441,15 +455,17 @@ function status(first){
  if(['bag','rank','alliances'].includes(activeKey)&&revision!=null)localStorage.setItem(activeKey+'-'+s.pid,String(revision));
  const changed=(key,value)=>localStorage.getItem(key+'-'+s.pid)!==String(value);
  const ready=s.steps.some(x=>x.done&&!x.claimed);
- const alerts={wheel:!!s.wheel?.open&&s.wheel.have>0,bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,allies:!!s.asks?.length,alliances:changed('alliances',s.allianceRevision)||!!s.chatSeq&&chatUnread(),news:unread,login:s.login};
+ const alerts={bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,allies:!!s.asks?.length,alliances:changed('alliances',s.allianceRevision)||!!s.chatSeq&&chatUnread(),news:unread,login:s.login};
  const ribbon=task?(ready?tr('Забрать награду'):story()[task.id][1]):tr('Задания');
  channel.innerHTML=btn(art('login')+'<span>'+plain(ribbon)+'</span><b>⌄</b>','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
  $('#nav').innerHTML='☰'+mark(Object.values(alerts).some(Boolean));
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':'<i class="worldDisc" aria-hidden="true"></i><small>'+tr('Мир')+'</small>';
+ const fw=$('#fortune');fw.hidden=!s.wheel?.open;
+ if(!fw.hidden){if(!fw.firstChild)fw.innerHTML=wheelModel()+'<b></b>';fw.setAttribute('aria-label',name('wheel'));fw.lastChild.textContent=s.wheel.have||'';fw.lastChild.hidden=!s.wheel.have}
  $('#planet').setAttribute('aria-label',tr(region?'База':'Мир'));
  $('#planet').classList.toggle('home',!!region);
- $('#tools').innerHTML=['bag','shop',...(s.wheel?.open?['wheel']:[]),'army','rank','alliances','allies','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
+ $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
@@ -585,7 +601,7 @@ function building(){
  if(tab==='invite')return tabs+out+social();
  if(tab==='marches')return tabs+out+radar();
  const down=u=>s.hurt.reduce((n,h)=>n+(h.id===u.id?h.n:0),0);
- if(tab==='wounded')return tabs+out+ward(!!job)+(s.roster.filter(u=>s.healing[u.id].tokens&&down(u)).map(u=>panel('<img class="mini" loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(down(u)),(u.commander?'<p>'+tr('Командир не гибнет и ждёт лечения сколько нужно.')+'</p>':'<p>⏳ '+tr('Успеть за')+' <time data-end="'+Math.min(...s.hurt.filter(h=>h.id===u.id).map(h=>h.end))+'"></time></p>')+'<p>'+tr('Встаёт в строй сразу')+' · '+(s.healing[u.id].tokens<1?entries({tokens:1})+' '+tr('за')+' '+Math.round(1/s.healing[u.id].tokens):entries({tokens:s.healing[u.id].tokens})+' '+tr('за 1'))+'</p>'+qty(u.id,s.healing[u.id].maxHeal)+btn(tr('Вернуть в строй'),'heal '+u.id,!s.healing[u.id].maxHeal).replace('<button','<button class="brass"'))).join('')+s.roster.filter(u=>s.ward?.list[u.id]).map(u=>panel('<img class="mini" loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.ward.list[u.id]),'<p>⏳ '+tr('Успеть за')+' <time data-end="'+Math.min(...s.hurt.filter(h=>h.id===u.id).map(h=>h.end))+'"></time></p><p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal)+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||'<p>'+tr('Раненых нет. После боя часть бойцов попадёт сюда, на лечение есть 24 часа.')+'</p>');
+ if(tab==='wounded')return tabs+out+ward(!!job)+(s.roster.filter(u=>s.healing[u.id].tokens&&down(u)).map(u=>panel('<img class="mini" loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(down(u)),(u.commander?'<p>'+tr('Погиб в бою. Выкупить можно в любое время.')+'</p>':'<p>⏳ '+tr('Успеть за')+' <time data-end="'+Math.min(...s.hurt.filter(h=>h.id===u.id).map(h=>h.end))+'"></time></p>')+'<p>'+tr('Встаёт в строй сразу')+' · '+(s.healing[u.id].tokens<1?entries({tokens:1})+' '+tr('за')+' '+Math.round(1/s.healing[u.id].tokens):entries({tokens:s.healing[u.id].tokens})+' '+tr('за 1'))+'</p>'+qty(u.id,s.healing[u.id].maxHeal)+btn(tr(u.commander?'Выкупить':'Вернуть в строй'),'heal '+u.id,!s.healing[u.id].maxHeal).replace('<button','<button class="brass"'))).join('')+s.roster.filter(u=>s.ward?.list[u.id]).map(u=>panel('<img class="mini" loading="lazy" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.ward.list[u.id]),'<p>⏳ '+tr('Успеть за')+' <time data-end="'+Math.min(...s.hurt.filter(h=>h.id===u.id).map(h=>h.end))+'"></time></p><p>'+entries(s.healing[u.id].price)+' · '+duration(s.healing[u.id].seconds)+'</p>'+qty(u.id,s.healing[u.id].maxHeal)+btn(tr('Лечить'),'heal '+u.id,!!job||s.healing[u.id].maxHeal===0))).join('')||'<p>'+tr('Раненых нет. После боя часть бойцов попадёт сюда, на лечение есть 24 часа.')+'</p>');
  const locked=plan.need.length>0;
  const upcoming=s.catalog[page]?.find(u=>!u.available&&(b!=='hangar'||!u.med));
  const buildingJob=job?.op==='build'?job:null;
@@ -911,6 +927,7 @@ root.addEventListener('click',async e=>{
   if(await send(point?{op:'march',target:id,army}:{op:'raid',base:id,army})){go(s.sites.intel?'intel':'marches');tab='marches';render(false)}
   return;
  }
+ if(op==='grand'){const el=$('#grand');el.classList.add('leave');setTimeout(()=>el.remove(),260);if(id)go(id);return}
  if(op==='spin')return turnWheel(+id);
  if(op==='spins'){
   if(!await ask(tr('Купить прокруты?'),s.wheel.pack+' '+tr('прокр.')+' · '+fmt(s.wheel.price)+' '+tr('жетонов.')+' '+tr('Командир гарантирован на 150-м прокруте, шансы указаны ниже.'),tr('Купить')))return;

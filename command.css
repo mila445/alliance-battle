@@ -539,3 +539,30 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #sheet .odds details{padding:0;margin:0;border:0;background:none}
 #ops #sheet .odds summary{list-style:none;padding:0;cursor:pointer}
 #ops .odds details>div{margin:3px 0 0 16px}
+/* Колесо на базе: свободный нижний правый угол, на карте, при стройке и в гостях спрятано. */
+#ops #fortune{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:78px;height:90px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
+#ops #fortune[hidden],.regionMode #ops #fortune,.visiting #ops #fortune,.editing #ops #fortune,#ops:has(#strip:not([hidden])) #fortune{display:none}
+#ops #fortune svg{width:100%;height:100%}
+#ops #fortune .fwSpin{transform-origin:40px 38px;animation:fortune 26s linear infinite}
+#ops #sheet.open~#fortune .fwSpin,#ops:has(#sheet.open) #fortune .fwSpin{animation-play-state:paused}
+#ops #fortune>b{position:absolute;right:0;top:2px;min-width:21px;padding:0 4px;font-size:12px;line-height:19px;border-radius:11px;background:#c98f35;border:1px solid #fff0b8;color:#fff;text-shadow:0 1px 2px #4a2900}
+#ops #fortune>b[hidden]{display:none}
+@keyframes fortune{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ops #fortune .fwSpin{animation:none}}
+/* Баннер открытия рулетки */
+#ops #grand{position:fixed;inset:0;z-index:30;display:grid;justify-items:center;align-content:center;gap:9px;padding:20px;text-align:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,#3a2a10ee,#070c10f5 62%);animation:grandIn .3s ease-out}
+#ops #grand.leave{opacity:0;transition:opacity .24s}
+#ops #grand>*{position:relative}
+#ops #grand .rays{position:absolute;left:50%;top:42%;width:170vmax;height:170vmax;margin:-85vmax;background:repeating-conic-gradient(#ffcf6b2b 0 9deg,transparent 9deg 22.5deg);-webkit-mask:radial-gradient(circle,#000,transparent 52%);mask:radial-gradient(circle,#000,transparent 52%);animation:fortune 60s linear infinite}
+#ops #grand .fan{height:168px;width:100%}
+#ops #grand .fan img{position:absolute;left:50%;bottom:0;width:104px;margin-left:-52px;border-radius:8px;box-shadow:0 6px 18px #000c;transform-origin:50% 150%;transform:rotate(calc(var(--i)*17deg));animation:fan .75s cubic-bezier(.2,1.3,.4,1) .25s both}
+#ops #grand .big{width:min(52vw,210px);margin-top:-62px;filter:drop-shadow(0 0 22px #ffb94799);animation:drop .7s cubic-bezier(.2,1.35,.4,1) .1s both}
+#ops #grand .big svg{width:100%;display:block}
+#ops #grand .fwSpin{transform-origin:40px 38px;animation:fortune 7s linear infinite}
+#ops #grand h2{margin:4px 0 0;font-size:clamp(25px,8vw,38px);line-height:1.1;color:#ffe08a;text-shadow:0 2px 0 #5b340b,0 0 20px #ffb947;animation:drop .6s ease-out .45s both}
+#ops #grand p{margin:0;max-width:340px;font-size:15px;color:#f1ece0}
+#ops #grand button{min-width:210px}
+@keyframes grandIn{from{opacity:0}}
+@keyframes drop{from{opacity:0;transform:translateY(-70px) scale(.6)}}
+@keyframes fan{from{opacity:0;transform:rotate(0) translateY(60px)}}
+@media (prefers-reduced-motion:reduce){#ops #grand,#ops #grand *{animation:none!important}}

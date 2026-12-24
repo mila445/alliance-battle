@@ -456,9 +456,11 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
 { // Рулетка: выключена для игроков, владелец включает, счётчики растут.
  const g='wheelman1',W=data=>objects.get('registry:'+(CONFIG.LAUNCH?'live1':'show2'));
  const reg=[...objects.keys()].find(k=>k.startsWith('registry:')),turn=async d=>objects.get(reg).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',...d})})).then(r=>r.json());
- let v=(await request(g,'state')).state;assert.equal(v.wheel.open,false);assert(!v.dailyGifts[6].spin);
+ let v=(await request(g,'state')).state;assert.equal(v.wheel.open,false);
+ const lift=l=>{const db=objects.get('g:'+g).ctx.storage,raw=db.get('base2');raw.sites.hq.l=l;db.put('base2',raw)};assert(!v.dailyGifts[6].spin);
  assert.equal((await request(g,'spin',{n:1})).error,'off');assert.equal((await request(g,'spins')).error,'off');
  await turn({act:'set',on:true});
+ assert.equal((await request(g,'spin',{n:1})).error,'off','штаб ниже 10');lift(10);
  assert.equal((await request(g,'spins')).error,'off','продажа отдельно');assert.equal((await request(g,'spin',{n:1})).error,'spins');
  v=(await request(g,'state',{},'/v2',301000)).state;assert.equal(v.wheel.open,true);assert.equal(v.dailyGifts[6].spin,10);assert.equal(v.wheel.sale,false);
  await turn({act:'set',sale:true});assert.equal((await request(g,'spins')).error,'tokens');

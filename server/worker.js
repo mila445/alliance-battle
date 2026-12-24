@@ -4,7 +4,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import { CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {wheelReady, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -480,7 +480,7 @@ export class Player extends Legacy {
     if(['spin','spins'].includes(op)){
       const w=await world(this.env,{op:'wheel',act:'get'});
       s.wheelOn=w.on;s.wheelSale=w.sale;
-      if(!boss&&(!w.on||op==='spins'&&!w.sale))return fail('off');
+      if(!boss&&(!wheelReady(s)||op==='spins'&&!w.sale))return fail('off');
     }
     // Своих не атакуем и не разведываем: ни базу, ни захваченную точку.
     const spot=['march','scout'].includes(op)&&s.map.points.find(p=>p.id===(body.target||body.base));
