@@ -444,7 +444,7 @@ function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':tab==='scouts'?u.scout:!u.med&&u.category!=='rotor'&&!(u.scout&&kind(k)==='factory'));
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><div class="brief">'+purpose(u)+power(u)+'</div><p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><div class="brief">'+purpose(u)+power(u)+'</div><p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' <span class="cost">· '+duration(u.seconds)+' '+tr('за 1')+'</span></p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }
@@ -573,7 +573,7 @@ function social(){
  if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+'<div class="switchTabs">'+btn(tr('Состав'),'chat off',!chatOpen)+btn(tr('Чат'),'chat on',chatOpen)+'</div>'+(chatOpen?chatBox():
   '<div class="allyButtons">'+btn(tr('Обновить'),'alliances')+btn(tr('Помочь всем'),'helpAll',!members.some(m=>m.pid!==s.pid&&m.builds.length)).replace('<button','<button class="brass"')+'</div>'+
   (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">'+tr('БМ')+'</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
- return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать')+' · '+art('tokens')+' '+fmt(s.clanPrice??100),'create').replace('<button','<button class="brass"')+'</div><p>'+tr('Вступить в готовый альянс можно бесплатно.')+(s.tokens<(s.clanPrice??100)?' '+tr('На создание не хватает жетонов.'):'')+'</p>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
+ return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать')+' <span class="cost">'+art('tokens')+fmt(s.clanPrice??100)+'</span>','create').replace('<button','<button class="brass"')+'</div><p>'+tr('Вступить в готовый альянс можно бесплатно.')+(s.tokens<(s.clanPrice??100)?' '+tr('На создание не хватает жетонов.'):'')+'</p>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
 function radar(){
@@ -613,7 +613,7 @@ function fitting(ids,end){
 // Все раненые сразу: общая цена и время.
 function ward(busy){
  const w=s.ward;if(!w?.n)return '';
- return panel(tr('Раненых')+' · '+fmt(w.n),'<p>'+entries(w.price)+' · '+duration(w.seconds)+'</p>'+btn(tr('Вылечить всех'),'healAll',busy||s.res.food<w.price.food).replace('<button','<button class="brass"'));
+ return panel(tr('Раненых')+' · '+fmt(w.n),'<p>'+entries(w.price)+' · '+duration(w.seconds)+'</p>'+btn(tr('Вылечить всех'),'healAll',busy||s.res.food<w.price.food).replace('<button','<button class="brass wide"'));
 }
 // Стройка и очередь: строители заняты — следующую работу можно поставить заранее.
 function buildButton(plan,busy){
@@ -721,7 +721,7 @@ function settings(){
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('haptic','Вибрация',!globalThis.localStorage?.getItem?.('ab_haptic_off'))+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
  (s.notify?'<details class="more"><summary>'+tr('О чём писать в Telegram')+' ▾</summary><div class="toggleRow">'+[['attack','Нападения'],['build','Стройка и наука'],['army','Найм и лечение'],['full','Склад полон'],['friend','Дружба'],['invite','Приглашения'],['streak','Ежедневный вход']].map(([k,label])=>toggle('mute '+k,label,!(s.mute||[]).includes(k))).join('')+'</div></details>':'')+
- btn(tr('Пройти обучение заново'),'coach again')+
+ btn(tr('Пройти обучение заново'),'coach again').replace('<button','<button class="wide"')+
  '<div class="docs">'+[['terms','Условия'],['privacy','Мои данные'],['support','Поддержка'],['paysupport','Оплата и возврат']].map(([k,label])=>btn(tr(label),'doc '+k)).join('')+btn(tr('Удалить аккаунт'),'eraseMe').replace('<button','<button class="danger"')+'</div>'+
  ['music','fx','ui',...(voiced[lang].length?['voice']:[])].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':k==='voice'?'Голос командира':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
  '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+(q==='auto'&&quality==='auto'?tr('Сейчас')+': '+tr({low:'Экономная',medium:'Средняя',high:'Высокая'}[autoLevel()]):tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i]))+'</small>','quality '+q,q===quality)).join('')+'</div><p>'+tr('«Авто» сам замеряет плавность и подбирает графику под твой телефон. На высокой — карточки в полном качестве и все анимации, на экономной их почти нет.')+'</p><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
@@ -798,7 +798,7 @@ function content(){
  case 'rank':return '<h3 class="topTitle">'+tr('Топ 100')+'</h3>'+(s.top||[]).map((m,i)=>ranked(i+1,m.pid===s.pid?{...m,might:s.might}:m,m.pid===s.pid)).join('')+ranked(s.rank||'…',{name:s.name,photo:s.photo,might:s.might},true).replace('class="ranked','class="ranked self')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
- case 'news':return s.news?'<article class="bulletin"><p>'+plain(tr(s.news))+'</p>'+(s.news.includes('друз')?btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass"'):'')+'</article>':tr('Новых сообщений нет');
+ case 'news':return s.news?'<article class="bulletin"><p>'+plain(tr(s.news))+'</p>'+(s.news.includes('друз')?btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass wide"'):'')+'</article>':tr('Новых сообщений нет');
  case 'comrades':return inviteWindow(s,inviteKit());
  }
  return '';
@@ -859,7 +859,7 @@ function total(row){
  const n=+row.firstChild.value;
  let el=row.previousElementSibling;
  if(!el?.classList.contains('sum')){el=document.createElement('small');el.className='sum';row.before(el)}
- const cost=Object.fromEntries(Object.entries(unit.price).map(([r,v])=>[r,Math.ceil(n*v-1e-9)]));
+ const cost=Object.fromEntries(Object.entries(unit.price).map(([r,v])=>[r,Math.max(0,Math.ceil(n*v-1e-9))]));
  const seconds=unit.percent?Math.ceil(n*unit.baseSeconds*100/unit.percent):n*unit.seconds;
  const demo=tab!=='wounded'&&s.hireLimit&&seconds>s.hireLimit?' · '+tr('ТЕСТ')+' '+duration(s.hireLimit):'';
  el.innerHTML=tr('Всего')+' · '+entries(cost)+(unit.tokens?'':' · '+duration(seconds,3)+demo);

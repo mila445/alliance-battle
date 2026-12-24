@@ -1,7 +1,7 @@
 import {CONFIG} from '../domain/engine.mjs';
 import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
-import {gates,gateSchema} from './gate.mjs';
+import {gates,gateSchema,arrived} from './gate.mjs';
 import {wheel} from './wheel.mjs';
 import {invites,inviteSchema} from './invites.mjs';
 import {social,socialSchema} from './social.mjs';
@@ -25,14 +25,16 @@ export function registry(storage,d,t){
  CREATE INDEX IF NOT EXISTS members ON users(clan);
  `+boxSchema+statsSchema+socialSchema+inviteSchema+gateSchema);
  // Колонки, появившиеся позже самой таблицы.
- if(!ready.has(storage)){const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name='boxes'").sql;for(const c of ['owner TEXT','free INTEGER'])if(!have.includes(c))rows('ALTER TABLE boxes ADD COLUMN '+c)}
+ if(!ready.has(storage))for(const [table,columns] of [['boxes',['owner TEXT','free INTEGER']],['gates',['at INTEGER','lost INTEGER']]]){
+  const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?",table).sql;for(const c of columns)if(!have.includes(c))rows('ALTER TABLE '+table+' ADD COLUMN '+c);
+ }
  ready.add(storage);
  const S=social(sql,t);
  const I=invites(rows,(...a)=>sql.exec(...a),t);
  if(d.op==='invite')return d.act==='mark'?I.mark(d):I.circle(d.pid);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','starts'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
+  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','gatewait'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
@@ -93,14 +95,15 @@ export function registry(storage,d,t){
    if(d.op==='create')sql.exec('INSERT OR REPLACE INTO leaders VALUES(?,?)',clan.id,d.pid);
    return {clan,...(d.op==='create'?{fresh:true}:{})};
  });
+ const fresh=!first('SELECT pid FROM users WHERE account=? AND name IS NOT NULL',d.id);
  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,
  d.pid,d.id,d.name,d.might,JSON.stringify(d.builds),d.chat||null);
  if(d.photo&&first('SELECT photo FROM faces WHERE pid=?',d.pid)?.photo!==d.photo)sql.exec('INSERT OR REPLACE INTO faces VALUES(?,?)',d.pid,d.photo);
  S.visit(d.pid);track(storage,rows,(...a)=>sql.exec(...a),d,t);
- const invited=I.reach(d);
+ const invited=I.reach(d),guest=fresh?arrived(rows,(...a)=>sql.exec(...a),d.id):null;
  const mine=first('SELECT clan FROM users WHERE pid=?',d.pid)?.clan||null;
- const signals={...S.circle(d.pid),invites:I.circle(d.pid),...(invited?{invited}:{}),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
+ const signals={...S.circle(d.pid),invites:I.circle(d.pid),...(invited?{invited}:{}),...(guest?{guest}:{}),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
   allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT coalesce(max(rowid),0) AS n FROM alliances').n,
   wheel:wheel(rows,()=>{},{act:'get'},t),
   leader:mine?S.leader(mine):null,chatSeq:mine?first('SELECT max(seq) AS n FROM chat WHERE clan=?',mine).n||0:0

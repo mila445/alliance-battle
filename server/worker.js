@@ -5,6 +5,7 @@ import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
 import {inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {welcome} from './gate.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -603,9 +604,11 @@ export class Player extends Legacy {
     if(!wantList)Object.assign(state,s.social);
     const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     if(wantList)try{
-      const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,invited,...kept}=all;
+      const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,invited,guest,...kept}=all;
       // Ключ чужого хранилища клиенту не отдаём.
-      delete all.invited;
+      delete all.invited;delete all.guest;
+      // Базу ждали для пропуска в чат: сообщаем, что можно писать.
+      if(guest)this.ctx.waitUntil(welcome(this.env,id,guest));
       Object.assign(state,all);
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
@@ -659,13 +662,13 @@ const CORS = {
 };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if(url.pathname==='/__snapshot')return savePage(req,env);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if(url.pathname==='/telegram')return webhook(req,env,
       (id,data)=>call(env,id,'payment',{id,...data}).then(r=>r.json()),
-      data=>call(env,'registry:'+slot,'publish',data),(id,path,data)=>call(env,id,path,data).then(r=>r.json()),data=>world(env,data));
+      data=>call(env,'registry:'+slot,'publish',data),(id,path,data)=>call(env,id,path,data).then(r=>r.json()),data=>world(env,data),p=>ctx.waitUntil(p));
     if(C.MAINTENANCE)return fail('maintenance',503);
     if (!['/v2','/api'].includes(url.pathname) || req.method !== 'POST') {
       return new Response('Битва альянсов: сервер работает', { headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } });

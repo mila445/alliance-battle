@@ -89,7 +89,7 @@ console.log('OK: quiet hours and grouped attack warning');
 {
  const base=new DatabaseSync(':memory:'),store={sql:{exec:(q,...a)=>{if(!a.length&&/;\s*\S/.test(q)){base.exec(q);return {toArray:()=>[]}}const x=base.prepare(q).all(...a);return {toArray:()=>x}}},transactionSync:f=>f()};
  base.exec('CREATE TABLE boxes(chat TEXT PRIMARY KEY,lang TEXT,next INTEGER,post INTEGER,prize TEXT,n INTEGER,taker TEXT,done INTEGER)'); // таблица прошлого выпуска
- const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async d=>registry(store,d,Date.now()));
+ const erased=[],tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path)=>{erased.push([id,path]);return {ok:true}},async d=>registry(store,d,Date.now()),p=>later.push(p)),later=[];
  const from={id:77,language_code:'uk',username:'taras'},chat={type:'private'},last=()=>calls.at(-1)[1];
  const say=(text,extra)=>tell({message:{from,chat,text,...extra}});
  await say('/start');assert.equal(last().reply_markup.inline_keyboard.length,3); // самое первое — язык
@@ -131,9 +131,17 @@ console.log('OK: quiet hours and grouped attack warning');
  // Подарки для чата: 500 участников, только администратор, первый забирает, раз в сутки, без игры — отказ.
  await write(bug,'🎁 Подарки для чата');assert.match(last().reply_markup.inline_keyboard[0][0].url,/startgroup=gifts/);assert.match(last().text,/3 общих[\s\S]*250 стали/);assert.doesNotMatch(last().text,/%/);
  await write(bug,'📋 Список команд');assert.match(last().text,/\/paysupport/);assert.doesNotMatch(last().text,/\/ban/);
- members=499;status='administrator';await group({id:200,language_code:'uk'},'/gifts');assert.match(last().text,/500/);
- members=500;status='member';await group({id:200},'/start@AllianceBattleGameBot gifts');assert.match(last().text,/admin/);
- status='administrator';await group({id:200,language_code:'uk'},'/gifts@AllianceBattleGameBot');assert.match(last().text,/Готово/);
+ members=499;status='administrator';await group({id:301,language_code:'uk'},'/gifts');assert.match(last().text,/500/);
+ members=500;status='member';await group({id:200},'/start@AllianceBattleGameBot gifts');assert.match(last().text,/only the group owner/i);
+ {const real=globalThis.fetch,crew=[{status:'creator',user:{id:301}},{status:'administrator',user:{id:200}}];
+  globalThis.fetch=(url,req)=>url.endsWith('getChatAdministrators')?Response.json({ok:true,result:crew}):real(url,req);
+  const boxes=()=>base.prepare('SELECT count(*) AS n FROM boxes').get().n,hidden=()=>tell({message:{message_id:7,from:{id:1087968824,is_bot:true},sender_chat:{id:chatId},chat:{id:chatId,type:'supergroup'},text:'/giftsoff'}});
+  await group({id:200,language_code:'uk'},'/gifts');assert.match(last().text,/лише власник/);assert.equal(boxes(),0);
+  await group({id:301,language_code:'uk'},'/gifts@AllianceBattleGameBot');assert.match(last().text,/Готово/);assert.equal(boxes(),1);
+  await group({id:200,language_code:'uk'},'/giftsoff');assert.equal(boxes(),1,'администратор не выключит');
+  crew[1].is_anonymous=true;await hidden();assert.equal(boxes(),1);
+  crew[0].is_anonymous=true;await hidden();assert.equal(boxes(),1);crew[1].is_anonymous=false;await hidden();assert.equal(boxes(),0,'анонимный создатель узнан');
+  await group({id:301,language_code:'uk'},'/gifts');globalThis.fetch=real;}
  let clock=Date.now();const ask=d=>registry(store,{op:'boxes',...d},clock);
  const next=await drop(env,ask,clock);assert.equal(next,clock+3600000);assert.equal(last().reply_markup.inline_keyboard[0][0].callback_data,'box');
  assert.deepEqual(ask({act:'due'}).list,[]);
@@ -175,9 +183,9 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
   await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
-  // Пропуск в чат: новичка просим нажать «Старт», администраторов и своих не трогаем.
+  // Пропуск в чат: новичка просим построить базу, администраторов и своих не трогаем.
   {
-   const {forget}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;
+   const {forget,timing,welcome}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;
    globalThis.fetch=async(url,req)=>{
     const method=url.split('/').at(-1),b=JSON.parse(req.body);
     if(method==='getChatMember'){calls.push([method,b]);return Response.json({ok:true,result:b.user_id===null?{status:'administrator',can_delete_messages:right}:{status:b.user_id===600?'administrator':'member'}})}
@@ -188,23 +196,48 @@ console.log('OK: quiet hours and grouped attack warning');
    let no=100;const post=(id,text,extra)=>tell({message:{message_id:++no,from:{id,first_name:'<b>Оля</b>',language_code:'ru'},chat:room,text,...extra}}),since=async f=>{const n=calls.length;await f();return calls.slice(n).map(([m,x])=>[m,x])};
    assert.deepEqual(await since(()=>post(610,'привет')),[],'пропуск выключен — бот молчит');
    assert.deepEqual(await since(()=>post(610,'/gate')).then(x=>x.filter(([m])=>m==='sendMessage')),[],'обычный участник не включит');
-   right=false;await post(600,'/gate');assert.match(last().text,/Удаление сообщений/);
-   right=true;await post(600,'/gate@AllianceBattleGameBot');assert.match(last().text,/^Готово/);
+   assert.deepEqual(await since(()=>post(600,'/gate')).then(x=>x.filter(([m])=>m==='sendMessage')),[],'и администратор чата не включит: только владелец');
+   await tell({message:{message_id:99,from:{id:1087968824,is_bot:true},sender_chat:{id:room.id},chat:room,text:'/gate'}});assert.match(last().text,/от имени группы/);
+   right=false;await post(1,'/gate');assert.match(last().text,/Удаление сообщений/);
+   right=true;await post(1,'/gate@AllianceBattleGameBot');assert.match(last().text,/^Готово/);
    let did=await since(()=>post(610,'привет'));
    assert.equal(did.find(([m])=>m==='deleteMessage')[1].message_id,no);const ask=did.find(([m])=>m==='sendMessage')[1];
-   assert.match(ask.text,/>bОля\/b<\/a>, привет/);assert.match(ask.reply_markup.inline_keyboard[0][0].url,/\?start=g_m100900$/);
+   assert.match(ask.text,/>bОля\/b<\/a>, в этом чате/);assert.match(ask.reply_markup.inline_keyboard[0][0].url,/\?start=g_m100900$/);
    did=await since(()=>post(610,'ещё'));assert.deepEqual(did.map(([m])=>m),['deleteMessage'],'второй раз не повторяем просьбу');
    assert.deepEqual(await since(()=>post(301,'я создатель')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[]);
-   assert.deepEqual(await since(()=>post(77,'я уже играю')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[],'кто пользовался ботом раньше, проходит');
-   assert.deepEqual(await since(()=>post(136817688,'канал',{sender_chat:{id:-5}})),[]);assert.deepEqual(await since(()=>post(611,undefined,{new_chat_members:[{id:611}]})),[]);
-   did=await since(()=>tell({message:{from:{id:610,language_code:'ru'},chat:{id:610,type:'private'},text:'/start g_m100900'}}));
-   const ok=did.find(([m,x])=>m==='sendMessage'&&/можете писать/.test(x.text))[1];assert.equal(ok.reply_markup.inline_keyboard[0][0].url,'https://t.me/kunchat');assert(did.some(([m])=>m==='deleteMessage'));
+   assert.equal((await since(()=>post(77,'запускал бота, базы нет')))[0][0],'deleteMessage','одного «Старта» мало');
+   assert.deepEqual(await since(()=>post(136817688,'канал',{sender_chat:{id:-5}})),[]);
+   for(const x of [{new_chat_members:[{id:611}]},{boost_added:{}},{video_chat_started:{}},{forum_topic_created:{}}])assert.deepEqual(await since(()=>post(611,undefined,x)),[],'служебные записи не трогаем');
+   // «Старт» по кнопке: объясняем и ждём базу; база появилась — зовём обратно.
+   const press=()=>since(()=>tell({message:{from:{id:610,language_code:'ru'},chat:{id:610,type:'private'},text:'/start g_m100900'}}));
+   did=await press();
+   const step=did.filter(([m])=>m==='sendMessage').at(-1)[1];assert.match(step.text,/Остался один шаг/);assert.match(step.reply_markup.inline_keyboard[0][0].web_app.url,/base=2&lang=ru/);
+   assert.equal((await since(()=>post(610,'а теперь?')))[0][0],'deleteMessage');
+   const sync=id=>registry(store,{op:'sync',id:'tg:'+id,pid:'g'+id,name:'G'+id,might:1,builds:[]},Date.now());
+   assert.deepEqual({...sync(610).guest},{lang:'ru',name:'kunchat'});assert.equal(sync(610).guest,undefined,'сообщаем один раз');
+   await welcome(env,'tg:610',{lang:'ru',name:'kunchat'});assert.match(last().text,/База построена/);assert.equal(last().reply_markup.inline_keyboard[0][0].url,'https://t.me/kunchat');
    assert.deepEqual(await since(()=>post(610,'спасибо')),[]);
-   await tell({my_chat_member:{chat:{id:610,type:'private'},from:{id:610},new_chat_member:{status:'kicked'}}});
-   assert.equal((await since(()=>post(610,'я заблокировал бота')))[0][0],'deleteMessage');
+   did=await press();assert(did.some(([m,x])=>m==='sendMessage'&&/База построена/.test(x.text)));
+   const calm=()=>base.exec('UPDATE gates SET at=0');
+   forget();calm();timing.post=1;later.length=0;did=await since(async()=>{await post(614,'раз');await Promise.all(later)});timing.post=25000;
+   assert.equal(did.filter(([m])=>m==='deleteMessage').length,2,'убраны и сообщение, и сама просьба');
+   forget();did=await since(()=>post(615,'два'));assert.equal(did.filter(([m])=>m==='sendMessage').length,0,'другой сервер не частит');
+   forget();calm();did=await since(()=>post(616,'в теме',{is_topic_message:true,message_thread_id:7}));assert.equal(did.find(([m])=>m==='sendMessage')[1].message_thread_id,7);
    forget();crew=false;assert.deepEqual(await since(()=>post(612,'x')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[],'не знаем администраторов — не удаляем');crew=true;
-   broken='Bad Request: not enough rights';forget();await post(613,'x');assert.match(last().text,/забрали право/);broken=null;forget();
-   assert.deepEqual(await since(()=>post(613,'свобода')),[]);await post(600,'/gateoff');assert.match(last().text,/и так выключен/);
+   // Telegram просит подождать — удаляем чуть позже.
+   forget();broken='Too Many Requests: retry after 1';timing.second=1;later.length=0;did=await since(async()=>{await post(612,'x');broken=null;await Promise.all(later)});assert.equal(did.filter(([m])=>m==='deleteMessage').length,2);
+   const on=()=>registry(store,{op:'gate',act:'look',chat:room.id,account:'tg:1'},Date.now()).on;
+   broken="Bad Request: message can't be deleted";forget();await post(613,'x');assert(on());assert.doesNotMatch(last().text||'',/забрали право/);
+   right=false;forget();await post(613,'x');assert.match(last().text,/забрали право/);assert(on(),'права забрали — пропуск не слетает');
+   forget();assert(!(await since(()=>post(613,'x'))).some(([m])=>m==='sendMessage'),'жалуемся не чаще раза в 6 часов');
+   right=true;broken=null;forget();assert((await since(()=>post(613,'x'))).some(([m])=>m==='deleteMessage'),'права вернули — работает сам');
+   await tell({my_chat_member:{chat:room,from:{id:600},new_chat_member:{status:'kicked'}}});assert(on());
+   for(const id of [600,301,613])await post(id,'/gateoff');assert(on(),'выключает только владелец игры');
+   // Прошлый выпуск: таблица без новых колонок продолжает работать.
+   {const old=new DatabaseSync(':memory:'),st={sql:{exec:(q,...a)=>{if(!a.length&&/;\s*\S/.test(q)){old.exec(q);return {toArray:()=>[]}}const x=old.prepare(q).all(...a);return {toArray:()=>x}}},transactionSync:f=>f()};
+    old.exec("CREATE TABLE gates(chat TEXT PRIMARY KEY,lang TEXT,name TEXT,post INTEGER,who TEXT);CREATE TABLE starts(account TEXT PRIMARY KEY,at INTEGER,off INTEGER);INSERT INTO gates VALUES('-1','ru','kun',5,'tg:9')");
+    assert.deepEqual(registry(st,{op:'gate',act:'look',chat:-1,account:'tg:9'},Date.now()),{on:true,lang:'ru',pass:false});assert(registry(st,{op:'gate',act:'ask',chat:-1},Date.now()).ok);assert(registry(st,{op:'gate',act:'lost',chat:-1},Date.now()).ok);}
+   await post(1,'/gateoff');assert.match(last().text,/писать в чат снова могут все/);
    globalThis.fetch=real;forget();
   }
   // Приглашения: новичок по ссылке, засчёт на нужном штабе один раз, старый игрок и своя ссылка не считаются.

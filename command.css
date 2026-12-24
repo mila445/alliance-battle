@@ -188,6 +188,7 @@
 #ops #sheet.open.socialPanel{inset:50% auto auto 50%;transform:translate(-50%,-50%);animation:none;max-height:85dvh}
 
 #ops .slide{display:grid;grid-template-columns:39px 1fr 39px;align-items:center;margin:0 auto 7px}
+#ops .slide img{justify-self:center}
 #ops .price{white-space:nowrap;display:inline-flex;align-items:center;gap:2px;vertical-align:middle;font:700 13px/1.3 system-ui;font-variant-numeric:tabular-nums;color:#ffe5ad;margin-right:4px}
 #ops .price svg{width:20px;height:21px}
 #ops .tier{color:var(--tone);font-weight:900}
@@ -431,13 +432,14 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #sheet .mission{display:grid;grid-template-columns:27% minmax(0,1fr);gap:7px 10px;position:relative;margin:8px 0 0;padding:10px;border-radius:10px;border-color:#6f8188;overflow:hidden}
 #ops #sheet .mission.complete{border:2px solid #ffcf67;box-shadow:inset 0 0 8px #ffcc5230,0 1px 4px #0009}
 #ops .mission.complete:after{content:'✓';position:absolute;top:7px;right:6px;border:2px solid #81ebbb;color:#81ebbb;border-radius:8px;line-height:17px;width:17px;text-align:center}
-#ops .mission img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border:1px solid #62727a;border-radius:9px;background:radial-gradient(#334247,#090f13);align-self:center}
+#ops .mission img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border:1px solid #62727a;border-radius:9px;background:radial-gradient(#334247,#090f13);align-self:start}
 #ops #sheet .mission b{display:block;color:#ffda87;font-size:clamp(14px,4vw,17px);line-height:1.18}
 #ops .mission.complete b{padding-right:20px}
 #ops #sheet .mission p{font-size:13px;color:#b9c8d1;margin:4px 0}
 #ops .mission .loot{display:flex;gap:3px 8px;flex-wrap:wrap;align-items:center;font-size:12px;color:#fff1cb}
 #ops .mission footer{grid-column:1/-1;display:flex;align-items:start;gap:7px;justify-content:space-between;border-top:1px solid #7b8d9055;padding-top:5px}
 #ops .mission footer button{padding:3px 12px;min-width:91px;margin:0}
+#ops .mission footer button:disabled{color:#d5dde0}
 #ops .mission details.more{padding:0;margin:0;border:0;background:none}
 #ops .mission details.more summary{color:#97efff;padding:11px 0}
 #ops .mission ol{grid-column:1/-1;margin:3px 0 0 9px;padding:0 0 0 16px;border-left:1px solid #849291;font-size:12px;list-style:none;color:#b5bfc5}
@@ -533,6 +535,13 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .slots button img,#ops .bagUse>div>img{width:43px;height:43px;object-fit:cover;object-position:50% 25%;border-radius:6px}
 #ops #sheet .cards.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
 #ops .cards.duo p{font-size:12.5px}
+/* Последняя карточка без пары стоит по центру, а не у левого края. */
+#ops #sheet .cards.duo>:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 2px)}
+#ops .cost{white-space:nowrap}
+#ops #sheet .products:not(.trio)>:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 3px)}
+/* Недоступная золотая кнопка: надпись должна читаться. */
+#ops #sheet button:is([data-c^="hire "],[data-c^="build "],[data-c^="study "],[data-c^="buy "],[data-c="healAll"],[data-c^="heal "]):disabled{color:#d5dde0!important;opacity:.7!important}
+#ops #sheet button.wide{display:block;width:calc(100% - 4px);margin-inline:2px}
 #ops #sheet .buySpins{width:100%}
 #ops .wheelDisc i>img:only-child{width:35px;height:41px}
 #ops .wheelDisc img{filter:brightness(1.35)}
