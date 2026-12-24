@@ -217,6 +217,16 @@ function mapSummary(){
  const total=own.reduce((n,m)=>n+Object.values(m.army||{}).reduce((a,b)=>a+b,0),0);
  return (s.graceUntil>clock()?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+s.graceUntil+'"></time></p>':'')+'<p>'+tr('Войска на карте')+' · '+fmt(total)+' / '+tr('Захваченные точки')+' · '+own.filter(m=>m.kind==='camp').length+'</p>';
 }
+// Что-то достроилось. Майор говорит «Стройка завершена», только когда больше ничего не строится:
+// иначе фраза про готовый склад звучала под таймер штаба, который только что начался из очереди. Что именно готово, пишем всегда.
+function finished(next){
+ const since=s.log.at(-1)?.t||0,list=next.log.filter(j=>j.t>since),built=list.filter(j=>j.op==='build'),last=next.log.at(-1)?.op;
+ const busy=next.jobs.some(j=>j.op==='build'),calm=!teaching();
+ if(built.length)toast(tr('Построено')+' · '+[...new Map(built.map(j=>[j.k,j])).values()].slice(-3).map(j=>name(kind(j.k))+' · '+tr('Ур.')+' '+j.n).join(', '));
+ if(calm&&built.length&&!busy&&voiced[lang].includes('built'))return announce('built',lang);
+ if(calm&&!built.length&&last==='study'&&voiced[lang].includes('studied'))return announce('studied',lang);
+ sound(built.length||last==='study'?'finish':'confirmation');
+}
 let region,loadingMap=false;
 let guest=localStorage.getItem('ab_guest');
 if(!guest){guest=crypto.randomUUID().replaceAll('-','');localStorage.setItem('ab_guest',guest)}
@@ -297,7 +307,7 @@ async function send(action){
  }
  const first=!s;
  if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.filter(u=>!u.category&&!u.commander).map(picture)))}
- else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?announce('built',lang):data.state.log.at(-1)?.op==='study'&&voiced[lang].includes('studied')&&!teaching()?announce('studied',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
+ else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)finished(data.state);
  else if(action.op==='boost')sound('maximize');
  else if(action.op==='buy')sound('token');
  else if(['claim','login','open'].includes(action.op))sound('reward');
