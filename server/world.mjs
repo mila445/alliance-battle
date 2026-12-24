@@ -1,6 +1,7 @@
 import {CONFIG} from '../domain/engine.mjs';
 import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
+import {gates,gateSchema} from './gate.mjs';
 import {wheel} from './wheel.mjs';
 import {invites,inviteSchema} from './invites.mjs';
 import {social,socialSchema} from './social.mjs';
@@ -22,7 +23,7 @@ export function registry(storage,d,t){
  CREATE TABLE IF NOT EXISTS tickets(n INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT,lang TEXT,at INTEGER);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
- `+boxSchema+statsSchema+socialSchema+inviteSchema);
+ `+boxSchema+statsSchema+socialSchema+inviteSchema+gateSchema);
  // Колонки, появившиеся позже самой таблицы.
  if(!ready.has(storage)){const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name='boxes'").sql;for(const c of ['owner TEXT','free INTEGER'])if(!have.includes(c))rows('ALTER TABLE boxes ADD COLUMN '+c)}
  ready.add(storage);
@@ -31,11 +32,12 @@ export function registry(storage,d,t){
  if(d.op==='invite')return d.act==='mark'?I.mark(d):I.circle(d.pid);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
+  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','starts'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='wheel')return wheel(rows,(...a)=>sql.exec(...a),d,t);
+ if(d.op==='gate')return gates(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='lang'){
   if(d.set)sql.exec('INSERT OR REPLACE INTO langs VALUES(?,?)',d.account,d.set);

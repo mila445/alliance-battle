@@ -175,6 +175,38 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
   await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
+  // Пропуск в чат: новичка просим нажать «Старт», администраторов и своих не трогаем.
+  {
+   const {forget}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;
+   globalThis.fetch=async(url,req)=>{
+    const method=url.split('/').at(-1),b=JSON.parse(req.body);
+    if(method==='getChatMember'){calls.push([method,b]);return Response.json({ok:true,result:b.user_id===null?{status:'administrator',can_delete_messages:right}:{status:b.user_id===600?'administrator':'member'}})}
+    if(method==='getChatAdministrators'&&!crew){calls.push([method,b]);return Response.json({ok:false,description:'Too Many Requests'})}
+    if(method==='deleteMessage'&&broken){calls.push([method,b]);return Response.json({ok:false,description:broken})}
+    return real(url,req);
+   };
+   let no=100;const post=(id,text,extra)=>tell({message:{message_id:++no,from:{id,first_name:'<b>Оля</b>',language_code:'ru'},chat:room,text,...extra}}),since=async f=>{const n=calls.length;await f();return calls.slice(n).map(([m,x])=>[m,x])};
+   assert.deepEqual(await since(()=>post(610,'привет')),[],'пропуск выключен — бот молчит');
+   assert.deepEqual(await since(()=>post(610,'/gate')).then(x=>x.filter(([m])=>m==='sendMessage')),[],'обычный участник не включит');
+   right=false;await post(600,'/gate');assert.match(last().text,/Удаление сообщений/);
+   right=true;await post(600,'/gate@AllianceBattleGameBot');assert.match(last().text,/^Готово/);
+   let did=await since(()=>post(610,'привет'));
+   assert.equal(did.find(([m])=>m==='deleteMessage')[1].message_id,no);const ask=did.find(([m])=>m==='sendMessage')[1];
+   assert.match(ask.text,/>bОля\/b<\/a>, привет/);assert.match(ask.reply_markup.inline_keyboard[0][0].url,/\?start=g_m100900$/);
+   did=await since(()=>post(610,'ещё'));assert.deepEqual(did.map(([m])=>m),['deleteMessage'],'второй раз не повторяем просьбу');
+   assert.deepEqual(await since(()=>post(301,'я создатель')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[]);
+   assert.deepEqual(await since(()=>post(77,'я уже играю')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[],'кто пользовался ботом раньше, проходит');
+   assert.deepEqual(await since(()=>post(136817688,'канал',{sender_chat:{id:-5}})),[]);assert.deepEqual(await since(()=>post(611,undefined,{new_chat_members:[{id:611}]})),[]);
+   did=await since(()=>tell({message:{from:{id:610,language_code:'ru'},chat:{id:610,type:'private'},text:'/start g_m100900'}}));
+   const ok=did.find(([m,x])=>m==='sendMessage'&&/можете писать/.test(x.text))[1];assert.equal(ok.reply_markup.inline_keyboard[0][0].url,'https://t.me/kunchat');assert(did.some(([m])=>m==='deleteMessage'));
+   assert.deepEqual(await since(()=>post(610,'спасибо')),[]);
+   await tell({my_chat_member:{chat:{id:610,type:'private'},from:{id:610},new_chat_member:{status:'kicked'}}});
+   assert.equal((await since(()=>post(610,'я заблокировал бота')))[0][0],'deleteMessage');
+   forget();crew=false;assert.deepEqual(await since(()=>post(612,'x')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[],'не знаем администраторов — не удаляем');crew=true;
+   broken='Bad Request: not enough rights';forget();await post(613,'x');assert.match(last().text,/забрали право/);broken=null;forget();
+   assert.deepEqual(await since(()=>post(613,'свобода')),[]);await post(600,'/gateoff');assert.match(last().text,/и так выключен/);
+   globalThis.fetch=real;forget();
+  }
   // Приглашения: новичок по ссылке, засчёт на нужном штабе один раз, старый игрок и своя ссылка не считаются.
   {
    const host='11111111-2222-3333-4444-555555555555',R=(d,at=T)=>registry(store,{op:'invite',...d},at),S=(id,hq,pid='z'+id)=>registry(store,{op:'sync',id:'tg:'+id,pid,name:'Z'+id,might:1,builds:[],hq},T);
@@ -194,5 +226,5 @@ console.log('OK: quiet hours and grouped attack warning');
  }
  for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
- console.log('OK: bot commands, invites, menu, bug group, support tickets, account deletion');
+ console.log('OK: bot commands, chat pass, invites, menu, bug group, support tickets, account deletion');
 }

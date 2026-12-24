@@ -4,7 +4,8 @@ import {translate} from '../js/i18n.js';
 import {panel} from './stats.mjs';
 import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
 import {refOf} from './invites.mjs';
-import {keyboard,pressed,chooser,game,giftWords,commandList,BOT,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
+import {guard,setGate,admit,leave,pitch,chatOf} from './gate.mjs';
+import {keyboard,pressed,chooser,game,giftWords,gateWords,commandList,BOT,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
 // До запуска пробную покупку самой маленькой пачки может сделать только владелец.
 const owner=(env,id)=>!!env.ADMIN_TELEGRAM_ID&&id==='tg:'+env.ADMIN_TELEGRAM_ID;
 export function prices(env,id){
@@ -70,7 +71,7 @@ export async function refund(s,id,charge,env,now){
  return {ok:true,stars:r.stars,taken,amount:r.amount};
 }
 // Поменялись команды или тексты — увеличить, тогда бот обновит меню, не дожидаясь суток.
-const HOOK=5;
+const HOOK=6;
 // Адрес для сообщений бота регистрирует сам сервер, когда в игру заходит владелец. Не чаще раза в сутки.
 export async function hook(env,db,origin,now){
  if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000&&await db.get('hookV')===HOOK)return;
@@ -88,7 +89,7 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, кто запустил бота\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
@@ -148,7 +149,13 @@ const isAdmin=async(env,chat,user)=>['creator','administrator'].includes((await 
 async function groupTalk(env,m,world){
  const chat=m.chat.id,text=(m.text||'').trim(),owner=String(m.from.id)===env.ADMIN_TELEGRAM_ID,anonymous=m.sender_chat?.id===chat;
  const send=text=>telegram(env,'sendMessage',{chat_id:chat,text,reply_parameters:{message_id:m.message_id,allow_sending_without_reply:true}});
- if(m.migrate_to_chat_id){const to={act:'move',from:chat,chat:m.migrate_to_chat_id};await world({op:'bugs',...to});await world({op:'stats',...to,act:'moveroom'});return world({op:'boxes',...to})}
+ if(m.migrate_to_chat_id){const to={act:'move',from:chat,chat:m.migrate_to_chat_id};await world({op:'bugs',...to});await world({op:'stats',...to,act:'moveroom'});await world({op:'gate',...to});return world({op:'boxes',...to})}
+ const pass=/^\/(?:start(?:@\w+)? (gate)|(gate|gateoff)(?:@\w+)?)$/i.exec(text);
+ if(pass){
+  const l=(await world({op:'lang',account:'tg:'+m.from.id})).lang||lang(m.from.language_code);
+  if(!owner&&!anonymous&&!await isAdmin(env,chat,m.from.id))return pass[1]?send(gateWords[l].admin):undefined;
+  return send(await setGate(env,m,pass[2]?.toLowerCase()!=='gateoff',l,world));
+ }
  const boxed=/^\/(?:start(?:@\w+)? (gifts)|(gifts|giftsoff)(?:@\w+)?)$/i.exec(text);
  if(boxed){
   const l=(await world({op:'lang',account:'tg:'+m.from.id})).lang||lang(m.from.language_code),w=giftWords[l];
@@ -187,7 +194,10 @@ async function talk(env,m,call,world,now=Date.now()){
  if(['bugs','admin'].includes(name)){if(!admin)return true;await(name==='bugs'?askGroup(env,id):send(helpText));return true}
  const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'};
  if(name==='play'){await send(w.tapPlay,{reply_markup:{inline_keyboard:[[play]]}});return true}
+ if(name==='gate'){const p=pitch(l);await send(p.text,{reply_markup:p.reply_markup});return true}
  if(name==='start'){
+  // Пропуск в чат: действует сразу, как нажали «Старт».
+  await admit(env,id,chatOf(cmd?.[2]),world).catch(e=>console.log('gate',e.message));
   // Пришёл по ссылке друга. Не записалось — игра всё равно открывается.
   const host=refOf(cmd?.[2]);if(host)await world({op:'invite',act:'mark',account:'tg:'+id,host}).catch(()=>{});
   if(chosen)await greet(env,id,l,world);else await send(chooser.text,{reply_markup:chooser.reply_markup});
@@ -233,7 +243,9 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
   const reply=chat=>(text,confirm)=>telegram(env,'sendMessage',{chat_id:chat,text:text+(confirm&&new TextEncoder().encode(confirm).length>=63?'\nДля подтверждения пришлите ту же команду со словом «да» в конце.':''),...(confirm&&new TextEncoder().encode(confirm).length<63?{reply_markup:{inline_keyboard:[[{text:'✅ Да, выполнить',callback_data:'y'+confirm,style:'success'}]]}}:{})});
   const seat=update.my_chat_member;
   if(seat){
+   if(seat.chat?.type==='private'&&seat.new_chat_member?.status==='kicked')await leave(seat.chat.id,world);
    // Бота убрали из группы — ящики туда больше не падают.
+   if(['left','kicked'].includes(seat.new_chat_member?.status)&&seat.chat?.type!=='private')await world({op:'gate',act:'off',chat:seat.chat.id});
    if(['group','supergroup'].includes(seat.chat?.type))await world({op:'stats',act:['left','kicked'].includes(seat.new_chat_member?.status)?'noroom':'room',chat:seat.chat.id,title:seat.chat.title,name:seat.chat.username});
    return new Response('ok');
   }
@@ -291,7 +303,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
     await world({op:'stats',act:'sale',charge:paid.telegram_payment_charge_id,account:'tg:'+sender,stars:paid.total_amount,amount:res.amount});
     if(env.ADMIN_TELEGRAM_ID)try{await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Покупка ★'+paid.total_amount+' · игрок '+sender+(Number.isFinite(res.before)?'\nЖетонов было '+res.before+', стало '+(res.before+res.amount):'')+'\nВернуть звёзды:\n/refund '+sender+' '+paid.telegram_payment_charge_id})}catch{/* сообщение владельцу не должно мешать начислению */}
    }
-  }else if(['group','supergroup'].includes(m?.chat?.type)){if(world)await groupTalk(env,m,world);
+  }else if(['group','supergroup'].includes(m?.chat?.type)){if(world&&!await guard(env,m,world))await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
    if(await talk(env,m,call,world)){/* ответили */}
    else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text));
