@@ -14,6 +14,8 @@ CREATE INDEX IF NOT EXISTS location ON bases(x,y);
 CREATE INDEX IF NOT EXISTS by_tier ON bases(tier);
 CREATE TABLE IF NOT EXISTS sites(id TEXT PRIMARY KEY,x INTEGER,y INTEGER,tier INTEGER,type TEXT,rev INTEGER,data TEXT,owner TEXT,due INTEGER,after TEXT,respawn INTEGER);
 CREATE INDEX IF NOT EXISTS resources ON sites(tier,x,y);
+CREATE INDEX IF NOT EXISTS site_place ON sites(x,y);
+CREATE INDEX IF NOT EXISTS site_kind ON sites(tier,type);
 CREATE INDEX IF NOT EXISTS site_owner ON sites(owner);
 CREATE INDEX IF NOT EXISTS releases ON sites(due);
 CREATE INDEX IF NOT EXISTS renewal ON sites(respawn);
@@ -26,10 +28,13 @@ CREATE INDEX IF NOT EXISTS by_player ON outcomes(owner,seq);
 CREATE TABLE IF NOT EXISTS receipts(pid TEXT PRIMARY KEY,ticket TEXT,result TEXT);
 CREATE TABLE IF NOT EXISTS doors(pid TEXT PRIMARY KEY,door TEXT);
 CREATE TABLE IF NOT EXISTS raids(attacker TEXT,uid INTEGER,target TEXT,arrival INTEGER,name TEXT,data TEXT,PRIMARY KEY(attacker,uid));
-CREATE INDEX IF NOT EXISTS raid_target ON raids(target);`;
+CREATE INDEX IF NOT EXISTS raid_target ON raids(target);
+CREATE INDEX IF NOT EXISTS raid_due ON raids(arrival);
+CREATE INDEX IF NOT EXISTS refill_due ON refills(at);`;
+const ready=new WeakSet();
 export function regional(storage,d,t){
  const sql=storage.sql;
- sql.exec(schema.trim());
+ if(!ready.has(storage)){sql.exec(schema.trim());ready.add(storage)}
  const rows=(q,...args)=>sql.exec(q,...args).toArray();
  const first=(...args)=>rows(...args)[0];
  return storage.transactionSync(()=>{

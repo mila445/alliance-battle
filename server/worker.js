@@ -604,7 +604,7 @@ const flood=new Map();
 function spam(id,now=Date.now()){
   const minute=Math.floor(now/60000),f=flood.get(id);
   if(f?.minute===minute)return ++f.n>C.perMinute;
-  if(flood.size>5000)flood.clear();
+  if(flood.size>50000)for(const [k,v] of flood)if(v.minute!==minute)flood.delete(k);
   flood.set(id,{minute,n:1});return false;
 }
 const essence=({t,res,lastSeen,lastVisit,...rest})=>JSON.stringify(rest);

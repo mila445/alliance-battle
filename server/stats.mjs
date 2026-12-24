@@ -21,7 +21,8 @@ export function track(storage,rows,exec,{pid,hq,id},t){
  if(!seen.has(storage))seen.set(storage,new Map());
  seen.get(storage).set(pid,t);
  const n=online(storage,t),today=kyiv(t),old=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
- if(old.day!==today||n>old.n)exec("INSERT OR REPLACE INTO settings VALUES('peak',?)",JSON.stringify({day:today,n,ever:Math.max(n,old.ever||0)}));
+ // Растущий онлайн не должен писать в базу на каждого вошедшего.
+ if(old.day!==today||n>old.n&&(n<20||n>=old.n*1.05))exec("INSERT OR REPLACE INTO settings VALUES('peak',?)",JSON.stringify({day:today,n,ever:Math.max(n,old.ever||0)}));
  if(!Number.isInteger(hq))return;
  const top=rows('SELECT max(l) AS l FROM levels WHERE pid=?',pid)[0].l;
  // Первый увиденный уровень — точка отсчёта без времени: когда его взяли, неизвестно.
@@ -36,7 +37,7 @@ export function stats(storage,rows,exec,d,t){
  if(d.act==='moveroom'){exec('UPDATE OR REPLACE rooms SET chat=? WHERE chat=?',String(d.chat),String(d.from));return {}}
  if(d.act==='players'){
   const peak=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
-  return {guests:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account NOT LIKE \'tg:%\''),total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account LIKE \'tg:%\''),online:online(storage,t),peak:peak.day===kyiv(t)?peak.n:0,ever:peak.ever||0,
+  return {guests:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account NOT LIKE \'tg:%\''),total:n('SELECT count(*) AS n FROM users WHERE name IS NOT NULL AND account LIKE \'tg:%\''),online:online(storage,t),peak:Math.max(online(storage,t),peak.day===kyiv(t)?peak.n:0),ever:Math.max(online(storage,t),peak.ever||0),
    fresh:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first>?',t-day),fresh7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first>?',t-7*day),
    day:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at>?',t-day),week:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at>?',t-7*day),
    cohort:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first BETWEEN ? AND ?',t-3*day,t-day),back:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first BETWEEN ? AND ? AND at>first+?',t-3*day,t-day,.75*day),

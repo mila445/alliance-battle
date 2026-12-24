@@ -93,7 +93,7 @@ export function registry(storage,d,t){
  S.visit(d.pid);track(storage,rows,(...a)=>sql.exec(...a),d,t);
  const mine=first('SELECT clan FROM users WHERE pid=?',d.pid)?.clan||null;
  const signals={...S.circle(d.pid),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
-  allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT count(*) AS n FROM alliances').n,
+  allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT coalesce(max(rowid),0) AS n FROM alliances').n,
   leader:mine?S.leader(mine):null,chatSeq:mine?first('SELECT max(seq) AS n FROM chat WHERE clan=?',mine).n||0:0
  };
  if(d.list==='rank'){
