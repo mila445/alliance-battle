@@ -555,7 +555,7 @@ function social(){
  if(s.clan)return '<div class="banner">'+crest(s.clan.emblem)+'<h3>'+plain(s.clan.name)+'</h3>'+members.length+' / '+limit+'</div>'+'<div class="switchTabs">'+btn(tr('Состав'),'chat off',!chatOpen)+btn(tr('Чат'),'chat on',chatOpen)+'</div>'+(chatOpen?chatBox():
   '<div class="allyButtons">'+btn(tr('Обновить'),'alliances')+btn(tr('Помочь всем'),'helpAll',!members.some(m=>m.pid!==s.pid&&m.builds.length)).replace('<button','<button class="brass"')+'</div>'+
   (members.map(m=>panel((m.pid===s.leader?'👑 ':'')+face(m.photo)+plain(m.name)+' · <b class="bm">'+tr('БМ')+'</b> '+m.might,m.pid===s.pid?'':'<div class="allyButtons">'+m.builds.map(j=>btn(tr('Помочь')+' · '+name(kind(j.k)),'help '+m.pid+' '+j.uid)).join('')+btn(tr('База'),'visit '+m.pid)+(s.leader===s.pid?btn(tr('Исключить'),'squad kick '+m.pid)+btn(tr('Сделать лидером'),'squad lead '+m.pid):'')+'</div>')).join('')||tr('Пусто'))+btn(tr('Выйти из альянса'),'squad leave'));
- return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать'),'create').replace('<button','<button class="brass"')+'</div>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
+ return '<div class="banner members">'+tr('Участники')+' · 0 / '+limit+'</div><div class="emblems">'+motifs.map((_,i)=>btn(crest(i),'emblem '+i).replace('<button','<button aria-label="'+tr('Эмблема')+' '+(i+1)+'" aria-pressed="'+(i===crestIndex)+'"')).join('')+'</div><input id="title" maxlength="22" placeholder="'+tr('Название альянса')+'">'+'<div class="pair">'+btn('↻ '+tr('Обновить'),'alliances')+btn('+ '+tr('Создать')+' · '+art('tokens')+' '+fmt(s.clanPrice??100),'create').replace('<button','<button class="brass"')+'</div><p>'+tr('Вступить в готовый альянс можно бесплатно.')+(s.tokens<(s.clanPrice??100)?' '+tr('На создание не хватает жетонов.'):'')+'</p>'+((s.alliances||[]).map(a=>'<article class="clanRow">'+crest(a.emblem)+'<b>'+plain(a.name)+'<small>'+a.n+' / '+limit+'</small></b>'+btn(tr('Вступить'),'join '+a.id,a.n>=limit)+'</article>').join('')||'<p>'+tr('Пусто')+'</p>');
 }
 // The server omits undiscovered identities and returns null for hidden counts.
 function radar(){
@@ -1087,6 +1087,7 @@ root.addEventListener('click',async e=>{
  if(op==='help')Object.assign(a,{target:id,uid:+value});
  if(op==='boost')a.uid=+value;
  if(op==='create'||op==='profile')a.name=$('#title').value;
+ if(op==='create'&&a.name.trim().length>1&&s.tokens>=(s.clanPrice??100)&&!await ask(tr('Создать альянс?'),plain(a.name.trim())+' · '+fmt(s.clanPrice??100)+' '+tr('жетонов.'),tr('Создать')))return;
  if(op==='invoice'){a.index=Number(id);if(!s.agreed)await consent()}
  if(op==='buy'&&value!=null)a.size=Number(value);
  if(op==='buy'&&id.startsWith('shield:')){if(await send(a)){go('bag');tab=id;render(false);toast(tr('Щит в рюкзаке'))}return}

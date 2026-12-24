@@ -67,8 +67,11 @@ for(const id of [a,b,c]){
  Object.assign(base.res,{fuel:2000,energy:2000,food:2000});
  db.put('base2',base);
 }
-const {clan}= (await request(a,'create',{name:'Тест',emblem:7})).state;
-assert.equal((await request(b,'create',{name:'тест'})).error,'taken');
+assert.equal((await request(a,'create',{name:'Тест',emblem:7})).error,'tokens');
+const coins=(g,n)=>{const db=objects.get('g:'+g).ctx.storage,raw=db.get('base2');if(n!=null){raw.tokens=n;db.put('base2',raw)}return raw.tokens};
+coins(a,130);coins(b,100);
+const {clan}= (await request(a,'create',{name:'Тест',emblem:7})).state;assert.equal(coins(a),30,'создание альянса стоит 100');
+assert.equal((await request(b,'create',{name:'тест'})).error,'taken');assert.equal(coins(b),100,'занятое имя не списывает');coins(b,0);coins(a,0);
 assert.equal((await request(b,'alliances')).state.alliances[0].id,clan.id);
 assert((await request(b,'join',{key:clan.id})).ok);
 const oldLimit=CONFIG.clanLimit;

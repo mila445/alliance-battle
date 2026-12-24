@@ -70,7 +70,7 @@ export const CONFIG={
   ['10764',30,'СБ-992 «Титан»','Стратегический бомбардировщик',4400,320,11500]
  ],
  airCost:{energy:.75,food:.25},
- clanLimit:60,emblems:10,
+ clanLimit:60,clanPrice:100,emblems:10, // clanPrice — жетоны за создание альянса, вступление бесплатно
  // Друзья и альянс: пределы и паузы в миллисекундах.
  // Версия соглашения. Меняешь текст в terms.html — меняй дату, и игроки примут его заново.
  terms:'2026-12-23',
@@ -608,7 +608,7 @@ function resourcePacks(s){
  const factor=P.tiers.reduce((f,[level,x])=>h>=level?x:f,1);
  return Object.fromEntries(goods.map(r=>[r,P.share.map((share,i)=>({n:Math.max(100,round(caps[r]*share/100)*100),price:P.price[i]*factor}))]));
 }
-function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
+export function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
 function reserve(s,input){
  const cap=metrics(s).hide;
  const safe={army:{},res:{}};
@@ -1029,7 +1029,7 @@ export function view(s){
   return [u.id,{...offer,maxHeal:Math.min(waiting(s,u.id),floor(s.res.food/offer.price.food))}];
  })),
  foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<queueSize(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
- jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
+ jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanPrice:C.clanPrice,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
  wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],picks:s.wheel?.picks||0,picked:s.wheel?.picked||null,reward:C.wheel.reward,advice:advise(s),free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},

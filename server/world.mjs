@@ -86,7 +86,7 @@ export function registry(storage,d,t){
    }
    sql.exec('INSERT INTO users(pid,account,clan) VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET clan=excluded.clan,pid=excluded.pid',d.pid,d.id,clan.id);
    if(d.op==='create')sql.exec('INSERT OR REPLACE INTO leaders VALUES(?,?)',clan.id,d.pid);
-   return {clan};
+   return {clan,...(d.op==='create'?{fresh:true}:{})};
  });
  sql.exec(`INSERT INTO users(pid,account,name,might,builds,chat) VALUES(?,?,?,?,?,?)
  ON CONFLICT(account) DO UPDATE SET name=excluded.name,might=excluded.might,builds=excluded.builds,chat=coalesce(users.chat,excluded.chat)`,

@@ -4,7 +4,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import {wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -501,8 +501,11 @@ export class Player extends Legacy {
     }else if(['create','join'].includes(op)){
       if(s.clan||!s.sites.clan?.l)return fail('locked');
       if(op==='create'&&!valid(body.name))return fail('name');
+      if(op==='create'&&s.tokens<C.clanPrice)return fail('tokens');
       const result=await world(this.env,{op,id,pid:s.pid,name:body.name?.trim(),key:body.key,emblem:body.emblem});
       if(result.error)return fail(result.error);
+      // Деньги берём только за новый альянс: занятое имя или повтор запроса не списывают.
+      if(result.fresh&&C.clanPrice)spend(s,C.clanPrice);
       s.clan=result.clan;
     }else if(['help','helpAll'].includes(op)){
       // Что показать помощнику: сколько строек ускорил, сколько времени снял и что получил в рюкзак.
