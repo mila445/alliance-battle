@@ -5,7 +5,7 @@ import {resourceSites,siteTypes} from './resource-sites.js';
 import {fortresses} from './fortress.js';
 import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
-import {THREE as T,renderer,scene,quality,setGraphics} from './core.js';
+import {THREE as T,renderer,scene,quality,setGraphics,autoLevel} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
@@ -82,6 +82,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100,sharp=2;
  const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1:high?2:1.5);
  function graphics(mode=quality){
+  // «Авто» берёт уровень, подобранный на базе; дальше adapt() убавляет чёткость, а не поможет — уровень карты.
+  if(mode==='auto')mode=autoLevel();
   chosen=mode!=='auto';autoStart=performance.now();frames=slowCount=0;
   scaleMode=chosen?mode:'medium';low=scaleMode==='low';high=scaleMode==='high';
   ratio=defaultRatio();renderer.setPixelRatio(ratio);renderer.shadowMap.enabled=high;
@@ -104,7 +106,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   slowCount=fps<(low?25:36)?slowCount+1:0;
   if(slowCount>=2&&ratio>C.minRatio){
    ratio=Math.max(C.minRatio,ratio-C.ratioStep);renderer.setPixelRatio(ratio);
-  }
+  }else if(slowCount>=4&&!low)graphics(high?'medium':'low');
  }
  function showMenu(p,html){
   clearTimeout(hide);

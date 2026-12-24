@@ -2,7 +2,7 @@ import {warmCards} from './delivery.js';
 import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume,announce,voiced} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
-import {quality,setGraphics} from './core.js';
+import {quality,setGraphics,autoLevel} from './core.js';
 import {sync,visitBase,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb,naming} from './sector.js';
 import {startTutor,replayTutor,teaching} from './tutor.js';
 import {tryPickBuilding} from './labels.js';
@@ -724,7 +724,7 @@ function settings(){
  btn(tr('Пройти обучение заново'),'coach again')+
  '<div class="docs">'+[['terms','Условия'],['privacy','Мои данные'],['support','Поддержка'],['paysupport','Оплата и возврат']].map(([k,label])=>btn(tr(label),'doc '+k)).join('')+btn(tr('Удалить аккаунт'),'eraseMe').replace('<button','<button class="danger"')+'</div>'+
  ['music','fx','ui',...(voiced[lang].length?['voice']:[])].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':k==='voice'?'Голос командира':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
- '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i])+'</small>','quality '+q,q===quality)).join('')+'</div><p>'+tr('Графика управляет и анимациями: на экономной их почти нет.')+'</p><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
+ '<h3>'+tr('Графика')+'</h3><div class="quality">'+['auto','low','medium','high'].map((q,i)=>btn(tr(['Авто','Экономная','Средняя','Высокая'][i])+'<small>'+(q==='auto'&&quality==='auto'?tr('Сейчас')+': '+tr({low:'Экономная',medium:'Средняя',high:'Высокая'}[autoLevel()]):tr(['По устройству','Для слабых телефонов','Баланс','Для мощных телефонов'][i]))+'</small>','quality '+q,q===quality)).join('')+'</div><p>'+tr('«Авто» сам замеряет плавность и подбирает графику под твой телефон. На высокой — карточки в полном качестве и все анимации, на экономной их почти нет.')+'</p><h3>'+tr('Язык')+'</h3><div class="quality">'+Object.entries(languages).map(([code,title])=>btn(({ru:'🇷🇺',uk:'🇺🇦',en:'🇬🇧'})[code]+' '+title,'lang '+code,lang===code)).join('')+'</div>';
 }
 let lookAt='';
 // Лента стройки: карточки листаются свайпом; нажатие ставит здание на свободную клетку, перетаскивание — на выбранную.

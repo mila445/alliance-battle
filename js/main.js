@@ -1,7 +1,7 @@
 import './press.js';
 // Главный файл: подключает модули, управляет камерой и крутит цикл анимации.
 // Чтобы добавить новое здание, создай файл в js/, подключи его ниже одной строкой и поставь его в клетку в js/arrange.js.
-import { THREE, scene, camera, renderer, updaters, tooSlow } from './core.js';
+import { THREE, scene, camera, renderer, updaters, measured } from './core.js';
 import './terrain.js';
 import { tryPickHQ } from './hq.js';
 import { tryPickBuilding } from './labels.js';
@@ -188,7 +188,7 @@ let begin=0;
 const focus=target.clone();
 let yaw=angle,tilt=pitch,distance=dist,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let measured=0,drawn=0,ticks=0;
+let span=0,late=0,drawn=0,ticks=0;
 function animate(stamp=performance.now()) {
   requestAnimationFrame(animate);
   // Время самого кадра, а не часов: движение не дрожит, даже если расчёт задержался.
@@ -235,11 +235,11 @@ function animate(stamp=performance.now()) {
   );
   camera.lookAt(focus.x,focus.y+1.2,focus.z);
 
-  // Замер для «Авто»: 4 секунды спокойной работы базы, первые секунды загрузки не в счёт.
-  if(t>6&&measured<4){
-    if(dt<.25){measured+=dt;drawn++}
-    if(measured>=4&&drawn/measured<26)tooSlow();
-  }
+  // Замер для «Авто»: спокойная база без открытого окна, первые секунды загрузки не в счёт.
+  if(t>6&&dt<.25&&!document.querySelector('#sheet.open,#grand,#lesson:not([hidden])')){
+    span+=dt;drawn++;if(dt>.045)late++;
+    if(span>=3){measured(drawn/span,late/drawn);span=drawn=late=0}
+  }else if(dt>=.25)span=drawn=late=0;
   for (const fn of updaters) fn(t);
   // Тени через кадр: глазу незаметно, а работы видеочипу вдвое меньше.
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!(++ticks%2);

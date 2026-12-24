@@ -10,6 +10,7 @@ import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
 Object.assign(globalThis,await import('../js/wheel.js'),await import('../js/power.js'),await import('../js/invite.js'));
+globalThis.autoLevel=()=>'high';
 globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',

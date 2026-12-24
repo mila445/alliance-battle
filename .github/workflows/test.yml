@@ -51,6 +51,9 @@ jobs:
           git show "$old:js/worldmap.js" | sed 's@./region-models.js@./before-region-models.js@' > js/before-worldmap.js
           git show "$old:js/region-models.js" > js/before-region-models.js
 
+      - name: Quick checks
+        run: node tests/device.mjs && node tests/views.mjs
+
       - name: Run browser test
         env:
           LOCAL: 1

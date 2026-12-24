@@ -1,5 +1,6 @@
 // Ядро: сцена, камера, свет, земля, материалы и общие помощники.
 import * as THREE from 'three';
+import {autopilot} from './device.js';
 
 export { THREE };
 
@@ -16,30 +17,28 @@ scene.fog = new THREE.Fog(SKY, 70, 185);
 // тем точнее буфер глубины и тем меньше поверхности мигают друг через друга.
 export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 260);
 const staging=new URLSearchParams(location.search).get('base')==='2';
-let weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
-try{if(localStorage.getItem('ab_slow2'))weak=true}catch{}
-// «Авто»: если телефон не тянет, один раз и навсегда переходим на лёгкую графику.
-export function tooSlow(){
- if(weak||quality!=='auto')return;
- weak=true;try{localStorage.setItem('ab_slow2','1')}catch{}
- setGraphics('auto',false);
+// «Авто»: уровень подбирает js/device.js. Замер плавности присылает js/main.js.
+const pilot=autopilot();
+export const autoLevel=()=>staging?pilot.level:'high';
+export function measured(fps,late){
+ if(quality==='auto'&&staging&&pilot.window(fps,late))setGraphics('auto',false);
 }
 export const modes=['auto','low','medium','high'];
 export let quality='auto';
 try{const q=localStorage.getItem('ab_gfx');if(staging&&modes.includes(q))quality=q}catch{}
-const low=q=>staging&&(q==='low'||q==='auto'&&weak);
+const real=q=>q==='auto'?autoLevel():q,low=q=>staging&&real(q)==='low';
 export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
 renderer.setSize(innerWidth, innerHeight);
 export function setGraphics(q,save=true){
  if(!modes.includes(q))return;
  quality=q;
  if(save)try{localStorage.setItem('ab_gfx',q)}catch{}
- const reduced=low(q);
- renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:staging&&(q==='auto'||q==='medium')?1.5:2));
- renderer.shadowMap.enabled=!reduced&&q!=='medium';
+ const reduced=low(q),middle=real(q)==='medium';
+ renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:middle?1.5:2));
+ renderer.shadowMap.enabled=!reduced&&!middle;
  scene.userData.lowPower=reduced;
- // Анимации окон и кнопок идут за тем же переключателем, правила — в конце command.css. «Авто» на сильном телефоне — все.
- document.documentElement.dataset.fx=reduced?'low':q==='medium'?'medium':'high';
+ // Анимации окон и кнопок идут за тем же переключателем, правила — в конце command.css.
+ document.documentElement.dataset.fx=reduced?'low':middle?'medium':'high';
 }
 setGraphics(quality,false);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
