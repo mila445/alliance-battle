@@ -57,7 +57,7 @@ const why=()=>({
  goal:tr('Следующий уровень штаба откроет новые здания и награду.')
 });
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
-const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),occupied:tr('Клетка занята'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
+const errors=()=>({occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
@@ -244,6 +244,10 @@ async function send(action){
   const response=await fetch('https://alliance-battle.mi-la.workers.dev/v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,initData,lang,arrival:!s,map:!!region||undefined,center:region?.center(),...action}),signal:AbortSignal.timeout(12000)});
   data=await response.json();
   if(response.status>=500)throw Error();
+  if(data?.ok&&action.op==='claim'&&page==='tasks'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const card=[...sheet.querySelectorAll('[data-task]')].find(el=>el.dataset.task===action.id);
+   if(card)await card.animate([{opacity:1,height:card.offsetHeight+'px'},{opacity:0,height:'0px',margin:0,padding:0}],{duration:240,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
+  }
  }catch{
   if(!failures)sound('error');++failures;offline=true;next=Date.now()+(failures>=3?30000:4000);
   if(data?.error==='maintenance'||failures>=3){
@@ -251,10 +255,6 @@ async function send(action){
    sheet.classList.add('open');sheet.innerHTML='<h2>'+tr('БАЗА НА ОБСЛУЖИВАНИИ')+'</h2><p>'+tr('Штаб проводит работы. Скоро вернёмся')+'</p>'+btn(tr('Повторить'),'refresh');
   }else toast(tr('Нет связи с сервером'));
   return false;
-  if(data?.ok&&action.op==='claim'&&page==='tasks'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const card=[...sheet.querySelectorAll('[data-task]')].find(el=>el.dataset.task===action.id);
-   if(card)await card.animate([{opacity:1,height:card.offsetHeight+'px'},{opacity:0,height:'0px',margin:0,padding:0}],{duration:240,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
-  }
  }finally{pending=false}
  if(!data.ok){
   sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;

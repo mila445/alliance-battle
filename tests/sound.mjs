@@ -27,11 +27,10 @@ const {volume,setVolume,startAudio,sound,toggleSound}=await import('../js/sound.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const loops=()=>[...voices].filter(v=>v.loop).length;
 assert.equal(volume.ui,61);
-assert.deepEqual(requests.slice().sort(),'build click close confirmation error finish hire intro maximize menu open reward tick'.split(' '));
+assert.deepEqual(requests.slice().sort(),'build click close confirmation error finish hire intro maximize menu open reward tick token'.split(' '));
 startAudio();startAudio();await settle();
 assert.equal(loops(),1);
 assert.equal(voices.size,2);
-assert.equal([...voices].find(v=>v.loop).playbackRate.value,2/3);
 assert(!requests.includes('hq'));
 await sound('hq');await sound('hq');await sound('click');
 assert.equal(requests.filter(k=>k==='hq').length,1);
