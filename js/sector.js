@@ -357,10 +357,12 @@ export function preview(key){
 const thumbs=new Map();
 export function thumb(kind){
  if(thumbs.has(kind))return thumbs.get(kind);
- const b=sites.find(o=>type(o.key)===kind);
- if(!b?.holder)return '';
+ // Здания, которых ещё нет на базе, тоже показываем: берём спрятанную модель, а для полигона и аэродрома собираем её.
+ const b=sites.find(o=>type(o.key)===kind)||models.find(o=>type(o.key)===kind&&o.holder)||{key:kind};
  const source=templates.get(b.key)||templates.get(kind)||templates.get(kind+':0');
- const root=new THREE.Scene(),model=source?movingModel(source,b.key):b.holder.clone();
+ const root=new THREE.Scene(),model=source?movingModel(source,b.key):b.holder?b.holder.clone():facility(kind);
+ if(!model)return '';
+ model.visible=true;
  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
  model.position.sub(center);
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.9));
