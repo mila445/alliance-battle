@@ -4,14 +4,8 @@ export const inviteLink=s=>'https://t.me/AllianceBattleGameBot?start=r_'+s.pid;
 export const inviteText=()=>tr('Залетай в «Битву альянсов»! Строим базы, собираем армию и воюем вместе. Твоя база уже ждёт:');
 export const inviteReady=s=>Math.max(0,Math.min(s.invite.max,s.invites?.done||0)-s.invite.got);
 export const troopsFor=(s,from,to)=>s.invite.steps.filter(([at])=>at>from&&at<=to).map(([,id,n])=>({id,n}));
-const plate='<path d="M8 4H72L78 10V62L72 68H8L2 62V10Z" fill="#182a33" stroke="url(#ivG)" stroke-width="3"/>';
-// Значок на базе: два бойца в касках и золотой плюс.
-export function inviteBadge(){
- const man=(x,y,k,tone)=>'<g transform="translate('+x+' '+y+') scale('+k+')"><path d="M-17 34Q-17 14 0 14Q17 14 17 34Z" fill="'+tone+'" stroke="#0d1519" stroke-width="2"/><path d="M-6 13H6V20Q0 25 -6 20Z" fill="#b98359"/><ellipse cx="0" cy="6" rx="9" ry="10" fill="#dca579" stroke="#0d1519" stroke-width="1.5"/><path d="M-13 4Q-13 -11 0 -11Q13 -11 13 4L15 7H-15Z" fill="url(#ivH)" stroke="#0d1519" stroke-width="1.8"/><path d="M-8 -4Q-5 -9 2 -9" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/><path d="M-9 26H9" stroke="#0d1519" stroke-opacity=".5" stroke-width="3"/></g>';
- return '<svg aria-hidden="true" viewBox="0 0 80 72"><defs><linearGradient id="ivG" x2="0" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#d29a3e"/><stop offset="1" stop-color="#6d4413"/></linearGradient><linearGradient id="ivH" x2="0" y2="1"><stop stop-color="#8c9a62"/><stop offset="1" stop-color="#46512f"/></linearGradient><radialGradient id="ivB" cy=".35"><stop stop-color="#3f7087"/><stop offset="1" stop-color="#13232c"/></radialGradient><clipPath id="ivC"><path d="M9 6H71L76 11V61L71 66H9L4 61V11Z"/></clipPath></defs>'+
-  plate+'<g clip-path="url(#ivC)"><path d="M0 0H80V72H0Z" fill="url(#ivB)"/>'+man(53,30,.95,'#3d4a4f')+man(30,33,1.12,'#59663f')+'</g>'+
-  '<circle cx="64" cy="17" r="12.500" fill="url(#ivG)" stroke="#3a2408" stroke-width="1.500"/><path d="M61.500 10H66.500V14.500H71V19.500H66.500V24H61.500V19.500H57V14.500H61.500Z" fill="#4a2c07"/></svg>';
-}
+// Кнопка на базе по картинке Куна (img/invite): рамка светится, вертолёт покачивается, плюс пульсирует, летят искры.
+export const inviteBadge=()=>'<span class="fi" aria-hidden="true"><img class="fbCard" alt="" src="img/invite/button.webp"><img class="heli" alt="" src="img/invite/heli.webp"><img class="aura" alt="" src="img/invite/glow.webp"><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><img class="plus" alt="" src="img/invite/plus.webp"><i class="shine"></i></span>';
 const word=(n,one,few,many)=>{const a=n%100,b=n%10;return tr(a>10&&a<15?many:b===1?one:b>1&&b<5?few:many)};
 export const friendsWord=n=>lang==='en'?n===1?'friend':'friends':word(n,'друг','друга','друзей');
 export function inviteWindow(s,{btn,art,face,plain,fmt,unit}){
