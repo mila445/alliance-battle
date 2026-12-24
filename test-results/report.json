@@ -1,12 +1,8 @@
 {
-  "startedAt": "2026-12-24T10:47:49.692Z",
-  "consoleErrors": [
-    "[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)"
-  ],
+  "startedAt": "2026-12-24T10:59:28.928Z",
+  "consoleErrors": [],
   "pageErrors": [],
-  "failedRequests": [
-    "https://alliance-battle.mi-la.workers.dev/v2 — HTTP 401"
-  ],
+  "failedRequests": [],
   "checks": [
     {
       "name": "canvas appeared",
@@ -180,11 +176,533 @@
       "ok": true
     },
     {
-      "name": "v2 live",
-      "ok": false,
-      "error": "TimeoutError: page.waitForSelector: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('#ops header button') to be visible\n"
+      "name": "v2 HQ 30 duration",
+      "ok": true
+    },
+    {
+      "name": "v2 proportional building preview",
+      "ok": true
+    },
+    {
+      "name": "v2 rotating airfield helicopter",
+      "ok": true
+    },
+    {
+      "name": "v2 nine aircraft and level 30 lock",
+      "ok": true
+    },
+    {
+      "name": "v2 full cargo hire button",
+      "ok": true
+    },
+    {
+      "name": "v2 cargo and night identifiers",
+      "ok": true
+    },
+    {
+      "name": "v2 helicopter separated from air medics",
+      "ok": true
+    },
+    {
+      "name": "v2 ten selectable badges",
+      "ok": true
+    },
+    {
+      "name": "v2 research details",
+      "ok": true
+    },
+    {
+      "name": "v2 research",
+      "ok": true
+    },
+    {
+      "name": "v2 bunker",
+      "ok": true
+    },
+    {
+      "name": "v2 hq",
+      "ok": true
+    },
+    {
+      "name": "v2 hospital",
+      "ok": true
+    },
+    {
+      "name": "language uk",
+      "ok": true
+    },
+    {
+      "name": "language en",
+      "ok": true
+    },
+    {
+      "name": "language ru",
+      "ok": true
+    },
+    {
+      "name": "v2 independent audio levels",
+      "ok": true
+    },
+    {
+      "name": "v2 graphics presets",
+      "ok": true
+    },
+    {
+      "name": "v2 sound settings and decoding",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 webp globe and HTML label",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 menu column",
+      "ok": true
+    },
+    {
+      "name": "v2 badge placement",
+      "ok": true
+    },
+    {
+      "name": "v2 shop catalogue",
+      "ok": true
+    },
+    {
+      "name": "v2 inventory grid",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 backpack filters and maximum",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 task thumbnails and claim",
+      "ok": true
+    },
+    {
+      "name": "v2 mobile low draw calls and FPS",
+      "ok": true
+    },
+    {
+      "name": "v2 mobile high draw calls and FPS",
+      "ok": true
+    },
+    {
+      "name": "v2 motion on all 6 pumps, 6 turbines, 24 soldiers",
+      "ok": true
+    },
+    {
+      "name": "v2 terrain size",
+      "ok": true
+    },
+    {
+      "name": "v2 instanced yard and warnings",
+      "ok": true
+    },
+    {
+      "name": "v2 animated portrait pump:5",
+      "ok": true
+    },
+    {
+      "name": "v2 animated portrait wind:5",
+      "ok": true
+    },
+    {
+      "name": "v2 animated portrait barracks:2",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 touch build four towers and full fence",
+      "ok": true,
+      "built": 40
+    },
+    {
+      "name": "v2 four gun towers with gunners and fence",
+      "ok": true
+    },
+    {
+      "name": "v2 march progress and recon",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 11 small viewport",
+      "ok": true
+    },
+    {
+      "name": "v2 visible resource label steel",
+      "ok": true
+    },
+    {
+      "name": "v2 minimap resource icons decoded",
+      "ok": true
+    },
+    {
+      "name": "v2 occupied site actions",
+      "ok": true
+    },
+    {
+      "name": "v2 occupied point without attack control",
+      "ok": true
+    },
+    {
+      "name": "v2 round minimap opens world overview",
+      "ok": true
+    },
+    {
+      "name": "v2 base menu over enemy",
+      "ok": true
+    },
+    {
+      "name": "v2 minimap and scout sliders",
+      "ok": true
+    },
+    {
+      "name": "v2 360px attack panel and touch targets",
+      "ok": true
+    },
+    {
+      "name": "v2 attack portraits and forecast",
+      "ok": true
+    },
+    {
+      "name": "v2 visible resource label fuel",
+      "ok": true
+    },
+    {
+      "name": "v2 visible resource label energy",
+      "ok": true
+    },
+    {
+      "name": "v2 visible resource label food",
+      "ok": true
+    },
+    {
+      "name": "v2 visible resource label tokens",
+      "ok": true
+    },
+    {
+      "name": "v2 region pan updates coordinates",
+      "ok": true
+    },
+    {
+      "name": "v2 relocation locked during march",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality low",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality medium",
+      "ok": true
+    },
+    {
+      "name": "v2 map quality high",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 10 six columns share and clear 24 escorts",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 10 scout",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 10 escort",
+      "ok": true,
+      "counts": [
+        4,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "v2 prompt 10 dome",
+      "ok": true
+    },
+    {
+      "name": "v2 prompt 9 fortress · 4 stages, dish, radar, animated flag, 3 LOD and 12 instances",
+      "ok": true,
+      "triangles": [
+        8895,
+        9557,
+        10616,
+        10630
+      ],
+      "detail": [
+        2680,
+        7533,
+        10630
+      ]
+    },
+    {
+      "name": "v2 prompt 9 resource sites · pump linkage, flags, crane, 3 LOD, 22 instances and smoke limit",
+      "ok": true,
+      "triangles": {
+        "energy": [
+          1283,
+          3446,
+          4958
+        ],
+        "fuel": [
+          1719,
+          4390,
+          5900
+        ],
+        "food": [
+          1613,
+          3261,
+          4637
+        ],
+        "steel": [
+          1595,
+          4591,
+          6135
+        ],
+        "tokens": [
+          1105,
+          3640,
+          5142
+        ]
+      }
+    },
+    {
+      "name": "v2 prompt 9 desert · oasis, savanna, paths, density, flat pads, clearance and horizon",
+      "ok": true,
+      "density": [
+        132,
+        178,
+        211
+      ],
+      "present": [
+        "path",
+        "grass",
+        "slab0",
+        "ridge",
+        "slab1",
+        "acacia",
+        "shrub",
+        "pond",
+        "slab3",
+        "wreck"
+      ]
+    },
+    {
+      "name": "map low CPU x1 · pan, pinch and window",
+      "ok": true
+    },
+    {
+      "name": "map high CPU x1 · pan, pinch and window",
+      "ok": true
+    },
+    {
+      "name": "map low CPU x4 · pan, pinch and window",
+      "ok": true
+    },
+    {
+      "name": "consent before the game",
+      "ok": true
+    },
+    {
+      "name": "training: greeting, spotlight, skip",
+      "ok": true,
+      "hello": "Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.",
+      "goods": "Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.",
+      "ring": true
     }
   ],
-  "finishedAt": "2026-12-24T10:52:25.046Z",
-  "ok": false
+  "mobile": {
+    "preset": "low",
+    "peak": 172,
+    "backend": "SwiftShader",
+    "width": 375,
+    "height": 740,
+    "frames": 28,
+    "ms": 4050,
+    "fps": 6.91,
+    "calls": 168,
+    "triangles": 320030,
+    "chunks": 4,
+    "terrainTriangles": 33800,
+    "frozen": [],
+    "tracked": 36,
+    "mines": 24,
+    "wrecks": 9,
+    "kinds": 17
+  },
+  "high": {
+    "preset": "high",
+    "peak": 178,
+    "backend": "SwiftShader",
+    "width": 375,
+    "height": 740,
+    "frames": 22,
+    "ms": 4199,
+    "fps": 5.24,
+    "calls": 174,
+    "triangles": 320104,
+    "chunks": 4,
+    "terrainTriangles": 33800,
+    "frozen": [],
+    "tracked": 36,
+    "mines": 24,
+    "wrecks": 9,
+    "kinds": 17
+  },
+  "mapMotion": [
+    {
+      "preset": "low",
+      "windows": 12,
+      "frames": 602,
+      "calls": 62,
+      "triangles": 68364,
+      "mean": 50,
+      "p95": 50.4,
+      "long": 200,
+      "before": {
+        "geometries": 1704,
+        "textures": 16
+      },
+      "after": {
+        "geometries": 1705,
+        "textures": 16
+      },
+      "returned": {
+        "geometries": 1704,
+        "textures": 16
+      },
+      "rate": 1,
+      "seconds": 30,
+      "baseline": true
+    },
+    {
+      "preset": "low",
+      "windows": 16,
+      "frames": 901,
+      "calls": 15,
+      "triangles": 32286,
+      "mean": 33.41,
+      "p95": 33.6,
+      "long": 0,
+      "before": {
+        "geometries": 1704,
+        "textures": 20
+      },
+      "after": {
+        "geometries": 1705,
+        "textures": 21
+      },
+      "returned": {
+        "geometries": 1705,
+        "textures": 21
+      },
+      "rate": 1,
+      "seconds": 30,
+      "baseline": false
+    },
+    {
+      "preset": "high",
+      "windows": 4,
+      "frames": 180,
+      "calls": 43,
+      "triangles": 73772,
+      "mean": 33.33,
+      "p95": 33.7,
+      "long": 1,
+      "before": {
+        "geometries": 1706,
+        "textures": 16
+      },
+      "after": {
+        "geometries": 1707,
+        "textures": 16
+      },
+      "returned": {
+        "geometries": 1706,
+        "textures": 16
+      },
+      "rate": 1,
+      "seconds": 6,
+      "baseline": true
+    },
+    {
+      "preset": "high",
+      "windows": 4,
+      "frames": 188,
+      "calls": 16,
+      "triangles": 48667,
+      "mean": 32.06,
+      "p95": 38.2,
+      "long": 0,
+      "before": {
+        "geometries": 1705,
+        "textures": 21
+      },
+      "after": {
+        "geometries": 1707,
+        "textures": 22
+      },
+      "returned": {
+        "geometries": 1707,
+        "textures": 22
+      },
+      "rate": 1,
+      "seconds": 6,
+      "baseline": false
+    },
+    {
+      "preset": "low",
+      "windows": 4,
+      "frames": 116,
+      "calls": 43,
+      "triangles": 63512,
+      "mean": 51.58,
+      "p95": 51.7,
+      "long": 53,
+      "before": {
+        "geometries": 1708,
+        "textures": 16
+      },
+      "after": {
+        "geometries": 1709,
+        "textures": 16
+      },
+      "returned": {
+        "geometries": 1708,
+        "textures": 16
+      },
+      "rate": 4,
+      "seconds": 6,
+      "baseline": true
+    },
+    {
+      "preset": "low",
+      "windows": 4,
+      "frames": 145,
+      "calls": 15,
+      "triangles": 22802,
+      "mean": 41.64,
+      "p95": 48.3,
+      "long": 5,
+      "before": {
+        "geometries": 1707,
+        "textures": 20
+      },
+      "after": {
+        "geometries": 1707,
+        "textures": 21
+      },
+      "returned": {
+        "geometries": 1707,
+        "textures": 21
+      },
+      "rate": 4,
+      "seconds": 6,
+      "baseline": false
+    }
+  ],
+  "finishedAt": "2026-12-24T11:08:05.963Z",
+  "ok": true
 }
