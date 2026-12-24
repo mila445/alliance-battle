@@ -4,7 +4,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import {wheelReady, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -541,8 +541,8 @@ export class Player extends Legacy {
       try{ringAction(s,body,now)}catch(e){
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
       }
-      if(s.wheelOn&&['spin','spins'].includes(op))try{
-        await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{sold:1}:{spins:body.n,won:s.wheel.last.map(p=>p.key.slice(6)).filter(k=>k.startsWith('cmd'))})});
+      if(s.wheelOn&&['spin','spins','pick'].includes(op))try{
+        await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{sold:1}:op==='pick'?{won:[body.id]}:{spins:body.n,prizes:s.wheel.last.filter(p=>p.key==='cmd').length})});
       }catch{/* счётчик владельца не важнее выигрыша */}
     }
     if(prior){
@@ -602,7 +602,7 @@ export class Player extends Legacy {
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
       if(gone){s.clan=null;state.clan=null}
-      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale}
+      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale;wheelWelcome(s,boss)}
       delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));

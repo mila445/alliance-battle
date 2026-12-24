@@ -566,3 +566,41 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 @keyframes drop{from{opacity:0;transform:translateY(-70px) scale(.6)}}
 @keyframes fan{from{opacity:0;transform:rotate(0) translateY(60px)}}
 @media (prefers-reduced-motion:reduce){#ops #grand,#ops #grand *{animation:none!important}}
+/* Сила бойцов значками */
+#ops .stats{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+#ops .stat{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 4px;border-radius:5px;background:#0c161bcc;border:1px solid var(--c);font-style:normal;line-height:1.25}
+#ops :is(.stat,.shares) svg{width:15px;height:15px;flex:none;fill:var(--c);stroke:#0b1114;stroke-width:.8}
+#ops .stat b{font-size:13px;color:#fff}
+#ops .stat small{font-size:10.5px;color:#8ff0b4}
+#ops :is(.stat,.shares>span).attack{--c:#ff7a55}
+#ops :is(.stat,.shares>span).armor{--c:#6cc3ff}
+#ops :is(.stat,.shares>span).cargo{--c:#ffc24b}
+#ops :is(.stat,.shares>span).march{--c:#9be36e}
+#ops :is(.stat,.shares>span).scout{--c:#b79bff}
+#ops :is(.stat,.shares>span).heal{--c:#70e09a}
+#ops .stat.cargo svg{fill:#8a5f16;stroke:#ffc24b;stroke-width:1.6}
+#ops .shares{display:grid;gap:3px;margin-top:5px}
+#ops .shares>small{color:#aebdc3;font-size:11px}
+#ops .shares>span{display:grid;grid-template-columns:15px 1fr 34px;align-items:center;gap:5px}
+#ops .shares i{height:6px;border-radius:3px;background:#0a1216;overflow:hidden}
+#ops .shares u{display:block;height:100%;min-width:2px;background:var(--c)}
+#ops .shares b{font-size:11.5px;text-align:right;color:#fff}
+#ops .boosts{margin:5px 0 0;font-size:12px;color:#8ff0b4}
+/* Главный приз */
+#ops #grand .trophy{width:min(74vw,330px,46vh);border-radius:12px;box-shadow:0 0 50px #ffb947aa;animation:trophy 1s cubic-bezier(.2,1.25,.4,1) both}
+#ops #grand .present{font-size:19px;font-weight:800;color:#8ff0b4}
+#ops #grand.pick{align-content:safe center;overflow:auto;gap:7px;padding:14px 10px}
+#ops #grand.pick h2{font-size:clamp(21px,6.6vw,30px)}
+#ops #grand .four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,430px)}
+#ops #grand .four button{position:relative;min-width:0;display:grid;align-content:start;justify-items:center;gap:3px;padding:5px;border:2px solid #56656c;border-radius:10px;border-image:none;background:#111d23f2;font-size:13px;text-shadow:none;overflow:hidden}
+#ops #grand .four button[aria-pressed=true]{border-color:#ffd978;background:#33270ff2;box-shadow:0 0 20px #ffb947aa}
+#ops #grand .four img{width:100%;height:min(19vh,165px);object-fit:cover;object-position:50% 32%;border-radius:6px}
+#ops #grand .four strong{font-size:13.5px;color:#ffe08a;line-height:1.2}
+#ops #grand .four strong b{color:#fff}
+#ops #grand .four small{font-size:11.5px;font-weight:500;color:#d3dde0;line-height:1.25}
+#ops #grand .four .stats{justify-content:center;margin:1px 0}
+#ops #grand .four .stat{padding:1px 5px 1px 3px}
+#ops #grand .four em{position:absolute;z-index:1;left:0;right:0;top:0;padding:4px 5px;font:800 11px/1.2 system-ui;color:#1d1302;background:linear-gradient(#ffe08a,#e0a33a)}
+#ops #grand .why{font-size:13px;min-height:2.6em}
+@keyframes trophy{0%{opacity:0;transform:perspective(900px) rotateY(540deg) scale(.15)}100%{transform:perspective(900px) rotateY(0) scale(1)}}
+#ops #grand.pick h2{animation:none}

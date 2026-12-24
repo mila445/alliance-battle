@@ -9,6 +9,7 @@ export function wheel(rows,exec,d,t){
  }
  if(d.act==='log'){
   w.spins=(w.spins||0)+(d.spins||0);w.sold=(w.sold||0)+(d.sold||0);
+  w.prizes=(w.prizes||0)+(d.prizes||0);
   w.won??={};for(const id of d.won||[])w.won[id]=(w.won[id]||0)+1;
   save();
  }

@@ -558,9 +558,17 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  // Командир ровно на 150-м прокруте без удачи, недоступный лежит закрытым в рюкзаке.
  s.bag.spin=150;for(let i=0;i<14;i++)spin(s,10,()=>.5);
  assert(!Object.keys(s.bag).some(k=>k.startsWith('squad:cmd')));
- const last=spin(s,10,()=>.6);assert.equal(last.filter(p=>p.key.startsWith('squad:cmd')).length,1);assert(last[9].key.startsWith('squad:cmd'));assert.equal(s.wheel.dry,0);assert.equal(s.bag.spin,0);
- const id=last[9].key;assert.throws(()=>act(s,{op:'open',id,n:1},t),/closed/);
- s.sites.hangar={k:'hangar',l:1,x:1,z:1,r:0};s.sites.factory={k:'factory',l:1,x:2,z:2,r:0};s.sites.intel={k:'intel',l:1,x:3,z:3,r:0};const used=JSON.stringify(view(s).space);act(s,{op:'open',id,n:1},t);assert.equal(s.army[id.slice(6)],1);assert.equal(JSON.stringify(view(s).space),used,'командир не занимает мест');
+ const last=spin(s,10,()=>.6);assert.equal(last.filter(p=>p.key==='cmd').length,1);assert.equal(last[9].key,'cmd');assert.equal(s.wheel.dry,0,'гарантия сброшена');assert.equal(s.bag.spin,0);assert.equal(s.wheel.picks,1);
+ // Командира выбирает игрок: по 5, без здания они ждут закрытыми в рюкзаке. Второй раз тот же приз не взять.
+ assert.equal(view(s).wheel.advice,'cmdghost','без завода и ангара советуем пехоту');
+ for(const id of ['rifle','cmdx',undefined])assert.throws(()=>act(s,{op:'pick',id},t),/locked/);
+ act(s,{op:'pick',id:'cmdnuke'},t);assert.equal(s.bag['squad:cmdnuke'],5);assert.equal(s.wheel.picked.kept,true);
+ assert.throws(()=>act(s,{op:'pick',id:'cmdnuke'},t),/locked/);
+ const id='squad:cmdnuke';assert.throws(()=>act(s,{op:'open',id,n:1},t),/closed/);
+ s.sites.hangar={k:'hangar',l:1,x:1,z:1,r:0};s.sites.factory={k:'factory',l:1,x:2,z:2,r:0};s.sites.intel={k:'intel',l:1,x:3,z:3,r:0};
+ assert.equal(view(s).wheel.advice,'cmdtank','авиация уже есть, советуем технику');
+ const used=JSON.stringify(view(s).space);act(s,{op:'open',id,n:5},t);assert.equal(s.army.cmdnuke,5);assert.equal(JSON.stringify(view(s).space),used,'командир не занимает мест');
+ s.wheel.picks=1;act(s,{op:'pick',id:'cmdtank'},t);assert.equal(s.army.cmdtank,5);assert.equal(s.wheel.picked.kept,false);
  // В бою командир гибнет редко: около 10% при поражении, при большом перевесе почти никогда. Выкуп в госпитале без срока.
  s.shield=0;s.sites.hospital={k:'hospital',l:1,x:0,z:-2,r:0};
  let dead=0;for(let i=0;i<3000;i++){s.army={cmdtank:1};s.wounded={};s.hurt=[];s.raided={};defend(s,{from:'x',uid:i,name:'x',army:{cmdghost:10},might:1e9},t);dead+=s.wounded.cmdtank||0}
@@ -570,7 +578,7 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  s.army={};s.wounded={cmdtank:1};s.hurt=[{id:'cmdtank',n:1,end:CONFIG.commander.until}];
  settle(s,t+40*86400000);assert.equal(s.wounded.cmdtank,1,'ждёт выкупа без срока');
  s.tokens=CONFIG.commander.heal;act(s,{op:'heal',k:'hospital',id:'cmdtank',n:1},t+40*86400000);assert.equal(s.army.cmdtank,1);assert.equal(s.tokens,0);
- assert.throws(()=>act(s,{op:'reserve',choice:{res:{fuel:0,energy:0,food:0},army:{cmdtank:1}}},s.t),/limit/);
+ s.army={cmdtank:900};act(s,{op:'reserve',choice:{res:{fuel:0,energy:0,food:0},army:{cmdtank:900}}},s.t);assert.equal(s.safe.army.cmdtank,900,'бункер без предела');act(s,{op:'release'},s.t);assert.equal(s.army.cmdtank,900);
  // Разведчик не гибнет и усиливает отряд, но не больше чем на четверть.
  const enemy={sites:{intel:{k:'intel',l:30}},res:{},army:{}},x={army:{cmdstealth:20,drone1:1},reports:[]};
  assert.equal(scout(x,enemy,{cmdstealth:20},t).power,75000);
@@ -581,6 +589,6 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  for(const p of inside){assert(Math.abs(p.list.reduce((a,q)=>a+q.chance,0)-p.chance)<1e-9);assert(p.list.every((q,i,l)=>!i||q.chance<l[i-1].chance))}
  assert.equal(P.find(p=>p.key==='pool:air').list.at(-1).key,'squad:10764');assert.equal(P.find(p=>p.key==='pool:vehicles').list.at(-1).key,'squad:10474');
  // Вход: прокруты дают только при включённой рулетке.
- assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;s.sites.hq.l=9;assert.equal(view(s).wheel.open,false,'до 10 штаба закрыта');assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=10;assert.equal(view(s).wheel.open,true);assert.equal(view(s).dailyGifts[6].spin,10);
+ assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;s.sites.hq.l=9;assert.equal(view(s).wheel.open,false,'до 10 штаба закрыта');assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=10;assert.equal(view(s).wheel.open,true);{const n=s.bag.spin||0;settle(s,s.t);settle(s,s.t);assert.equal(s.bag.spin,n+3,'три прокрута один раз')}assert.equal(view(s).dailyGifts[6].spin,10);
  console.log('OK: commanders and wheel');
 }

@@ -85,7 +85,8 @@ export const CONFIG={
  // Сырьё: число — часы добычи игрока. squad — лучший боец рода войск, выпадает, если есть здание, где его нанимают.
  // Шансы закрытых призов достаются сырью, поэтому сумма всегда 100.
  // hq — с какого уровня штаба рулетка появляется у игрока.
- wheel:{hq:10,free:10,pack:10,price:500,sure:150,batch:10,
+ // gift — подарок при открытии рулетки. reward — сколько командиров даёт главный приз, какого именно, выбирает игрок.
+ wheel:{hq:10,gift:3,reward:5,free:10,pack:10,price:500,sure:150,batch:10,
   // Чей командир: какое здание и какого уровня нужно.
   heroes:{cmdtank:['factory',1],cmdghost:['voenkomat',1],cmdnuke:['hangar',1],cmdstealth:['intel',1]},
   // pool — любой боец рода войск. Сколько штук — в pools, от слабого к сильному, каждый следующий реже предыдущего (fall).
@@ -94,7 +95,7 @@ export const CONFIG={
    vehicles:{10459:5,10460:5,10468:4,10467:4,10466:3,10465:3,10469:2,10470:2,10471:2,10473:1,10474:1},
    scouts:{drone1:10,drone2:8,drone3:6,drone4:4,drone5:3,uav1:2,uav2:1,uav3:1},
    air:Object.fromEntries(['10739','10740','10743','10738','10741','10742','10744','10761','10763','10764'].map(id=>['p'+id,1]))},
-  prizes:[['cmd',1,.0001,3],['fuel',2,18.9999,0],['pool:troops',0,5,1],['any:3600',1,7,1],['energy',2,19,0],['pool:medics',0,2,1],['tokens',50,4,1],['any:28800',1,.8,2],['pool:vehicles',0,3,2],['any:300',3,11,0],
+  prizes:[['cmd',5,.0001,3],['fuel',2,18.9999,0],['pool:troops',0,5,1],['any:3600',1,7,1],['energy',2,19,0],['pool:medics',0,2,1],['tokens',50,4,1],['any:28800',1,.8,2],['pool:vehicles',0,3,2],['any:300',3,11,0],
    ['steel',100,4.5,1],['pool:scouts',0,3,1],['tokens',250,.2,2],['food',2,19,0],['pool:air',0,1.2,2],['steel',500,.6,2],['tokens',100,.7,2]]},
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
@@ -393,6 +394,7 @@ export function settle(s,t){
   else world.advance(s,m);
  }
  reset(s,t);accrue(s,t);expire(s,t);startQueue(s);
+ wheelWelcome(s);
  // Режим показа: ресурсы, сталь и жетоны не кончаются.
  if(s.demo){for(const r of goods)s.res[r]=Math.max(s.res[r],C.demoStock);s.res.steel=Math.max(s.res.steel||0,C.demoStock);s.tokens=Math.max(s.tokens,C.demoTokens)}
 }
@@ -540,14 +542,29 @@ export function spin(s,n,random=Math.random){
   let x=random()*100,at=list.findIndex(p=>(x-=p.chance)<0);if(at<0)at=list.findIndex(p=>p.key==='food');
   if(W.dry+1>=C.wheel.sure)at=hero;
   const prize={at,key:list[at].key,n:list[at].n};
-  if(at===hero){prize.key='squad:'+heroes[floor(random()*heroes.length)].id;W.dry=0}else W.dry++;
+  // Главный приз: гарантия начинает отсчёт заново, командира игрок выберет сам, выбор ждёт его и после выхода из игры.
+  if(at===hero){W.picks=(W.picks||0)+1;W.dry=0}else W.dry++;
   const pool=pools[prize.key];
   if(pool){let y=random();const p=pool.find(q=>(y-=q.part)<0)||pool[0];prize.key=p.key;prize.n=p.n}
   // Нет здания или места — отряд ждёт в рюкзаке.
-  if(!prize.key.startsWith('squad:')||!enlist(s,prize.key.slice(6),prize.n)){gift(s,{[prize.key]:prize.n});if(prize.key.startsWith('squad:'))prize.kept=true}
+  if(prize.key!=='cmd'&&(!prize.key.startsWith('squad:')||!enlist(s,prize.key.slice(6),prize.n))){gift(s,{[prize.key]:prize.n});if(prize.key.startsWith('squad:'))prize.kept=true}
   won.push(prize);
  }
  s.bag.spin-=n;W.seq++;W.last=won;return won;
+}
+// Подарок при первом открытии рулетки.
+export function wheelWelcome(s,force=false){if((force||wheelReady(s))&&!s.wheelGift){s.wheelGift=true;count(s.bag,'spin',C.wheel.gift)}}
+function pick(s,id){
+ check(s.wheel?.picks>0&&heroes.some(u=>u.id===id),'locked');
+ s.wheel.picks--;const kept=!enlist(s,id,C.wheel.reward);
+ if(kept)count(s.bag,'squad:'+id,C.wheel.reward);
+ s.wheel.picked={id,kept};
+}
+// Кого советовать: род войск, который у игрока уже открыт, и командира, которых у него пока меньше.
+function advise(s){
+ const owned=u=>(s.army[u.id]||0)+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+(s.bag['squad:'+u.id]||0)+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0);
+ const order=['cmdnuke','cmdtank','cmdghost','cmdstealth'];
+ return heroes.filter(u=>unitOpen(s,u)).sort((a,b)=>owned(a)-owned(b)||order.indexOf(a.id)-order.indexOf(b.id))[0]?.id;
 }
 function node(s,id){
  const [b,name,i]=id.split(':'),l=s.tech[id]||0,tier=Number(i);
@@ -602,10 +619,11 @@ function reserve(s,input){
  }
  for(const {id} of units){
   const v=input?.army?.[id]??0;
-  check(Number.isSafeInteger(v)&&v>=0&&v<=(s.army[id]||0)+(s.safe.army[id]||0)&&(!v||!byId[id].commander),'limit');
+  check(Number.isSafeInteger(v)&&v>=0&&v<=(s.army[id]||0)+(s.safe.army[id]||0),'limit');
   safe.army[id]=v;
  }
- const total=o=>vals(o).reduce((a,b)=>a+b,0);
+ // Командиры прячутся в бункер без ограничений и мест там не занимают.
+ const total=o=>entry(o).reduce((a,[id,n])=>a+(byId[id]?.commander?0:n),0);
  check(total(safe.army)<=Math.max(cap.army,total(s.safe.army)),'limit');
  for(const r of goods)s.res[r]+=s.safe.res[r]-safe.res[r];
  for(const [id,n] of entry(safe.army))count(s.army,id,(s.safe.army[id]||0)-n);
@@ -768,6 +786,7 @@ export function act(s,a,t){
   return;
  }
  if(op==='spin'){spin(s,n);return}
+ if(op==='pick'){pick(s,id);return}
  if(op==='spins'){spend(s,C.wheel.price);count(s.bag,'spin',C.wheel.pack);return}
  if(op==='open'){
   check(own(s.bag,id)&&positive(n)&&s.bag[id]>=n);
@@ -1013,9 +1032,10 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
- wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
+ wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],picks:s.wheel?.picks||0,picked:s.wheel?.picked||null,reward:C.wheel.reward,advice:advise(s),free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
  closed:Object.fromEntries(units.filter(u=>!unitOpen(s,u)).map(u=>[u.id,homeOf(u)])),
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
- estimate:{band:C.map.equalBand,haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2)]]))},
+ percent:Object.fromEntries(['troops','vehicles','air'].map(k=>[k,['damage','armor','cargo'].map(x=>round(bonus(s,k,x)*100))])),
+ estimate:{band:C.map.equalBand,haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2),fightStat(s.tech,{[u.id]:1},1)]]))},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,row:C.tech.row,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

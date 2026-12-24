@@ -10,6 +10,7 @@ import {connectMiniApp} from './mini-app.js';
 import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {disc,roll,tones,wheelModel} from './wheel.js';
+import {chips,shares} from './power.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
@@ -129,7 +130,8 @@ function baseMenu(p){
  return info+bond+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
   action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||p.occupied||p.shield>clock()||p.graceUntil>clock()));
 }
-const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),qty(u.id,s.army[u.id],0));
+const power=u=>chips(u,s,{fmt,tr});
+const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),power(u)+qty(u.id,s.army[u.id],0));
 function estimate(){
  const row=$('#forecast');if(!row||!s.estimate)return;
  let power=0,cargo=0;
@@ -290,7 +292,7 @@ async function send(action){
  else if(action.op==='boost')sound('maximize');
  else if(action.op==='buy')sound('token');
  else if(['claim','login','open'].includes(action.op))sound('reward');
- else if(action.op==='spin');
+ else if(['spin','pick'].includes(action.op));
  else if(action.op==='spins')sound('token');
  else if(['march','raid','aid'].includes(action.op))sound('march');
  else if(action.op==='scout')sound('intel');
@@ -321,7 +323,7 @@ async function send(action){
  for(const [id,n] of inputs){const row=Array.from(sheet.querySelectorAll('.qty')).find(r=>r.dataset.id===id);if(row)set(row,n)}
  return true;
 }
-const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+(units.length?'':'<p>'+tr('Пусто')+'</p>')+units.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div>';
+const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+(units.length?'':'<p>'+tr('Пусто')+'</p>')+units.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u)+'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>'+shares(u,s,{tr}))).join('')+'</div>';
 const held=u=>(s.army[u.id]||0)+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0);
 // Сила разведки складывается со всех разведчиков и сравнивается с радаром цели: 20 × уровень².
 function scouting(){
@@ -333,14 +335,14 @@ const worth=u=>tr('Сила как у')+' '+u.worth+' × '+tr(u.like);
 const talent=u=>({cmdtank:tr('Бьёт, держит удар и увозит добычу.'),cmdghost:tr('Бьёт, увозит много добычи и ускоряет марш. Защиты нет.'),cmdnuke:tr('Самый сильный удар в игре. Защиты нет.'),cmdstealth:tr('Усиливает всю разведку на 2,5%, вместе до 25%. В атаке прячет размер отряда от вражеского радара.')})[u.id];
 function staff(){
  const list=s.roster.filter(u=>u.commander&&held(u)>0);
- return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3><div class="cards duo">'+list.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p><p>'+tr('В строю')+' '+(s.army[u.id]||0)+(s.wounded[u.id]?'<br>'+tr('Погиб, выкуп в госпитале')+' · '+s.wounded[u.id]:'')+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>')).join('')+'</div></div>':'';
+ return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3><div class="cards duo">'+list.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u)+'<p>'+worth(u)+'</p><p>'+talent(u)+'</p><p>'+tr('В строю')+' '+(s.army[u.id]||0)+(s.safe.army[u.id]?'<br>'+tr('Бункер')+' '+s.safe.army[u.id]:'')+(s.wounded[u.id]?'<br>'+tr('Погиб, выкуп в госпитале')+' · '+s.wounded[u.id]:'')+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>'+shares(u,s,{tr}))).join('')+'</div></div>':'';
 }
 // ---------- Рулетка ----------
 let rolling=false,won=null;
 const prizeUnit=k=>k.startsWith('squad:')?s.roster.find(u=>u.id===k.slice(6)):null;
 const poolFace={troops:'rifle',medics:'10446',vehicles:'10467',scouts:'drone3',air:'10741'},poolName=k=>({troops:tr('Пехота'),medics:tr('Медики'),vehicles:tr('Техника'),scouts:tr('Разведка'),air:tr('Авиация')})[k];
-const prizeIcon=k=>k.startsWith('pool:')?'<img alt="" src="'+picture(s.roster.find(u=>u.id===poolFace[k.slice(5)]))+'">':k==='cmd'?'<img alt="" src="img/commanders/cmdtank.webp">':prizeUnit(k)?'<img alt="" src="'+picture(prizeUnit(k))+'">':art(k);
-const prizeName=k=>k.startsWith('pool:')?poolName(k.slice(5)):k==='cmd'?tr('Легендарный командир'):item(k);
+const prizeIcon=k=>k.startsWith('pool:')?'<img alt="" src="'+picture(s.roster.find(u=>u.id===poolFace[k.slice(5)]))+'">':k==='cmd'?'<img alt="" src="img/commanders/all.webp">':prizeUnit(k)?'<img alt="" src="'+picture(prizeUnit(k))+'">':art(k);
+const prizeName=k=>k.startsWith('pool:')?poolName(k.slice(5)):k==='cmd'?tr('Командиры на выбор'):item(k);
 const short=n=>n>=10000?Math.floor(n/1000)+'K':n>=1000?Math.floor(n/100)/10+'K':n;
 function closedBy(id){const need=s.closed?.[id];return need?tr('Откроется, когда построите')+': '+name(need[0])+(need[1]>1?' '+need[1]:''):''}
 function wheel(){
@@ -350,13 +352,13 @@ function wheel(){
  const odd=(p,tier)=>'<div style="--tone:'+tones[tier]+'"><i>'+prizeIcon(p.key)+'</i><span>'+prizeName(p.key)+(p.list?' ▾':' × '+fmt(p.n))+'</span><b>'+percent(p.chance)+'</b></div>';
  const all=Math.min(w.batch,w.have);
  return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+'<b>'+(p.key==='cmd'?'★':p.list?'<em>'+prizeName(p.key)+'</em>':short(p.n))+'</b>')+
-  '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+
+  '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+(w.picks?btn('★ '+tr('Выбрать командиров')+(w.picks>1?' · '+w.picks:''),'crown').replace('<button','<button class="brass buySpins"'):'')+
   (w.sale?btn(tr('Купить прокруты')+' × '+w.pack+' · '+art('tokens')+' '+fmt(w.price),'spins',rolling).replace('<button','<button class="buySpins"'):'')+
-  (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander;return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
+  (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander||p.key==='cmd';return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
   '<article class="pity"><b>'+tr('Командир гарантирован')+'</b><progress max="'+w.sure+'" value="'+w.dry+'"></progress><p>'+tr('Самое позднее через')+' '+(w.sure-w.dry)+' '+tr('прокр.')+' '+tr('Повезёт раньше — отсчёт начнётся заново.')+'</p></article>'+
   '<p>'+tr('Бесплатно')+': '+w.free+' '+tr('прокр.')+' '+tr('на 7-й день ежедневного входа.')+'</p>'+
-  '<h3>'+tr('Командиры')+'</h3><div class="cards duo">'+s.roster.filter(u=>u.commander).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p>'+(closedBy(u.id)?'<p>🔒 '+closedBy(u.id)+'</p>':''))).join('')+'</div>'+
-  '<p>'+tr('В бою командир гибнет редко. Погибшего можно выкупить в госпитале.')+' '+entries({tokens:s.healing.cmdtank.tokens})+'</p><h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>p.list?'<details><summary>'+odd(p,p.tier)+'</summary>'+p.list.map(q=>odd(q,p.tier)).join('')+'</details>':odd(p,p.tier)).join('')+'</div><p>'+tr('Все четыре командира выпадают с равным шансом. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
+  '<h3>'+tr('Командиры')+'</h3><div class="cards duo">'+s.roster.filter(u=>u.commander).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u)+'<p>'+worth(u)+'</p><p>'+talent(u)+'</p>'+(closedBy(u.id)?'<p>🔒 '+closedBy(u.id)+'</p>':''))).join('')+'</div>'+
+  '<p>'+tr('В бою командир гибнет редко. Погибшего можно выкупить в госпитале.')+' '+entries({tokens:s.healing.cmdtank.tokens})+'</p><h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>p.list?'<details><summary>'+odd(p,p.tier)+'</summary>'+p.list.map(q=>odd(q,p.tier)).join('')+'</details>':odd(p,p.tier)).join('')+'</div><p>'+tr('Главный приз — пять командиров, каких именно, выбираешь сам. После него отсчёт до гарантии начинается заново. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
 }
 async function turnWheel(n){
  if(rolling||!s.wheel?.have)return;
@@ -367,12 +369,32 @@ async function turnWheel(n){
   if(!await send({op:'spin',n}))return;
   const list=s.wheel.last,prizes=s.wheel.prizes,best=list.reduce((a,p)=>prizes[p.at].tier>prizes[a.at].tier?p:a);
   await roll(sheet.querySelector('.wheelBox'),best.at,prizes.length,()=>sound('tick'));
-  won=list;sound(best.key.startsWith('squad:cmd')?'win':'reward');
- }finally{rolling=false;if(page==='wheel'){render();if(won)sheet.querySelector('.wonGrid')?.scrollIntoView({block:'center',behavior:'smooth'})}}
+  won=list;sound(best.key==='cmd'?'win':'reward');
+ }finally{rolling=false;if(page==='wheel'){render();if(won&&s.wheel.picks)crown();else if(won)sheet.querySelector('.wonGrid')?.scrollIntoView({block:'center',behavior:'smooth'})}}
+}
+// Главный приз: сначала вылетает большая общая карточка, потом четыре командира на выбор.
+let choice='';
+function crown(quick=false){
+ if($('#grand')||!s.wheel?.picks)return;
+ const el=document.createElement('div');el.id='grand';el.className='crown';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Главный приз!'));
+ el.innerHTML='<i class="rays"></i><img class="trophy" alt="" src="img/commanders/all.webp"><h2>'+tr('Главный приз!')+'</h2><p>'+tr('Пять командиров на твой выбор')+'</p>';
+ root.append(el);pulse('medium');
+ choice=s.wheel.advice||'';
+ const next=()=>{clearTimeout(timer);el.onclick=null;if(el.isConnected)crownPick()},timer=setTimeout(next,quick?0:2600);
+ el.onclick=next;
+}
+function crownPick(){
+ const el=$('#grand.crown');if(!el)return;
+ const top=el.scrollTop,list=s.roster.filter(u=>u.commander),chosen=list.find(u=>u.id===choice);
+ el.classList.add('pick');
+ el.innerHTML='<i class="rays"></i><h2>'+tr('Выбери командиров')+'</h2><div class="four">'+list.map(u=>btn((u.id===s.wheel.advice?'<em>'+tr('Рекомендуем для твоего уровня')+'</em>':'')+'<img alt="" src="'+picture(u)+'"><strong>'+tr(u.name)+' <b>×'+s.wheel.reward+'</b></strong>'+power(u)+'<small>'+(closedBy(u.id)?'🔒 '+closedBy(u.id):'✓ '+tr('Сразу в строй'))+'</small>','crownset '+u.id).replace('<button','<button aria-pressed="'+(u.id===choice)+'"')).join('')+'</div>'+
+  '<p class="why">'+(chosen?talent(chosen)+(chosen.id===s.wheel.advice?' '+tr('Этот род войск у тебя уже открыт, командиры сразу пойдут в бой.'):''):tr('Нажми на карточку'))+'</p>'+
+  btn(chosen?tr('Забрать')+' '+tr(chosen.name)+' × '+s.wheel.reward:tr('Забрать'),'crownget',!chosen).replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
+ el.scrollTop=top;
 }
 function army(){return panel(tr('Состав армии'),'<p class="figures">'+s.stats.map((v,i)=>'<span>'+name(['damage','armor','cargo','march'][i])+' <b>'+fmt(v)+'</b></span>').join('')+'</p>')+staff()+Object.entries(s.space).map(([k,m])=>{
  const list=s.roster.filter(u=>u.kind===k&&!u.commander&&held(u)>0);
- return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress></article>'+(list.length?group('',list).replace('<h3></h3>',''):'');
+ return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress>'+(s.percent?.[k]?.some(Boolean)?'<p class="boosts">'+tr('Исследования')+': '+['damage','armor','cargo'].map((x,i)=>s.percent[k][i]?name(x)+' +'+s.percent[k][i]+'%':'').filter(Boolean).join(' · ')+'</p>':'')+'</article>'+(list.length?group('',list).replace('<h3></h3>',''):'');
 }).join('')}
 // Для чего боец и куда его ставить. Метки: в атаку, оставить дома, держать точку, везти добычу, разведка.
 const role=()=>({
@@ -401,9 +423,7 @@ function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':tab==='scouts'?u.scout:!u.med&&u.category!=='rotor'&&!(u.scout&&kind(k)==='factory'));
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  const traits=u.scout?tr('Разведка')+' '+fmt(u.scout)+(u.steel?' · '+name('steel')+' '+u.steel:''):u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
-   u.stats.map((n,i)=>n?name(['damage','armor','cargo','march'][i])+' +'+n:'').filter(Boolean).join(' · ');
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b>'+purpose(u)+'<p>'+about(u)+'</p><p>'+(traits?traits+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b>'+purpose(u)+power(u)+'<p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }
@@ -412,7 +432,7 @@ const opened=k=>s.demo||k==='troops'||Object.keys(s.sites).some(x=>kind(x)===({v
 function bunker(){
  return '<b id="capacity"></b><p>'+tr('На каждый ресурс до')+' '+fmt(s.hide.res)+' · '+tr('бойцов всего')+' '+s.hide.army+'</p>'+
  Object.keys(s.safe.res).map(r=>panel(name(r),qty(r,Math.floor(Math.max(s.safe.res[r],Math.min(s.hide.res,s.res[r]+s.safe.res[r]))),s.safe.res[r]))).join('')+
- s.roster.filter(u=>opened(u.kind)&&!u.commander&&(s.army[u.id]||s.safe.army[u.id])).map(u=>panel('<img class="mini" src="'+picture(u)+'">'+tr(u.name),qty(u.id,(s.army[u.id]||0)+(s.safe.army[u.id]||0),s.safe.army[u.id]||0))).join('')+btn(tr('Сохранить'),'reserve')+btn(tr('Вернуть всё'),'release');
+ '<p>'+tr('Командиров можно прятать без ограничений, места они не занимают.')+'</p>'+s.roster.filter(u=>(u.commander||opened(u.kind))&&(s.army[u.id]||s.safe.army[u.id])).sort((a,b)=>!!b.commander-!!a.commander).map(u=>panel('<img class="mini" src="'+picture(u)+'">'+tr(u.name),qty(u.id,(s.army[u.id]||0)+(s.safe.army[u.id]||0),s.safe.army[u.id]||0))).join('')+btn(tr('Сохранить'),'reserve')+btn(tr('Вернуть всё'),'release');
 }
 const story=()=>({
  pump2:['pump:1',tr('Запускаем добычу. Постройте вторую качалку.')],
@@ -430,14 +450,14 @@ const channel=document.createElement('aside');root.append(channel);
 // Баннер открытия: один раз, когда рулетка впервые доступна и экран свободен от окон и обучения.
 let bannerTimer;
 function wheelBanner(){
- const key='ab_wheel-'+s.pid;
+ const key='ab_wheel2-'+s.pid;
  try{if(!s.wheel?.open||localStorage.getItem(key))return}catch{return}
  clearTimeout(bannerTimer);
  // Занято окном, картой или обучением — подождём, пока освободится.
  if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
  localStorage.setItem(key,'1');
  const el=document.createElement('div');el.id='grand';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Рулетка открыта!'));
- el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel('g')+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p><p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
+ el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel('g')+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p>'+(s.wheel.have?'<p class="present">'+tr('Дарим прокруты')+' × '+s.wheel.have+'</p>':'')+'<p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
  root.append(el);sound('win');pulse('medium');
 }
 function status(first){
@@ -462,7 +482,7 @@ function status(first){
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':'<i class="worldDisc" aria-hidden="true"></i><small>'+tr('Мир')+'</small>';
  const fw=$('#fortune');fw.hidden=!s.wheel?.open;
- if(!fw.hidden){if(!fw.firstChild)fw.innerHTML=wheelModel()+'<b></b>';fw.setAttribute('aria-label',name('wheel'));fw.lastChild.textContent=s.wheel.have||'';fw.lastChild.hidden=!s.wheel.have}
+ if(!fw.hidden){if(!fw.firstChild)fw.innerHTML=wheelModel()+'<b></b>';fw.setAttribute('aria-label',name('wheel'));fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have||'';fw.lastChild.hidden=!s.wheel.have&&!s.wheel.picks}
  $('#planet').setAttribute('aria-label',tr(region?'База':'Мир'));
  $('#planet').classList.toggle('home',!!region);
  $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
@@ -720,7 +740,7 @@ function content(){
  case 'look':{
   const b=lookAt,unitKind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
   const offer=s.offers[b];
-  return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
+  return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u)+'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
  }
  case 'hammer':return stripHtml(stripTab);
  case 'walls':return stripHtml('walls');
@@ -819,7 +839,7 @@ function total(row){
 }
 function bunkerLimits(){
  if(tab!=='reserve')return;
- const rows=Array.from(sheet.querySelectorAll('.qty')).filter(r=>!(r.dataset.id in s.safe.res));
+ const rows=Array.from(sheet.querySelectorAll('.qty')).filter(r=>!(r.dataset.id in s.safe.res)&&!r.dataset.id.startsWith('cmd'));
  const sum=rows.reduce((v,r)=>v+Number(r.firstChild.value),0);
  for(const row of rows){
   const id=row.dataset.id,current=+row.firstChild.value;
@@ -928,6 +948,17 @@ root.addEventListener('click',async e=>{
   return;
  }
  if(op==='grand'){const el=$('#grand');el.classList.add('leave');setTimeout(()=>el.remove(),260);if(id)go(id);return}
+ if(op==='crown')return crown(true);
+ if(op==='crownset'){choice=id;sound('tick');crownPick();return}
+ if(op==='crownget'){
+  const u=s.roster.find(u=>u.id===choice);if(!u||!s.wheel?.picks)return;
+  el.disabled=true;
+  if(!await send({op:'pick',id:choice})){crownPick();return}
+  $('#grand')?.remove();sound('win');won=null;render();
+  toast(tr(u.name)+' × '+s.wheel.reward+' · '+(s.wheel.picked?.kept?tr('в рюкзаке'):tr('В строю')));
+  if(s.wheel.picks)crown(true);
+  return;
+ }
  if(op==='spin')return turnWheel(+id);
  if(op==='spins'){
   if(!await ask(tr('Купить прокруты?'),s.wheel.pack+' '+tr('прокр.')+' · '+fmt(s.wheel.price)+' '+tr('жетонов.')+' '+tr('Командир гарантирован на 150-м прокруте, шансы указаны ниже.'),tr('Купить')))return;

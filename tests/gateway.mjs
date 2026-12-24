@@ -461,11 +461,11 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  assert.equal((await request(g,'spin',{n:1})).error,'off');assert.equal((await request(g,'spins')).error,'off');
  await turn({act:'set',on:true});
  assert.equal((await request(g,'spin',{n:1})).error,'off','штаб ниже 10');lift(10);
- assert.equal((await request(g,'spins')).error,'off','продажа отдельно');assert.equal((await request(g,'spin',{n:1})).error,'spins');
+ assert.equal((await request(g,'spins')).error,'off','продажа отдельно');assert.equal((await request(g,'spin',{n:11})).error,'spins');
  v=(await request(g,'state',{},'/v2',301000)).state;assert.equal(v.wheel.open,true);assert.equal(v.dailyGifts[6].spin,10);assert.equal(v.wheel.sale,false);
  await turn({act:'set',sale:true});assert.equal((await request(g,'spins')).error,'tokens');
  const db=objects.get('g:'+g).ctx.storage,slot='base2',raw=db.get(slot);raw.bag.spin=10;db.put(slot,raw);
- const r=await request(g,'spin',{n:10});assert(r.ok);assert.equal(r.state.wheel.last.length,10);assert.equal(r.state.wheel.have,0);assert.equal((await turn({act:'read'})).spins,10);
+ const r=await request(g,'spin',{n:10});assert(r.ok);assert.equal(r.state.wheel.last.length,10);assert.equal(r.state.wheel.have,0);{const raw=db.get(slot);raw.wheel.picks=1;db.put(slot,raw);assert((await request(g,'pick',{id:'cmdghost'})).ok);assert.equal((await turn({act:'read'})).won.cmdghost,1);assert.equal((await request(g,'pick',{id:'cmdghost'})).ok,false)}assert.equal((await turn({act:'read'})).spins,10);
  await turn({act:'set',on:false});assert.equal((await request(g,'spin',{n:1})).error,'off');
  console.log('OK: wheel switch, sale switch, counters');
 }
