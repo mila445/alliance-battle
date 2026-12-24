@@ -1,10 +1,11 @@
 {
-  "startedAt": "2026-12-24T18:40:40.294Z",
+  "startedAt": "2026-12-24T18:49:42.044Z",
   "consoleErrors": [],
-  "pageErrors": [],
-  "failedRequests": [
-    "https://alliance-battle.mi-la.workers.dev/v2 — net::ERR_ABORTED"
+  "pageErrors": [
+    "TypeError: Cannot read properties of undefined (reading 'hq')\n    at overlay (http://localhost:8080/js/worldmap.js:301:105)\n    at draw (http://localhost:8080/js/worldmap.js:527:58)",
+    "TypeError: Cannot read properties of undefined (reading 'hq')\n    at overlay (http://localhost:8080/js/worldmap.js:301:105)\n    at draw (http://localhost:8080/js/worldmap.js:527:58)"
   ],
+  "failedRequests": [],
   "checks": [
     {
       "name": "canvas appeared",
@@ -492,40 +493,22 @@
       ]
     },
     {
-      "name": "map low CPU x1 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "map high CPU x1 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "map low CPU x4 · pan, pinch and window",
-      "ok": true
-    },
-    {
-      "name": "consent before the game",
-      "ok": true
-    },
-    {
-      "name": "training: greeting, spotlight, skip",
-      "ok": true,
-      "hello": "Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.",
-      "goods": "Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.",
-      "ring": true
+      "name": "v2 live",
+      "ok": false,
+      "error": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'hq')\n    at overlay (http://localhost:8080/js/worldmap.js:301:105)\n    at draw (http://localhost:8080/js/worldmap.js:527:58)\n    at openRegion (http://localhost:8080/js/worldmap.js:596:2)\n    at mapMotion (eval at evaluate (:377:30), <anonymous>:25:10)\n    at async <anon"
     }
   ],
   "mobile": {
     "preset": "low",
-    "peak": 176,
+    "peak": 173,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 44,
-    "ms": 4054,
-    "fps": 10.85,
-    "calls": 175,
-    "triangles": 319888,
+    "frames": 29,
+    "ms": 4070,
+    "fps": 7.13,
+    "calls": 168,
+    "triangles": 319764,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -536,15 +519,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 229,
+    "peak": 177,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 28,
-    "ms": 4085,
-    "fps": 6.85,
-    "calls": 228,
-    "triangles": 319576,
+    "frames": 18,
+    "ms": 4070,
+    "fps": 4.42,
+    "calls": 175,
+    "triangles": 320000,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -558,153 +541,28 @@
       "preset": "low",
       "windows": 12,
       "frames": 602,
-      "calls": 63,
-      "triangles": 68404,
+      "calls": 62,
+      "triangles": 68364,
       "mean": 50,
       "p95": 50.3,
-      "long": 185,
+      "long": 196,
       "before": {
-        "geometries": 1711,
+        "geometries": 1706,
         "textures": 16
       },
       "after": {
-        "geometries": 1712,
+        "geometries": 1707,
         "textures": 16
       },
       "returned": {
-        "geometries": 1711,
+        "geometries": 1706,
         "textures": 16
       },
       "rate": 1,
       "seconds": 30,
       "baseline": true
-    },
-    {
-      "preset": "low",
-      "windows": 16,
-      "frames": 902,
-      "calls": 15,
-      "triangles": 32316,
-      "mean": 33.33,
-      "p95": 33.5,
-      "long": 0,
-      "before": {
-        "geometries": 1711,
-        "textures": 20
-      },
-      "after": {
-        "geometries": 1712,
-        "textures": 21
-      },
-      "returned": {
-        "geometries": 1712,
-        "textures": 21
-      },
-      "rate": 1,
-      "seconds": 30,
-      "baseline": false
-    },
-    {
-      "preset": "high",
-      "windows": 4,
-      "frames": 180,
-      "calls": 43,
-      "triangles": 73772,
-      "mean": 33.33,
-      "p95": 33.6,
-      "long": 0,
-      "before": {
-        "geometries": 1713,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1714,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1713,
-        "textures": 16
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": true
-    },
-    {
-      "preset": "high",
-      "windows": 4,
-      "frames": 250,
-      "calls": 16,
-      "triangles": 48667,
-      "mean": 24.02,
-      "p95": 28.4,
-      "long": 0,
-      "before": {
-        "geometries": 1712,
-        "textures": 21
-      },
-      "after": {
-        "geometries": 1714,
-        "textures": 22
-      },
-      "returned": {
-        "geometries": 1714,
-        "textures": 22
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": false
-    },
-    {
-      "preset": "low",
-      "windows": 4,
-      "frames": 118,
-      "calls": 43,
-      "triangles": 63512,
-      "mean": 50.56,
-      "p95": 51.1,
-      "long": 53,
-      "before": {
-        "geometries": 1715,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1716,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1715,
-        "textures": 16
-      },
-      "rate": 4,
-      "seconds": 6,
-      "baseline": true
-    },
-    {
-      "preset": "low",
-      "windows": 4,
-      "frames": 174,
-      "calls": 15,
-      "triangles": 22802,
-      "mean": 34.32,
-      "p95": 40.7,
-      "long": 2,
-      "before": {
-        "geometries": 1714,
-        "textures": 20
-      },
-      "after": {
-        "geometries": 1714,
-        "textures": 21
-      },
-      "returned": {
-        "geometries": 1714,
-        "textures": 21
-      },
-      "rate": 4,
-      "seconds": 6,
-      "baseline": false
     }
   ],
-  "finishedAt": "2026-12-24T18:47:41.757Z",
-  "ok": true
+  "finishedAt": "2026-12-24T18:57:02.196Z",
+  "ok": false
 }
