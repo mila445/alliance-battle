@@ -604,3 +604,8 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #grand .why{font-size:13px;min-height:2.6em}
 @keyframes trophy{0%{opacity:0;transform:perspective(900px) rotateY(540deg) scale(.15)}100%{transform:perspective(900px) rotateY(0) scale(1)}}
 #ops #grand.pick h2{animation:none}
+#ops #sheet .brief{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:3px 0}
+#ops #sheet .brief>div{display:contents}
+/* Кнопка «Нанять» должна быть видна без прокрутки и на невысоких экранах. */
+@media (max-height:880px) and (max-width:700px){#ops #sheet .carousel .unit .slide img{height:auto;width:auto;max-width:100%;max-height:22vh}}
+@media (max-height:720px) and (max-width:700px){#ops #sheet .carousel .unit .slide img{max-height:15vh}#ops #sheet .carousel .unit p{margin:3px 0;font-size:12.5px;line-height:1.25}}

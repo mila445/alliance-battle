@@ -481,7 +481,7 @@ try {
     report.checks.push({name:'v2 full cargo hire button',ok:visible});
    }
   }
-  report.checks.push({name:'v2 cargo and night identifiers',ok:(await airCards.nth(2).innerText()).includes('Атака 0')&&(await airCards.nth(7).innerText()).includes('002')&&(await airCards.nth(8).innerText()).includes('Титан')});
+  report.checks.push({name:'v2 cargo and night identifiers',ok:await airCards.nth(2).locator('.stat.attack').count()===0&&await airCards.nth(2).locator('.stat.cargo').count()===1&&(await airCards.nth(7).innerText()).includes('002')&&(await airCards.nth(8).innerText()).includes('Титан')});
   await press('tab rotor');
   const rotorOK=await airCards.count()===1&&await loaded(0)&&await page.locator('[data-c="hire 10738"]').count()===1;
   await capture('hornet');

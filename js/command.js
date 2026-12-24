@@ -423,7 +423,7 @@ function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':tab==='scouts'?u.scout:!u.med&&u.category!=='rotor'&&!(u.scout&&kind(k)==='factory'));
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b>'+purpose(u)+power(u)+'<p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><div class="brief">'+purpose(u)+power(u)+'</div><p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' · '+duration(u.seconds)+' '+tr('за 1')+'</p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }
