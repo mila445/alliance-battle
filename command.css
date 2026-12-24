@@ -503,14 +503,14 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 .visiting #ops :is(nav,aside,#planet,#coach){display:none!important}
 
 /* Рулетка и командиры */
-#ops .wheelBox{position:relative;width:min(100%,340px);aspect-ratio:1;margin:14px auto 4px}
-#ops .wheelDisc{position:absolute;inset:0;border-radius:50%;border:7px solid #d2a557;box-shadow:0 0 0 3px #1a2126,0 0 26px #ffb94755,inset 0 0 34px #000b;will-change:transform}
+#ops .wheelBox{position:relative;width:min(100%,380px);aspect-ratio:1;margin:2px auto 4px}
+#ops .wheelDisc{position:absolute;inset:9.4%;border-radius:50%;box-shadow:inset 0 0 26px #000a;will-change:transform}
 #ops .wheelDisc span{position:absolute;inset:0;pointer-events:none}
-#ops .wheelDisc span i{position:absolute;left:50%;top:2.5%;width:44px;margin-left:-22px;display:grid;justify-items:center;font-style:normal}
-#ops .wheelDisc :is(svg,img){width:32px;height:32px;object-fit:cover;object-position:50% 30%;border-radius:7px}
+#ops .wheelDisc span i{position:absolute;left:50%;top:7%;width:40px;margin-left:-20px;display:grid;justify-items:center;font-style:normal}
+#ops .wheelDisc :is(svg,img){width:28px;height:28px;object-fit:cover;object-position:50% 30%;border-radius:7px}
 #ops .wheelDisc b{font-size:11px;line-height:1.1;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
-#ops .wheelHub{position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#d29b3d 45%,#6b4414);box-shadow:0 0 0 4px #1a2126,0 0 0 7px #d2a557}
-#ops .wheelPin{position:absolute;z-index:2;left:50%;top:-11px;margin-left:-13px;border:13px solid transparent;border-top:27px solid #ffd978;border-bottom:0;filter:drop-shadow(0 2px 2px #000)}
+#ops .wheelRim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 5px 10px #000a)}
+#ops .wheelHub{position:absolute;left:50%;top:50%;width:23%;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 7px #000c)}
 #ops .spinsLeft{text-align:center;font-size:16px;margin:8px 0}
 #ops .spinRow{display:flex;gap:8px;margin-bottom:7px}
 #ops .spinRow button{flex:1}
@@ -534,18 +534,21 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #sheet .cards.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
 #ops .cards.duo p{font-size:12.5px}
 #ops #sheet .buySpins{width:100%}
-#ops .wheelDisc em{font-size:9px;font-style:normal;white-space:nowrap}
+#ops .wheelDisc i>img:only-child{width:35px;height:41px}
 #ops .wheelDisc img{filter:brightness(1.35)}
 #ops #sheet .odds details{padding:0;margin:0;border:0;background:none}
 #ops #sheet .odds summary{list-style:none;padding:0;cursor:pointer}
 #ops .odds details>div{margin:3px 0 0 16px}
 /* Колесо на базе: свободный нижний правый угол, на карте, при стройке и в гостях спрятано. */
-#ops #fortune{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:78px;height:90px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
+#ops #fortune{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:82px;height:100px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
 #ops #fortune[hidden],.regionMode #ops #fortune,.visiting #ops #fortune,.editing #ops #fortune,#ops:has(#strip:not([hidden])) #fortune{display:none}
-#ops #fortune svg{width:100%;height:100%}
-#ops #fortune .fwSpin{transform-origin:40px 38px;animation:fortune 26s linear infinite}
+#ops .fw{position:relative;display:block;width:100%;aspect-ratio:520/633}
+#ops .fw img{position:absolute;pointer-events:none}
+#ops .fw .fwBody{left:0;top:0;width:100%;height:100%}
+#ops .fw .fwSpin{left:13.9954%;top:10.4709%;width:71.6822%;border-radius:50%}
+#ops #fortune .fwSpin{animation:fortune 14s linear infinite}
 #ops #sheet.open~#fortune .fwSpin,#ops:has(#sheet.open) #fortune .fwSpin{animation-play-state:paused}
-#ops #fortune>b{position:absolute;right:0;top:2px;min-width:21px;padding:0 4px;font-size:12px;line-height:19px;border-radius:11px;background:#c98f35;border:1px solid #fff0b8;color:#fff;text-shadow:0 1px 2px #4a2900}
+#ops #fortune>b{position:absolute;right:-3px;top:0;min-width:27px;height:27px;padding:0 5px;font-size:14px;font-weight:900;line-height:21px;border-radius:14px;background:#22211f;border:3px solid #e3b02c;box-shadow:0 0 0 2px #22211f,0 2px 5px #000b;color:#f4f1ea}
 #ops #fortune>b[hidden]{display:none}
 @keyframes fortune{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#ops #fortune .fwSpin{animation:none}}
@@ -557,8 +560,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #grand .fan{height:168px;width:100%}
 #ops #grand .fan img{position:absolute;left:50%;bottom:0;width:104px;margin-left:-52px;border-radius:8px;box-shadow:0 6px 18px #000c;transform-origin:50% 150%;transform:rotate(calc(var(--i)*17deg));animation:fan .75s cubic-bezier(.2,1.3,.4,1) .25s both}
 #ops #grand .big{width:min(52vw,210px);margin-top:-62px;filter:drop-shadow(0 0 22px #ffb94799);animation:drop .7s cubic-bezier(.2,1.35,.4,1) .1s both}
-#ops #grand .big svg{width:100%;display:block}
-#ops #grand .fwSpin{transform-origin:40px 38px;animation:fortune 7s linear infinite}
+#ops #grand .fwSpin{animation:fortune 7s linear infinite}
 #ops #grand h2{margin:4px 0 0;font-size:clamp(25px,8vw,38px);line-height:1.1;color:#ffe08a;text-shadow:0 2px 0 #5b340b,0 0 20px #ffb947;animation:drop .6s ease-out .45s both}
 #ops #grand p{margin:0;max-width:340px;font-size:15px;color:#f1ece0}
 #ops #grand button{min-width:210px}
@@ -616,7 +618,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #outside a{padding:14px 26px;border-radius:9px;background:linear-gradient(#ffd978,#c98f35);color:#241602;font-weight:800;text-decoration:none}
 /* Пригласи друга */
 #ops #comrades{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:76px;height:80px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
-#ops #fortune:not([hidden])+#comrades{bottom:calc(max(12px,var(--inset-bottom)) + 98px)}
+#ops #fortune:not([hidden])+#comrades{bottom:calc(max(12px,var(--inset-bottom)) + 108px)}
 #ops #comrades[hidden],.regionMode #ops #comrades,.visiting #ops #comrades,.editing #ops #comrades,#ops:has(#strip:not([hidden])) #comrades{display:none}
 #ops #comrades svg{display:block;width:100%;height:68px}
 #ops #comrades small{position:absolute;left:50%;bottom:0;transform:translateX(-50%);padding:0 7px;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap;color:#fff0bd;border:1px solid var(--trim,#c98f35);border-radius:8px;background:#14232d}

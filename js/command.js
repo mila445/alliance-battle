@@ -372,7 +372,7 @@ function wheel(){
  const rows=[...w.prizes].sort((a,b)=>b.tier-a.tier||a.chance-b.chance);
  const odd=(p,tier)=>'<div style="--tone:'+tones[tier]+'"><i>'+prizeIcon(p.key)+'</i><span>'+prizeName(p.key)+(p.list?' ▾':' × '+fmt(p.n))+'</span><b>'+percent(p.chance)+'</b></div>';
  const all=Math.min(w.batch,w.have);
- return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+'<b>'+(p.key==='cmd'?'★':p.list?'<em>'+prizeName(p.key)+'</em>':short(p.n))+'</b>')+
+ return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+(p.list?'':'<b>'+(p.key==='cmd'?'★':short(p.n))+'</b>'))+
   '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+(w.picks?btn('★ '+tr('Выбрать командиров')+(w.picks>1?' · '+w.picks:''),'crown').replace('<button','<button class="brass buySpins"'):'')+
   (w.sale?btn(tr('Купить прокруты')+' × '+w.pack+' · '+art('tokens')+' '+fmt(w.price),'spins',rolling).replace('<button','<button class="buySpins"'):'')+
   (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander||p.key==='cmd';return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
@@ -478,7 +478,7 @@ function wheelBanner(){
  if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
  localStorage.setItem(key,'1');
  const el=document.createElement('div');el.id='grand';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Рулетка открыта!'));
- el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel('g')+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p>'+(s.wheel.have?'<p class="present">'+tr('Дарим прокруты')+' × '+s.wheel.have+'</p>':'')+'<p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
+ el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel()+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p>'+(s.wheel.have?'<p class="present">'+tr('Дарим прокруты')+' × '+s.wheel.have+'</p>':'')+'<p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
  root.append(el);sound('win');pulse('medium');
 }
 function status(first){
