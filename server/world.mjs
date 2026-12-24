@@ -1,7 +1,7 @@
 import {CONFIG} from '../domain/engine.mjs';
 import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
-import {gates,gateSchema,arrived} from './gate.mjs';
+import {gates,gateSchema,arrived,sweeps} from './gate.mjs';
 import {wheel} from './wheel.mjs';
 import {invites,inviteSchema} from './invites.mjs';
 import {social,socialSchema} from './social.mjs';
@@ -39,6 +39,7 @@ export function registry(storage,d,t){
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='wheel')return wheel(rows,(...a)=>sql.exec(...a),d,t);
+ if(d.op==='sweep')return sweeps(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='gate')return gates(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='lang'){

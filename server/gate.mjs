@@ -4,8 +4,27 @@ import {telegram} from './telegram.mjs';
 import {gateWords as W,BOT,game} from './bot-texts.mjs';
 export const gateSchema=`CREATE TABLE IF NOT EXISTS gates(chat TEXT PRIMARY KEY,lang TEXT,name TEXT,post INTEGER,who TEXT,at INTEGER,lost INTEGER);
  CREATE TABLE IF NOT EXISTS gatewait(account TEXT PRIMARY KEY,chat TEXT,at INTEGER);
+ CREATE TABLE IF NOT EXISTS sweeps(chat TEXT,msg INTEGER,at INTEGER,tries INTEGER DEFAULT 0,PRIMARY KEY(chat,msg));
  DROP TABLE IF EXISTS starts;
  `;
+// Сообщения, которые исчезают сами через минуту. Срок хранит база, поэтому обновление сервера его не сбивает.
+export const SWEEP=60000;
+export function sweeps(rows,exec,d,t){
+ if(d.act==='add'){for(const m of d.list)exec('INSERT OR REPLACE INTO sweeps(chat,msg,at) VALUES(?,?,?)',String(d.chat),m,t+SWEEP);return {}}
+ if(d.act==='due')return {list:rows('SELECT * FROM sweeps WHERE at<=? ORDER BY at LIMIT 25',t)};
+ if(d.act==='next')return {at:rows('SELECT min(at) AS at FROM sweeps')[0]?.at??null};
+ if(d.act==='done')exec('DELETE FROM sweeps WHERE chat=? AND msg=?',d.chat,d.msg);
+ if(d.act==='again')exec('UPDATE sweeps SET at=?,tries=tries+1 WHERE chat=? AND msg=?',t+30000,d.chat,d.msg);
+ return {};
+}
+export async function sweep(env,ask){
+ for(const m of ask({act:'due'}).list){
+  let again=false;
+  // Не нашли или нельзя — забываем. Telegram попросил подождать или не ответил — ещё до трёх попыток.
+  try{await telegram(env,'deleteMessage',{chat_id:Number(m.chat),message_id:m.msg})}catch(e){again=!/Bad Request|Forbidden/i.test(e.message)&&m.tries<3}
+  ask({act:again?'again':'done',chat:m.chat,msg:m.msg});
+ }
+}
 // База только что появилась: кого ждали в чате, тому пора сказать «можешь писать».
 export function arrived(rows,exec,account){
  const w=rows('SELECT chat FROM gatewait WHERE account=?',account)[0];if(!w)return null;
@@ -21,8 +40,8 @@ export function gates(rows,exec,d,t){
  if(d.act==='move'){exec('UPDATE OR REPLACE gates SET chat=?,post=NULL WHERE chat=?',chat,String(d.from));return {}}
  if(d.act==='look'){const g=one();return g?{on:true,lang:g.lang,pass:passed(d.account)}:{on:false}}
  // Общий счётчик на весь чат: сообщения разбирают разные серверы, а Telegram пускает от бота не больше 20 в минуту.
- if(d.act==='ask'){const g=one();if(!g||g.at>t-6000)return {no:true};exec('UPDATE gates SET at=? WHERE chat=?',t,chat);return {ok:true}}
- if(d.act==='posted'){const old=one()?.post||null;exec('UPDATE gates SET post=?,who=? WHERE chat=?',d.post,d.account,chat);return {old}}
+ if(d.act==='ask'){const g=one();if(!g||g.at>t-15000)return {no:true};exec('UPDATE gates SET at=? WHERE chat=?',t,chat);return {ok:true}}
+ if(d.act==='posted'){exec('UPDATE gates SET post=?,who=? WHERE chat=?',d.post,d.account,chat);return {}}
  // Права забрали: предупреждаем не чаще раза в 6 часов, сам пропуск остаётся включённым.
  if(d.act==='lost'){const g=one();if(!g||g.lost>t-21600000)return {no:true};exec('UPDATE gates SET lost=? WHERE chat=?',t,chat);return {ok:true}}
  // «Старт» нажат по кнопке из чата. База уже есть — можно писать, нет — ждём её и сообщим.
@@ -40,8 +59,7 @@ const closed=new Map(),known=new Map(),asked=new Map(),admins=new Map(),last=new
 const fresh=(m,k,ms,now)=>{const v=m.get(k);return v&&now-v.at<ms?v:null};
 const keep=(m,k,v)=>{if(m.size>20000)m.clear();m.set(k,v)};
 export const forget=()=>{for(const m of [closed,known,asked,admins,last])m.clear()};
-// Просьба висит полминуты и убирается сама. Больше 30 секунд после ответа сервер не ждёт, поэтому 25.
-export const timing={post:25000,second:1000};
+export const timing={second:1000};
 export const param=chat=>'g_'+String(chat).replace('-','m');
 export const chatOf=text=>{const m=/^g_(m?\d{5,20})$/.exec(text||'');return m?m[1].replace('m','-'):null};
 async function staff(env,chat,now){
@@ -88,14 +106,13 @@ export async function guard(env,m,world,later=null,now=Date.now()){
   if((await world({op:'gate',act:'lost',chat})).ok)await telegram(env,'sendMessage',{chat_id:chat,text:w.lost}).catch(()=>{});
   return true;
  }
- // Одно приглашение человеку раз в 2 минуты, в чат — не чаще раза в 8 секунд: Telegram не даёт боту частить.
- if(fresh(asked,chat+':'+id,120000,now)||fresh(last,chat,8000,now))return true;
+ // Одно приглашение человеку раз в 2 минуты, в чат — не чаще раза в 15 секунд, чтобы просьбы не завалили чат.
+ if(fresh(asked,chat+':'+id,120000,now)||fresh(last,chat,15000,now))return true;
  keep(last,chat,{at:now});if(!(await world({op:'gate',act:'ask',chat})).ok)return true;
  keep(asked,chat+':'+id,{at:now});
  const post=await telegram(env,'sendMessage',{chat_id:chat,...(m.is_topic_message?{message_thread_id:m.message_thread_id}:{}),parse_mode:'HTML',disable_notification:true,text:w.ask('<a href="tg://user?id='+id+'">'+plain(m.from.first_name)+'</a>'),
   reply_markup:{inline_keyboard:[[{text:w.key,url:BOT+'?start='+param(chat),style:'success'}]]}}).catch(e=>{console.log('gate',e.message);return null});
- if(post){const {old}=await world({op:'gate',act:'posted',chat,post:post.message_id,account});if(old)await telegram(env,'deleteMessage',{chat_id:chat,message_id:old}).catch(()=>{});
-  later?.(wait(timing.post).then(()=>telegram(env,'deleteMessage',{chat_id:chat,message_id:post.message_id})).catch(()=>{}));}
+ if(post){await world({op:'gate',act:'posted',chat,post:post.message_id,account});await world({op:'sweep',act:'add',chat,list:[post.message_id]})}
  return true;
 }
 // Команды в группе. Возвращает текст ответа или null, если отвечать нечего.

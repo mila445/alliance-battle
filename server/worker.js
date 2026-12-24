@@ -5,7 +5,7 @@ import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
 import {inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
-import {welcome} from './gate.mjs';
+import {welcome,sweep,SWEEP} from './gate.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -134,9 +134,9 @@ export class Player extends Legacy {
       const data=await req.json();
       if(C.LAUNCH&&!this.moved)await this.ctx.blockConcurrencyWhile(()=>this.takeOver());
       const result=registry(this.ctx.storage,data,Date.now());
-      // Новая группа с подарками: первый ящик падает через несколько секунд.
-      if(data.op==='boxes'&&data.act==='on'){
-        const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+5000;
+      // Новая группа с подарками: первый ящик падает через несколько секунд. Временное сообщение: убрать через минуту.
+      if(data.op==='boxes'&&data.act==='on'||data.op==='sweep'&&data.act==='add'){
+        const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+(data.op==='sweep'?SWEEP:5000);
         await db.put('boxes',true);if(at==null||at>soon)await db.setAlarm(soon);
       }
       if(data.op==='sync'){
@@ -401,8 +401,11 @@ export class Player extends Legacy {
     }
     if(await db.get('boxes')){
       if(!env.BOT_TOKEN)return;
-      const next=await drop(env,d=>registry(db,{op:'boxes',...d},Date.now()),now);
-      if(next!=null)await db.setAlarm(Math.max(next,Date.now()+2000));
+      const ask=d=>registry(db,d,Date.now());
+      try{await sweep(env,d=>ask({op:'sweep',...d}))}catch(e){console.log('sweep',e.message)}
+      await drop(env,d=>ask({op:'boxes',...d}),now);
+      const times=['boxes','sweep'].map(op=>ask({op,act:'next'}).at).filter(at=>at!=null);
+      if(times.length)await db.setAlarm(Math.max(Math.min(...times),Date.now()+2000));
       return;
     }
     const raids=await this.resolveRaids();

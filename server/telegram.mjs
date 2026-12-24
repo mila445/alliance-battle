@@ -163,7 +163,9 @@ async function groupTalk(env,m,world){
   const me=await author(env,m);
   if(String(me?.id)!==env.ADMIN_TELEGRAM_ID)return me?undefined:send(giftWords.ru.anon);
   const l=(await world({op:'lang',account:'tg:'+me.id})).lang||lang(m.from.language_code);
-  return send(await setGate(env,m,pass[2]?.toLowerCase()!=='gateoff',l,world));
+  // Команда и ответ на неё тоже исчезают через минуту.
+  const answer=await send(await setGate(env,m,pass[2]?.toLowerCase()!=='gateoff',l,world));
+  return world({op:'sweep',act:'add',chat,list:[m.message_id,answer.message_id]});
  }
  const boxed=/^\/(?:start(?:@\w+)? (gifts)|(gifts|giftsoff)(?:@\w+)?)$/i.exec(text);
  if(boxed){

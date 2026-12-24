@@ -458,6 +458,13 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  await hook({update_id:900,message:{from:{id:9},chat:{id:9,type:'private'},text:'/news новость'}});
  now=db.due;await hub.alarm();const once=news();assert(once>0);assert.equal(once,new Set(sent.filter(([,x])=>x.text==='новость').map(([,x])=>x.chat_id)).size);assert(db.due>now); // будильник ящиков жив и после новости
  for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(news(),once);
+ // Временные сообщения: будильник общий с подарками, один другому не мешает. Новая база сообщает о пропуске.
+ {const db=hub.ctx.storage,w=d=>invoke('registry:base2','world',d),count=()=>sent.filter(([m])=>m==='deleteMessage').length;
+  db.due=null;const start=now;await w({op:'sweep',act:'add',chat:-42,list:[77,78]});assert.equal(db.due,start+60000);
+  const n=count();db.due=null;now=start+30000;await hub.alarm();assert.equal(count(),n,'раньше минуты не убираем');assert(db.due<=start+60000);
+  db.due=null;now=start+60000;await hub.alarm();assert.equal(count(),n+2);assert(db.due==null||db.due>now);
+  await w({op:'gate',act:'on',chat:-42,lang:'ru',name:'kun'});assert(!(await w({op:'gate',act:'start',chat:-42,account:'tg:888'})).pass);
+  assert((await w({op:'gate',act:'look',chat:-42,account:'tg:888'})).on);await w({op:'gate',act:'off',chat:-42});}
  globalThis.fetch=real;console.log('OK: hourly chat gifts on the real worker, news sent once');
 }
 

@@ -185,7 +185,7 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
   // Пропуск в чат: новичка просим построить базу, администраторов и своих не трогаем.
   {
-   const {forget,timing,welcome}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;
+   const {forget,timing,welcome,sweep}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;
    globalThis.fetch=async(url,req)=>{
     const method=url.split('/').at(-1),b=JSON.parse(req.body);
     if(method==='getChatMember'){calls.push([method,b]);return Response.json({ok:true,result:b.user_id===null?{status:'administrator',can_delete_messages:right}:{status:b.user_id===600?'administrator':'member'}})}
@@ -219,8 +219,13 @@ console.log('OK: quiet hours and grouped attack warning');
    assert.deepEqual(await since(()=>post(610,'спасибо')),[]);
    did=await press();assert(did.some(([m,x])=>m==='sendMessage'&&/База построена/.test(x.text)));
    const calm=()=>base.exec('UPDATE gates SET at=0');
-   forget();calm();timing.post=1;later.length=0;did=await since(async()=>{await post(614,'раз');await Promise.all(later)});timing.post=25000;
-   assert.equal(did.filter(([m])=>m==='deleteMessage').length,2,'убраны и сообщение, и сама просьба');
+   // Просьба, команда и ответ на неё исчезают через минуту.
+   forget();calm();await post(614,'раз');
+   {const T=Date.now(),ask=(d,at=T)=>registry(store,{op:'sweep',...d},at),n=posts,left=()=>base.prepare('SELECT count(*) AS n FROM sweeps').get().n;
+    assert(left()>=4);assert.deepEqual(ask({act:'due'},T+50000).list,[]);assert(ask({act:'next'}).at<=T+60000);
+    did=await since(()=>sweep(env,d=>ask(d,T+61000)));assert(did.some(([m,x])=>m==='deleteMessage'&&x.message_id===n&&x.chat_id===room.id));assert.equal(left(),0);assert.equal(ask({act:'next'}).at,null);
+    ask({act:'add',chat:room.id,list:[5]});broken='Too Many Requests: retry after 9';await sweep(env,d=>ask(d,T+61000));assert.equal(left(),1,'повторим позже');
+    broken='Bad Request: message to delete not found';await sweep(env,d=>ask(d,T+99000));assert.equal(left(),0);broken=null;}
    forget();did=await since(()=>post(615,'два'));assert.equal(did.filter(([m])=>m==='sendMessage').length,0,'другой сервер не частит');
    forget();calm();did=await since(()=>post(616,'в теме',{is_topic_message:true,message_thread_id:7}));assert.equal(did.find(([m])=>m==='sendMessage')[1].message_thread_id,7);
    forget();crew=false;assert.deepEqual(await since(()=>post(612,'x')).then(x=>x.filter(([m])=>/delete|send/.test(m))),[],'не знаем администраторов — не удаляем');crew=true;
