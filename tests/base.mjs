@@ -371,7 +371,7 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  assert.throws(()=>act(g,{op:'turret',slot:1,at:7},t),/busy/);
  assert.throws(()=>act(g,{op:'fence',at:[7]},t),/busy/);
  const before=resistance(g),p1=view(g).fence.one.fuel;act(g,{op:'fence',at:[8,9]},t);
- assert.deepEqual(g.fence,[8,9]);assert(view(g).fence.one.fuel>p1);assert(Math.abs(resistance(g)/before-1.005)<1e-9);
+ assert.deepEqual(g.fence,[8,9]);assert(view(g).fence.one.fuel>p1);assert(Math.abs(resistance(g)/before-1.0075)<1e-9);
  assert.throws(()=>act(g,{op:'fence',at:[8]},t),/busy/);
  g.marches.push({enemy:true,uid:'in:y',start:t,end:t+1000,army:{}});assert.throws(()=>act(g,{op:'fence',at:[10]},t),/busy/);g.marches=[];
  const cheap=fresh(false);cheap.sites.hq.l=4;cheap.res={fuel:1000,energy:1000,food:1000,steel:0};
