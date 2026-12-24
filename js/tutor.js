@@ -77,6 +77,32 @@ const lines=()=>({
  tank:tr('В резервуаре хранится топливо. Наполнился до краёв — качалки встали. Строй ещё один или улучшай этот.'),
  spy:tr('А это глаза армии. БПЛА видят то, что простым дронам не по зубам: сколько у врага войск и какие. Сначала разведай, потом бей.'),
  medic:tr('В бой без медиков не ходи. Они вытащат с поля тех, кто иначе погибнет, и отправят в госпиталь. Там бойцов вылечат, и они вернутся в строй. Нет госпиталя — спасать некуда, сначала построй его.'),
+ hqs:tr('Штаб — сердце базы. Выше его уровня ни одно здание не поднять. Что нужно для следующего уровня, написано ниже.'),
+ kitchen:tr('Кухня кормит армию. Еда нужна на каждого нового бойца и на лечение раненых. Мало еды — улучшай кухню или строй ещё одну.'),
+ warehouse:tr('Здесь хранятся еда и энергия. Склад заполнился — добыча встала. Чем выше его уровень, тем больше поместится.'),
+ voenkomat:tr('В военкомате набирают пехоту. Новые бойцы открываются с его уровнем, а места для них дают казармы.'),
+ range:tr('Полигон даёт места для техники. Нет мест — завод не выпустит новую машину. Строй ещё один полигон или улучшай этот.'),
+ airfield:tr('Аэродром даёт места для авиации. Хочешь больше самолётов и вертолётов — улучшай его.'),
+ rank:tr('Это рейтинг командиров. Место зависит от боевой мощи, а она растёт вместе с базой, армией и исследованиями.'),
+ shields:tr('Щит закрывает базу от налётов. Включить его можно, только когда все отряды дома. Сам нападёшь на игрока — щит спадёт.'),
+ scan:tr('Выбери, кого послать на разведку. Чем больше разведчиков, тем больше узнаешь: сначала запасы, потом численность, потом точный состав.'),
+ mg:tr('Пулемётчик бьёт втрое сильнее стрелка, но в обороне бесполезен. Его место в атаке.'),
+ sniper:tr('Снайпер — очень сильный выстрел. Добычи он несёт мало, поэтому отправляй его вместе со стрелками.'),
+ mortar:tr('Миномётчик бьёт тяжело и издалека, но добычу не несёт совсем. Бери его, когда надо проломить оборону.'),
+ night:tr('Ночной боец — лучший в пехоте. Сильнее всех бьёт и больше всех несёт. Береги его: раненых вернёшь только за жетоны.'),
+ armor:tr('Этот броневик не стреляет, он держит удар. Ставь его дома или на захваченной точке.'),
+ truck:tr('Грузовик нужен для добычи: увозит много и ускоряет марш. В одиночку не посылай, дай ему охрану.'),
+ tanks:tr('Танк и пробивает оборону, и держит удар. Чем новее машина, тем она сильнее. На каждую уходит сталь.'),
+ besttank:tr('Это сильнейший танк в игре: и пробьёт, и устоит. Подбитые машины госпиталь вернёт только за жетоны.'),
+ evac:tr('Бронеэвакуация вытаскивает раненых прямо из-под огня. Одна такая машина спасает больше людей, чем полевой медик.'),
+ plane:tr('Боевой самолёт бьёт сильнее любого танка. Но базу он не защищает, его дело — нападать.'),
+ kaban:tr('«Кабан» не стреляет, зато вывозит больше всех. Бери его за большой добычей и обязательно дай прикрытие.'),
+ heli:tr('Ударный вертолёт бьёт мощно, но добычи берёт мало. Отправляй его вместе с теми, кто её увезёт.'),
+ titan:tr('«Титан» — самый сильный удар в игре. Базу он не прикроет, а раненых вернёшь только за жетоны.'),
+ airmed:tr('Санавиация — лучшие медики в армии. Спасает больше всех, но сама возвращается из госпиталя только за жетоны.'),
+ u15:tr('Штаб пятнадцатого уровня! Открылись новые места: качалка, ветряк, кухня, военкомат и казарма. Займи их сразу, добыча вырастет.'),
+ u25:tr('Штаб двадцать пятого уровня, ты среди сильнейших. Открылись второй ангар, второй аэродром и последние места под добычу.'),
+ u30:tr('Тридцатый уровень. Выше некуда, командир! Теперь держи базу, веди альянс и борись за первое место.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -124,25 +150,40 @@ function replay(s){
  return mapTour()||home()||info('bye');
 }
 // После обучения майор остаётся рядом: один раз объясняет каждое новое здание, окно и событие.
+const about={mg:'mg',sniper:'sniper',mortar:'mortar',night:'night',10459:'armor',10460:'truck',10468:'truck',10474:'besttank',10451:'evac',10743:'kaban',10738:'heli',10764:'titan',10453:'airmed',
+ ...Object.fromEntries(['10466','10465','10469','10470','10471','10473'].map(id=>[id,'tanks'])),...Object.fromEntries(['10739','10740','10741','10742','10744','10761','10763'].map(id=>[id,'plane']))};
+// Карточка, которая сейчас по центру ленты.
+function viewed(){
+ const list=[...document.querySelectorAll('#sheet .carousel article')],box=list[0]?.parentElement.getBoundingClientRect();if(!box)return null;
+ const el=list.find(e=>{const r=e.getBoundingClientRect();return Math.abs(r.left+r.width/2-box.left-box.width/2)<r.width*.2});
+ const id=el?.querySelector('img')?.getAttribute('src').match(/(\w+)\.\w+$/)?.[1];
+ return id?{id,el}:null;
+}
 let calmAt=0,told='';
-const screens={shop:['shop1','shop2','shop3'],alliances:['clan','mates'],clan:['clan','mates'],allies:['allies']};
+const screens={hq:['hqs'],rank:['rank'],shop:['shop1','shop2','shop3'],alliances:['clan','mates'],clan:['clan','mates'],allies:['allies']};
 function later(s){
  if(done.has('mute'))return null;
  const page=game.page(),fresh=k=>!done.has(k);
  if(page){
   const outside=['clan','alliances'].includes(page)&&!s.clan;
   if(outside&&(!s.sites.clan?.l||page==='clan'&&game.tab()!=='invite'))return null;
-  let own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
+  let own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:scan:')?['scan']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','kitchen','warehouse','voenkomat','range','airfield','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
   // Про медиков — на их вкладке или при следующей атаке, чтобы не говорить всё сразу.
   if(game.tab()==='medical'||page.startsWith('region:attack:')&&(told!==page||cue?.key==='medic')&&!own.some(fresh)&&s.roster.some(u=>u.med&&u.kind==='troops'&&(s.army[u.id]>0||s.catalog.voenkomat?.find(c=>c.id===u.id)?.available)))own=['medic'];
   if(game.tab()==='scouts')own=['spy'];
+  if(page==='shop'&&game.tab()==='shields'&&!own.slice(0,1).some(fresh))own=['shields'];
+  // Род войск: рассказ о карточке, которую игрок листает. Не больше одного за одно открытие здания.
+  if(!own.some(fresh)&&['hire','rotor','medical'].includes(game.tab())){
+   const card=viewed(),k=card&&about[card.id],ok=k&&fresh(k)&&s.catalog[page]?.find(u=>u.id===card.id)?.available;
+   if(ok&&(told!==page||cue?.key===k)){told=page;return {...info(k,()=>viewed()?.el),story:true}}
+  }
   const k=own.find(fresh);if(k)told=page;
   return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
  }
  told='';
  // На базе не чаще одного рассказа в минуту и только когда игрок ничем не занят.
  if(game.region()||q('#strip')||q('#confirmBuild .yes')||q('#ops nav.expanded')||performance.now()<calmAt)return null;
- const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[20,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),
+ const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[30,25,20,15,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),
   [s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]>=s.caps[r]),'full']].find(([on,k])=>on&&fresh(k))?.[1];
  if(!k)return null;
  return {...info(k,k==='hurt'?site('hospital'):/^u/.test(k)?el('#build'):null),story:true,look:k==='hurt'?'hospital':undefined};
@@ -253,7 +294,7 @@ function tick(){
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
 next.onclick=()=>{if(!cue)return;done.add(cue.key);
  // Высокий штаб: сообщения о прежних уровнях уже не нужны.
- if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,20])if(l<=+cue.key.slice(1))done.add('u'+l);
+ if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,15,20,25,30])if(l<=+cue.key.slice(1))done.add('u'+l);
  if(cue.story&&!game.page())calmAt=performance.now()+60000;
  const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
 veils.forEach(v=>v.onclick=()=>{card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});

@@ -235,6 +235,8 @@ function verdict(list,since){
  const r=(list||[]).filter(r=>r.t>since).at(-1);if(!r)return;
  const has=k=>r.key===k||(r.text||'').startsWith(tr(k));
  if(has('Победа')||has('Атака отбита'))sound('win');else if(has('Поражение')||has('Оборона прорвана'))sound('lose');else if(has('Добыча доставлена'))sound('reward');
+ const said=[['Атака отбита','held'],['Оборона прорвана','robbed'],['Победа','won'],['Поражение','lost'],['Добыча доставлена','home']].find(([k])=>has(k))?.[1];
+ if(said&&!teaching())announce(said,lang);
 }
 async function send(action){
  if(pending)return false;
@@ -283,7 +285,7 @@ async function send(action){
  }
  const first=!s;
  if(first){startAudio();requestAnimationFrame(()=>warmCards(data.state.roster.filter(u=>!u.category).map(picture)))}
- else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?announce('built',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
+ else if(data.state.log.at(-1)?.t!==s.log.at(-1)?.t)data.state.log.at(-1)?.op==='build'&&voiced[lang].includes('built')&&!teaching()?announce('built',lang):data.state.log.at(-1)?.op==='study'&&voiced[lang].includes('studied')&&!teaching()?announce('studied',lang):sound(['build','study'].includes(data.state.log.at(-1)?.op)?'finish':'confirmation');
  else if(action.op==='boost')sound('maximize');
  else if(action.op==='buy')sound('token');
  else if(['claim','login','open'].includes(action.op))sound('reward');
