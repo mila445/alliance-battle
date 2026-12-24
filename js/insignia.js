@@ -1,5 +1,7 @@
 // Bevels share the palette, each inline badge owns its paint server.
 const shapes={
+ wheel:'M24 2A22 22 0 1 1 24 46A22 22 0 1 1 24 2M22 7Q15 8 11 12L20 21L22 19ZM26 7V19L28 21L37 12Q33 8 26 7M8 15Q6 19 6 22H19V20ZM40 15L29 20V22H42Q42 19 40 15M6 26Q7 32 10 35L19 27V26ZM42 26H29V27L38 35Q41 32 42 26M13 38Q17 41 22 42V30L20 29ZM35 38L28 29L26 30V42Q31 41 35 38',
+ spin:'M24 2A22 22 0 1 1 24 46A22 22 0 1 1 24 2M22 7Q15 8 11 12L20 21L22 19ZM26 7V19L28 21L37 12Q33 8 26 7M8 15Q6 19 6 22H19V20ZM40 15L29 20V22H42Q42 19 40 15M6 26Q7 32 10 35L19 27V26ZM42 26H29V27L38 35Q41 32 42 26M13 38Q17 41 22 42V30L20 29ZM35 38L28 29L26 30V42Q31 41 35 38',
  tiles:'M5 5H21V21H5ZM27 5H43V21H27ZM5 27H21V43H5ZM27 27H43V43H27Z',
  boxes:'M24 2L34 8V18L24 24L14 18V8ZM12 21L22 27V37L12 43L2 37V27ZM36 21L46 27V37L36 43L26 37V27Z',
  tasks:'M9 8H16V4H32V8H39V44H9ZM19 7V12H29V7ZM12 23L21 33L36 17L32 14L21 26L16 20Z',
@@ -58,7 +60,7 @@ function shieldArt(sec,id){
 export function art(key,line=''){
  const [k,t]=key.split(':'),id='metal'+serial++,metal='url(#'+id+')';
  if(k==='shield'&&t)return shieldArt(+t,id);
- const gold=['tokens','rank','login','energy'].includes(k)||!!t;
+ const gold=['tokens','rank','login','energy','wheel','spin'].includes(k)||!!t;
  const [light,mid,low]=gold?['#fff8c2','#f8c159','#945116']:['#f4ffff',({fuel:'#f88951',food:'#a0ce79',heal:'#ff7772',research:'#64ceff'})[k]||'#a9c4d3','#465665'];
  const paint='<linearGradient id="'+id+'" x2="30%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".32" stop-color="'+light+'"/><stop offset=".53" stop-color="'+mid+'"/><stop offset=".55" stop-color="'+low+'"/><stop offset="1" stop-color="'+mid+'"/></linearGradient>';
  const face='<path fill-rule="evenodd" stroke="#182029" stroke-width="1.3" d="'+(shapes[k]||shapes.any)+'"/>';

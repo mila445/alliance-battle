@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
+Object.assign(globalThis,await import('../js/wheel.js'));
 globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',
@@ -114,6 +115,10 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert.match(test('bunker','reserve'),/capacity/);
   s.army={'10739':2};assert.match(test('bunker','reserve'),/10739/);s.army={};
   assert.match(test('research','research'),/data-c="branch vehicles"/);
+  // Рулетка: закрыта, пока её не включили; открытая показывает все шансы и четырёх командиров.
+  assert.doesNotMatch(test('wheel'),/wheelDisc/);assert.doesNotMatch(test('login'),/cmdghost/);
+  s.wheel.open=true;assert.equal((test('wheel').match(/%<\/b>/g)||[]).length,16);assert.match(test('wheel'),/0,0001%|0\.0001%/);assert.equal(new Set(test('wheel').match(/src="cmd\w+/g)).size,4);assert.match(test('login'),/cmdghost/);
+  s.army={cmdghost:1};assert.match(test('hq','army'),/class="staff"/);assert.doesNotMatch(test('bunker','reserve'),/cmdghost/);s.army={};s.wheel.open=false;
  }
 }
 console.log('OK: panels for normal and showcase bases');

@@ -71,8 +71,12 @@ export function stats(storage,rows,exec,d,t){
 const num=x=>Math.round(x).toLocaleString('ru-RU'),part=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 export const span=ms=>ms<hour?Math.max(1,Math.round(ms/60000))+' мин':ms<2*day?(ms/hour).toFixed(1).replace('.',',').replace(',0','')+' ч':(ms/day).toFixed(1).replace('.',',').replace(',0','')+' дн';
 const clock=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы']];
+const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы'],['wheel','🎡 Рулетка']];
+const heroNames={cmdtank:'Танк «Цербер»',cmdghost:'«Фурия»',cmdnuke:'Бомбардировщик «Армагеддон»',cmdstealth:'Разведчик «Тень»'};
 const text={
+ wheel:r=>'🎡 Рулетка\n\n'+(r.on?'🟢 Включена':'🔴 Выключена, игроки её не видят')+(r.on&&r.since?' с '+clock(r.since):'')+'\nПродажа прокрутов: '+(r.sale?'🟢 включена, 10 за 500 жетонов':'🔴 выключена, только бесплатные на 7-й день входа')+
+  '\n\nПрокрутов сделали: '+num(r.spins||0)+'\nКуплено наборов по 10: '+num(r.sold||0)+'\nВыпало командиров: '+num(Object.values(r.won||{}).reduce((a,b)=>a+b,0))+
+  Object.entries(r.won||{}).map(([id,n])=>'\n    '+(heroNames[id]||id)+' — '+n).join('')+'\n\nИгроки увидят перемену в течение пяти минут. Ты видишь рулетку в игре всегда. Прокруты себе для проверки: /gift ник spin 10',
  players:r=>'👥 Игроки\n\n🟢 Сейчас в игре: '+num(r.online)+'\nРекорд за сегодня: '+num(r.peak)+' · за всё время: '+num(r.ever)+
   '\n\nВсего игроков: '+num(r.total)+'\nНовых за сутки: '+num(r.fresh)+' · за неделю: '+num(r.fresh7)+'\nЗаходили за сутки: '+num(r.day)+' · за неделю: '+num(r.week)+
   '\n\nВернулись на другой день: '+part(r.back,r.cohort)+' ('+r.back+' из '+r.cohort+')\nИграют неделю и дольше: '+part(r.back7,r.cohort7)+' ('+r.back7+' из '+r.cohort7+')\nНе заходят больше недели: '+num(r.lost)+
@@ -92,8 +96,10 @@ const text={
 };
 const gone=/kicked|not a member|chat not found|deactivated|forbidden/i;
 export async function panel(env,world,tab='players',page=0){
+ const flip=({wheelon:{on:true},wheeloff:{on:false},saleon:{sale:true},saleoff:{sale:false}})[tab];
+ if(flip)tab='wheel';
  if(!text[tab])tab='players';
- let r=await world({op:'stats',act:tab,page});
+ let r=tab==='wheel'?await world({op:'wheel',act:flip?'set':'read',...flip}):await world({op:'stats',act:tab,page});
  if(tab==='rooms'){
   // Название и число людей спрашиваем у Telegram прямо сейчас.
   const live=await Promise.all(r.list.map(async g=>{
@@ -105,8 +111,9 @@ export async function panel(env,world,tab='players',page=0){
   }));
   const list=live.filter(Boolean);r={...r,list,total:r.total-(live.length-list.length)};
  }
- const keys=[tabs.slice(0,2),tabs.slice(2)].map(row=>row.map(([id,label])=>({text:label,callback_data:'st:'+id+':0',...(id===tab?{style:'success'}:{style:'primary'})})));
+ const keys=[tabs.slice(0,2),tabs.slice(2,4),tabs.slice(4)].map(row=>row.map(([id,label])=>({text:label,callback_data:'st:'+id+':0',...(id===tab?{style:'success'}:{style:'primary'})})));
  if(tab==='rooms'&&r.total>8)keys.push([...(r.page?[{text:'◀️ Назад',callback_data:'st:rooms:'+(r.page-1)}]:[]),...(r.total>(r.page+1)*8?[{text:'Дальше ▶️',callback_data:'st:rooms:'+(r.page+1)}]:[])]);
+ if(tab==='wheel')keys.unshift([{text:r.on?'⛔ Выключить рулетку':'✅ Включить рулетку',callback_data:'st:'+(r.on?'wheeloff':'wheelon')+':0',style:r.on?'danger':'success'}],[{text:r.sale?'⛔ Выключить продажу':'💰 Включить продажу',callback_data:'st:'+(r.sale?'saleoff':'saleon')+':0',style:r.sale?'danger':'success'}]);
  keys.push([{text:'🔄 Обновить',callback_data:'st:'+tab+':'+page}]);
  return {text:(text[tab](r)+'\n\nОбновлено: '+clock(Date.now())).slice(0,4000),reply_markup:{inline_keyboard:keys}};
 }

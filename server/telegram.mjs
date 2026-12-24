@@ -69,7 +69,7 @@ export async function refund(s,id,charge,env,now){
  return {ok:true,stars:r.stars,taken,amount:r.amount};
 }
 // Поменялись команды или тексты — увеличить, тогда бот обновит меню, не дожидаясь суток.
-const HOOK=4;
+const HOOK=5;
 // Адрес для сообщений бота регистрирует сам сервер, когда в игру заходит владелец. Не чаще раза в сутки.
 export async function hook(env,db,origin,now){
  if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000&&await db.get('hookV')===HOOK)return;
@@ -87,7 +87,7 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600)\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
@@ -113,7 +113,7 @@ async function command(env,text,send,call,world,confirmed){
  }
  if(cmd==='gift'){
   const [,,key,n]=gift,[kind,sec]=key.split(':');
-  if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy'].includes(key))||+n<1)return send('Такого предмета нет');
+  if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy','spin'].includes(key))||+n<1)return send('Такого предмета нет');
   if(!confirmed)return send('Выдать «'+card+'»: '+key+' × '+n+'?',text);
   const r=await call(user.account,'gift',{key,n:+n});return send(r.ok?'Выдано':'Не получилось');
  }
@@ -181,6 +181,7 @@ async function talk(env,m,call,world,now=Date.now()){
  const id=m.from.id,chosen=(await world({op:'lang',account:'tg:'+id})).lang,l=chosen||lang(m.from.language_code),w=words[l],text=(m.text||m.caption||'').trim(),admin=String(id)===env.ADMIN_TELEGRAM_ID;
  const send=(text,extra)=>telegram(env,'sendMessage',{chat_id:id,text,...extra});
  const cmd=/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text),name=cmd?.[1].toLowerCase()==='start'&&['support','paysupport','terms','privacy','delete','bug'].includes(cmd[2])?cmd[2]:cmd?cmd[1].toLowerCase():pressed.get(text);
+ if(name==='wheel'){if(admin){const p=await panel(env,world,'wheel');await send(p.text,{reply_markup:p.reply_markup})}return true}
  if(name==='stats'){if(admin){const p=await panel(env,world);await send(p.text,{reply_markup:p.reply_markup})}return true}
  if(['bugs','admin'].includes(name)){if(!admin)return true;await(name==='bugs'?askGroup(env,id):send(helpText));return true}
  const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'};

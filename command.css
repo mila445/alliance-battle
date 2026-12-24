@@ -501,3 +501,36 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #visit>button{width:100%}
 .visiting :is(#ctrl,#hint,#strip){display:none!important}
 .visiting #ops :is(nav,aside,#planet,#coach){display:none!important}
+
+/* Рулетка и командиры */
+#ops .wheelBox{position:relative;width:min(100%,340px);aspect-ratio:1;margin:14px auto 4px}
+#ops .wheelDisc{position:absolute;inset:0;border-radius:50%;border:7px solid #d2a557;box-shadow:0 0 0 3px #1a2126,0 0 26px #ffb94755,inset 0 0 34px #000b;will-change:transform}
+#ops .wheelDisc span{position:absolute;inset:0;pointer-events:none}
+#ops .wheelDisc span i{position:absolute;left:50%;top:2.5%;width:44px;margin-left:-22px;display:grid;justify-items:center;font-style:normal}
+#ops .wheelDisc :is(svg,img){width:32px;height:32px;object-fit:cover;object-position:50% 30%;border-radius:7px}
+#ops .wheelDisc b{font-size:11px;line-height:1.1;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+#ops .wheelHub{position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#d29b3d 45%,#6b4414);box-shadow:0 0 0 4px #1a2126,0 0 0 7px #d2a557}
+#ops .wheelPin{position:absolute;z-index:2;left:50%;top:-11px;margin-left:-13px;border:13px solid transparent;border-top:27px solid #ffd978;border-bottom:0;filter:drop-shadow(0 2px 2px #000)}
+#ops .spinsLeft{text-align:center;font-size:16px;margin:8px 0}
+#ops .spinRow{display:flex;gap:8px;margin-bottom:7px}
+#ops .spinRow button{flex:1}
+#ops .wonGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#ops #sheet .wonGrid article{margin:0;padding:6px 3px;display:grid;justify-items:center;align-content:start;text-align:center;border:1px solid var(--tone);box-shadow:inset 0 0 16px var(--tone);border-radius:8px;overflow-wrap:anywhere}
+#ops .wonGrid :is(svg,img){width:42px;height:42px;object-fit:cover;object-position:50% 25%;border-radius:6px}
+#ops .wonGrid small{font-size:11px;line-height:1.15}
+#ops .wonGrid em{font-size:10px;color:#9fd4e6;font-style:normal}
+#ops #sheet .wonGrid .hero{grid-column:1/-1;box-shadow:0 0 22px #ffc24b,inset 0 0 30px #c78b22}
+#ops .wonGrid .hero img{width:min(60%,190px);height:auto}
+#ops .pity progress{width:100%}
+#ops .odds{display:grid;gap:3px}
+#ops .odds div{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;padding:3px 8px;border-left:4px solid var(--tone);background:#0e181d99}
+#ops .odds :is(svg,img){width:30px;height:30px;object-fit:cover;object-position:50% 25%;border-radius:5px;display:block}
+#ops .lure{text-align:center}
+#ops .lure div{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px}
+#ops .lure img{width:100%;border-radius:6px}
+#ops #sheet .slots button.closed img{filter:grayscale(1) brightness(.6)}
+#ops #sheet .slots button.closed:after{content:'🔒';position:absolute;right:4px;top:2px;font-size:13px}
+#ops .slots button img,#ops .bagUse>div>img{width:43px;height:43px;object-fit:cover;object-position:50% 25%;border-radius:6px}
+#ops #sheet .cards.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ops .cards.duo p{font-size:12.5px}
+#ops #sheet .buySpins{width:100%}

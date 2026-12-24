@@ -70,7 +70,7 @@ async function refreshRegion(env,s,body,door,flagPhoto){
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
  }
  // Входящие атаки других игроков — вражеские марши для тревоги и запрета щита.
- s.marches=s.marches.filter(m=>!m.raidIn).concat((map.incoming||[]).map(r=>({enemy:true,raidIn:true,uid:'in:'+r.attacker+':'+r.uid,start:r.data.start||r.arrival-60000,end:r.arrival,name:r.name,from:r.data.from,army:r.data.army||{}})));
+ s.marches=s.marches.filter(m=>!m.raidIn).concat((map.incoming||[]).map(r=>({enemy:true,raidIn:true,uid:'in:'+r.attacker+':'+r.uid,start:r.data.start||r.arrival-60000,end:r.arrival,name:r.name,from:r.data.from,hidden:!!r.data.hidden,army:r.data.army||{}})));
  delete map.incoming;
  s.map=map;
 }
@@ -475,6 +475,13 @@ export class Player extends Legacy {
     if(id.startsWith('tg:'))s.recipient=id.slice(3);
     if(['uk','ru','en'].includes(body.lang))s.language=body.lang;
     let link,squad,thanks;
+    // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
+    const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
+    if(['spin','spins'].includes(op)){
+      const w=await world(this.env,{op:'wheel',act:'get'});
+      s.wheelOn=w.on;s.wheelSale=w.sale;
+      if(!boss&&(!w.on||op==='spins'&&!w.sale))return fail('off');
+    }
     // Своих не атакуем и не разведываем: ни базу, ни захваченную точку.
     const spot=['march','scout'].includes(op)&&s.map.points.find(p=>p.id===(body.target||body.base));
     const aim=spot?spot.owner:['raid','scout'].includes(op)?body.base:null;
@@ -529,11 +536,14 @@ export class Player extends Legacy {
       if(!info.base||!info.door)return fail('unavailable');
       let m;
       try{m=raidStart(s,body,now,info.base)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
-      await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,army:m.army}});
+      await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,army:m.army.cmdstealth?{}:m.army,hidden:m.army.cmdstealth>0}});
     }else if(!['rank','alliances'].includes(op)){
       try{ringAction(s,body,now)}catch(e){
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
       }
+      if(s.wheelOn&&['spin','spins'].includes(op))try{
+        await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{sold:1}:{spins:body.n,won:s.wheel.last.map(p=>p.key.slice(6)).filter(k=>k.startsWith('cmd'))})});
+      }catch{/* счётчик владельца не важнее выигрыша */}
     }
     if(prior){
       const request={pid:s.pid,ack:s.siteAck||0,ticket:crypto.randomUUID(),op};
@@ -592,10 +602,13 @@ export class Player extends Legacy {
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
       if(gone){s.clan=null;state.clan=null}
+      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale}
+      delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));
     }catch{state.socialOffline=true}
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
+    if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }
 }

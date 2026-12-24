@@ -39,7 +39,7 @@ export function createRegion(c,tier,seed){
  });
  return r;
 }
-export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
+export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
  const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
  function ensure(s){
   const level=tier(s);
@@ -86,7 +86,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
     const [a,d]=byId[id].stats;defense+=n*(d+c.guardAttack*a);
    }
    const win=attack>defense,rate=c.loss*(win?defense/attack:1);
-   const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,Math.floor(n*rate)]).filter(([,n])=>n));
+   const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,fallen(id,n,rate)]).filter(([,n])=>n));
    const saved=battleLosses(s,losses,m.army);
    report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved});
    if(!win)return back(s,m,t);
@@ -254,7 +254,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout}){
   const result=(m,victory,rate)=>{
    const army={},losses={};
    for(const [k,n] of Object.entries(m.army)){
-    const lost=Math.floor(n*rate);
+    const lost=fallen(k,n,rate);
     if(lost)losses[k]=lost;
     army[k]=n-lost;
    }

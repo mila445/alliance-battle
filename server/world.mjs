@@ -1,6 +1,7 @@
 import {CONFIG} from '../domain/engine.mjs';
 import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
+import {wheel} from './wheel.mjs';
 import {social,socialSchema} from './social.mjs';
 // Память объекта: таблицы создаются один раз, рейтинг пересчитывается не чаще раза в минуту.
 const ready=new WeakSet(),boards=new WeakMap();
@@ -31,6 +32,7 @@ export function registry(storage,d,t){
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
+ if(d.op==='wheel')return wheel(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='lang'){
   if(d.set)sql.exec('INSERT OR REPLACE INTO langs VALUES(?,?)',d.account,d.set);
@@ -94,6 +96,7 @@ export function registry(storage,d,t){
  const mine=first('SELECT clan FROM users WHERE pid=?',d.pid)?.clan||null;
  const signals={...S.circle(d.pid),banned:S.banned(d.id),gone:!!d.clan&&mine!==d.clan,
   allianceRevision:d.clan?first('SELECT count(*) AS n FROM users WHERE clan=?',d.clan).n:first('SELECT coalesce(max(rowid),0) AS n FROM alliances').n,
+  wheel:wheel(rows,()=>{},{act:'get'},t),
   leader:mine?S.leader(mine):null,chatSeq:mine?first('SELECT max(seq) AS n FROM chat WHERE clan=?',mine).n||0:0
  };
  if(d.list==='rank'){

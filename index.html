@@ -103,7 +103,7 @@ addEventListener('boot-progress',e=>{const {done,total}=e.detail||{};if(total)bo
 <script>
 // Браузер хранит старые файлы игры до 10 минут, и обновление приходило с опозданием или по частям.
 // Поэтому у каждого файла в адресе стоит время последней выкладки сайта: новая выкладка — новые адреса.
-const MODULES="army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse worldmap";
+const MODULES="army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse wheel worldmap";
 const ready=(async()=>{
  let v='';
  try{

@@ -169,6 +169,12 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('growth');assert.match(last().text,/Штаб 2 — 3 ч \(игроков: 2\)/);assert.match(last().text,/Штаб 3 — 6 ч/);assert.doesNotMatch(last().text,/Штаб 6 — \d+ (ч|мин)/);
   await tell({my_chat_member:{from:{id:5},chat:{id:-42,type:'group',title:'Новая'},new_chat_member:{status:'member'}}});
   await tab('rooms');assert.match(last().text,/Чат Куна · @kunchat/);
+  // Рулетка: по умолчанию выключена, продажа отдельно, посторонний не переключит.
+  await write(own,'🎡 Рулетка');assert.match(last().text,/Выключена/);
+  await tab('wheelon',5);assert.equal(registry(store,{op:'wheel',act:'get'},T).on,false);
+  await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
+  await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
+  await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
   const n=calls.length;await tab('sales',5);assert.equal(calls.length,n+1);
  }
  for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
