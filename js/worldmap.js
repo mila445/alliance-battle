@@ -298,7 +298,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?4.57+rank(p)*.14:p.type==='steel'?4.18:p.type==='tokens'?3.65:3.08);
    // База — табличка с портретом, точка с ресурсом — прежняя подпись.
    const camp=p.mine?'mine':p.friend?'friend':p.foe?'foe':'other',far=span>=85;
-   const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites.hq.l,might:data.might,side:camp}:{name:title(p),photo:p.photo,l:p.l,might:p.might,side:camp};
+   const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites?.hq?.l||1,might:data.might,side:camp}:{name:title(p),photo:p.photo,l:p.l,might:p.might,side:camp};
    const card=who&&plate(who,far?'small':'full',sharp,tr('БМ'));
    const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
    const old=fades.get(p.id),kept=old?.visible;
