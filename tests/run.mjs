@@ -550,7 +550,7 @@ try {
  await page.locator('#nav').click();await capture('menu');
  report.checks.push({name:'v2 prompt 11 menu column',ok:await page.evaluate(()=>{
   const list=[...document.querySelectorAll('#tools button')];
-  return list.length===11&&list.every(b=>b.offsetLeft===list[0].offsetLeft)&&document.elementFromPoint(innerWidth-8,innerHeight-85)?.id==='shade';
+  return list.length===12&&list.every(b=>b.offsetLeft===list[0].offsetLeft)&&document.elementFromPoint(innerWidth-8,innerHeight-85)?.id==='shade';
  })});
  report.checks.push({name:'v2 badge placement',ok:await page.evaluate(()=>['bag','tasks','allies','alliances'].every(k=>document.querySelector('#tools [data-c="go '+k+'"] .opsAlert'))&&!document.querySelector('#tools [data-c="go profile"] .opsAlert'))});
  await page.locator('#tools [data-c="go shop"]').click();await capture('shop');

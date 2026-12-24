@@ -509,7 +509,7 @@ function status(first){
  pals.children[1].textContent=tr('Пригласить');pals.lastChild.textContent=gifts;pals.lastChild.hidden=!gifts;pals.setAttribute('aria-label',name('comrades'));
  $('#planet').setAttribute('aria-label',tr(region?'База':'Мир'));
  $('#planet').classList.toggle('home',!!region);
- $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','comrades','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
+ $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','comrades','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+(k==='comrades'?tr('Пригласить'):name(k))+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
