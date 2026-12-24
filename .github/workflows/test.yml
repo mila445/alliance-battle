@@ -44,15 +44,15 @@ jobs:
             sleep 10
           done
 
+      - name: Quick checks
+        run: node tests/device.mjs && node tests/views.mjs
+
       - name: Prepare fixed map baseline for identical gestures
         run: |
           old=23c0b9a7434abcaf524afa4c1368cdf60e0d282c
           git fetch --depth=1 origin "$old"
           git show "$old:js/worldmap.js" | sed 's@./region-models.js@./before-region-models.js@' > js/before-worldmap.js
           git show "$old:js/region-models.js" > js/before-region-models.js
-
-      - name: Quick checks
-        run: node tests/device.mjs && node tests/views.mjs
 
       - name: Run browser test
         env:
