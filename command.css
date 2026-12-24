@@ -540,7 +540,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops #sheet .odds summary{list-style:none;padding:0;cursor:pointer}
 #ops .odds details>div{margin:3px 0 0 16px}
 /* Колесо на базе: свободный нижний правый угол, на карте, при стройке и в гостях спрятано. */
-#ops #fortune{position:fixed;z-index:5;right:6px;bottom:calc(max(10px,var(--inset-bottom)));width:104px;height:104px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:none}
+#ops #fortune{position:fixed;z-index:5;right:6px;bottom:calc(max(10px,var(--inset-bottom)));width:84px;height:84px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:none}
 #ops #fortune[hidden],.regionMode #ops #fortune,.visiting #ops #fortune,.editing #ops #fortune,#ops:has(#strip:not([hidden])) #fortune{display:none}
 #ops .fw{position:relative;display:block;width:100%;aspect-ratio:520/633}
 #ops .fw img{position:absolute;pointer-events:none}
@@ -555,11 +555,11 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .fb .lamps{inset:0;background:radial-gradient(circle at 34.5% 13.2%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 79% 29.5%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 65.3% 66.1%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 21.1% 52%,#fff,#ffc93bcc 2.6%,transparent 7%);animation:lamp 1.5s ease-in-out infinite}
 #ops .fb .lamps.odd{background:radial-gradient(circle at 64.3% 13.6%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 78.5% 52.3%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 35% 66.2%,#fff,#ffc93bcc 2.6%,transparent 7%),radial-gradient(circle at 20.2% 29.3%,#fff,#ffc93bcc 2.6%,transparent 7%);animation-delay:-.75s}
 @keyframes lamp{0%,100%{opacity:0}50%{opacity:1}}
-#ops .fb .shine{inset:0;overflow:hidden;-webkit-mask:url(img/wheel/button.webp) 0 0/100% 100%,radial-gradient(circle 27px at 49.5% 40%,#000 98%,transparent);mask:url(img/wheel/button.webp) 0 0/100% 100%,radial-gradient(circle 27px at 49.5% 40%,#000 98%,transparent)}
+#ops .fb .shine{inset:0;overflow:hidden;-webkit-mask:url(img/wheel/button.webp) 0 0/100% 100%,radial-gradient(circle 22px at 49.5% 40%,#000 98%,transparent);mask:url(img/wheel/button.webp) 0 0/100% 100%,radial-gradient(circle 22px at 49.5% 40%,#000 98%,transparent)}
 #ops .fb .shine::before{content:"";position:absolute;top:-30%;left:0;width:34%;height:160%;background:linear-gradient(90deg,transparent,#fff5cc99 42%,#fffc 50%,#fff5cc99 58%,transparent);transform:translateX(-190%) rotate(20deg);animation:glint 4s ease-in-out infinite}
 @keyframes glint{0%,45%{transform:translateX(-190%) rotate(20deg)}80%,100%{transform:translateX(420%) rotate(20deg)}}
-#ops .fb em{position:absolute;left:17%;right:17%;top:76.5%;height:16.500%;display:grid;place-items:center;font:italic 900 14px/1 system-ui;letter-spacing:-.02em;white-space:nowrap;color:#f1ece6;text-shadow:0 1px 0 #000,0 0 3px #000}
-#ops #fortune>b{position:absolute;left:82.2%;top:13.7%;transform:translate(-50%,-50%);font-size:16px;font-weight:900;line-height:1;color:#f4f1ea;text-shadow:0 1px 2px #000}
+#ops .fb em{position:absolute;left:17%;right:17%;top:76.5%;height:16.500%;display:grid;place-items:center;font:italic 900 11.5px/1 system-ui;letter-spacing:-.02em;white-space:nowrap;color:#f1ece6;text-shadow:0 1px 0 #000,0 0 3px #000}
+#ops #fortune>b{position:absolute;left:82.2%;top:13.7%;transform:translate(-50%,-50%);font-size:13px;font-weight:900;line-height:1;color:#f4f1ea;text-shadow:0 1px 2px #000}
 @keyframes fortune{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#ops #fortune .fwSpin{animation:none}#ops #fortune .shine,#ops #fortune .lamps{display:none}}
 /* Баннер открытия рулетки */
@@ -628,7 +628,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #outside a{padding:14px 26px;border-radius:9px;background:linear-gradient(#ffd978,#c98f35);color:#241602;font-weight:800;text-decoration:none}
 /* Пригласи друга */
 #ops #comrades{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:76px;height:80px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
-#ops #fortune:not([hidden])+#comrades{right:20px;bottom:calc(max(10px,var(--inset-bottom)) + 112px)}
+#ops #fortune:not([hidden])+#comrades{right:10px;bottom:calc(max(10px,var(--inset-bottom)) + 92px)}
 #ops #comrades[hidden],.regionMode #ops #comrades,.visiting #ops #comrades,.editing #ops #comrades,#ops:has(#strip:not([hidden])) #comrades{display:none}
 #ops #comrades svg{display:block;width:100%;height:68px}
 #ops #comrades small{position:absolute;left:50%;bottom:0;transform:translateX(-50%);padding:0 7px;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap;color:#fff0bd;border:1px solid var(--trim,#c98f35);border-radius:8px;background:#14232d}
