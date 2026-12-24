@@ -86,8 +86,14 @@ export const CONFIG={
  wheel:{free:10,pack:10,price:500,sure:150,batch:10,
   // Чей командир: какое здание и какого уровня нужно.
   heroes:{cmdtank:['factory',1],cmdghost:['voenkomat',1],cmdnuke:['hangar',1],cmdstealth:['intel',1]},
-  prizes:[['cmd',1,.0001,3],['fuel',2,19.9999,0],['any:3600',1,8,1],['squad:night',5,1.5,2],['energy',2,20,0],['tokens',50,4,1],['any:28800',1,.8,2],['any:300',3,17,0],
-   ['squad:10474',1,.8,2],['steel',100,5,1],['tokens',250,.2,2],['food',2,20,0],['squad:uav3',1,1,2],['steel',500,.6,2],['squad:10764',1,.4,2],['tokens',100,.7,2]]},
+  // pool — любой боец рода войск. Сколько штук — в pools, от слабого к сильному, каждый следующий реже предыдущего (fall).
+  fall:.75,
+  pools:{troops:{rifle:30,shield:20,mg:12,sniper:10,mortar:8,night:5},medics:{10446:10,10451:2,10453:1},
+   vehicles:{10459:5,10460:5,10468:4,10467:4,10466:3,10465:3,10469:2,10470:2,10471:2,10473:1,10474:1},
+   scouts:{drone1:10,drone2:8,drone3:6,drone4:4,drone5:3,uav1:2,uav2:1,uav3:1},
+   air:Object.fromEntries(['10739','10740','10743','10738','10741','10742','10744','10761','10763','10764'].map(id=>['p'+id,1]))},
+  prizes:[['cmd',1,.0001,3],['fuel',2,18.9999,0],['pool:troops',0,5,1],['any:3600',1,7,1],['energy',2,19,0],['pool:medics',0,2,1],['tokens',50,4,1],['any:28800',1,.8,2],['pool:vehicles',0,3,2],['any:300',3,11,0],
+   ['steel',100,4.5,1],['pool:scouts',0,3,1],['tokens',250,.2,2],['food',2,19,0],['pool:air',0,1.2,2],['steel',500,.6,2],['tokens',100,.7,2]]},
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
  // Только Кун включает LAUNCH вручную. Новый слот без импорта демо, BOT_TOKEN его не включает.
@@ -512,9 +518,17 @@ function dailyGift(s,i){
 // Где нанимают бойца и какой нужен уровень. Недоступный приз лежит в рюкзаке закрытым, пока игрок не построит здание.
 const homeOf=u=>C.wheel.heroes[u.id]||[Object.keys(sources).find(b=>sources[b].includes(u)),1];
 const unitOpen=(s,u)=>{const [b,l]=homeOf(u);return s.demo||highest(s,b)>=l};
+// Список упорядочен явно: ключи-числа объект сам пересортировал бы, поэтому порядок берём по силе из каталога.
+const poolOf=kind=>{
+ const own=C.wheel.pools[kind],order=[...units].filter(u=>own[u.id]||own['p'+u.id]);
+ if(kind==='air')order.sort((a,b)=>C.aviation.findIndex(x=>x[0]===a.id)-C.aviation.findIndex(x=>x[0]===b.id));
+ const total=order.reduce((a,_,i)=>a+C.wheel.fall**i,0);
+ return order.map((u,i)=>({key:'squad:'+u.id,n:own[u.id]||own['p'+u.id],part:C.wheel.fall**i/total}));
+};
+const pools=Object.fromEntries(Object.keys(C.wheel.pools).map(k=>['pool:'+k,poolOf(k)]));
 function wheelPrizes(s){
  const {income}=metrics(s);
- return C.wheel.prizes.map(([key,n,chance,tier])=>({key,n:goods.includes(key)?Math.max(200,round(income[key]*n/10)*10):n,chance,tier}));
+ return C.wheel.prizes.map(([key,n,chance,tier])=>({key,n:goods.includes(key)?Math.max(200,round(income[key]*n/10)*10):n,chance,tier,...(pools[key]?{list:pools[key].map(({part,...p})=>({...p,chance:chance*part}))}:{})}));
 }
 export function spin(s,n,random=Math.random){
  check(positive(n)&&n<=C.wheel.batch&&s.bag.spin>=n,'spins');
@@ -524,6 +538,8 @@ export function spin(s,n,random=Math.random){
   if(W.dry+1>=C.wheel.sure)at=hero;
   const prize={at,key:list[at].key,n:list[at].n};
   if(at===hero){prize.key='squad:'+heroes[floor(random()*heroes.length)].id;W.dry=0}else W.dry++;
+  const pool=pools[prize.key];
+  if(pool){let y=random();const p=pool.find(q=>(y-=q.part)<0)||pool[0];prize.key=p.key;prize.n=p.n}
   // Нет здания или места — отряд ждёт в рюкзаке.
   if(!prize.key.startsWith('squad:')||!enlist(s,prize.key.slice(6),prize.n)){gift(s,{[prize.key]:prize.n});if(prize.key.startsWith('squad:'))prize.kept=true}
   won.push(prize);

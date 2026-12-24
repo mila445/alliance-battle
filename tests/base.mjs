@@ -571,6 +571,11 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  const enemy={sites:{intel:{k:'intel',l:30}},res:{},army:{}},x={army:{cmdstealth:20,drone1:1},reports:[]};
  assert.equal(scout(x,enemy,{cmdstealth:20},t).power,75000);
  const weak={army:{cmdstealth:1,drone1:5},reports:[]};scout(weak,enemy,{cmdstealth:1,drone1:5},t);assert.equal(weak.army.cmdstealth,1);
+ // В рулетке есть каждый боец игры, шансы внутри рода войск в сумме дают шанс сектора.
+ const P=view(s).wheel.prizes,inside=P.filter(p=>p.list);
+ assert.deepEqual(inside.flatMap(p=>p.list.map(q=>q.key.slice(6))).sort(),view(s).roster.filter(u=>!u.commander).map(u=>u.id).sort());
+ for(const p of inside){assert(Math.abs(p.list.reduce((a,q)=>a+q.chance,0)-p.chance)<1e-9);assert(p.list.every((q,i,l)=>!i||q.chance<l[i-1].chance))}
+ assert.equal(P.find(p=>p.key==='pool:air').list.at(-1).key,'squad:10764');assert.equal(P.find(p=>p.key==='pool:vehicles').list.at(-1).key,'squad:10474');
  // Вход: прокруты дают только при включённой рулетке.
  assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;assert.equal(view(s).dailyGifts[6].spin,10);
  console.log('OK: commanders and wheel');

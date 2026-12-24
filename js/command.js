@@ -338,23 +338,25 @@ function staff(){
 // ---------- Рулетка ----------
 let rolling=false,won=null;
 const prizeUnit=k=>k.startsWith('squad:')?s.roster.find(u=>u.id===k.slice(6)):null;
-const prizeIcon=k=>k==='cmd'?'<img alt="" src="img/commanders/cmdtank.webp">':prizeUnit(k)?'<img alt="" src="'+picture(prizeUnit(k))+'">':art(k);
-const prizeName=k=>k==='cmd'?tr('Легендарный командир'):item(k);
+const poolFace={troops:'rifle',medics:'10446',vehicles:'10467',scouts:'drone3',air:'10741'},poolName=k=>({troops:tr('Пехота'),medics:tr('Медики'),vehicles:tr('Техника'),scouts:tr('Разведка'),air:tr('Авиация')})[k];
+const prizeIcon=k=>k.startsWith('pool:')?'<img alt="" src="'+picture(s.roster.find(u=>u.id===poolFace[k.slice(5)]))+'">':k==='cmd'?'<img alt="" src="img/commanders/cmdtank.webp">':prizeUnit(k)?'<img alt="" src="'+picture(prizeUnit(k))+'">':art(k);
+const prizeName=k=>k.startsWith('pool:')?poolName(k.slice(5)):k==='cmd'?tr('Легендарный командир'):item(k);
 const short=n=>n>=10000?Math.floor(n/1000)+'K':n>=1000?Math.floor(n/100)/10+'K':n;
 function closedBy(id){const need=s.closed?.[id];return need?tr('Откроется, когда построите')+': '+name(need[0])+(need[1]>1?' '+need[1]:''):''}
 function wheel(){
  const w=s.wheel;if(!w?.open)return '<p>'+tr('Рулетка сейчас закрыта')+'</p>';
  const percent=v=>v.toLocaleString(lang,{maximumFractionDigits:4})+'%';
  const rows=[...w.prizes].sort((a,b)=>b.tier-a.tier||a.chance-b.chance);
+ const odd=(p,tier)=>'<div style="--tone:'+tones[tier]+'"><i>'+prizeIcon(p.key)+'</i><span>'+prizeName(p.key)+(p.list?' ▾':' × '+fmt(p.n))+'</span><b>'+percent(p.chance)+'</b></div>';
  const all=Math.min(w.batch,w.have);
- return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+'<b>'+(p.key==='cmd'?'★':short(p.n))+'</b>')+
+ return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+'<b>'+(p.key==='cmd'?'★':p.list?'<em>'+prizeName(p.key)+'</em>':short(p.n))+'</b>')+
   '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+
   (w.sale?btn(tr('Купить прокруты')+' × '+w.pack+' · '+art('tokens')+' '+fmt(w.price),'spins',rolling).replace('<button','<button class="buySpins"'):'')+
   (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander;return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
   '<article class="pity"><b>'+tr('Командир гарантирован')+'</b><progress max="'+w.sure+'" value="'+w.dry+'"></progress><p>'+tr('Самое позднее через')+' '+(w.sure-w.dry)+' '+tr('прокр.')+' '+tr('Повезёт раньше — отсчёт начнётся заново.')+'</p></article>'+
   '<p>'+tr('Бесплатно')+': '+w.free+' '+tr('прокр.')+' '+tr('на 7-й день ежедневного входа.')+'</p>'+
   '<h3>'+tr('Командиры')+'</h3><div class="cards duo">'+s.roster.filter(u=>u.commander).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),'<p>'+worth(u)+'</p><p>'+talent(u)+'</p>'+(closedBy(u.id)?'<p>🔒 '+closedBy(u.id)+'</p>':''))).join('')+'</div>'+
-  '<h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>'<div style="--tone:'+tones[p.tier]+'"><i>'+prizeIcon(p.key)+'</i><span>'+prizeName(p.key)+' × '+fmt(p.n)+'</span><b>'+percent(p.chance)+'</b></div>').join('')+'</div><p>'+tr('Все четыре командира выпадают с равным шансом. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
+  '<h3>'+tr('Шансы')+'</h3><div class="odds">'+rows.map(p=>p.list?'<details><summary>'+odd(p,p.tier)+'</summary>'+p.list.map(q=>odd(q,p.tier)).join('')+'</details>':odd(p,p.tier)).join('')+'</div><p>'+tr('Все четыре командира выпадают с равным шансом. Что пока недоступно, ждёт в рюкзаке.')+'</p>';
 }
 async function turnWheel(n){
  if(rolling||!s.wheel?.have)return;
