@@ -345,8 +345,13 @@ const role=()=>({
 const labelsOf=u=>u.scout?['scout']:u.med?['med']:({rifle:['attack','loot'],night:['attack','loot'],10460:['loot'],10468:['loot','attack'],10743:['loot'],shield:['home','hold'],10459:['home','hold']})[u.id]||(u.stats[1]?['attack','home','hold']:['attack']);
 const purpose=u=>'<div class="purpose">'+labelsOf(u).map(k=>'<i class="'+k+'">'+tr(({attack:'В атаку',home:'Оставить дома',hold:'Держать точку',loot:'За добычей',scout:'Разведка',med:'Спасает раненых'})[k])+'</i>').join('')+'</div>';
 const about=u=>u.med?tr('Бери в бой вместе с отрядом: каждый спасает от гибели до')+' '+Math.floor(u.healing)+' '+tr('бойцов')+'. '+tr('Спасённые попадут в госпиталь ранеными. Без госпиталя медики не помогут.'):u.scout?tr('Летит к цели и показывает, кто её охраняет и сколько там ресурсов. Чем больше сила разведки, тем точнее данные.'):role()[u.id]||(u.category?tr(u.role)+'. '+tr('Только атакует: базу и точки не защищает.'):tr('Танк: бьёт и держит удар. Годится и в атаку, и для обороны.'));
+// Дроны в радаре — только начало: сильные разведчики строятся на заводе.
+function uavHint(){
+ const k=Object.keys(s.sites).find(x=>kind(x)==='factory');
+ return '<p class="hint">'+tr('Нужны разведчики сильнее? На танковом заводе строят БПЛА: один заменяет несколько дронов.')+'</p>'+(k?btn(tr('Открыть БПЛА на заводе'),'uavs '+k):'');
+}
 function hiring(k){
- const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':!u.med&&u.category!=='rotor');
+ const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':tab==='scouts'?u.scout:!u.med&&u.category!=='rotor'&&!(u.scout&&kind(k)==='factory'));
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
   const traits=u.scout?tr('Разведка')+' '+fmt(u.scout)+(u.steel?' · '+name('steel')+' '+u.steel:''):u.category?tr('Атака')+' '+fmt(u.stats[0])+' · '+tr('Грузоподъёмность')+' '+fmt(u.stats[2]):
@@ -517,6 +522,7 @@ function building(){
  if(b!=='hangar'&&b!=='intel'&&list){
   if(list.some(u=>!u.med))options.push(['hire',tr(b==='factory'?'Боевая техника':'Бойцы')]);
   if(list.some(u=>u.med))options.push(['medical',tr('Медицина')]);
+  if(list.some(u=>u.scout))options.push(['scouts',tr('Разведка')]);
  }else if(b!=='hangar'&&b!=='intel'&&second)options.push([second,name(second)]);
  const tabs=options.length>1?'<div class="switchTabs">'+options.map(([k,text])=>btn(text,'tab '+k,(tab||'info')===k)).join('')+'</div>':'';
  let out=b==='hq'?mapSummary():'';
@@ -525,7 +531,7 @@ function building(){
   const actions=boosts.map(k=>btn(tr('Использовать')+' · '+item(k)+' × '+s.bag[k],'boost '+k+' '+job.uid)).join('');
   out+=panel(name(job.op)+' · <time data-end="'+job.end+'"></time>',actions+btn(tr('Купить ускорители'),'speedShop '+job.type)+(job.op==='build'?queueNote():''));
  }
- if(['hire','rotor','medical'].includes(tab))return tabs+out+(b==='intel'?scouting():'')+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
+ if(['hire','rotor','medical','scouts'].includes(tab))return tabs+out+(b==='intel'?scouting()+uavHint():'')+hiring(page)+(b==='hangar'?btn('‹ '+tr('Обзор'),'tab info'):'');
  if(tab==='army')return tabs+out+army();
  if(tab==='reserve')return tabs+out+bunker();
  if(tab==='research')return tabs+out+tree();
@@ -731,7 +737,7 @@ function times(){
  for(const bar of sheet.querySelectorAll('progress[data-start]'))bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
  if(s)[...sheet.querySelectorAll('time'),...root.querySelectorAll('#visit time')].forEach(el=>el.textContent=el.closest('.convoy')?Math.max(0,Math.ceil((+el.dataset.end-clock())/60000))+' '+tr('мин'):duration((+el.dataset.end-clock())/1000))}
 function total(row){
- if(!['hire','rotor','medical','wounded'].includes(tab))return;
+ if(!['hire','rotor','medical','scouts','wounded'].includes(tab))return;
  const id=row.dataset.id,unit=tab!=='wounded'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];
  if(!unit)return;
  const n=+row.firstChild.value;
@@ -916,6 +922,7 @@ root.addEventListener('click',async e=>{
  if(op==='filter'&&page==='bag'){bagGroup=id;tab='';sound('tick');render(false);return}
  if(op==='max')return set(el.parentElement,el.parentElement.firstChild.max);
  if(op==='res')return toast(name(id)+' · '+fmt(shown(id))+(s.income[id]?' / '+fmt(s.caps[id])+' · +'+fmt(s.income[id])+'/'+tr('ч'):''));
+ if(op==='uavs'){go(id);tab='scouts';render(false);return}
  if(op==='tab'){sound('tick');if(id==='research')branch='economy';tab=id;render(false);if(id==='invite')send({op:'alliances'});return}
  if(op==='place'){go('');place(id);return}
  if(op==='strip'){sound('tick');if(wallState){wallState=null;}if(id==='close')closeStrip();else{stripTab=id;drawStrip()}return}

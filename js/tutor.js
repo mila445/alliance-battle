@@ -75,6 +75,7 @@ const lines=()=>({
  pump:tr('Качалка добывает топливо, даже когда ты спишь. На топливе держится всё: стройка, техника, авиация. Чем выше её уровень, тем больше добыча.'),
  wind:tr('Ветряк даёт энергию. Без неё не построишь, не наймёшь и ничего не исследуешь. Энергия хранится на складе.'),
  tank:tr('В резервуаре хранится топливо. Наполнился до краёв — качалки встали. Строй ещё один или улучшай этот.'),
+ spy:tr('А это глаза армии. БПЛА видят то, что простым дронам не по зубам: сколько у врага войск и какие. Сначала разведай, потом бей.'),
  medic:tr('В бой без медиков не ходи. Они вытащат с поля тех, кто иначе погибнет, и отправят в госпиталь. Там бойцов вылечат, и они вернутся в строй. Нет госпиталя — спасать некуда, сначала построй его.'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
@@ -134,6 +135,7 @@ function later(s){
   let own=outside?['join']:page.startsWith('region:aid:')?['aid']:page.startsWith('region:attack:')?['strike',s.map.bases.some(b=>b.id===page.split(':')[2])?'loot':'point']:screens[page]||screens[page.split(':')[0]]||(['bag','hospital','research','intel','factory','hangar','bunker','barracks','pump','wind','tank','army','login','tasks'].includes(page.split(':')[0])?[page.split(':')[0]]:[]);
   // Про медиков — на их вкладке или при следующей атаке, чтобы не говорить всё сразу.
   if(game.tab()==='medical'||page.startsWith('region:attack:')&&(told!==page||cue?.key==='medic')&&!own.some(fresh)&&s.roster.some(u=>u.med&&u.kind==='troops'&&(s.army[u.id]>0||s.catalog.voenkomat?.find(c=>c.id===u.id)?.available)))own=['medic'];
+  if(game.tab()==='scouts')own=['spy'];
   const k=own.find(fresh);if(k)told=page;
   return k?{...info(k,k==='shop1'?el('#sheet .balance'):k==='shop2'?el('#sheet .switchTabs'):null),story:true}:null;
  }

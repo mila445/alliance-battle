@@ -67,6 +67,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   assert.equal((test('hangar','hire').match(/class="unit /g)||[]).length,9);
   assert.match(test('hangar','hire'),/002/);
   assert.match(test('hangar','rotor'),/hire 10738/);
+  assert.match(test('factory','scouts'),/hire uav1/);assert.doesNotMatch(test('factory','hire'),/hire uav1/);assert.match(test('factory','scouts'),/tab scouts/);assert.match(test('intel','hire'),/uavs factory/);
   assert.match(test('hangar','medical'),/hire 10453/);
   assert.doesNotMatch(test('hangar','medical'),/hire 107/);
   assert.equal((test('alliances').match(/class="badge"/g)||[]).length,10);

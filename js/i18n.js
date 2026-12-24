@@ -1,5 +1,8 @@
 // Russian keys are also the fallback. Only translate authored UI strings.
 export const dictionary={
+"Нужны разведчики сильнее? На танковом заводе строят БПЛА: один заменяет несколько дронов.":["Потрібні сильніші розвідники? На танковому заводі будують БПЛА: один замінює кілька дронів.","Need stronger scouts? The tank factory builds UAVs: one replaces several drones."],
+"Открыть БПЛА на заводе":["Відкрити БПЛА на заводі","Open UAVs at the factory"],
+"А это глаза армии. БПЛА видят то, что простым дронам не по зубам: сколько у врага войск и какие. Сначала разведай, потом бей.":["А це очі армії. БПЛА бачать те, що простим дронам не до снаги: скільки у ворога військ і яких. Спершу розвідай, потім бий.","These are the eyes of the army. UAVs see what simple drones cannot: how many troops the enemy has and which ones. Scout first, then strike."],
 "Мои данные":["Мої дані","My data"],
 "Сначала примите условия":["Спершу прийміть умови", "Please accept the terms first"],
 "Перед началом прочитайте два коротких документа.":["Перед початком прочитайте два короткі документи.", "Please read two short documents before you start."],
