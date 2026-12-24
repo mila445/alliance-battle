@@ -4,7 +4,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import {spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
 import {drop} from './boxes.mjs';
@@ -511,6 +511,10 @@ export class Player extends Legacy {
       // Что показать помощнику: сколько строек ускорил, сколько времени снял и что получил в рюкзак.
       thanks={n:given.length,ms:given.reduce((a,b)=>a+b,0),each:given.reduce(a=>a+assisted(s),0)};
       s.listAt=0;
+    }else if(op==='invite'){
+      const seen=await world(this.env,{op:'invite',act:'circle',pid:s.pid});
+      try{inviteClaim(s,seen.done)}catch{return fail('locked')}
+      s.listAt=0;
     }else if(op==='friend'){
       const r=await world(this.env,{op,pid:s.pid,target:body.target,answer:body.answer});
       if(r.error)return fail(r.error);
@@ -599,7 +603,9 @@ export class Player extends Legacy {
     if(!wantList)Object.assign(state,s.social);
     const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     if(wantList)try{
-      const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,...kept}=all;
+      const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,invited,...kept}=all;
+      // Ключ чужого хранилища клиенту не отдаём.
+      delete all.invited;
       Object.assign(state,all);
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
@@ -608,6 +614,7 @@ export class Player extends Legacy {
       delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));
+      if(invited)try{await call(this.env,invited,'note',{kind:'invite'})}catch{/* увидит при следующем входе */}
     }catch{state.socialOffline=true}
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});

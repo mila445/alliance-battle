@@ -3,6 +3,7 @@ import {CONFIG as C} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
 import {panel} from './stats.mjs';
 import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
+import {refOf} from './invites.mjs';
 import {keyboard,pressed,chooser,game,giftWords,commandList,BOT,words,lang,commands,adminCommands,GAME,SITE} from './bot-texts.mjs';
 // До запуска пробную покупку самой маленькой пачки может сделать только владелец.
 const owner=(env,id)=>!!env.ADMIN_TELEGRAM_ID&&id==='tg:'+env.ADMIN_TELEGRAM_ID;
@@ -187,6 +188,8 @@ async function talk(env,m,call,world,now=Date.now()){
  const doc=(label,file)=>({text:label,url:page(l,file)}),play={text:'🎮 '+w.play,web_app:{url:game(l)},style:'success'};
  if(name==='play'){await send(w.tapPlay,{reply_markup:{inline_keyboard:[[play]]}});return true}
  if(name==='start'){
+  // Пришёл по ссылке друга. Не записалось — игра всё равно открывается.
+  const host=refOf(cmd?.[2]);if(host)await world({op:'invite',act:'mark',account:'tg:'+id,host}).catch(()=>{});
   if(chosen)await greet(env,id,l,world);else await send(chooser.text,{reply_markup:chooser.reply_markup});
   return true;
  }
@@ -306,7 +309,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({})){
   return new Response('ok');
  }catch{return new Response('retry',{status:503})}
 }
-const messages={friend:'Вам предложили дружбу',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
+const messages={friend:'Вам предложили дружбу',invite:'Твой друг дорос до нужного штаба. Забери награду!',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
 const kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function remind(s,now){
  if(s.notify&&s.streak&&s.lastDay===s.day-1&&s.warned!==s.day&&kyiv.format(now)>='21:00'){

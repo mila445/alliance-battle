@@ -1,5 +1,7 @@
 // Статистика владельца: игроки, покупки, прокачка, группы. Видит её только ADMIN_TELEGRAM_ID.
 import {telegram} from './telegram.mjs';
+import {CONFIG as C} from '../domain/engine.mjs';
+import {invites} from './invites.mjs';
 const day=86400000,hour=3600000;
 // Игра сверяется с реестром раз в пять минут, поэтому «сейчас в игре» — кто был на связи за последние шесть.
 const ONLINE=6*60000;
@@ -44,6 +46,7 @@ export function stats(storage,rows,exec,d,t){
    cohort7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first<?',t-7*day),back7:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND first<? AND at>first+?',t-7*day,6.75*day),
    lost:n('SELECT count(*) AS n FROM visits WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') AND at<?',t-7*day),
    alliances:n('SELECT count(*) AS n FROM alliances'),allied:n('SELECT count(*) AS n FROM users WHERE clan IS NOT NULL AND account LIKE \'tg:%\''),
+   invites:invites(rows,exec,t).sum(),
    langs:rows('SELECT lang,count(*) AS n FROM langs GROUP BY lang ORDER BY n DESC')};
  }
  if(d.act==='sales'){
@@ -80,7 +83,8 @@ const text={
  players:r=>'👥 Игроки\n\n🟢 Сейчас в игре: '+num(r.online)+'\nРекорд за сегодня: '+num(r.peak)+' · за всё время: '+num(r.ever)+
   '\n\nВсего игроков: '+num(r.total)+'\nНовых за сутки: '+num(r.fresh)+' · за неделю: '+num(r.fresh7)+'\nЗаходили за сутки: '+num(r.day)+' · за неделю: '+num(r.week)+
   '\n\nВернулись на другой день: '+part(r.back,r.cohort)+' ('+r.back+' из '+r.cohort+')\nИграют неделю и дольше: '+part(r.back7,r.cohort7)+' ('+r.back7+' из '+r.cohort7+')\nНе заходят больше недели: '+num(r.lost)+
-  '\n\nАльянсов: '+num(r.alliances)+' · в них игроков: '+num(r.allied)+(r.guests?'\n\nГостевых баз из браузера, без Telegram: '+num(r.guests)+' (в счёт не входят)':'')+(r.langs.length?'\nЯзык в боте: '+r.langs.map(x=>x.lang+' '+x.n).join(' · '):''),
+  '\n\nАльянсов: '+num(r.alliances)+' · в них игроков: '+num(r.allied)+
+  '\n\n🤝 По ссылкам друзей пришли: '+num(r.invites.total)+' · доросли до штаба '+C.invite.hq+': '+num(r.invites.done)+r.invites.top.map(x=>'\n    '+x.name+' — '+x.total+' (засчитано '+x.done+')').join('')+(r.guests?'\n\nГостевых баз из браузера, без Telegram: '+num(r.guests)+' (в счёт не входят)':'')+(r.langs.length?'\nЯзык в боте: '+r.langs.map(x=>x.lang+' '+x.n).join(' · '):''),
  sales:r=>'⭐ Покупки\n\nЗа сутки: '+num(r.day.stars)+' ⭐ · '+r.day.n+' шт.\nЗа неделю: '+num(r.week.stars)+' ⭐ · '+r.week.n+' шт.\nЗа 30 дней: '+num(r.month.stars)+' ⭐ · '+r.month.n+' шт.\nЗа всё время: '+num(r.all.stars)+' ⭐ · '+r.all.n+' шт.'+
   '\n\nПокупателей: '+num(r.buyers)+' ('+(r.total?(r.buyers/r.total*100).toFixed(1).replace('.',','):'0')+'% игроков)\nКупили больше одного раза: '+num(r.repeat)+'\nСредняя покупка: '+(r.all.n?num(r.all.stars/r.all.n)+' ⭐':'—')+'\nВозвраты: '+r.refunds.n+' на '+num(r.refunds.stars)+' ⭐'+
   (r.packs.length?'\n\nКакие пачки берут:\n'+r.packs.map(p=>p.stars+' ⭐ — '+p.n+' шт.').join('\n'):'')+

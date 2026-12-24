@@ -100,7 +100,12 @@ export const CONFIG={
  // Как часто сервер сверяет игрока с картой и общим списком, если ничего не изменилось.
  sync:{map:300000,list:300000,rank:60000},
  // Запуск включает только Кун: GitHub → Actions → «🚀 РУБИЛЬНИК». Боевой слот live1 пустой, тестовые базы (show2) лежат нетронутыми: выключить — вернуть их.
- LAUNCH:true,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,NEWS:'',schema:2,max:30,rps:5,perMinute:150,
+ LAUNCH:true,SHOWCASE:true,STEEL_ENABLED:true,MAINTENANCE:false,
+ // Новость на экране «Новости»; перевод лежит в js/i18n.js. Сообщение владельца /news показывается вместо неё.
+ NEWS:'Внимание, бойцы! Теперь можно звать друзей и получать подарки. Друг дорос до штаба 6 — тебе 10 жетонов. А за 25, 50, 75 и 100 друзей — лучшие войска.',
+ // Приглашения: за каждого друга, доросшего до hq, each жетонов, не больше max друзей; steps — [друзей, боец, сколько].
+ invite:{hq:6,each:10,max:100,steps:[[25,'night',100],[50,'10743',10],[75,'10474',10],[100,'10764',5]]},
+ schema:2,max:30,rps:5,perMinute:150,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
  resourcePacks:{share:[.2,.45,.85],price:[40,80,140],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
@@ -608,6 +613,14 @@ function resourcePacks(s){
  const factor=P.tiers.reduce((f,[level,x])=>h>=level?x:f,1);
  return Object.fromEntries(goods.map(r=>[r,P.share.map((share,i)=>({n:Math.max(100,round(caps[r]*share/100)*100),price:P.price[i]*factor}))]));
 }
+// Награда за друзей. Число засчитанных даёт общий реестр, база помнит, за скольких уже заплачено.
+export function inviteClaim(s,done){
+ const I=C.invite,got=s.invited||0,now=Math.min(I.max,floor(done)||0);
+ check(now>got,'locked');
+ const squads=I.steps.filter(([at])=>at>got&&at<=now).map(([,id,n])=>{const kept=!enlist(s,id,n);if(kept)count(s.bag,'squad:'+id,n);return {id,n,kept}});
+ const tokens=(now-got)*I.each;s.tokens+=tokens;s.invited=now;
+ s.inviteLast={n:now-got,tokens,squads};
+}
 export function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
 function reserve(s,input){
  const cap=metrics(s).hide;
@@ -855,7 +868,7 @@ export function act(s,a,t){
  }
  if(op==='notify'){s.notify=!!a.enabled;if(!s.notify)s.notices=[];return}
  if(op==='mute'){
-  check(['build','army','full','attack','friend','streak'].includes(id));
+  check(['build','army','full','attack','friend','invite','streak'].includes(id));
   const set=new Set(s.mute||[]);if(a.enabled)set.delete(id);else set.add(id);s.mute=[...set];return;
  }
  check(false);
@@ -1031,7 +1044,7 @@ export function view(s){
  foes:s.foes||{},aid:(s.aid||[]).map(({tech,...g})=>g),helpLimit:helpLimit(s),ward:wardOf(s),hurt:s.hurt||[],queue:(s.queue||[]).map(q=>({...q})),nextPlans:building(s)>=builders(s)&&(s.queue||[]).length<queueSize(s)?Object.fromEntries(Object.keys(s.sites).filter(k=>!s.queue?.some(q=>q.k===k)).map(k=>[k,ahead(s,k)])):{},defense:round(resistance(s)),raidAt:s.raidAt||{},againMs:C.raid.againMs,dailyBonus:C.dailyChain[s.day%7],
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanPrice:C.clanPrice,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
- builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,
+ builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,invite:{...C.invite,got:s.invited||0,last:s.inviteLast},
  wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],picks:s.wheel?.picks||0,picked:s.wheel?.picked||null,reward:C.wheel.reward,advice:advise(s),free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
  closed:Object.fromEntries(units.filter(u=>!unitOpen(s,u)).map(u=>[u.id,homeOf(u)])),
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},

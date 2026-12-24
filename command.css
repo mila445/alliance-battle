@@ -614,3 +614,82 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #outside h2{margin:0;color:#ffe08a;font-size:25px}
 #outside p{margin:0;max-width:330px}
 #outside a{padding:14px 26px;border-radius:9px;background:linear-gradient(#ffd978,#c98f35);color:#241602;font-weight:800;text-decoration:none}
+/* Пригласи друга */
+#ops #comrades{position:fixed;z-index:5;right:10px;bottom:calc(max(12px,var(--inset-bottom)));width:76px;height:80px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px #0009)}
+#ops #fortune:not([hidden])+#comrades{bottom:calc(max(12px,var(--inset-bottom)) + 98px)}
+#ops #comrades[hidden],.regionMode #ops #comrades,.visiting #ops #comrades,.editing #ops #comrades,#ops:has(#strip:not([hidden])) #comrades{display:none}
+#ops #comrades svg{display:block;width:100%;height:68px}
+#ops #comrades small{position:absolute;left:50%;bottom:0;transform:translateX(-50%);padding:0 7px;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap;color:#fff0bd;border:1px solid var(--trim,#c98f35);border-radius:8px;background:#14232d}
+#ops #comrades>b{position:absolute;left:-4px;top:-4px;min-width:22px;padding:0 4px;font-size:12px;line-height:20px;border-radius:12px;background:#d5432f;border:1px solid #ffe3b0;color:#fff;animation:beckon 1.4s ease-in-out infinite}
+#ops #comrades>b[hidden]{display:none}
+@keyframes beckon{50%{transform:scale(1.18)}}
+#ops #sheet :is(.muster,.spoils,.ladder){display:block}
+#ops .brief2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:left}
+#ops .muster{position:relative;height:246px;margin:0 0 10px;overflow:hidden;border:1px solid #d29a3e;border-radius:12px;background:radial-gradient(circle at 66% 38%,#a8661f,#4b2a10 48%,#0f171c 88%);box-shadow:inset 0 0 40px #000a,0 0 18px #ffb94733}
+#ops .muster .rays{position:absolute;left:66%;top:38%;width:900px;height:900px;margin:-450px;background:repeating-conic-gradient(#ffdb8436 0 9deg,transparent 9deg 22.5deg);-webkit-mask:radial-gradient(circle,#000,transparent 55%);mask:radial-gradient(circle,#000,transparent 55%);animation:fortune 70s linear infinite}
+#ops .muster .fan{position:absolute;right:1%;top:16px;width:58%;height:112px}
+#ops .muster .fan img{position:absolute;left:50%;top:0;width:70px;height:104px;margin-left:-35px;object-fit:cover;border-radius:6px;border:1px solid #e8c67c;box-shadow:0 5px 14px #000b;transform:translate(calc(var(--i)*37px),calc(var(--i)*var(--i)*5px)) rotate(calc(var(--i)*9deg));animation:fan .7s cubic-bezier(.2,1.3,.4,1) both}
+#ops .muster .major{position:absolute;left:-38px;bottom:-22px;height:222px;filter:drop-shadow(0 0 14px #000c)}
+#ops .muster .call{position:absolute;right:10px;bottom:9px;width:57%;text-align:center;text-shadow:0 2px 4px #000}
+#ops .muster h2{margin:0;font-size:clamp(18px,5.6vw,25px);line-height:1.08;color:#ffe08a}
+#ops .muster p{margin:3px 0 0;font-size:13px;color:#f6ead2}
+#ops .muster strong{display:inline-flex;align-items:center;gap:4px;font-size:30px;line-height:1;color:#fff}
+#ops .muster strong svg{width:34px;height:34px}
+#ops .spoils{margin:0 0 10px;padding:10px;text-align:center;border:2px solid #ffd978;border-radius:12px;background:radial-gradient(circle at 50% 0,#6a4713,#1a1509);animation:glowing 1.8s ease-in-out infinite}
+@keyframes glowing{50%{box-shadow:0 0 24px #ffb947aa}}
+#ops .spoils h3{margin:0 0 6px;color:#ffe08a;font-size:19px}
+#ops .haul{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-bottom:8px}
+#ops .haul span{display:grid;justify-items:center;width:62px}
+#ops .haul :is(svg,img){width:52px;height:60px;object-fit:cover;border-radius:7px}
+#ops .haul b{font-size:15px;color:#fff}
+#ops #sheet .spoils button{width:100%}
+#ops .summon{display:grid;gap:6px;margin:0 0 12px}
+#ops #sheet .summon .big{font-size:19px;min-height:58px}
+#ops .path{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 12px;padding:0;list-style:none}
+#ops .path li{position:relative;padding:11px 5px 8px;text-align:center;border:1px solid #4c616b;border-radius:9px;background:linear-gradient(#20323c,#121d23)}
+#ops .path li:not(:last-child)::after{content:"›";position:absolute;right:-9px;top:20px;z-index:1;color:#ffd978;font:900 22px/1 system-ui}
+#ops .path svg{width:36px;height:36px}
+#ops .path li>b{position:absolute;left:5px;top:5px;width:19px;font-size:12px;line-height:19px;border-radius:50%;background:#c98f35;color:#241602}
+#ops .path span{display:block;font-size:12px;line-height:1.2}
+#ops .ladder{margin:0 0 12px;padding:10px 12px 8px;border:1px solid #4c616b;border-radius:11px;background:linear-gradient(#1d2d36,#10191e)}
+#ops .ladder header{display:flex;position:static;justify-content:space-between;align-items:baseline;width:auto;padding:0;margin:0;border:0;background:none;box-shadow:none;transform:none;font-weight:700}
+#ops .ladder header b{font-size:28px;line-height:1;color:#ffe08a}
+#ops .ladder header small{font-size:14px;color:#b8c6cb}
+#ops .rail{position:relative;height:13px;margin:36px 20px 22px 2px;border-radius:8px;background:#071015;box-shadow:inset 0 1px 4px #000,0 0 0 1px #56656c}
+#ops .rail>i{display:block;height:100%;min-width:6px;border-radius:8px;background:linear-gradient(90deg,#c98f35,#ffe08a);box-shadow:0 0 10px #ffb947aa}
+#ops .rail em{position:absolute;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:2px solid #6c7d85;background:#14232d}
+#ops .rail em img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 32%;filter:grayscale(.65) brightness(.75)}
+#ops .rail em.won{border-color:#ffe08a;box-shadow:0 0 12px #ffb947}
+#ops .rail em.won img{filter:none}
+#ops .rail u{position:absolute;left:50%;top:36px;transform:translateX(-50%);font:800 12px/1.2 system-ui;color:#ffe3a6;text-decoration:none}
+#ops .ladder p{margin:0;text-align:center;font-size:13px}
+#ops .ladder p b{color:#8ff0b4}
+#ops .trophies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px}
+#ops #sheet .trophies article{position:relative;margin:0;padding:0;overflow:hidden;border:2px solid #56656c;border-radius:11px;background:#0d161b}
+#ops #sheet .trophies article>img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}
+#ops .trophies .need{position:absolute;left:0;top:0;padding:4px 11px 4px 9px;font:800 13px/1.2 system-ui;color:#241602;background:linear-gradient(#ffe08a,#c98f35);border-radius:0 0 11px 0}
+#ops .trophies article>div{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:end;justify-content:space-between;gap:5px;padding:34px 9px 14px;background:linear-gradient(transparent,#060b0ef2 62%)}
+#ops .trophies article>div b{font-size:13.5px;line-height:1.15;color:#fff}
+#ops .trophies article>div strong{flex:none;white-space:nowrap;font-size:21px;line-height:1;color:#ffe08a}
+#ops #sheet .trophies progress{position:absolute;left:8px;right:8px;bottom:5px;width:auto;height:5px;margin:0}
+#ops .trophies em{position:absolute;right:0;top:0;padding:4px 9px;font:800 12px/1.2 system-ui;color:#04150b;background:#8ff0b4;border-radius:0 0 0 11px}
+#ops #sheet .trophies .open{border-color:#ffd978;box-shadow:0 0 18px #ffb947aa}
+#ops #sheet .trophies .taken{border-color:#5fbd86}
+#ops .recruits{display:grid;gap:6px;margin:0 0 10px;padding:0;list-style:none}
+#ops .recruits li{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid #42565f;border-radius:9px;background:#152229}
+#ops .recruits li.ok{border-color:#5fbd86;background:#14291f}
+#ops .recruits li>span{flex:1;min-width:0}
+#ops .recruits li>span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ops .recruits progress{width:100%;height:6px}
+#ops .recruits small{color:#b8c6cb}
+#ops .recruits strong{display:flex;align-items:center;gap:2px;color:#ffe08a}
+#ops .recruits strong svg{width:22px;height:22px}
+#ops #grand .prizeRow :is(svg){width:96px;height:96px;filter:drop-shadow(0 0 18px #ffb947)}
+#ops #grand .prizeRow span{display:grid;justify-items:center;font-size:30px;color:#fff}
+#ops .bulletin p{font-size:15px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){#ops :is(.muster *,.spoils,#comrades>b){animation:none!important}}
+#ops .rail u{white-space:nowrap}
+#ops .rail{margin-bottom:34px}
+#ops #sheet .ladder header small{display:inline;padding:0;border:0;background:none;box-shadow:none}
+#ops .muster .major+.call::before{content:"";position:absolute;z-index:-1;inset:-26px -12px -12px -46px;background:linear-gradient(90deg,transparent,#0a0f12c4 34%)}
+#ops .muster .call{z-index:1}

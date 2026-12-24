@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
-Object.assign(globalThis,await import('../js/wheel.js'),await import('../js/power.js'));
+Object.assign(globalThis,await import('../js/wheel.js'),await import('../js/power.js'),await import('../js/invite.js'));
 globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',
@@ -37,7 +37,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   s.plans.hq.need=['warehouse'];assert.match(test('hq'),/data-c="go warehouse"/);
   s.plans.hq.need=['max'];assert(test('hq').includes(tr('Максимальный уровень')));
  }
- for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances','hammer','walls'])test(k);
+ for(const k of ['sites','login','tasks','bag','profile','news','shop','army','rank','alliances','hammer','walls','comrades'])test(k);
  assert.match(test('hammer'),/data-c="move"/);assert.match(test('hammer'),/strip walls/);
  assert.match(test('shop','shields'),/buy shield:604800/);assert.match(test("walls"),/data-thumb="tower"/);assert.match(test("walls"),/data-thumb="fence"/);assert.match(test('hammer','walls'),/strip build/);
  assert(test('tasks').includes('class="more"'));assert(test('hq').includes('class="more"'));

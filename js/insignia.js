@@ -15,6 +15,7 @@ const shapes={
  bag:'M14 19Q14 8 22 8H26Q34 8 34 19L40 23V42H8V23ZM18 13V20H30V13ZM14 28V37H34V28Z',
  shop:'M5 22L10 8H38L43 22Q39 29 34 23Q29 29 24 23Q19 29 14 23Q9 29 5 22M9 27H15V36H24V27H39V42H9Z',
  army:'M4 39V32L14 27Q6 12 15 10Q22 10 20 20H28Q26 10 33 10Q42 12 34 27L44 32V39ZM10 43V36L20 30Q10 14 24 13Q38 14 28 30L38 36V43Z',
+ comrades:'M18 21A8 8 0 1 1 18 5A8 8 0 1 1 18 21M2 42Q2 25 18 25Q34 25 34 42ZM34 6H40V13H47V19H40V26H34V19H27V13H34Z',
  rank:'M14 6H34V10H43Q43 24 32 24L27 30V35L36 38V42H12V38L21 35V30L16 24Q5 24 5 10H14ZM14 14H10L14 20ZM34 14V20L38 14Z',
  alliances:'M6 6L14 9L39 36L43 35L41 43L33 41L35 38L8 14ZM42 6L34 9L9 36L5 35L7 43L15 41L13 38L40 14ZM12 13H36V26L24 37L12 26Z',
  allies:'M15 21A7 7 0 1 1 15 7A7 7 0 1 1 15 21M33 21A7 7 0 1 1 33 7A7 7 0 1 1 33 21M2 41Q2 25 15 25Q21 25 24 29Q27 25 33 25Q46 25 46 41Z',
@@ -60,7 +61,7 @@ function shieldArt(sec,id){
 export function art(key,line=''){
  const [k,t]=key.split(':'),id='metal'+serial++,metal='url(#'+id+')';
  if(k==='shield'&&t)return shieldArt(+t,id);
- const gold=['tokens','rank','login','energy','wheel','spin'].includes(k)||!!t;
+ const gold=['tokens','rank','comrades','login','energy','wheel','spin'].includes(k)||!!t;
  const [light,mid,low]=gold?['#fff8c2','#f8c159','#945116']:['#f4ffff',({fuel:'#f88951',food:'#a0ce79',heal:'#ff7772',research:'#64ceff'})[k]||'#a9c4d3','#465665'];
  const paint='<linearGradient id="'+id+'" x2="30%" y2="100%"><stop stop-color="'+mid+'"/><stop offset=".32" stop-color="'+light+'"/><stop offset=".53" stop-color="'+mid+'"/><stop offset=".55" stop-color="'+low+'"/><stop offset="1" stop-color="'+mid+'"/></linearGradient>';
  const face='<path fill-rule="evenodd" stroke="#182029" stroke-width="1.3" d="'+(shapes[k]||shapes.any)+'"/>';

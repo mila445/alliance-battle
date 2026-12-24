@@ -593,3 +593,14 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;s.sites.hq.l=9;assert.equal(view(s).wheel.open,false,'до 10 штаба закрыта');assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=10;assert.equal(view(s).wheel.open,true);{const n=s.bag.spin||0;settle(s,s.t);settle(s,s.t);assert.equal(s.bag.spin,n+3,'три прокрута один раз')}assert.equal(view(s).dailyGifts[6].spin,10);
  console.log('OK: commanders and wheel');
 }
+{ // Приглашения: жетоны только за новых друзей, войска по ступеням, больше ста не платим.
+ const {inviteClaim}=await import('../domain/engine.mjs');
+ const t=Date.now(),s=migrate(null,t,false);settle(s,t);s.tokens=0;
+ assert.throws(()=>inviteClaim(s,0),/locked/);
+ inviteClaim(s,3);assert.equal(s.tokens,30);assert.throws(()=>inviteClaim(s,3),/locked/);
+ inviteClaim(s,60);assert.equal(s.tokens,600);assert.equal(s.army.night,100,'казарма есть — сразу в строй');assert.equal(s.bag['squad:10743'],10,'ангара нет — в рюкзак');assert(s.inviteLast.squads[1].kept);
+ inviteClaim(s,250);assert.equal(s.tokens,1000);assert.equal(s.bag['squad:10474'],10);assert.equal(s.bag['squad:10764'],5);assert.equal(s.army.night,100);
+ assert.throws(()=>inviteClaim(s,900),/locked/);assert.equal(view(s).invite.got,100);
+ for(const [,id] of CONFIG.invite.steps)assert(view(s).roster.some(u=>u.id===id));
+ console.log('OK: invites');
+}

@@ -11,15 +11,16 @@ import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {disc,roll,tones,wheelModel} from './wheel.js';
 import {chips,shares} from './power.js';
+import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
-root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><button id="fortune" data-c="go wheel" hidden></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
+root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><button id="fortune" data-c="go wheel" hidden></button><button id="comrades" data-c="go comrades" hidden></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names=()=>({wheel:tr('Рулетка'),spin:tr('Прокрут рулетки'),cmd:tr('Командир'),allies:tr('Союзники'),aid:tr('Подкрепление'),places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
+const names=()=>({comrades:tr('Пригласи друга'),wheel:tr('Рулетка'),spin:tr('Прокрут рулетки'),cmd:tr('Командир'),allies:tr('Союзники'),aid:tr('Подкрепление'),places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Полевая медицина'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
@@ -153,13 +154,14 @@ function aidCard(id){
  return '<h2>'+tr('Помощь')+' · '+plain(p.name)+'</h2><p>'+coord(p)+' · '+tr('Время марша')+' '+duration(p.eta,3)+'</p><p>'+tr('Войско встанет на базу союзника и поможет её защищать. Через 24 часа вернётся само, отозвать можно в любой момент.')+'</p>'+
   (units.length?units.map(selection).join('')+btn(tr('Отправить помощь'),'aid '+p.id).replace('<button','<button class="brass"'):'<p>'+tr('Нет войск дома.')+'</p>');
 }
+const inviteKit=()=>({btn,art,face,plain,fmt,unit:id=>{const u=s.roster.find(u=>u.id===id);return {name:u.name,image:picture(u)}}});
 function allies(){
  const row=(f,extra)=>panel(face(f.photo)+plain(f.name)+' · <b class="bm">'+tr('БМ')+'</b> '+fmt(f.might||0),'<div class="allyButtons">'+extra+'</div>');
  const asks=(s.asks||[]).map(f=>row(f,btn(tr('Принять'),'friend yes '+f.pid).replace('<button','<button class="brass"')+btn(tr('Отклонить'),'friend no '+f.pid))).join('');
  const list=(s.friends||[]).map(f=>row(f,btn(tr('База'),'visit '+f.pid)+(f.until?'<small>'+tr('Дружба закончится через')+' <time data-end="'+f.until+'"></time></small>':btn(tr('Разорвать'),'friend break '+f.pid)))).join('');
  const guests=(s.aid||[]).map(g=>panel(tr('Отряд союзника')+' · '+plain(g.name),'<p>'+Object.entries(g.army).filter(([,n])=>n>0).map(([id,n])=>tr(s.roster.find(u=>u.id===id)?.name||id)+' × '+fmt(n)).join(' · ')+' · <time data-end="'+g.end+'"></time></p>')).join('');
  return (asks?'<h3>'+tr('Предлагают дружбу')+'</h3>'+asks:'')+'<h3>'+tr('Друзья')+' · '+(s.friends||[]).length+' / 20</h3>'+(list||'<p>'+tr('Пока никого. Нажмите на базу соседа на карте и выберите «Дружба».')+'</p>')+
-  (guests?'<h3>'+tr('Охраняют вашу базу')+'</h3>'+guests:'')+'<p>'+tr('Друзья и соклановцы не могут атаковать друг друга.')+'</p>';
+  (guests?'<h3>'+tr('Охраняют вашу базу')+'</h3>'+guests:'')+'<p>'+tr('Друзья и соклановцы не могут атаковать друг друга.')+'</p>'+btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass"');
 }
 function strikeCard(id){
  const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
@@ -494,17 +496,20 @@ function status(first){
  if(['bag','rank','alliances'].includes(activeKey)&&revision!=null)localStorage.setItem(activeKey+'-'+s.pid,String(revision));
  const changed=(key,value)=>localStorage.getItem(key+'-'+s.pid)!==String(value);
  const ready=s.steps.some(x=>x.done&&!x.claimed);
- const alerts={bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,allies:!!s.asks?.length,alliances:changed('alliances',s.allianceRevision)||!!s.chatSeq&&chatUnread(),news:unread,login:s.login};
+ const alerts={bag:!!s.bagRevision&&changed('bag',s.bagRevision),tasks:ready,allies:!!s.asks?.length,alliances:changed('alliances',s.allianceRevision)||!!s.chatSeq&&chatUnread(),news:unread,login:s.login,comrades:inviteReady(s)>0};
  const ribbon=task?(ready?tr('Забрать награду'):story()[task.id][1]):tr('Задания');
- channel.innerHTML=btn(art('login')+'<span>'+plain(ribbon)+'</span><b>⌄</b>','go tasks')+(unread?btn(plain(s.news)+'  ✕','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
+ channel.innerHTML=btn(art('login')+'<span>'+plain(ribbon)+'</span><b>⌄</b>','go tasks')+(unread?btn('<span class="brief2">'+plain(tr(s.news))+'</span>','read'):'')+(summary?btn(tr('Пока вас не было')+' →','go report'):'');
  $('#nav').innerHTML='☰'+mark(Object.values(alerts).some(Boolean));
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':'<i class="worldDisc" aria-hidden="true"></i><small>'+tr('Мир')+'</small>';
  const fw=$('#fortune');fw.hidden=!s.wheel?.open;
  if(!fw.hidden){if(!fw.firstChild)fw.innerHTML=wheelModel()+'<b></b>';fw.setAttribute('aria-label',name('wheel'));fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have||'';fw.lastChild.hidden=!s.wheel.have&&!s.wheel.picks}
+ const pals=$('#comrades'),gifts=inviteReady(s);pals.hidden=false;
+ if(!pals.firstChild)pals.innerHTML=inviteBadge()+'<small></small><b></b>';
+ pals.children[1].textContent=tr('Пригласить');pals.lastChild.textContent=gifts;pals.lastChild.hidden=!gifts;pals.setAttribute('aria-label',name('comrades'));
  $('#planet').setAttribute('aria-label',tr(region?'База':'Мир'));
  $('#planet').classList.toggle('home',!!region);
- $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
+ $('#tools').innerHTML=['bag','shop','army','rank','alliances','allies','comrades','tasks','news','profile','sites','login'].map(k=>btn(art(k)+'<span>'+name(k)+'</span>'+(Object.hasOwn(alerts,k)?mark(alerts[k]):''),'go '+k)).join('');
 }
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
@@ -712,7 +717,7 @@ function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
  return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('haptic','Вибрация',!globalThis.localStorage?.getItem?.('ab_haptic_off'))+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
- (s.notify?'<details class="more"><summary>'+tr('О чём писать в Telegram')+' ▾</summary><div class="toggleRow">'+[['attack','Нападения'],['build','Стройка и наука'],['army','Найм и лечение'],['full','Склад полон'],['friend','Дружба'],['streak','Ежедневный вход']].map(([k,label])=>toggle('mute '+k,label,!(s.mute||[]).includes(k))).join('')+'</div></details>':'')+
+ (s.notify?'<details class="more"><summary>'+tr('О чём писать в Telegram')+' ▾</summary><div class="toggleRow">'+[['attack','Нападения'],['build','Стройка и наука'],['army','Найм и лечение'],['full','Склад полон'],['friend','Дружба'],['invite','Приглашения'],['streak','Ежедневный вход']].map(([k,label])=>toggle('mute '+k,label,!(s.mute||[]).includes(k))).join('')+'</div></details>':'')+
  btn(tr('Пройти обучение заново'),'coach again')+
  '<div class="docs">'+[['terms','Условия'],['privacy','Мои данные'],['support','Поддержка'],['paysupport','Оплата и возврат']].map(([k,label])=>btn(tr(label),'doc '+k)).join('')+btn(tr('Удалить аккаунт'),'eraseMe').replace('<button','<button class="danger"')+'</div>'+
  ['music','fx','ui',...(voiced[lang].length?['voice']:[])].map(k=>'<label class="volume">'+tr(k==='music'?'Музыка':k==='fx'?'Эффекты':k==='voice'?'Голос командира':'Интерфейс')+'<input type="range" data-volume="'+k+'" value="'+volume[k]+'" min="0" max="100"><span>'+volume[k]+'%</span></label>').join('')+
@@ -790,7 +795,8 @@ function content(){
  case 'rank':return '<h3 class="topTitle">'+tr('Топ 100')+'</h3>'+(s.top||[]).map((m,i)=>ranked(i+1,m.pid===s.pid?{...m,might:s.might}:m,m.pid===s.pid)).join('')+ranked(s.rank||'…',{name:s.name,photo:s.photo,might:s.might},true).replace('class="ranked','class="ranked self')+'<h3>'+tr('Топ чатов')+'</h3>'+((s.chats||[]).map(c=>panel((c.photo?'<img class="mini" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+plain(c.photo)+'">':'')+(plain(c.title)||tr('Чат')+' '+plain(c.tag)),' · '+c.players)).join('')||tr('Пусто'));
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
- case 'news':return plain(s.news)||tr('Новых сообщений нет');
+ case 'news':return s.news?'<article class="bulletin"><p>'+plain(tr(s.news))+'</p>'+(s.news.includes('друз')?btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass"'):'')+'</article>':tr('Новых сообщений нет');
+ case 'comrades':return inviteWindow(s,inviteKit());
  }
  return '';
 }
@@ -967,6 +973,25 @@ root.addEventListener('click',async e=>{
   return;
  }
  if(op==='grand'){const el=$('#grand');el.classList.add('leave');setTimeout(()=>el.remove(),260);if(id)go(id);return}
+ if(op==='inviteSend'){
+  // Telegram сам открывает выбор чата. Вне Telegram — та же страница в браузере.
+  const url='https://t.me/share/url?url='+encodeURIComponent(inviteLink(s))+'&text='+encodeURIComponent(inviteText()),app=window.Telegram?.WebApp;
+  sound('click');try{if(app?.initData){app.openTelegramLink(url);return}}catch{}
+  window.open(url,'_blank','noopener');return;
+ }
+ if(op==='inviteCopy'){
+  const link=inviteLink(s);let ok=true;
+  try{await navigator.clipboard.writeText(link)}catch{
+   const t=document.createElement('textarea');t.value=link;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch{ok=false}t.remove();
+  }
+  sound('tick');toast(ok?tr('Ссылка скопирована'):link);return;
+ }
+ if(op==='inviteClaim'){
+  if(!await send({op:'invite'}))return;
+  $('#grand')?.remove();
+  const el=document.createElement('div');el.id='grand';el.className='feast';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Награда получена!'));
+  el.innerHTML=inviteFeast(s,inviteKit());root.append(el);sound('win');pulse('medium');render();return;
+ }
  if(op==='crown')return crown(true);
  if(op==='crownset'){choice=id;sound('tick');crownPick();return}
  if(op==='crownget'){
@@ -1006,7 +1031,7 @@ root.addEventListener('click',async e=>{
   if($('#title'))$('#title').value=draft;
   return;
  }
- if(op==='read'){localStorage.setItem('news-'+s.pid,s.news);status(false);return}
+ if(op==='read'){localStorage.setItem('news-'+s.pid,s.news);status(false);go('news');return}
  if(op==='guide'){
   if(s.sites[id]){
    go(id);

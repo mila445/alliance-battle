@@ -175,9 +175,24 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
   await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
+  // Приглашения: новичок по ссылке, засчёт на нужном штабе один раз, старый игрок и своя ссылка не считаются.
+  {
+   const host='11111111-2222-3333-4444-555555555555',R=(d,at=T)=>registry(store,{op:'invite',...d},at),S=(id,hq,pid='z'+id)=>registry(store,{op:'sync',id:'tg:'+id,pid,name:'Z'+id,might:1,builds:[],hq},T);
+   S(500,3,host);
+   const start=(id,ref)=>tell({message:{from:{id,language_code:'ru'},chat:{id,type:'private'},text:'/start '+ref}});
+   await start(501,'r_'+host);await start(500,'r_'+host);await start(401,'r_'+host);await start(502,'r_нет');await start(503,'r_99999999-2222-3333-4444-555555555555');
+   assert.deepEqual(R({act:'circle',pid:host}),{total:1,done:0,list:[]});
+   assert.deepEqual(R({act:'mark',account:'tg:501',host}),{no:'again'});
+   assert.equal(S(501,5).invited,undefined);assert.equal(S(501,6).invited,'tg:500');assert.equal(S(501,7).invited,undefined,'второй раз не считаем');
+   const mine=S(500,3,host).invites;assert.equal(mine.done,1);assert.deepEqual(mine.list.map(f=>[f.name,f.ok,f.hq]),[['Z501',true,7]]);assert.doesNotMatch(JSON.stringify(mine),/tg:/);
+   await tab('players');assert.match(last().text,/По ссылкам друзей пришли: 1 · доросли до штаба 6: 1/);
+   registry(store,{op:'erase',pid:'z501',id:'tg:501'},T);assert.deepEqual(R({act:'circle',pid:host}),{total:1,done:1,list:[]});
+   assert.doesNotMatch(JSON.stringify(store.sql.exec('SELECT * FROM invites').toArray()),/tg:501/);
+   registry(store,{op:'erase',pid:host,id:'tg:500'},T);assert.equal(R({act:'circle',pid:host}).total,0);
+  }
   const n=calls.length;await tab('sales',5);assert.equal(calls.length,n+1);
  }
  for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
- console.log('OK: bot commands, menu, bug group, support tickets, account deletion');
+ console.log('OK: bot commands, invites, menu, bug group, support tickets, account deletion');
 }

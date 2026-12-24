@@ -472,3 +472,14 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  await turn({act:'set',on:false});assert.equal((await request(g,'spin',{n:1})).error,'off');
  console.log('OK: wheel switch, sale switch, counters');
 }
+{ // Приглашения на настоящем сервере: награда выдаётся один раз и только за дошедших друзей.
+ const g='inviteman1',first=(await request(g,'state')).state,pid=first.pid;assert.equal(first.invites.total,0);
+ assert.equal((await request(g,'invite')).error,'locked');
+ const hub=objects.get([...objects.keys()].find(k=>k.startsWith('registry:'))),ask=d=>hub.fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify(d)})).then(r=>r.json());
+ assert.equal((await ask({op:'invite',act:'mark',account:'g:invitepal1',host:pid})).ok,true);
+ await request('invitepal1','state');const db=objects.get('g:invitepal1').ctx.storage,raw=db.get('base2');raw.sites.hq.l=6;raw.listAt=0;db.put('base2',raw);
+ const pal=await request('invitepal1','state');assert.equal(pal.state.invited,undefined);assert.doesNotMatch(JSON.stringify(pal),/g:inviteman1/);
+ const seen=(await request(g,'state')).state;assert.equal(seen.invites.done,1,'отметка обновила список сразу');
+ const got=await request(g,'invite');assert(got.ok);assert.equal(got.state.tokens-seen.tokens,10);assert.equal((await request(g,'invite')).error,'locked');
+ console.log('OK: invites through the worker');
+}
