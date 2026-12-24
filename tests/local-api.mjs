@@ -29,3 +29,11 @@ export async function localApi(page){
   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
  });
 }
+// Ответ сервера в памяти для подменённых маршрутов. Рабочий сервер гостей не пускает, проверка его не трогает.
+export async function localAnswer(route){
+ if(!process.env.LOCAL)return route.fetch();
+ const request=route.request(),path=new URL(request.url()).pathname;
+ const response=await worker.fetch(new Request('https://game'+path,{method:request.method(),...(request.method()==='POST'?{body:request.postData()}:{})}),env);
+ const text=await response.text();
+ return {status:response.status,headers:Object.fromEntries(response.headers),json:async()=>JSON.parse(text)};
+}

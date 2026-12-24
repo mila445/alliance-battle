@@ -8,7 +8,7 @@ import {alignRing,ringAction} from '../server/ring.mjs';
 import {CONFIG,migrate,settle,view} from '../domain/engine.mjs';
 import {CONFIG as mapConfig} from '../js/map-config.js';
 import {mapMotion} from './map-motion.mjs';
-import {localApi} from './local-api.mjs';
+import {localApi,localAnswer} from './local-api.mjs';
 import {createRegion} from '../domain/region.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -437,9 +437,9 @@ try {
    claimed.claimed=true;
    return route.fulfill({json:{ok:true,state:snapshot},headers:{'access-control-allow-origin':'*'}});
   }
-  const response=await route.fetch(),body=await response.json();
+  const response=await localAnswer(route),body=await response.json();
   if(body.state)Object.assign(body.state,snapshot,{now:Date.now()});
-  await route.fulfill({response,json:body});
+  await route.fulfill(process.env.LOCAL?{status:response.status,headers:response.headers,body:JSON.stringify(body)}:{response,json:body});
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
@@ -669,7 +669,7 @@ try {
   const cmd=route.request().postDataJSON();
   const building=['turret','fence'].includes(cmd?.op);
   if(building)ringAction(demoRing,cmd,Date.now());
-  const response=building?null:await route.fetch(),body=building?{ok:true,state:{}}:await response.json();
+  const response=building?null:await localAnswer(route),body=building?{ok:true,state:{}}:await response.json();
   if(body.state){
    Object.assign(body.state,snapshot);
    const t=body.state.now;
@@ -683,7 +683,7 @@ try {
    const path=(x,y)=>({x:from.x+x,y:from.y+y});
    body.state.marches=[{kind:'camp',uid:71,at:{x:site.x,y:site.y},to:site.id,type:site.type,start:t-3600000,end:t+7200000,gathered:500,max:1500,army:{rifle:200}},{enemy:true,bearing:1.6,start:t-220000,end:t+150000},{kind:'attack',uid:72,at:path(13,12),start:t-180000,end:t+600000,army:{rifle:3,'10465':2}},{scout:true,kind:'recon',uid:73,at:path(-10,4),start:t-420000,end:t+120000,army:{drone1:3}}];
   }
-  await route.fulfill(response?{response,json:body}:{json:body,headers:{'access-control-allow-origin':'*'}});
+  await route.fulfill(response&&process.env.LOCAL?{status:response.status,headers:response.headers,body:JSON.stringify(body)}:response?{response,json:body}:{json:body,headers:{'access-control-allow-origin':'*'}});
  });
  await page.reload({timeout:60000});
  await page.waitForSelector('#ops header button',{timeout:45000});await page.waitForSelector('#boot',{state:'detached',timeout:40000});
