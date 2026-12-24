@@ -738,3 +738,12 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .rail u{white-space:nowrap}
 #ops .rail{margin-bottom:34px}
 #ops #sheet .ladder header small{display:inline;padding:0;border:0;background:none;box-shadow:none}
+/* Анимации по графике (data-fx ставит js/core.js). Высокая: всё. Средняя: без искр, огня и мелочей. Экономная: крутится только колесо. */
+[data-fx=medium] #ops :is(.fi .spark,.muster .fire,.muster .moon,.muster .ash,.muster .beacon){display:none}
+[data-fx=medium] #ops :is(.fi .heli,.fi .aura,.muster .major){animation:none}
+[data-fx=medium] #ops .fi .aura{opacity:.4}
+[data-fx=low] #ops :is(.fi .spark,.fi .aura,.shine,.lamps,.muster .fire,.muster .moon,.muster .ash,.muster .beacon,.muster .gleam){display:none}
+[data-fx=low] #ops :is(.fi .heli,.fi .plus,.muster .major,.muster .chopper,.muster .fan img,.spoils,#comrades>b,.rays,.opsAlert,.tier),[data-fx=low] #lesson .ring{animation:none!important}
+[data-fx=low] #ops #sheet .muster .fan img{filter:none}
+[data-fx=low] #ops :is(header [data-c^="res "],.price):after{animation:none!important;content:none!important}
+[data-fx=low] #ops #fortune .fwSpin{animation-duration:20s}

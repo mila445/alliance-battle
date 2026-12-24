@@ -38,6 +38,8 @@ export function setGraphics(q,save=true){
  renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:staging&&(q==='auto'||q==='medium')?1.5:2));
  renderer.shadowMap.enabled=!reduced&&q!=='medium';
  scene.userData.lowPower=reduced;
+ // Анимации окон и кнопок идут за тем же переключателем, правила — в конце command.css. «Авто» на сильном телефоне — все.
+ document.documentElement.dataset.fx=reduced?'low':q==='medium'?'medium':'high';
 }
 setGraphics(quality,false);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
