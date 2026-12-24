@@ -9,7 +9,7 @@ import {tryPickBuilding} from './labels.js';
 import {connectMiniApp} from './mini-app.js';
 import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
-import {disc,roll,tones,wheelModel} from './wheel.js';
+import {disc,roll,tones,wheelModel,wheelButton} from './wheel.js';
 import {chips,shares} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {initData} from './topbar.js';
@@ -503,7 +503,10 @@ function status(first){
  $('#nav').setAttribute('aria-label',name('menu'));
  $('#planet').innerHTML=region?'<svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#2a3b2c" stroke="#e6cf93" stroke-width="2.4"/><path d="M10 25L24 12L38 25" fill="none" stroke="#ffe3a6" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 23V37H34V23L24 14Z" fill="#c98b4a" stroke="#2b1c10" stroke-width="1.4"/><path d="M21 37V29H27V37" fill="#4a2e18" stroke="#2b1c10" stroke-width="1.2"/><path d="M16 26H20V30H16ZM28 26H32V30H28Z" fill="#9fe0ff" stroke="#2b1c10"/><path d="M30 13V19M30 13L36 15L30 17" fill="#e44" stroke="#f3e6c4" stroke-width="1.2"/></svg>'+'<small>'+tr('База')+'</small>':'<i class="worldDisc" aria-hidden="true"></i><small>'+tr('Мир')+'</small>';
  const fw=$('#fortune');fw.hidden=!s.wheel?.open;
- if(!fw.hidden){if(!fw.firstChild)fw.innerHTML=wheelModel()+'<b></b>';fw.setAttribute('aria-label',name('wheel'));fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have||'';fw.lastChild.hidden=!s.wheel.have&&!s.wheel.picks}
+ if(!fw.hidden){
+  if(!fw.firstChild)fw.innerHTML=wheelButton()+'<b></b>';
+  fw.setAttribute('aria-label',name('wheel'));fw.querySelector('em').textContent=tr('Крутить');fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have>99?'99+':s.wheel.have||0;
+ }
  const pals=$('#comrades'),gifts=inviteReady(s);pals.hidden=false;
  if(!pals.firstChild)pals.innerHTML=inviteBadge()+'<small></small><b></b>';
  pals.children[1].textContent=tr('Пригласить');pals.lastChild.textContent=gifts;pals.lastChild.hidden=!gifts;pals.setAttribute('aria-label',name('comrades'));

@@ -9,6 +9,8 @@ export function disc(prizes,icon){
 }
 // Колесо-моделька на базе и в баннере, по картинке Куна: корпус стоит, круг под ним крутится (img/wheel).
 export const wheelModel=()=>'<span class="fw" aria-hidden="true"><img class="fwSpin" alt="" src="img/wheel/disc.webp"><img class="fwBody" alt="" src="img/wheel/body.webp"></span>';
+// Кнопка рулетки на базе, тоже по картинке Куна: рамка стоит, круг крутится, лампочки мигают, пробегает блик.
+export const wheelButton=()=>'<span class="fb" aria-hidden="true"><img class="fwSpin" alt="" src="img/wheel/button-disc.webp"><img class="fbCard" alt="" src="img/wheel/button.webp"><i class="lamps"></i><i class="lamps odd"></i><i class="shine"></i><em></em></span>';
 // Останавливается ровно на выпавшем секторе. onTick — щелчок при смене сектора.
 export async function roll(box,at,count,onTick){
  const el=box?.querySelector('.wheelDisc');
