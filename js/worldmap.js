@@ -81,7 +81,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const priorityRows=[[],[],[],[],[]];
  let height=landscape(world,size);
  let scaleMode,low,high,ratio,autoStart,frames=0,chosen=false,slowCount=0,vehicles=[],lastHUD=-100,sharp=2;
- const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1:high?2:1.5);
+ const convoy=mapUnits(world),defaultRatio=()=>Math.min(devicePixelRatio,low?1.25:high?2:1.75);
  function graphics(mode=quality){
   // «Авто» берёт уровень, подобранный на базе; дальше adapt() убавляет чёткость, а не поможет — уровень карты.
   if(mode==='auto')mode=autoLevel();

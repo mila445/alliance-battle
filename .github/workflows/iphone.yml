@@ -1,0 +1,38 @@
+name: iPhone check
+
+on:
+  push:
+    branches: [main, iphone-check]
+    paths: ['**.css', 'js/**', 'index.html', 'tests/iphone.mjs', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm init -y
+          npm pkg set type=module
+          npm install playwright three@0.160.0
+          npx playwright install --with-deps webkit
+      - run: xvfb-run -a node tests/iphone.mjs
+      # Снимки лежат в отдельной ветке iphone-shots, каждый раз заново.
+      - if: always()
+        run: |
+          cd iphone-shots
+          git init -q -b iphone-shots
+          git -c user.name=game-test-bot -c user.email=bot@users.noreply.github.com add -A
+          git -c user.name=game-test-bot -c user.email=bot@users.noreply.github.com commit -qm "iPhone shots" 
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" iphone-shots

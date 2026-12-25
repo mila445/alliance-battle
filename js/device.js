@@ -28,22 +28,23 @@ export function guess({ua='',gpu='',memory,cores}={}){
  if(memory&&memory<=2)level=0;else if(memory&&memory<=3)level=Math.min(level,1);
  return level;
 }
-export const RULE={window:3,downFps:27,awful:17,late:.2,upFps:50,upLate:.03,upWindows:3,retryMs:7*864e5,changes:4};
+export const RULE={window:3,downFps:27,awful:17,late:.2,upFps:50,upLate:.03,upWindows:3,retryMs:7*864e5,strongRetryMs:864e5,changes:4};
 // Судья: получает плавность за каждые три секунды и решает, менять ли уровень.
 // Ровные 30 кадров не наказываем: так работает режим энергосбережения iPhone.
-export function judge(start,bad={},now=Date.now()){
+// strong — заведомо быстрый телефон: заминка (показ экрана, звонок, нагрев) не опускает его до экономной, и высокую он пробует уже через сутки.
+export function judge(start,bad={},now=Date.now(),strong=false){
  const s={level:start,bad:{...bad},slow:0,good:0,left:RULE.changes};
- for(const k in s.bad)if(!(now-s.bad[k]<RULE.retryMs))delete s.bad[k];
+ for(const k in s.bad)if(!(now-s.bad[k]<(strong?RULE.strongRetryMs:RULE.retryMs)))delete s.bad[k];
  return {state:s,window(fps,late,at=Date.now()){
   if(!s.left)return false;
   const poor=fps<RULE.downFps||late>RULE.late;
   s.slow=poor?s.slow+(fps<RULE.awful?2:1):0;s.good=!poor&&fps>=RULE.upFps&&late<=RULE.upLate?s.good+1:0;
-  if(s.slow>=2&&s.level>0){s.bad[s.level]=at;s.level--;s.slow=s.good=0;s.left--;return true}
+  if(s.slow>=2&&s.level>(strong&&fps>=RULE.awful?1:0)){s.bad[s.level]=at;s.level--;s.slow=s.good=0;s.left--;return true}
   if(s.good>=RULE.upWindows&&s.level<2&&!s.bad[s.level+1]){s.level++;s.slow=s.good=0;s.left--;return true}
   return false;
  }};
 }
-const KEY='ab_auto';
+const KEY='ab_auto2';
 function readGpu(){
  try{
   const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');if(!gl)return '';
@@ -53,9 +54,10 @@ function readGpu(){
 }
 export function autopilot(){
  let kept={};try{kept=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
- const nav=navigator,start=[0,1,2].includes(kept.level)?kept.level:guess({ua:nav.userAgent,gpu:readGpu(),memory:nav.deviceMemory,cores:nav.hardwareConcurrency});
- const j=judge(start,kept.bad);
- return {get level(){return levels[j.state.level]},window(fps,late){
+ const nav=navigator,first=guess({ua:nav.userAgent,gpu:readGpu(),memory:nav.deviceMemory,cores:nav.hardwareConcurrency}),strong=first===2;
+ const start=[0,1,2].includes(kept.level)?kept.level===1&&strong&&!(Date.now()-kept.bad?.[2]<RULE.strongRetryMs)?2:kept.level:first;
+ const j=judge(start,kept.bad,Date.now(),strong);
+ return {strong,get level(){return levels[j.state.level]},window(fps,late){
   if(!j.window(fps,late))return false;
   try{localStorage.setItem(KEY,JSON.stringify({level:j.state.level,bad:j.state.bad}))}catch{}
   return true;

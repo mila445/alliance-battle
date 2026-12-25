@@ -34,7 +34,7 @@ export function setGraphics(q,save=true){
  quality=q;
  if(save)try{localStorage.setItem('ab_gfx',q)}catch{}
  const reduced=low(q),middle=real(q)==='medium';
- renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?1:middle?1.5:2));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,reduced?pilot.strong?1.5:1.25:middle?1.75:2));
  renderer.shadowMap.enabled=!reduced&&!middle;
  scene.userData.lowPower=reduced;
  // Анимации окон и кнопок идут за тем же переключателем, правила — в конце command.css.

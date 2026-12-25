@@ -54,6 +54,11 @@ const pointers = new Map();
 const el = renderer.domElement;
 el.style.touchAction = 'none';
 el.addEventListener('contextmenu', e => e.preventDefault());
+// Айфон: двойное касание с удержанием на базе или карте включает лупу выделения текста, запрет выделения её не убирает.
+// Гасим касание только на самой картинке, игра слушает pointer-события и работает как прежде.
+document.addEventListener('touchstart', e => {
+  if (e.target.closest?.('canvas') && e.cancelable) { document.activeElement?.blur?.(); e.preventDefault(); }
+}, { passive: false });
 
 const clampDist = d => Math.min(DIST_MAX, Math.max(DIST_MIN, d));
 const clampPitch = p => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));

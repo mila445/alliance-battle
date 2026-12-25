@@ -24,6 +24,9 @@ j=judge(1,j.state.bad,T+RULE.retryMs+1);for(let i=0;i<3;i++)j.window(60,0,T);ass
 j=judge(0,{},T);for(let i=0;i<6;i++)j.window(60,0,T);assert.equal(j.state.level,2);
 // Совсем плохо — сразу вниз, без второго замера.
 j=judge(2,{},T);assert(j.window(9,.9,T));assert.equal(j.state.level,1);
+// Быстрый телефон из-за показа экрана опускается только до средней, а через сутки снова пробует высокую.
+j=judge(2,{},T,true);for(let i=0;i<12;i++)j.window(20,.4,T);assert.equal(j.state.level,1);for(let i=0;i<4;i++)j.window(9,.9,T);assert.equal(j.state.level,0,'совсем плохо — экономная');
+j=judge(1,{2:T},T+RULE.strongRetryMs+1,true);for(let i=0;i<3;i++)j.window(60,0,T);assert.equal(j.state.level,2);
 // Для каждой карточки бойца есть большая.
 for(const u of Object.values(CONFIG.sources).flat()){const src=picture(u),id=src.split('/').pop().split('.')[0];assert(existsSync('img/hd/'+id+'.webp'),'нет большой карточки '+id)}
 assert(existsSync('img/hd/all.webp'));
