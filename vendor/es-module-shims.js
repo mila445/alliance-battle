@@ -761,6 +761,7 @@
     if (sourceURLCommentStart !== -1 && (sourceMapURLCommentStart === -1 || sourceMapURLCommentStart > sourceURLCommentStart)) {
       pushSourceURL(sourceURLCommentPrefix, sourceURLCommentStart);
     }
+    // sourceMappingURL
     if (sourceMapURLCommentStart !== -1) {
       pushSourceURL(sourceMapURLCommentPrefix, sourceMapURLCommentStart);
       // sourceURL last
@@ -778,6 +779,7 @@
   }
 
   const sourceURLCommentPrefix = '\n//# sourceURL=';
+  const sourceMapURLCommentPrefix = '\n//# sourceMappingURL=';
 
   const jsContentType = /^(text|application)\/(x-)?javascript(;|$)/;
   const wasmContentType = /^(application)\/wasm(;|$)/;

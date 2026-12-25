@@ -15,11 +15,13 @@ import {chips,muster} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
+import {keepTidy} from './tidy.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
 root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰</button><div id="tools"></div></nav><button id="planet" data-c="map"></button><button id="fortune" data-c="go wheel" hidden></button><button id="comrades" data-c="go comrades" hidden></button><div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="windowTitle"></div><output hidden></output>';
 document.body.append(root);
+keepTidy(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names=()=>({vip:tr('Мой VIP'),comrades:tr('Пригласи друга'),wheel:tr('Рулетка'),spin:tr('Прокрут рулетки'),cmd:tr('Командир'),allies:tr('Союзники'),aid:tr('Подкрепление'),places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
@@ -679,7 +681,7 @@ function shop(){
  const head=tabsFor([['tags','Жетоны'],['speedups','Ускорители'],['shields','Щит'],['goods','Ресурсы']],active)+'<div class="balance">'+paid(s.tokens)+' · '+tr('потрачено')+' '+fmt(s.spent)+'</div>';
  if(active==='goods'){
   const sizes=[tr('Малая'),tr('Средняя'),tr('Большая')];
-  const pack=(id,title,n,price,cmd)=>'<article>'+art(id)+'<b>'+title+'</b><p>× '+fmt(n)+'</p>'+btn(paid(price),cmd)+'</article>';
+  const pack=(id,title,n,price,cmd)=>'<article>'+art(id)+'<b>'+title+'</b><p>×\u00a0'+fmt(n)+'</p>'+btn(paid(price),cmd)+'</article>';
   // Один ресурс — один ряд, слева направо от маленькой пачки к большой.
   const row=(id,list)=>'<h3>'+name(id)+'</h3><div class="products trio">'+list.join('')+'</div>';
   let rows=['fuel','energy','food'].map(id=>row(id,(q.goods?.[id]||[]).map((p,i)=>pack(id,sizes[i],p.n,p.price,'buy '+id+' '+i)))).join('');
