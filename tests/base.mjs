@@ -590,7 +590,7 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  for(const p of inside){assert(Math.abs(p.list.reduce((a,q)=>a+q.chance,0)-p.chance)<1e-9);assert(p.list.every((q,i,l)=>!i||q.chance<l[i-1].chance))}
  assert.equal(P.find(p=>p.key==='pool:air').list.at(-1).key,'squad:10764');assert.equal(P.find(p=>p.key==='pool:vehicles').list.at(-1).key,'squad:10474');
  // Вход: прокруты дают только при включённой рулетке.
- assert(!view(s).dailyGifts[6].spin);s.wheelOn=true;s.sites.hq.l=9;assert.equal(view(s).wheel.open,false,'до 10 штаба закрыта');assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=10;assert.equal(view(s).wheel.open,true);{const n=s.bag.spin||0;settle(s,s.t);settle(s,s.t);assert.equal(s.bag.spin,n+3,'три прокрута один раз')}assert.equal(view(s).dailyGifts[6].spin,10);
+ assert(!view(s).dailyGifts[6].spin);s.sites.hq.l=1;assert.equal(view(s).wheel.open,false,'выключена владельцем');s.wheelOn=true;assert.equal(view(s).wheel.open,true);{const n=s.bag.spin||0;settle(s,s.t);settle(s,s.t);assert.equal(s.bag.spin,n+3,'три прокрута один раз')}assert.equal(view(s).dailyGifts[6].spin,10);
  console.log('OK: commanders and wheel');
 }
 { // Приглашения: жетоны только за новых друзей, войска по ступеням, больше ста не платим.
