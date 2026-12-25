@@ -19,7 +19,7 @@ function position(r,c,tier,base,previous){
 }
 function spawn(r,c,tier,type,previous){
  const total=c.yields[tier-1][type],guard=rand(r)<c.guardChance?
-  Object.fromEntries(Object.entries(c.guards[tier-1]).map(([id,n])=>[id,Math.round(n*(1+c.variance*(2*rand(r)-1)))])):null;
+  Object.fromEntries(Object.entries(c.guards[tier-1]).map(([id,n])=>[id,Math.round(n*(1+c.variance[tier-1]*(2*rand(r)-1)))])):null;
  r.points.push({id:'p'+ ++r.seq,type,tier,...position(r,c,tier,false,previous),total,left:total,guard,owner:guard?call(r):null});
 }
 export function createRegion(c,tier,seed){
@@ -88,10 +88,10 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    for(const [id,n] of Object.entries(p.guard)){
     const [a,d]=byId[id].stats;defense+=n*(d+c.guardAttack*a);
    }
-   const win=attack>defense,rate=c.loss*(win?defense/attack:1);
+   const win=attack>defense,rate=c.loss*(win?defense/attack:1);m.sent={...m.army};
    const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,fallen(id,n,rate,m.luck)]).filter(([,n])=>n));
    const saved=battleLosses(s,losses,m.army);
-   report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved});
+   report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved,killed:win?{...p.guard}:{},sent:{...m.sent||m.army},foe:{name:p.owner,guard:true}});
    if(!win)return back(s,m,t);
    p.guard=p.owner=null;
   }
@@ -132,22 +132,33 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   s.marches.splice(s.marches.indexOf(m),1);
   report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered});
  }
+ // Бой на общей точке считает мир: доехавший отряд ждёт его ответа. Ответа нет 10 минут — возвращается сам.
+ const waits=(s,m)=>m.kind==='attack'&&m.challenge&&!!s.map?.shared;
  function next(s){
   let first=s.siteEvents?.[0]||null;
-  for(const m of s.marches)if(!m.enemy&&['attack','camp','return','recon'].includes(m.kind)&&(!first||m.end<first.end))first=m;
+  for(const m of s.marches)if(!m.enemy&&waits(s,m)){if(!first||m.end+600000<first.end)first={kind:'lost',uid:m.uid,end:m.end+600000}}
+  else if(!m.enemy&&['attack','camp','return','recon'].includes(m.kind)&&(!first||m.end<first.end))first=m;
   for(const p of s.map.pending)if(!first||p.end<first.end)first=p;
   return first;
  }
  function advance(s,m){
-  if(m.kind==='duel'){
+  if(m.kind==='lost'){
+   const trip=s.marches.find(q=>q.uid===m.uid);if(trip)Object.assign(trip,{kind:'return',recalled:true,start:m.end,end:m.end+trip.eta*1000});
+  }
+  else if(m.kind==='duel'||m.kind==='clash'){
    s.siteEvents.shift();
    const trip=s.marches.find(q=>q.uid===m.uid&&q.to===m.site);
    if(!trip||!['attack','camp'].includes(trip.kind))return;
-   const saved=battleLosses(s,m.losses,trip.army);
-   if(m.opponent)report(s,m.end,trip,m.win?'Победа':'Поражение',m.opponent+' · '+m.power,{win:m.win,losses:m.losses,saved});
+   const sent={...trip.army},saved=battleLosses(s,m.losses,trip.army);
+   if(m.quiet)report(s,m.end,trip,'Отряд вернулся',m.quiet,{foe:m.opponent?{name:m.opponent,photo:m.photo}:null});
+   else if(m.opponent)report(s,m.end,trip,m.win?'Победа':'Поражение',m.opponent+' · '+m.power,
+    {win:m.win,losses:m.losses,saved,killed:m.killed||{},sent,foe:{name:m.opponent,...(m.photo?{photo:m.photo}:{}),...(m.guard?{guard:true}:{})},...(m.kind==='clash'?{clash:true}:{}),...(trip.kind==='camp'?{held:true}:{})});
+   // Разбитый отряд видел охрану своими глазами: разведывать заново не нужно.
+   if(m.scouted){s.seen??={};s.seen[m.site]={name:m.opponent,l:s.map.me.tier,text:'⚔ '+Object.values(m.scouted.army).reduce((n,k)=>n+k,0),...m.scouted,t:m.end}}
+   if(m.kind==='clash')return;
    const p=point(s,trip);
-   Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
-   Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish,...(m.full?{full:m.full}:{})});
+   if(m.win&&p)Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
+   Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish,...(m.full?{full:m.full}:{}),...(m.quiet?{recalled:true}:{})});
    if(!m.win)trip.loot=m.loot;
   }
   else if(m.kind==='recon'){
@@ -215,9 +226,10 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   check(p&&(!p.busy||p.contestable)&&!s.marches.some(m=>!m.enemy&&m.to===p.id&&m.kind!=='return'),'busy');
   check(rows.every(([id])=>!byId[id].scout)&&rows.some(([id])=>!byId[id].med));
   const seconds=eta(s,p);
-  if(p.busy){check(t+seconds*1000<p.due,'busy');s.shield=0;s.newbie=false}
+  // Щит сгорает, только если точка занята уже при отправке. Встретились в пути — щит цел.
+  if(p.busy){s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',luck:Math.random(),challenge:!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};
@@ -232,17 +244,17 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    const count=Object.values(troops||{}).reduce((n,v)=>n+v,0);
    points.push({...visible,guard:known?troops:null,kinds:Object.keys(troops||{}).filter(id=>troops[id]>0),guarded:!!count,known,
     strength:known||!count?count:Math.max(c.approx,Math.round(count/c.approx)*c.approx),
-    ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned});
+    ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned,...(march?.kind==='attack'?{going:true}:{})});
   }
-  return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],
+  return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],movers:r.movers||[],
    bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};
  }
  // Predict the release of a reserved site using the same combat and cargo code.
  // The player settles casualties, beds and delivery at the true event times.
  function project(s,m){
+  if(m.challenge&&m.kind==='attack')return {duration:1000*hold(s,point(s,m)||m)};
   const clone=structuredClone(s),trip=clone.marches.find(x=>x.uid===m.uid);
   const p=point(clone,trip),arrival=m.kind==='camp'?m.start:m.end;
-  if(trip.challenge&&trip.kind==='attack')p.guard=null;
   if(trip.kind==='attack')arrive(clone,trip,trip.end);
   const garrison=trip.kind==='camp'?trip.army:null;
   if(trip.kind==='camp')back(clone,trip,trip.end);
@@ -254,7 +266,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   const power=(m,i)=>stat({tech:m.tech||{}},m.army,i);
   const A=power(att,0),D=def?power(def,1)+c.guardAttack*power(def,0):0;
   const win=!def||A>D;
-  const cargo=m=>site.type==='tokens'?Infinity:Math.floor(power(m,2));
+  const cargo=m=>site.type==='tokens'?Infinity:Math.floor(power(m,2)*haul(site));
   const result=(m,victory,rate)=>{
    const army={},losses={};
    for(const [k,n] of Object.entries(m.army)){
@@ -277,5 +289,16 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   winner.finish=Math.max(t+1000,winner.start+loading(owner.duration,site.total,Math.min(left,cargo({...owner,army:winner.army}))));
   return {attack,defense,left,remaining:Math.max(0,left-cargo({...owner,army:winner.army}))};
  }
- return {battle,ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
+ // Встреча двух отрядов у точки: силы равны в правах, у каждого считаются и урон, и защита.
+ function clash(a,b){
+  const power=m=>[0,1].reduce((n,i)=>n+stat({tech:m.tech||{}},m.army,i),0);
+  const A=power(a),B=power(b),first=A>=B;
+  const side=(m,win,mine,other)=>{
+   const army={},losses={};
+   for(const [k,n] of Object.entries(m.army)){const lost=fallen(k,n,win?c.loss*other/(mine||1):c.loss);if(lost)losses[k]=lost;army[k]=n-lost}
+   return {army,losses,win,power:Math.round(mine)+' / '+Math.round(other)};
+  };
+  return [side(a,first,A,B),side(b,!first,B,A)];
+ }
+ return {battle,clash,ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};
 }

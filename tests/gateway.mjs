@@ -134,9 +134,7 @@ assert.equal((await request(b,'window',{center:{x:199,y:199}})).state.map.bases.
 assert(!JSON.stringify((await request(a,'state')).state.map).includes('g:'));
 for(const id of [a,b])edit(id,s=>{s.army.rifle=5000;s.army.drone5=200;s.tokens=100});
 const march={army:{rifle:4000},target:site.id,center};
-const results=await Promise.all([request(a,'march',march),request(b,'march',march)]);
-assert.equal(results.filter(r=>r.ok).length,1);
-const [winner,loser]=results[0].ok?[a,b]:[b,a];
+const [winner,loser]=[a,b];assert((await request(a,'march',march)).ok);
 assert.equal(player(loser).get('base2').army.rifle,5000);
 const expedition=player(winner).get('base2').marches[0];
 assert.equal(player(winner).get('base2').army.rifle,1000);
@@ -259,7 +257,6 @@ const dispatch=(id,n)=>request(id,'march',{army:{rifle:n},target:spot.id,center:
 const holder=(await dispatch(b,40)).state.marches.find(m=>m.to===spot.id);
 now=holder.end+60000;
 const weak=await dispatch(c,10);assert(weak.ok);
-assert.equal((await dispatch(a,500)).error,'busy');
 now=player(c).due;
 await alarm(c);
 assert.equal(player(c).get('base2').marches.find(m=>m.to===spot.id).kind,'return');
@@ -276,7 +273,7 @@ assert.equal(home.kind,'return');assert(home.army.rifle>0&&home.army.rifle<40);
 assert.equal(retreat.reports.at(-1).title,'Поразка');
 assert.equal((await request(b,'state')).state.reports.length,retreat.reports.length);
 assert.equal(player(a).get('base2').map.points.find(p=>p.id===spot.id).left+home.loot,600);
-console.log('OK: site defense, third player excluded, capture, offline losses and conserved loot');
+console.log('OK: site defense, capture, offline losses and conserved loot');
 now+=600000;
 for(const id of [a,b,c]){
  edit(id,s=>{s.army.rifle=10000;s.bag['march:60']=4});
@@ -501,4 +498,50 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  const seen=(await request(g,'state')).state;assert.equal(seen.invites.done,1,'отметка обновила список сразу');
  const got=await request(g,'invite');assert(got.ok);assert.equal(got.state.tokens-seen.tokens,10);assert.equal((await request(g,'invite')).error,'locked');
  console.log('OK: invites through the worker');
+}
+{
+ // Столкновения: к одной точке едут сразу несколько отрядов.
+ const N=['clashone01','clashtwo01','clashthr01','clashfou01'],per=CONFIG.map.secPerCoord;
+ for(const g of N)await request(g,'state');
+ const id=g=>player(g).get('base2').pid,trip=(g,to)=>player(g).get('base2').marches.find(m=>m.to===to);
+ const log=g=>player(g).get('base2').reports,row=s=>read('SELECT * FROM sites WHERE id=?',s)[0];
+ const reset=()=>{for(const g of N)edit(g,s=>{s.army={rifle:5000,shield:500,'10446':50};s.marches=[];s.reports=[];s.shield=now+9e8;s.newbie=true;s.seen={}});for(const g of N)read('DELETE FROM trips WHERE owner=?',id(g))};
+ const free=read("SELECT * FROM sites WHERE type='food' AND tier=1")[0];
+ const lay=(guard,left=3000000)=>{read('DELETE FROM arrivals');read('UPDATE sites SET owner=NULL,due=NULL,after=NULL,respawn=NULL,rev=rev+1,data=? WHERE id=?',JSON.stringify({total:3000000,left,guard,owner:guard?'Рубеж-7':null}),free.id)};
+ const go=(g,army)=>request(g,'march',{army,target:free.id,center:{x:free.x,y:free.y}},'/v2',1001);
+ // Подгоняем прибытие, чтобы проверить порядок событий.
+ const due=(g,at)=>{const m=trip(g,free.id);read('UPDATE arrivals SET arrival=? WHERE owner=? AND uid=?',at,id(g),m.uid);read('UPDATE trips SET arrival=?,departure=? WHERE owner=? AND uid=?',at,at,id(g),m.uid);edit(g,s=>{s.marches.find(q=>q.uid===m.uid).end=at})};
+ const [A,B,C,D]=N,state=g=>request(g,'state',{arrival:true,center:{x:free.x,y:free.y}},'/v2',1001);
+ CONFIG.map.secPerCoord=20;
+ // 1. Почти одновременно: сначала между собой, потом победитель с охраной.
+ reset();await state(A);lay({rifle:40,shield:20});
+ assert((await go(A,{rifle:300})).ok);const second=await go(B,{rifle:900});assert(second.ok,second.error);
+ assert(second.state.shield>now,'щит цел: точка была свободна');
+ const seen=(await state(C)).state.map;assert(seen.movers.some(m=>m.pid===id(A)&&!m.back)&&seen.movers.some(m=>m.pid===id(B)));assert(!JSON.stringify(seen.movers).includes('army'));
+ let T=now+100000;due(A,T);due(B,T+40000);
+ now=T+5000;await state(A,0);assert.equal(trip(A,free.id).kind,'attack','первый ждёт второго');assert(row(free.id).owner==null);
+ now=T+40001;await state(A,0);await state(B,0);
+ assert.equal(trip(A,free.id).kind,'return');assert.equal(trip(B,free.id).kind,'camp');assert.equal(row(free.id).owner,id(B));
+ assert.deepEqual(log(B).map(r=>[r.win,r.foe.guard||false]),[[true,false],[true,true]]);assert.equal(log(A).length,1);
+ assert.equal(log(A)[0].foe.name,second.state.map.me.name);assert.equal(log(A)[0].win,false);assert(log(A)[0].killed.rifle>0,'проигравший видит, кого успел убить');
+ assert.deepEqual(log(B)[1].killed,{rifle:40,shield:20});assert.equal(log(B)[0].sent.rifle,900);
+ // 2. Отжать занятую: щит сгорает, у проигравшего добыча остаётся.
+ now+=60000;const take=await go(C,{rifle:4000});assert(take.ok,take.error);assert(!(take.state.shield>now),'занятая точка — щит сгорел');
+ due(C,now+5000);now+=5001;await state(C,0);await state(B,0);assert.equal(row(free.id).owner,id(C));assert.equal(trip(B,free.id).kind,'return');assert(trip(B,free.id).loot>0);
+ assert.equal(log(B).at(-1).foe.name,take.state.map.me.name);assert(log(C).at(-1).win);
+ // 3. Пришёл, когда хозяин уже ушёл: просто занял.
+ const L=trip(C,free.id);await go(D,{rifle:200});due(D,L.end+5000);now=L.end+5001;await state(D,0);assert.equal(trip(D,free.id).kind,'camp');assert.equal(row(free.id).owner,id(D));
+ // 4. Союзники не дерутся: второй возвращается целым.
+ reset();lay({rifle:40,shield:20});for(const g of [A,B])edit(g,s=>{s.social={...(s.social||{}),friends:[{pid:id(g===A?B:A)}]};s.listAt=now;s.mapAt=0});await state(A);edit(B,s=>{s.social.friends=[{pid:id(A)}]});await state(B);
+ await go(A,{rifle:500});await go(B,{rifle:500});T=now+100000;due(A,T);due(B,T+10000);now=T+10001;await state(A,0);await state(B,0);
+ if(JSON.parse(read('SELECT info FROM bases WHERE id=?',id(A))[0].info).pals.length||JSON.parse(read('SELECT info FROM bases WHERE id=?',id(B))[0].info).pals.length){assert.equal(trip(A,free.id).kind,'camp');assert.equal(trip(B,free.id).army.rifle,500);assert.equal(log(B).at(-1).key||log(B).at(-1).title,'Отряд вернулся')}else throw Error('список друзей не дошёл до карты');
+ // 5. Проиграл охране: она поредела, разведывать заново не нужно.
+ reset();lay({rifle:44,shield:22});await state(D);await go(D,{rifle:50});now=trip(D,free.id).end+1;const view=(await state(D,0)).state,left=JSON.parse(row(free.id).data).guard;
+ assert(left.rifle<44&&left.shield<=22);const p=view.map.points.find(p=>p.id===free.id);assert(p.known);assert.deepEqual(p.guard,left);assert.equal(log(D).at(-1).foe.guard,true);
+ // 6. Точка опустела, пока ехал.
+ reset();lay(null);await state(D);await go(D,{rifle:50});read('UPDATE sites SET respawn=? WHERE id=?',now+9e8,free.id);now=trip(D,free.id).end+1;await state(D,0);assert.equal(trip(D,free.id).kind,'return');assert.equal(trip(D,free.id).army.rifle,50);
+ // 7. Никто не застревает: все отряды дома, войск не прибавилось.
+ now+=20*3600000;for(const g of N){await state(g,0);assert.equal(player(g).get('base2').marches.filter(m=>!m.enemy).length,0);assert(player(g).get('base2').army.rifle<=5000)}
+ assert.equal(read('SELECT * FROM arrivals').length,0);
+ CONFIG.map.secPerCoord=per;console.log('OK: clashes, takeovers, allies, worn guard, empty sites');
 }

@@ -123,8 +123,8 @@ export const CONFIG={
   hold:{res:10800,tokens:21600},loadMin:60,respawn:1800,depleted:.02,refill:{ms:43200000},
   haul:[15,8,8],
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
-  guardChance:1,variance:.4,guardAttack:.5,loss:.5,
-  guards:[{rifle:60,shield:30},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
+  guardChance:1,variance:[.1,.4,.4],meet:60000,guardAttack:.5,loss:.5,
+  guards:[{rifle:40,shield:20},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
  },
  scout:{radar:20,reveal:[1,2,4],loss:.2},
  // Щиты: новичок 3 дня; в магазине 10 мин…неделя; 3 дня и неделя только за жетоны. Ставится только в полном покое.
@@ -676,6 +676,7 @@ function tasks(s){
 }
 const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),bonus,metrics,battleLosses,check,scout});
 export const siteBattle=world.battle;
+export const siteClash=world.clash;
 export const projectTrip=(s,m)=>world.project(s,m);
 export const basePower=s=>metrics(s).might;
 export function act(s,a,t){

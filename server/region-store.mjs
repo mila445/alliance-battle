@@ -1,5 +1,5 @@
 // One separately addressed SQLite Durable Object per world. No RPC inside a transaction.
-import {CONFIG,siteBattle} from '../domain/engine.mjs';
+import {CONFIG,siteBattle,siteClash} from '../domain/engine.mjs';
 const c=CONFIG.map;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const random=n=>Math.floor(Math.random()*n);
@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS trips(owner TEXT,uid INTEGER,site TEXT,arrival INTEGE
 CREATE INDEX IF NOT EXISTS homecoming ON trips(home);
 CREATE TABLE IF NOT EXISTS challenges(site TEXT PRIMARY KEY,owner TEXT,uid INTEGER,arrival INTEGER);
 CREATE INDEX IF NOT EXISTS challenge_due ON challenges(arrival);
+CREATE TABLE IF NOT EXISTS arrivals(owner TEXT,uid INTEGER,site TEXT,arrival INTEGER,PRIMARY KEY(owner,uid));
+CREATE INDEX IF NOT EXISTS arrival_due ON arrivals(arrival);
+CREATE INDEX IF NOT EXISTS arrival_site ON arrivals(site,arrival);
+CREATE INDEX IF NOT EXISTS trip_site ON trips(site);
 CREATE TABLE IF NOT EXISTS outcomes(seq INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT,data TEXT);
 CREATE INDEX IF NOT EXISTS by_player ON outcomes(owner,seq);
 CREATE TABLE IF NOT EXISTS receipts(pid TEXT PRIMARY KEY,ticket TEXT,result TEXT);
@@ -50,7 +54,7 @@ export function regional(storage,d,t){
   }
   // Удаление аккаунта: база уходит с карты, занятые точки свободны, отряды противников повернут домой.
   if(d.op==='erase'){
-   sql.exec('DELETE FROM challenges WHERE owner=?',pid);
+   sql.exec('DELETE FROM arrivals WHERE owner=?',pid);
    sql.exec('UPDATE sites SET owner=NULL,due=NULL,after=NULL,rev=rev+1 WHERE owner=?',pid);
    sql.exec('DELETE FROM trips WHERE owner=?',pid);sql.exec('DELETE FROM raids WHERE attacker=? OR target=?',pid,pid);
    sql.exec('DELETE FROM outcomes WHERE owner=?',pid);
@@ -67,31 +71,87 @@ export function regional(storage,d,t){
    const old=first('SELECT result FROM receipts WHERE pid=? AND ticket=?',pid,d.ticket);
    if(old)return JSON.parse(old.result);
   }
-  // Resolve in chronological order before expiring any reservation or returning army.
-  for(const q of rows('SELECT * FROM challenges WHERE arrival<=? ORDER BY arrival',t)){
-   const p=first('SELECT * FROM sites WHERE id=?',q.site);
-   const at=q.arrival;
-   const a=first('SELECT * FROM trips WHERE owner=? AND uid=?',q.owner,q.uid);
-   const b=p.owner&&first('SELECT * FROM trips WHERE owner=? AND site=? AND arrival<=? AND departure>?',p.owner,q.site,at,at);
-   const att=JSON.parse(a.data),post=b&&JSON.parse(b.data);
-   const def=b&&{...post,army:post.garrison,start:b.arrival,duration:post.duration||b.departure-b.arrival};
-   const site={...JSON.parse(p.data),type:p.type};
-   const {attack,defense,left,remaining}=siteBattle(site,att,def,at);
-   function apply(trip,m,r,opponent){
-    const name=opponent&&first('SELECT name FROM bases WHERE id=?',opponent).name;
-    const event={kind:'duel',uid:trip.uid,site:q.site,end:at,left,opponent:name,...r};
-    delete event.army;
-    sql.exec('INSERT INTO outcomes(owner,data) VALUES(?,?)',trip.owner,JSON.stringify(event));
-    const home=r.win?r.finish+m.eta*1000:r.finish;
-    sql.exec('UPDATE trips SET departure=?,home=?,data=? WHERE owner=? AND uid=?',
-     r.win?r.finish:at,home,JSON.stringify({...m,garrison:r.win?r.army:null}),trip.owner,trip.uid);
+  // Бои на точках. К одной точке может ехать сколько угодно отрядов, мир разбирает их по времени прибытия.
+  // Отряды в пути, отправленные до этого правила, стояли в таблице challenges.
+  if(!first("SELECT id FROM spacing WHERE id='a1'")){
+   sql.exec('INSERT OR IGNORE INTO arrivals(owner,uid,site,arrival) SELECT owner,uid,site,arrival FROM challenges');sql.exec('DELETE FROM challenges');
+   sql.exec("INSERT INTO spacing VALUES('a1')");
+  }
+  const siteOf=id=>first('SELECT * FROM sites WHERE id=?',id);
+  const card=id=>first("SELECT name,json_extract(info,'$.flagPhoto') AS photo,json_extract(info,'$.clan') AS clan,json_extract(info,'$.pals') AS pals FROM bases WHERE id=?",id);
+  function allied(a,b){
+   const A=card(a),B=card(b);if(!A||!B)return false;
+   return !!A.clan&&A.clan===B.clan||JSON.parse(A.pals||'[]').includes(b)||JSON.parse(B.pals||'[]').includes(a);
+  }
+  // Отряд загрузился и ушёл: точка свободна, остаток записан заранее.
+  function release(p){
+   const final=JSON.parse(p.after);
+   sql.exec('UPDATE sites SET data=?,rev=rev+1,owner=NULL,due=NULL,after=NULL,respawn=? WHERE id=?',p.after,final.left<=final.total*c.depleted?p.due+c.respawn*1000:null,p.id);
+   // Ходить можно, пока точка не опустеет. Никто не трогал 12 часов — она снова полная и с охраной.
+   if(final.left>final.total*c.depleted&&final.left<final.total)sql.exec('INSERT OR REPLACE INTO refills VALUES(?,?)',p.id,p.due+c.refill.ms);
+   else sql.exec('DELETE FROM refills WHERE id=?',p.id);
+  }
+  function outcome(q,m,at,r,extra){
+   const event={uid:q.uid,site:q.site,end:at,...r,...extra};delete event.army;
+   sql.exec('INSERT INTO outcomes(owner,data) VALUES(?,?)',q.owner,JSON.stringify(event));
+   if(event.kind==='clash')return;
+   const start=r.win?r.finish:at,home=r.win?r.finish+m.eta*1000:r.finish;
+   sql.exec('UPDATE trips SET arrival=?,departure=?,home=?,data=? WHERE owner=? AND uid=?',r.win?Math.min(q.arrival,at):q.arrival,start,home,JSON.stringify({...m,garrison:r.win?r.army:null}),q.owner,q.uid);
+   sql.exec('DELETE FROM arrivals WHERE owner=? AND uid=?',q.owner,q.uid);
+  }
+  const turn=(q,m,at,quiet,who)=>outcome(q,m,at,{kind:'duel',win:false,losses:{},loot:0,start:at,finish:at+m.eta*1000,left:0},{quiet,...(who?{opponent:who.name,photo:who.photo}:{})});
+  // Точку берёт победитель: он стоит, пока не загрузится.
+  function occupy(p,q,info,r,left,remaining){
+   const now={total:info.total,left,guard:null,owner:null};
+   sql.exec('UPDATE sites SET owner=?,rev=rev+1,data=?,due=?,after=?,respawn=NULL WHERE id=?',q.owner,JSON.stringify(now),r.finish,JSON.stringify({...now,left:remaining}),p.id);
+  }
+  const solved=new Set(),key=q=>q.owner+':'+q.uid;
+  for(const q of rows('SELECT * FROM arrivals WHERE arrival<=? ORDER BY arrival,rowid',t)){
+   if(solved.has(key(q)))continue;
+   const trip=q=>{const r=first('SELECT data FROM trips WHERE owner=? AND uid=?',q.owner,q.uid);return r&&JSON.parse(r.data)};
+   const m=trip(q);if(!m){sql.exec('DELETE FROM arrivals WHERE owner=? AND uid=?',q.owner,q.uid);continue}
+   let p=siteOf(q.site),at=q.arrival;
+   if(p?.owner&&p.due<=at){release(p);p=siteOf(q.site)}
+   if(!p||p.respawn){turn(q,m,at,'empty');continue}
+   const info={...JSON.parse(p.data),type:p.type,tier:p.tier};
+   const b=p.owner&&first('SELECT * FROM trips WHERE owner=? AND site=? AND arrival<=? AND departure>? AND uid NOT IN (SELECT uid FROM arrivals WHERE owner=?)',p.owner,q.site,at,at,p.owner);
+   if(p.owner&&!b){turn(q,m,at,'empty');continue}
+   if(b){
+    if(allied(q.owner,p.owner)){turn(q,m,at,'ally',card(p.owner));continue}
+    const post=JSON.parse(b.data),def={...post,army:post.garrison,start:b.arrival,duration:post.duration||b.departure-b.arrival};
+    const {attack,defense,left,remaining}=siteBattle(info,m,def,at),A=card(q.owner),D=card(p.owner);
+    outcome(q,m,at,{kind:'duel',...attack},{left,opponent:D?.name,photo:D?.photo,killed:defense.losses});
+    outcome(b,post,at,{kind:'duel',...defense},{left,opponent:A?.name,photo:A?.photo,killed:attack.losses});
+    occupy(p,attack.win?q:{owner:p.owner},info,attack.win?attack:defense,left,remaining);
+    continue;
    }
-   apply(a,att,attack,p.owner);
-   if(b)apply(b,def,defense,q.owner);
-   const info={total:site.total,left,guard:null,owner:null};
-   sql.exec('UPDATE sites SET owner=?,rev=rev+1,data=?,due=?,after=?,respawn=NULL WHERE id=?',
-    attack.win?q.owner:p.owner,JSON.stringify(info),attack.win?attack.finish:defense.finish,JSON.stringify({...info,left:remaining}),q.site);
-   sql.exec('DELETE FROM challenges WHERE site=?',q.site);
+   // Свободная точка с охраной: кто подъехал в пределах минуты, сначала выясняют отношения между собой.
+   const group=info.guard?rows('SELECT * FROM arrivals WHERE site=? AND arrival>=? AND arrival<=? ORDER BY arrival,rowid',q.site,at,at+c.meet).filter(x=>!solved.has(key(x))):[q];
+   if(group.at(-1).arrival>t){for(const x of group)solved.add(key(x));continue}
+   at=group.at(-1).arrival;
+   let best={q,m};
+   for(const x of group.slice(1)){
+    const n=trip(x);solved.add(key(x));
+    if(!n){sql.exec('DELETE FROM arrivals WHERE owner=? AND uid=?',x.owner,x.uid);continue}
+    if(allied(best.q.owner,x.owner)){turn(x,n,at,'ally',card(best.q.owner));continue}
+    const [r1,r2]=siteClash(best.m,n),one=card(best.q.owner),two=card(x.owner);
+    const [win,lose,rw,rl,cw,cl]=r1.win?[best,{q:x,m:n},r1,r2,one,two]:[{q:x,m:n},best,r2,r1,two,one];
+    outcome(win.q,win.m,at,{kind:'clash',...rw},{opponent:cl?.name,photo:cl?.photo,killed:rl.losses});
+    outcome(lose.q,lose.m,at,{kind:'duel',...rl,loot:0,start:at,finish:at+lose.m.eta*1000,left:0},{opponent:cw?.name,photo:cw?.photo,killed:rw.losses});
+    best={q:win.q,m:{...win.m,army:rw.army}};
+   }
+   const def=info.guard&&{army:info.guard,tech:{},start:at,duration:best.m.duration,eta:0};
+   const {attack,defense,left,remaining}=siteBattle(info,best.m,def,at);
+   if(attack.win){
+    outcome(best.q,best.m,at,{kind:'duel',...attack},{left,...(def?{opponent:info.owner||'Рубеж',guard:true,killed:info.guard}:{})});
+    occupy(p,best.q,info,attack,left,remaining);
+   }else{
+    // Охрана понесла потери по-настоящему: следующему отряду будет легче.
+    const guard=Object.fromEntries(Object.entries(defense.army).filter(([,n])=>n>0));
+    sql.exec('UPDATE sites SET data=?,rev=rev+1 WHERE id=?',JSON.stringify({total:info.total,left:info.left,guard,owner:info.owner}),p.id);
+    const D=siteBattle(info,best.m,{...def,army:guard},at).attack.power.split(' / ')[1];
+    outcome(best.q,best.m,at,{kind:'duel',...attack},{left:0,opponent:info.owner||'Рубеж',guard:true,killed:defense.losses,scouted:{army:guard,rev:p.rev+1,defense:+D}});
+   }
   }
   if(d.op==='outcomes'){
    if(d.ack)sql.exec('DELETE FROM outcomes WHERE owner=? AND seq<=?',pid,d.ack);
@@ -126,7 +186,7 @@ export function regional(storage,d,t){
   }
   function add(level,type,prior){
    const {x,y}=locate(level,false,prior),total=c.yields[level-1][type];
-   const guard=Math.random()<c.guardChance?Object.fromEntries(Object.entries(c.guards[level-1]).map(([k,v])=>[k,Math.round(v*(1+c.variance*(2*Math.random()-1)))])):null;
+   const guard=Math.random()<c.guardChance?Object.fromEntries(Object.entries(c.guards[level-1]).map(([k,v])=>[k,Math.round(v*(1+c.variance[level-1]*(2*Math.random()-1)))])):null;
    const data={total,left:total,guard,owner:guard?'Рубеж-'+(10+random(90)):null};
    if(prior)sql.exec('DELETE FROM sites WHERE id=?',prior.id);
    sql.exec('INSERT INTO sites(id,x,y,tier,type,rev,data) VALUES(?,?,?,?,?,1,?)',uid(),x,y,level,type,JSON.stringify(data));
@@ -136,7 +196,7 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
    sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
    if(row.data){
     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);
@@ -151,30 +211,32 @@ export function regional(storage,d,t){
     const target=n?Math.max(1,Math.round(n/(type==='tokens'?c.perToken:c.perResource))):0;
     const count=first('SELECT count(*) n FROM sites WHERE tier=? AND type=?',level,type).n;
     for(let i=count;i<target;i++)add(level,type);
-    if(count>target)sql.exec('DELETE FROM sites WHERE id IN (SELECT id FROM sites WHERE tier=? AND type=? AND owner IS NULL AND id NOT IN (SELECT site FROM challenges) ORDER BY json_extract(data,\'$.guard\') IS NULL,rowid DESC LIMIT ?)',level,type,count-target);
+    if(count>target)sql.exec('DELETE FROM sites WHERE id IN (SELECT id FROM sites WHERE tier=? AND type=? AND owner IS NULL AND id NOT IN (SELECT site FROM arrivals) ORDER BY json_extract(data,\'$.guard\') IS NULL,rowid DESC LIMIT ?)',level,type,count-target);
    }
   }
   // A reservation contains the deterministic end state, even when its owner is offline.
   for(const p of rows('SELECT * FROM sites WHERE due<=? ORDER BY due',t)){
-   const final=JSON.parse(p.after);
-   sql.exec('UPDATE sites SET data=?,rev=rev+1,owner=NULL,due=NULL,after=NULL,respawn=? WHERE id=?',p.after,final.left<=final.total*c.depleted?p.due+c.respawn*1000:null,p.id);
-   // Ходить можно, пока точка не опустеет. Никто не трогал 12 часов — она снова полная и с охраной.
-   if(final.left>final.total*c.depleted&&final.left<final.total)sql.exec('INSERT OR REPLACE INTO refills VALUES(?,?)',p.id,p.due+c.refill.ms);
-   else sql.exec('DELETE FROM refills WHERE id=?',p.id);
+   release(p);
+  }
+  // Новичкам — новая, ровная охрана и на точках, которые уже стоят на карте.
+  if(!first("SELECT id FROM spacing WHERE id='g1'")){
+   for(const row of rows("SELECT id,data FROM sites WHERE tier=1 AND owner IS NULL AND respawn IS NULL AND json_extract(data,'$.guard') IS NOT NULL"))
+    sql.exec('UPDATE sites SET data=?,rev=rev+1 WHERE id=?',JSON.stringify({...JSON.parse(row.data),guard:Object.fromEntries(Object.entries(c.guards[0]).map(([k,v])=>[k,Math.round(v*(1+c.variance[0]*(2*Math.random()-1)))]))}),row.id);
+   sql.exec("INSERT INTO spacing VALUES('g1')");
   }
   // Точки, начатые до этого правила, тоже должны наполняться.
   if(!first("SELECT id FROM spacing WHERE id='r2'")){
    sql.exec("INSERT OR IGNORE INTO refills SELECT id,? FROM sites WHERE owner IS NULL AND respawn IS NULL AND json_extract(data,'$.left')<json_extract(data,'$.total')",t+c.refill.ms);
    sql.exec("INSERT INTO spacing VALUES('r2')");
   }
-  for(const q of rows('SELECT r.id,s.tier,s.type,s.data FROM refills r LEFT JOIN sites s ON s.id=r.id WHERE r.at<=? AND s.owner IS NULL AND r.id NOT IN (SELECT site FROM challenges)',t)){
+  for(const q of rows('SELECT r.id,s.tier,s.type,s.data FROM refills r LEFT JOIN sites s ON s.id=r.id WHERE r.at<=? AND s.owner IS NULL AND r.id NOT IN (SELECT site FROM arrivals)',t)){
    if(q.data){
-    const total=JSON.parse(q.data).total,guard=Object.fromEntries(Object.entries(c.guards[q.tier-1]).map(([k,v])=>[k,Math.round(v*(1+c.variance*(2*Math.random()-1)))]));
+    const total=JSON.parse(q.data).total,guard=Object.fromEntries(Object.entries(c.guards[q.tier-1]).map(([k,v])=>[k,Math.round(v*(1+c.variance[q.tier-1]*(2*Math.random()-1)))]));
     sql.exec('UPDATE sites SET data=?,rev=rev+1,respawn=NULL WHERE id=?',JSON.stringify({total,left:total,guard,owner:'Рубеж-'+(10+random(90))}),q.id);
    }
    sql.exec('DELETE FROM refills WHERE id=?',q.id);
   }
-  for(const p of rows('SELECT * FROM sites WHERE respawn<=? AND id NOT IN (SELECT site FROM challenges)',t))add(p.tier,p.type,p);
+  for(const p of rows('SELECT * FROM sites WHERE respawn<=? AND id NOT IN (SELECT site FROM arrivals)',t))add(p.tier,p.type,p);
   sql.exec('DELETE FROM trips WHERE home<=?',t);
   sql.exec('DELETE FROM raids WHERE arrival<?',t-3600000);
   let me=first('SELECT * FROM bases WHERE id=?',pid);
@@ -196,26 +258,25 @@ export function regional(storage,d,t){
    }
    const m=d.march,p=first('SELECT * FROM sites WHERE id=?',m.to);
    if(first('SELECT seq FROM outcomes WHERE owner=? AND seq>?',pid,d.ack||0))return receipt({error:'busy'});
-   const pending=first('SELECT * FROM challenges WHERE site=?',m.to);
-   const challenge=pending?.owner===pid&&pending.uid===m.uid;
-   if(d.op==='march'&&m.challenge){
-    if(!p||p.tier!==me.tier||p.rev!==d.rev||pending||!p.owner||p.owner===pid||m.end<=t||m.end>=p.due||
-     !first('SELECT uid FROM trips WHERE site=? AND owner=? AND arrival<=? AND departure>?',p.id,p.owner,t,t))return receipt({error:'busy'});
-   }else if(challenge&&d.op==='recall'){
-    sql.exec('DELETE FROM challenges WHERE site=?',m.to);
-    sql.exec('UPDATE trips SET departure=?,home=?,data=? WHERE owner=? AND uid=?',t,m.end,JSON.stringify(m),pid,m.uid);
+   const mine=first('SELECT * FROM arrivals WHERE owner=? AND uid=?',pid,m.uid);
+   if(mine&&mine.arrival<=t)return receipt({error:'busy'});
+   if(mine&&d.op==='recall'){
+    sql.exec('DELETE FROM arrivals WHERE owner=? AND uid=?',pid,m.uid);
+    sql.exec('UPDATE trips SET arrival=?,departure=?,home=?,data=? WHERE owner=? AND uid=?',t,t,m.end,JSON.stringify(m),pid,m.uid);
     return receipt({ok:true});
    }
-   if(m.challenge&&m.kind==='attack'&&(d.op==='march'||challenge)){
-    sql.exec('INSERT OR REPLACE INTO challenges VALUES(?,?,?,?)',m.to,pid,m.uid,m.end);
-    sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,m.end,d.departure,d.home,JSON.stringify({...m,duration:d.duration}));
+   if(m.kind==='attack'&&(d.op==='march'||mine)){
+    if(!p||p.respawn||m.end<=t||d.op==='march'&&(p.tier!==me.tier||p.rev!==d.rev))return receipt({error:'busy'});
+    // Старые отряды занимали точку ещё в дороге. Пока такой не доехал, точка закрыта.
+    if(d.op==='march'&&p.owner&&!first('SELECT uid FROM trips WHERE owner=? AND site=? AND arrival<=? AND departure>?',p.owner,p.id,t,t))return receipt({error:'busy'});
+    sql.exec('INSERT OR REPLACE INTO arrivals VALUES(?,?,?,?)',pid,m.uid,m.to,m.end);
+    sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,m.end,m.end,m.end+864000000,JSON.stringify({...m,duration:d.duration}));
     return receipt({ok:true});
    }
-   if(d.op==='march'){
-    if(!p||p.tier!==me.tier||p.rev!==d.rev||pending||p.owner||p.respawn||m.end<=t)return receipt({error:'busy'});
-   }else if(!first('SELECT uid FROM trips WHERE owner=? AND uid=? AND site=?',pid,m.uid,m.to))return receipt({error:'busy'});
+   if(d.op==='march')return receipt({error:'busy'});
+   if(!first('SELECT uid FROM trips WHERE owner=? AND uid=? AND site=?',pid,m.uid,m.to))return receipt({error:'busy'});
    if(d.update){
-    if(!p||(d.op!=='march'&&p.owner!==pid))return receipt({error:'busy'});
+    if(!p||p.owner!==pid)return receipt({error:'busy'});
     sql.exec('UPDATE sites SET owner=?,due=?,after=?,rev=rev+1 WHERE id=?',pid,d.departure,JSON.stringify(d.final),m.to);
    }
    sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify({...m,duration:d.duration,garrison:d.garrison}));
@@ -242,12 +303,15 @@ export function regional(storage,d,t){
    WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,t,t,level,...bounds,pid)
    .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,owner,due,squad})=>{
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
-    const pending=!!first('SELECT site FROM challenges WHERE site=?',id);
-    const contestable=!!(post?.garrison&&owner!==pid&&!pending);
-    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner||pending,contestable,due};
+    const contestable=!!(post?.garrison&&owner!==pid);
+    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner,contestable,due};
    });
+  // Чужие машины на дорогах к точкам: кто, откуда, куда и когда. Состав отряда не показываем.
+  const movers=rows(`SELECT tr.owner,tr.uid,tr.arrival,tr.departure,tr.home,json_extract(tr.data,'$.start') AS start,json_extract(tr.data,'$.recalled') AS turned,json_extract(tr.data,'$.at.x') AS ax,json_extract(tr.data,'$.at.y') AS ay,s.x,s.y,b.x AS bx,b.y AS by,b.name
+   FROM sites s JOIN trips tr ON tr.site=s.id JOIN bases b ON b.id=tr.owner WHERE s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ? AND tr.owner<>? AND (tr.arrival>? OR tr.departure<=? AND tr.home>? AND tr.home<tr.departure+800000000) LIMIT 80`,level,...bounds,pid,t,t,t)
+   .map(m=>{const back=m.arrival<=t;return {pid:m.owner,uid:m.uid,name:m.name,back,at:back&&m.turned&&m.ax!=null?{x:m.ax,y:m.ay}:{x:m.x,y:m.y},home:{x:m.bx,y:m.by},start:back?m.departure:m.start??m.arrival-60000,end:back?m.home:m.arrival}});
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
   const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));
-  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,pending:[],moved:at.moved||0,incoming};
+  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,movers,pending:[],moved:at.moved||0,incoming};
  });
 }
