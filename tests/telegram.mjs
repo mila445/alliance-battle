@@ -262,7 +262,7 @@ console.log('OK: quiet hours and grouped attack warning');
   }
   const n=calls.length;await tab('sales',5);assert.equal(calls.length,n+1);
  }
- for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
+ for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late('Х'.repeat(30)),w.late(),w.won(w.prize['any:3600']),w.mineAlready,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
  console.log('OK: bot commands, chat pass, invites, menu, bug group, support tickets, account deletion');
 }

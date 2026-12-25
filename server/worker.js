@@ -8,7 +8,7 @@ import {vip,inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, set
 import {welcome,sweep,SWEEP} from './gate.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
-import {drop} from './boxes.mjs';
+import {drop,repay} from './boxes.mjs';
 // Each client receives research levels, effect and HQ requirements from the engine.
 const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
@@ -135,8 +135,8 @@ export class Player extends Legacy {
       if(C.LAUNCH&&!this.moved)await this.ctx.blockConcurrencyWhile(()=>this.takeOver());
       const result=registry(this.ctx.storage,data,Date.now());
       // Новая группа с подарками: первый ящик падает через несколько секунд. Временное сообщение: убрать через минуту.
-      if(data.op==='boxes'&&data.act==='on'||data.op==='sweep'&&data.act==='add'){
-        const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+(data.op==='sweep'?SWEEP:5000);
+      if(data.op==='boxes'&&['on','owe'].includes(data.act)||data.op==='sweep'&&data.act==='add'){
+        const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+(data.op==='sweep'?SWEEP:data.act==='owe'?20000:5000);
         await db.put('boxes',true);if(at==null||at>soon)await db.setAlarm(soon);
       }
       if(data.op==='sync'){
@@ -208,10 +208,12 @@ export class Player extends Legacy {
       return reply({ok:true,tokens:s.demo?Math.max(s.tokens,C.demoTokens):s.tokens,bought:Object.values(s.receipts||{}).sort((a,b)=>b.t-a.t).slice(0,5).map(({t,stars,amount,before,refunded})=>({t,stars,amount,before,refunded}))});
     }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
-      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      let s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      // Незаконченный поход хранит старую копию рюкзака: сначала завершаем его, иначе подарок затрётся.
+      if(s.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
       // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
-      if(data.once&&s.boxed===data.once)return reply({ok:true,tokens:s.tokens});
-      if(data.once)s.boxed=data.once;
+      if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens});
+      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];s.present={key:data.key,n:data.n,t:Date.now()}}
       if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
       await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
     });
@@ -403,7 +405,9 @@ export class Player extends Legacy {
       if(!env.BOT_TOKEN)return;
       const ask=d=>registry(db,d,Date.now());
       try{await sweep(env,d=>ask({op:'sweep',...d}))}catch(e){console.log('sweep',e.message)}
-      await drop(env,d=>ask({op:'boxes',...d}),now);
+      const box=d=>ask({op:'boxes',...d});
+      try{await repay(box,async(id,path,data)=>(await call(env,id,path,data)).json())}catch(e){console.log('repay',e.message)}
+      await drop(env,box,now);
       const times=['boxes','sweep'].map(op=>ask({op,act:'next'}).at).filter(at=>at!=null);
       if(times.length)await db.setAlarm(Math.max(Math.min(...times),Date.now()+2000));
       return;
@@ -597,6 +601,7 @@ export class Player extends Legacy {
       state.away={gain:Object.fromEntries(Object.keys(state.income).map(r=>[r,Math.max(0,Math.floor(s.res[r]-before.res[r]))])),completed:s.log.filter(j=>j.t>before.seq)};
     }
     if(flagPhoto)state.photo=flagPhoto;
+    if(s.present&&now-s.present.t<7*86400000)state.present=s.present;
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
     // Простое обновление экрана ничего нового не создаёт: добыча и таймеры точно пересчитаются от прошлой записи.
     if(op!=='state'||!saved||body.arrival||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));

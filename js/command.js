@@ -206,7 +206,7 @@ function regionalCard(){
   const troops=(p.kinds||[]).map(k=>[s.roster.find(v=>v.id===k),p.guard?.[k]]).filter(([u])=>u);
   const guard=troops.length?(p.known?'':'<p>⚔ ≈'+fmt(p.strength)+' · '+tr('Точное число покажет разведка')+'</p>')+'<div class="cards">'+troops.map(([u,n])=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+(n==null?'?':fmt(n)))).join('')+'</div>':tr('Свободна');
   return caption+'<img class="siteArt" alt="" data-site="'+p.type+'">'+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('После выработки точка появится в другом месте.'));
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr('Атаковать'),'go region:attack:'+p.id,!!(p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('Отряд уйдёт домой, как только загрузится. Возвращаться можно, пока точка не опустеет. Если 12 часов никто не приходит, она наполнится заново.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
  return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
@@ -326,6 +326,8 @@ async function send(action){
  failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
  if(!first&&rank<s.vip)promote();
+ // Подарок из чата: говорим и в игре, что он уже в рюкзаке.
+ if(s.present){const key='present-'+s.pid;let old;try{old=+localStorage.getItem(key)||0}catch{}if(s.present.t>old){try{localStorage.setItem(key,s.present.t)}catch{}const g=s.present;setTimeout(()=>{toast('🎁 '+tr('Подарок из чата')+(g.key==='tokens'?'':' '+tr('в рюкзаке'))+': '+name(kind(g.key))+(g.key.includes(':')?' '+duration(+g.key.split(':')[1]):'')+' × '+g.n);sound('reward')},first?3500:600)}}
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase()).then(()=>{let off;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}if(!off)consent()});
  drawBar();
  status(first);
@@ -834,7 +836,7 @@ function render(keep=true){
  const strip=keep?sheet.querySelector('.vipStrip')?.scrollLeft:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
- sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
+ sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+(page==='vip'?name('vip').replace(/^(.*)VIP$/,'<span class="silver">$1</span><span class="goldy">VIP</span>'):name(page.startsWith('look:')?page.slice(5):kind(page)))+'</b>'+btn('✕','close')+'</div>'+content():'';
  fillSites(sheet);
  if(strip&&page==='vip')sheet.querySelector('.vipStrip').scrollLeft=strip;
  if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
@@ -852,7 +854,7 @@ function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='wall
 function times(){
  for(const el of sheet.querySelectorAll('[data-camp]')){
   const m=s.marches.find(m=>m.uid===+el.dataset.camp),p=s.map.points.find(p=>p.id===m?.to);
-  if(p)el.textContent=fmt(Math.min(m.max,p.total*(clock()-m.start)/(m.end-m.start)));
+  if(p)el.textContent=fmt(Math.min(m.max,p.total*(clock()-m.start)/(m.full||m.end-m.start)));
  }
  for(const bar of sheet.querySelectorAll('progress[data-start]'))bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
  if(s)[...sheet.querySelectorAll('time'),...root.querySelectorAll('#visit time')].forEach(el=>el.textContent=el.closest('.convoy')?Math.max(0,Math.ceil((+el.dataset.end-clock())/60000))+' '+tr('мин'):duration((+el.dataset.end-clock())/1000))}

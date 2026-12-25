@@ -54,14 +54,17 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
  const haul=p=>p.type==='steel'?1:c.haul[p.tier-1];
  const hold=(s,p)=>s.demo?c.demoHold:c.hold[p.type==='tokens'?'tokens':'res'];
  function eta(s,p,speed=metrics(s).stats[3]){
-  return Math.min(s.demo?c.demoMarch:Infinity,Math.max(1,Math.ceil(distance(s.map.me,p)*c.secPerCoord*(1-speed/100))));
+  return Math.min(s.demo?c.demoMarch:c.longest,Math.max(1,Math.ceil(distance(s.map.me,p)*c.secPerCoord*(1-speed/100))));
  }
  const stat=(s,army,i)=>Object.entries(army).reduce((a,[id,n])=>{
   const u=byId[id];return a+n*u.stats[i]*(1+bonus(s,u.kind,['damage','armor','cargo'][i]));
  },0);
+ // Отряд стоит на точке, пока не загрузится или точка не опустеет, и сразу идёт домой: место свободно для других.
+ // full — за сколько вывозят полную точку, от него считается скорость сбора.
+ const loading=(full,total,n)=>Math.min(full,Math.max(Math.min(full,1000*c.loadMin),Math.ceil(full*n/total)+1));
  function amount(s,m,t){
   const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)*haul(p)));
-  return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.end-m.start)))};
+  return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.full||m.end-m.start)))};
  }
  function report(s,t,m,title,text,extra={}){
   s.reports=[...s.reports.slice(-19),{t,title,text,at:m.at,type:m.type,...extra}];
@@ -92,7 +95,8 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    if(!win)return back(s,m,t);
    p.guard=p.owner=null;
   }
-  Object.assign(m,{kind:'camp',start:t,end:t+1000*hold(s,p)});
+  const full=1000*hold(s,p);
+  Object.assign(m,{kind:'camp',start:t,full});m.end=t+loading(full,p.total,amount(s,m,t).max);
  }
  // Что не поместилось на склад, ложится в рюкзак. Привезённое не сгорает.
  function store(s,k,n){
@@ -143,7 +147,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    if(m.opponent)report(s,m.end,trip,m.win?'Победа':'Поражение',m.opponent+' · '+m.power,{win:m.win,losses:m.losses,saved});
    const p=point(s,trip);
    Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
-   Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish});
+   Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish,...(m.full?{full:m.full}:{})});
    if(!m.win)trip.loot=m.loot;
   }
   else if(m.kind==='recon'){
@@ -259,7 +263,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
     army[k]=n-lost;
    }
    const start=victory&&m===def?m.start:t;
-   return {army,losses,win:victory,start,finish:victory?start+m.duration:t+m.eta*1000,
+   return {army,losses,win:victory,start,full:m.duration,finish:victory?start+m.duration:t+m.eta*1000,
     power:Math.round(A)+' / '+Math.round(D),loot:0};
   };
   const attack=result(att,win,win?c.loss*D/(A||1):c.loss);
@@ -270,6 +274,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    left-=defense.loot;
   }
   const winner=win?attack:defense,owner=win?att:def;
+  winner.finish=Math.max(t+1000,winner.start+loading(owner.duration,site.total,Math.min(left,cargo({...owner,army:winner.army}))));
   return {attack,defense,left,remaining:Math.max(0,left-cargo({...owner,army:winner.army}))};
  }
  return {battle,ensure,act,view,next,advance,project,summary:(s,m)=>m.kind==='camp'?{...m,...amount(s,m,s.t)}:m};

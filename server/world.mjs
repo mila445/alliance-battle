@@ -34,7 +34,7 @@ export function registry(storage,d,t){
  if(d.op==='invite')return d.act==='mark'?I.mark(d):I.circle(d.pid);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','gatewait'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
+  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','gatewait','owed'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);

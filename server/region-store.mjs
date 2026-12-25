@@ -74,7 +74,7 @@ export function regional(storage,d,t){
    const a=first('SELECT * FROM trips WHERE owner=? AND uid=?',q.owner,q.uid);
    const b=p.owner&&first('SELECT * FROM trips WHERE owner=? AND site=? AND arrival<=? AND departure>?',p.owner,q.site,at,at);
    const att=JSON.parse(a.data),post=b&&JSON.parse(b.data);
-   const def=b&&{...post,army:post.garrison,start:b.arrival,duration:b.departure-b.arrival};
+   const def=b&&{...post,army:post.garrison,start:b.arrival,duration:post.duration||b.departure-b.arrival};
    const site={...JSON.parse(p.data),type:p.type};
    const {attack,defense,left,remaining}=siteBattle(site,att,def,at);
    function apply(trip,m,r,opponent){
@@ -136,7 +136,7 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
    sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM challenges) LIMIT 8")){
    if(row.data){
     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);
@@ -151,16 +151,21 @@ export function regional(storage,d,t){
     const target=n?Math.max(1,Math.round(n/(type==='tokens'?c.perToken:c.perResource))):0;
     const count=first('SELECT count(*) n FROM sites WHERE tier=? AND type=?',level,type).n;
     for(let i=count;i<target;i++)add(level,type);
-    if(count>target)sql.exec('DELETE FROM sites WHERE id IN (SELECT id FROM sites WHERE tier=? AND type=? AND owner IS NULL AND id NOT IN (SELECT site FROM challenges) ORDER BY rowid DESC LIMIT ?)',level,type,count-target);
+    if(count>target)sql.exec('DELETE FROM sites WHERE id IN (SELECT id FROM sites WHERE tier=? AND type=? AND owner IS NULL AND id NOT IN (SELECT site FROM challenges) ORDER BY json_extract(data,\'$.guard\') IS NULL,rowid DESC LIMIT ?)',level,type,count-target);
    }
   }
   // A reservation contains the deterministic end state, even when its owner is offline.
   for(const p of rows('SELECT * FROM sites WHERE due<=? ORDER BY due',t)){
    const final=JSON.parse(p.after);
    sql.exec('UPDATE sites SET data=?,rev=rev+1,owner=NULL,due=NULL,after=NULL,respawn=? WHERE id=?',p.after,final.left<=final.total*c.depleted?p.due+c.respawn*1000:null,p.id);
-   // Осталось меньше трети и точку никто не занял: через 12 часов она снова полная и с охраной.
-   if(final.left>final.total*c.depleted&&final.left<final.total*c.refill.below)sql.exec('INSERT OR REPLACE INTO refills VALUES(?,?)',p.id,p.due+c.refill.ms);
+   // Ходить можно, пока точка не опустеет. Никто не трогал 12 часов — она снова полная и с охраной.
+   if(final.left>final.total*c.depleted&&final.left<final.total)sql.exec('INSERT OR REPLACE INTO refills VALUES(?,?)',p.id,p.due+c.refill.ms);
    else sql.exec('DELETE FROM refills WHERE id=?',p.id);
+  }
+  // Точки, начатые до этого правила, тоже должны наполняться.
+  if(!first("SELECT id FROM spacing WHERE id='r2'")){
+   sql.exec("INSERT OR IGNORE INTO refills SELECT id,? FROM sites WHERE owner IS NULL AND respawn IS NULL AND json_extract(data,'$.left')<json_extract(data,'$.total')",t+c.refill.ms);
+   sql.exec("INSERT INTO spacing VALUES('r2')");
   }
   for(const q of rows('SELECT r.id,s.tier,s.type,s.data FROM refills r LEFT JOIN sites s ON s.id=r.id WHERE r.at<=? AND s.owner IS NULL AND r.id NOT IN (SELECT site FROM challenges)',t)){
    if(q.data){
@@ -213,7 +218,7 @@ export function regional(storage,d,t){
     if(!p||(d.op!=='march'&&p.owner!==pid))return receipt({error:'busy'});
     sql.exec('UPDATE sites SET owner=?,due=?,after=?,rev=rev+1 WHERE id=?',pid,d.departure,JSON.stringify(d.final),m.to);
    }
-   sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify({...m,garrison:d.garrison}));
+   sql.exec('INSERT OR REPLACE INTO trips VALUES(?,?,?,?,?,?,?)',pid,m.uid,m.to,d.arrival,d.departure,d.home,JSON.stringify({...m,duration:d.duration,garrison:d.garrison}));
    return receipt({ok:true});
   }
   if(d.door)sql.exec('INSERT OR REPLACE INTO doors VALUES(?,?)',pid,d.door);

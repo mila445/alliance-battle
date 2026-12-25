@@ -117,10 +117,10 @@ export const CONFIG={
  // Разведка: защита цели = radar × (уровень радара)²; отношение сил открывает ресурсы, численность, состав; провал — потеря доли разведчиков.
  map:{
   reveal:1,demoNeighbors:false,window:60,growth:50,baseGap:8,near:12,dailyTokens:300,movePrice:10,moveDays:7,groups:[],
-  size:200,secPerCoord:240,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
+  size:200,secPerCoord:120,longest:43200,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
-  hold:{res:10800,tokens:21600},respawn:1800,depleted:.02,refill:{below:1/3,ms:43200000},
+  hold:{res:10800,tokens:21600},loadMin:60,respawn:1800,depleted:.02,refill:{ms:43200000},
   haul:[15,8,8],
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
   guardChance:1,variance:.4,guardAttack:.5,loss:.5,
@@ -898,7 +898,7 @@ export function aidStart(s,a,t,target){
   check(own(byId,id)&&!byId[id].scout&&Number.isSafeInteger(n)&&n>0&&n<=(s.army[id]||0),'limit');army[id]=n;
  }
  check(Object.keys(army).length,'limit');
- const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:Infinity,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
+ const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:C.map.longest,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
  const m={uid:++s.seq,kind:'aid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},eta:sec,start:t,end:t+sec*1000};
  s.marches.push(m);return m;
@@ -927,7 +927,7 @@ export function raidStart(s,a,t,target){
  }
  check(Object.keys(army).length&&entry(army).some(([id])=>!byId[id].med&&!byId[id].scout),'limit');
  s.shield=0;s.newbie=false;foe(s,target.id,t);
- const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:Infinity,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
+ const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:C.map.longest,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
  const m={uid:++s.seq,kind:'raid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
  s.marches.push(m);return m;

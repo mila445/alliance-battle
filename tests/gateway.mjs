@@ -352,7 +352,7 @@ assert.equal((await request(a,'raid',{base:targetId,army:{rifle:1}})).error,'shi
 assert.equal((await request(b,'state')).state.graceUntil,cooldown);
 console.log('OK: post-raid timer and regional dispatch guard');
 {
- // Точка, где осталось меньше трети, через 12 часов снова полная и с охраной; где больше — не меняется.
+ // Начатая точка открыта, пока не опустеет; никто не трогал 12 часов — снова полная и с охраной, сколько бы в ней ни осталось.
  const list=read("SELECT id,data FROM sites WHERE owner IS NULL AND id NOT IN (SELECT site FROM challenges) LIMIT 2");
  for(const [i,p] of list.entries()){
   const total=JSON.parse(p.data).total;
@@ -362,7 +362,7 @@ console.log('OK: post-raid timer and regional dispatch guard');
  await request(b,'state');const half=left(1).left;assert(left(0).left<left(0).total/3);
  now+=11*3600000;await request(b,'state');assert(left(0).left<left(0).total/3);
  now+=3600001;await request(b,'state');
- assert.equal(left(0).left,left(0).total);assert(left(0).guard);assert.equal(left(1).left,half);
+ assert.equal(left(0).left,left(0).total);assert(left(0).guard);assert(half<left(1).total);assert.equal(left(1).left,left(1).total);assert(left(1).guard);
  console.log('OK: depleted sites refill in 12 hours');
 }
 {
@@ -458,6 +458,13 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  await hook({update_id:900,message:{from:{id:9},chat:{id:9,type:'private'},text:'/news новость'}});
  now=db.due;await hub.alarm();const once=news();assert(once>0);assert.equal(once,new Set(sent.filter(([,x])=>x.text==='новость').map(([,x])=>x.chat_id)).size);assert(db.due>now); // будильник ящиков жив и после новости
  for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(news(),once);
+ // Рюкзак не ответил сразу: подарок записан в долг и сам приходит с будильником, ровно один раз.
+ {const w=d=>invoke('registry:base2','world',d),have=()=>objects.get('tg:700').ctx.storage.get('base2').bag.relocate||0,was=have(),owe={op:'boxes',act:'owe',once:'-1:77',account:'tg:700',key:'relocate',n:1};
+  await w(owe);await w(owe);assert.equal(have(),was);assert(hub.ctx.storage.due<=now+20000);
+  now+=21000;await hub.alarm();assert.equal(have(),was+1);assert.deepEqual((await w({op:'boxes',act:'debts'})).list,[]);
+  await w(owe);now+=21000;await hub.alarm();assert.equal(have(),was+1,'повтор второй раз не выдаёт');
+  await w({...owe,once:'-1:78',account:'tg:999999'});now+=21000;await hub.alarm();now+=21000;assert.equal((await w({op:'boxes',act:'next'})).at>now-1,true,'нет базы — попробуем позже');
+  await hook({callback_query:{id:'2',from:{id:701,first_name:'L'},data:'box',message:{message_id:post[1]?press.callback_query.message.message_id:0,chat}}});assert.match(sent.findLast(([m])=>m==='answerCallbackQuery')[1].text,/не успел/);}
  // Временные сообщения: будильник общий с подарками, один другому не мешает. Новая база сообщает о пропуске.
  {const db=hub.ctx.storage,w=d=>invoke('registry:base2','world',d),count=()=>sent.filter(([m])=>m==='deleteMessage').length;
   db.due=null;const start=now;await w({op:'sweep',act:'add',chat:-42,list:[77,78]});assert.equal(db.due,start+60000);
