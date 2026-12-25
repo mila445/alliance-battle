@@ -190,6 +190,7 @@ const focus=target.clone();
 let yaw=angle,tilt=pitch,distance=dist,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let span=0,late=0,drawn=0,ticks=0;
+let booting=true;
 function animate(stamp=performance.now()) {
   requestAnimationFrame(animate);
   // Время самого кадра, а не часов: движение не дрожит, даже если расчёт задержался.
@@ -208,6 +209,8 @@ function animate(stamp=performance.now()) {
   scene.userData.modalWidth=0;
   const dt=t-previous;
   // Overlays still allow timers to advance independently on the server.
+  // Под экраном загрузки рисуем редко: иначе на слабом телефоне кадры не дают обработать ответ сервера и вход зависает.
+  if(booting){booting=!!document.querySelector('#boot:not([data-leaving])');if(booting&&dt<.2)return}
   if(dt<(scene.userData.lowPower?.0150:.0105))return;
   previous=t;
   const ease=reduced.matches?1:1-Math.exp(-dt/.042);
