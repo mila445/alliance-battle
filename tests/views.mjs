@@ -15,7 +15,7 @@ globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const run=new Function('art','volume','quality','audible','tr','lang','languages','s','page','tab','picture','clock',
  section('const plain=', 'let guest=')+
- section('const group=', 'const channel=')+
+ section('const mustered=', 'const channel=')+
  section('function details(', 'let closing')+
  'return content();');
 // «Улучшить» в окне здания запускает стройку сразу, а не режим установки.
@@ -136,7 +136,7 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   // Рулетка: закрыта, пока её не включили; открытая показывает все шансы и четырёх командиров.
   assert.doesNotMatch(test('wheel'),/wheelDisc/);assert.doesNotMatch(test('login'),/cmdghost/);
   s.wheel.open=true;assert.equal((test('wheel').match(/%<\/b>/g)||[]).length,17+6+3+11+8+10);assert.match(test('wheel'),/0,0001%|0\.0001%/);assert.equal(new Set(test('wheel').match(/src="cmd\w+/g)).size,4);assert.match(test('login'),/cmdghost/);
-  s.army={cmdghost:1};assert.match(test('hq','army'),/class="staff"/);assert.match(test('bunker','reserve'),/data-id="cmdghost"/);assert.match(test('hq','army'),/class="stat attack"/);s.army={};s.wheel.open=false;
+  s.army={cmdghost:1};assert.match(test('hq','army'),/class="staff"/);assert.match(test('bunker','reserve'),/data-id="cmdghost"/);assert.match(test('hq','army'),/class="force-row attack"/);s.army={};s.wheel.open=false;
  }
 }
 console.log('OK: panels for normal and showcase bases');

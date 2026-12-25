@@ -20,12 +20,15 @@ export function chips(u,s,{fmt,tr},n=0){
  return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fmt(cargo),tr('Груз'),p(plus[2])):'')+
   (u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+(u.scout?chip('scout',fmt(u.scout),tr('Разведка'),u.id==='cmdstealth'?'+2,5%':''):'')+(u.med?chip('heal',fmt(u.healing),tr('Лечение')):'')+'</div>';
 }
-// Доля бойцов этого вида во всей армии на базе.
-export function shares(u,s,{tr}){
- const n=s.army[u.id]||0;if(!n)return '';
- const e=s.estimate?.units?.[u.id];if(!e)return '';
- const scouts=s.roster.reduce((a,x)=>a+(x.scout||0)*(s.army[x.id]||0),0);
- const list=[['attack',e[0]*n,s.stats[0],tr('Атака')],['armor',e[2]*n,s.stats[1],tr('Защита')],['cargo',e[1]*n,s.stats[2],tr('Груз')],['scout',(u.scout||0)*n,scouts,tr('Разведка')]].filter(([,v,total])=>v>0&&total>0);
- if(!list.length)return '';
- return '<div class="shares"><small>'+tr('Вклад в армию')+'</small>'+list.map(([k,v,total,title])=>{const p=Math.min(100,v/total*100);return '<span class="'+k+'" title="'+title+'">'+statIcon(k)+'<i><u style="width:'+p.toFixed(1)+'%"></u></i><b>'+(p<1?'<1':Math.round(p))+'%</b></span>'}).join('')+'</div>';
+// Карточка войск в штабе: портрет с числом, рядом сумма за всех, цена одного бойца и доля во всей армии, снизу — где кто находится.
+export function muster(u,s,{fmt,tr,picture},note=''){
+ const n=s.army[u.id]||0,k=Math.max(1,n),[atk,cargo,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]];
+ const scouts=s.roster.reduce((a,x)=>a+(x.scout||0)*(s.army[x.id]||0),0),away=s.marches.reduce((a,m)=>a+(m.enemy?0:m.army?.[u.id]||0),0);
+ const rows=[['attack',atk,s.stats[0],tr('Атака')],['armor',def,s.stats[1],tr('Защита')],['cargo',cargo,s.stats[2],tr('Груз')],['scout',u.scout||0,scouts,tr('Разведка')],['heal',u.med?u.healing:0,0,tr('Лечение')]].filter(([,v])=>v>0).map(([key,v,total,title])=>{
+  const part=n&&total?Math.min(100,v*n/total*100):0;
+  return '<div class="force-row '+key+'">'+statIcon(key)+'<span>'+title+'</span><b>'+fmt(Math.round(v*k))+'</b><small>'+(n>1?fmt(v)+' '+tr('за 1'):'')+'</small>'+(total?'<i title="'+tr('Вклад в армию')+'"><u style="width:'+part.toFixed(1)+'%"></u></i><em>'+(part>0&&part<1?'<1':Math.round(part))+'%</em>':'')+'</div>';
+ }).join('')+(u.stats[3]?'<div class="force-row march">'+statIcon('march')+'<span>'+tr('Скорость марша')+'</span><b>+'+fmt(u.stats[3])+'</b></div>':'');
+ const cell=(title,v,cls)=>'<span class="'+cls+(v?'':' none')+'"><b>'+fmt(v)+'</b>'+title+'</span>';
+ return '<article class="rankCard"><div class="rankFace"><img loading="lazy" decoding="async" src="'+picture(u)+'" alt=""><b>×'+fmt(n)+'</b></div><div class="rankInfo"><h4>'+tr(u.name)+'</h4>'+rows+'</div>'+
+  '<div class="rankWhere">'+cell(tr('В строю'),n,'home')+cell(tr('Бункер'),s.safe.army[u.id]||0,'safe')+cell(tr(u.commander?'Погиб':'Ранено'),s.wounded[u.id]||0,'hurtCell')+cell(tr('В походе'),away,'away')+'</div>'+note+'</article>';
 }

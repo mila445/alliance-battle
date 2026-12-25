@@ -49,6 +49,7 @@ export const dictionary={
  "Отряд вернулся":["Загін повернувся","Squad returned"],
  "На точке уже стоит союзник, драться не стали.":["На точці вже стоїть союзник, битися не стали.","An ally already holds the site, so there was no fight."],
  "Точка опустела, пока отряд ехал.":["Точка спорожніла, поки загін їхав.","The site ran dry while the squad was on the way."],
+ "Погиб":["Загинув","Fallen"],
  "На карте":["На карті", "On the map"],
  "Походы":["Походи", "Marches"],
  "Отчёты":["Звіти", "Reports"],

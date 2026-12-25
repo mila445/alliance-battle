@@ -11,7 +11,7 @@ import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {adviceBox,advise,defenseOf,verdictLine,tripCard,reportCard} from './battle.js';
 import {disc,roll,tones,wheelModel,wheelButton} from './wheel.js';
-import {chips,shares} from './power.js';
+import {chips,muster} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
@@ -351,7 +351,7 @@ async function send(action){
  for(const [id,n] of inputs){const row=Array.from(sheet.querySelectorAll('.qty')).find(r=>r.dataset.id===id);if(row)set(row,n)}
  return true;
 }
-const group=(title,units)=>'<h3>'+title+'</h3><div class="cards">'+(units.length?'':'<p>'+tr('Пусто')+'</p>')+units.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u,s.army[u.id])+'<p>'+tr('В строю')+' '+(s.army[u.id]||0)+'<br>'+tr('Бункер')+' '+(s.safe.army[u.id]||0)+'<br>'+tr('Ранено')+' '+(s.wounded[u.id]||0)+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>'+shares(u,s,{tr}))).join('')+'</div>';
+const mustered=(u,note)=>muster(u,s,{fmt,tr,picture},note);
 const held=u=>(s.army[u.id]||0)+(s.safe.army[u.id]||0)+(s.wounded[u.id]||0)+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0);
 // Сила разведки складывается со всех разведчиков и сравнивается с радаром цели: 20 × уровень².
 function scouting(){
@@ -363,7 +363,7 @@ const worth=u=>tr('Сила как у')+' '+u.worth+' × '+tr(u.like);
 const talent=u=>({cmdtank:tr('Бьёт, держит удар и увозит добычу.'),cmdghost:tr('Бьёт, увозит много добычи и ускоряет марш. Защиты нет.'),cmdnuke:tr('Самый сильный удар в игре. Защиты нет.'),cmdstealth:tr('Усиливает всю разведку на 2,5%, вместе до 25%. В атаке прячет размер отряда от вражеского радара.')})[u.id];
 function staff(){
  const list=s.roster.filter(u=>u.commander&&held(u)>0);
- return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3><div class="cards duo">'+list.map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u,s.army[u.id])+'<p>'+worth(u)+'</p><p>'+talent(u)+'</p><p>'+tr('В строю')+' '+(s.army[u.id]||0)+(s.safe.army[u.id]?'<br>'+tr('Бункер')+' '+s.safe.army[u.id]:'')+(s.wounded[u.id]?'<br>'+tr('Погиб, выкуп в госпитале')+' · '+s.wounded[u.id]:'')+'<br>'+tr('В походе')+' '+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[u.id]||0),0)+'</p>'+shares(u,s,{tr}))).join('')+'</div></div>':'';
+ return list.length?'<div class="staff"><h3>'+tr('Командиры')+'</h3>'+list.map(u=>mustered(u,'<p class="rankNote">'+worth(u)+'. '+talent(u)+(s.wounded[u.id]?' '+tr('Погиб, выкуп в госпитале')+'.':'')+'</p>')).join('')+'</div>':'';
 }
 // ---------- Рулетка ----------
 let rolling=false,won=null;
@@ -422,7 +422,7 @@ function crownPick(){
 }
 function army(){return panel(tr('Состав армии'),'<p class="figures">'+s.stats.map((v,i)=>'<span>'+name(['damage','armor','cargo','march'][i])+' <b>'+fmt(v)+'</b></span>').join('')+'</p>')+staff()+Object.entries(s.space).map(([k,m])=>{
  const list=s.roster.filter(u=>u.kind===k&&!u.commander&&held(u)>0);
- return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress>'+(s.percent?.[k]?.some(Boolean)?'<p class="boosts">'+tr('Исследования')+': '+['damage','armor','cargo'].map((x,i)=>s.percent[k][i]?name(x)+' +'+s.percent[k][i]+'%':'').filter(Boolean).join(' · ')+'</p>':'')+'</article>'+(list.length?group('',list).replace('<h3></h3>',''):'');
+ return '<article class="force"><b>'+name(k)+'<i>'+fmt(m.used)+' / '+fmt(m.max)+'</i></b><progress max="'+(m.max||1)+'" value="'+m.used+'"></progress>'+(s.percent?.[k]?.some(Boolean)?'<p class="boosts">'+tr('Исследования')+': '+['damage','armor','cargo'].map((x,i)=>s.percent[k][i]?name(x)+' +'+s.percent[k][i]+'%':'').filter(Boolean).join(' · ')+'</p>':'')+'</article>'+list.map(u=>mustered(u)).join('');
 }).join('')}
 // Для чего боец и куда его ставить. Метки: в атаку, оставить дома, держать точку, везти добычу, разведка.
 const role=()=>({
