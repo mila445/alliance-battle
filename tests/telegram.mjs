@@ -183,6 +183,18 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
   await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
+  // Выдача прокрутов кнопкой: только владелец, один вопрос — одна выдача.
+  {
+   const press=(data,id=1)=>tell({callback_query:{id:'q',from:{id},data,message:{message_id:77,chat:{id,type:'private'}}}}),gifts=()=>erased.filter(e=>e[1]==='gift').length,n=gifts();
+   await tab('wheel');assert(JSON.stringify(last().reply_markup).includes('sp:ask'));
+   await press('sp:3:tg:401',5);assert.equal(gifts(),n,'посторонний не выдаст');
+   await press('sp:ask');assert.equal(last().reply_markup.force_reply,true);const question=last().text;
+   const answer=text=>tell({message:{from:own,chat:{id:1,type:'private'},text,reply_to_message:{text:question}}});
+   await answer('Никто');assert.match(last().text,/не найден/);
+   await answer('@S401');assert.match(last().text,/S401/);assert(JSON.stringify(last().reply_markup).includes('sp:10:tg:401'));assert.equal(gifts(),n,'до выбора числа ничего не выдано');
+   await press('sp:10:tg:401');assert.equal(gifts(),n+1);assert.equal(erased.at(-1)[0],'tg:401');assert.match(last().text,/Выдано: S401 · прокрутов 10/);
+   await press('sp:999:tg:401');await press('sp:no');assert.equal(gifts(),n+1);
+  }
   // Пропуск в чат: новичка просим построить базу, администраторов и своих не трогаем.
   {
    const {forget,timing,welcome,sweep}=await import('../server/gate.mjs'),room={id:-100900,type:'supergroup',username:'kunchat',title:'Чат'},real=globalThis.fetch;let right=true,crew=true,broken=null;

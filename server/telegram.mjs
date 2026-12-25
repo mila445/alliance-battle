@@ -1,6 +1,7 @@
 // Telegram is optional. Never send real invoices from the showcase slot.
 import {CONFIG as C} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
+import {answerWho,pressSpins} from './spins.mjs';
 import {panel} from './stats.mjs';
 import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
 import {refOf} from './invites.mjs';
@@ -271,6 +272,10 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
    }
    return new Response('ok');
   }
+  if(press?.data?.startsWith('sp:')){
+   if(String(press.from?.id)===env.ADMIN_TELEGRAM_ID&&press.message?.chat?.type==='private')await pressSpins(env,press,world,call);
+   return new Response('ok');
+  }
   if(press?.data==='bonus'&&press.message?.chat?.type==='private'){
    await ownerBonus(env,press,(await world({op:'lang',account:'tg:'+press.from.id})).lang||lang(press.from.language_code),world,call);return new Response('ok');
   }
@@ -317,7 +322,8 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
    }
   }else if(['group','supergroup'].includes(m?.chat?.type)){if(world&&!await guard(env,m,world,later).catch(e=>{console.log('gate',e.message);return false}))await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
-   if(await talk(env,m,call,world)){/* ответили */}
+   if(String(sender)===env.ADMIN_TELEGRAM_ID&&await answerWho(env,m,world)){/* выдача прокрутов */}
+   else if(await talk(env,m,call,world)){/* ответили */}
    else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text));
    const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
    if(back&&String(sender)===env.ADMIN_TELEGRAM_ID){

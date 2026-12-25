@@ -228,7 +228,7 @@ export class Player extends Legacy {
       if(s.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
       // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
       if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens});
-      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];s.present={key:data.key,n:data.n,t:Date.now()}}
+      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];s.present={key:data.key,n:data.n,t:Date.now(),...(data.from==='owner'?{from:'owner'}:{})}}
       if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
       await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
     });

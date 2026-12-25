@@ -331,7 +331,7 @@ async function send(action){
  sides();
  if(!first&&rank<s.vip)promote();
  // Подарок из чата: говорим и в игре, что он уже в рюкзаке.
- if(s.present){const key='present-'+s.pid;let old;try{old=+localStorage.getItem(key)||0}catch{}if(s.present.t>old){try{localStorage.setItem(key,s.present.t)}catch{}const g=s.present;setTimeout(()=>{toast('🎁 '+tr('Подарок из чата')+(g.key==='tokens'?'':' '+tr('в рюкзаке'))+': '+name(kind(g.key))+(g.key.includes(':')?' '+duration(+g.key.split(':')[1]):'')+' × '+g.n);sound('reward')},first?3500:600)}}
+ if(s.present){const key='present-'+s.pid;let old;try{old=+localStorage.getItem(key)||0}catch{}if(s.present.t>old){try{localStorage.setItem(key,s.present.t)}catch{}const g=s.present;setTimeout(()=>{toast('🎁 '+tr(g.from==='owner'?'Подарок от командования':'Подарок из чата')+(g.key==='tokens'?'':' '+tr('в рюкзаке'))+': '+name(kind(g.key))+(g.key.includes(':')?' '+duration(+g.key.split(':')[1]):'')+' × '+g.n);sound('reward')},first?3500:600)}}
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase()).then(()=>{let off;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}if(!off)consent()});
  drawBar();
  status(first);
