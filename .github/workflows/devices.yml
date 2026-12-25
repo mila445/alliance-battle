@@ -33,7 +33,7 @@ jobs:
           echo '{"type":"module"}' > package.json
           npm install playwright
           npx playwright install --with-deps ${{ matrix.engine }}
-      - run: xvfb-run -a node tests/devices.mjs
+      - run: xvfb-run -a node tests/diag.mjs
         env: {ENGINE: '${{ matrix.engine }}', TAG: '${{ matrix.tag }}', DEVICES: '${{ matrix.devices }}', TURN: '${{ matrix.turn }}'}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -59,7 +59,7 @@ jobs:
       - run: |
           echo '{"type":"module"}' > package.json
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install playwright@${{ matrix.pw }}
-      - run: xvfb-run -a node tests/devices.mjs
+      - run: xvfb-run -a node tests/diag.mjs
         env: {ENGINE: '${{ matrix.engine }}', TAG: '${{ matrix.tag }}', DEVICES: '${{ matrix.devices }}', OLD: '1', HOME: /root}
       - uses: actions/upload-artifact@v4
         if: always()
