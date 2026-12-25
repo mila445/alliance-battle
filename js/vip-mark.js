@@ -1,6 +1,8 @@
 // Знак VIP в табличке базы на карте мира. Сам знак рисует map-face.js один раз, здесь только живой свет поверх:
 // низкая графика — ничего, средняя — у своей базы, высокая — у всех, а у своей ещё искры.
 const glow=['#eaf4fa','#fff6c4','#fff6c4','#d8f6ff','#fff1a8','#fff1a8','#7fd0ff','#fff1a8','#fff1a8','#9fdcff','#ff5a3c'];
+// Отношение ширины к высоте каждой картинки img/vip: место под знак занято сразу, табличка не прыгает, когда он догрузится.
+export const vipRatio=[.6741,.6259,.6037,.6037,.6741,.637,.6181,.6632,.6042,.625,.6458];
 const pictures=new Map(),glints=new Map(),lights=new Map();
 export function vipPicture(level){
  let i=pictures.get(level);

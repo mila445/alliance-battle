@@ -4,7 +4,7 @@
 // Забор: низкая каменная кладка, столбы-«игреки», сетка-рабица (текстура с прозрачностью), спираль колючки, изоляторы, таблички.
 import { THREE as T, scene, camera, renderer, updaters } from './core.js';
 import { CONFIG as C } from './map-config.js';
-import { mergeGeometries } from 'https://unpkg.com/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from '../vendor/three/utils/BufferGeometryUtils.js';
 import { tr } from './i18n.js';
 import { sound } from './sound.js';
 

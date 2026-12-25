@@ -4,7 +4,7 @@ import {register} from 'node:module';
 const stub='data:text/javascript,'+encodeURIComponent('export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}');
 register('data:text/javascript,'+encodeURIComponent(`export async function resolve(id,context,next){return id==='cloudflare:workers'?{shortCircuit:true,url:${JSON.stringify(stub)}}:next(id,context)}`));
 // Браузерный тест проверяет режим показа: все здания открыты, вход гостем.
-const {CONFIG}=await import('../domain/engine.mjs');CONFIG.LAUNCH=false;CONFIG.SHOWCASE=true;
+const {CONFIG}=await import('../domain/engine.mjs');CONFIG.LAUNCH=false;CONFIG.SHOWCASE=process.env.PLAIN!=='1';
 const {default:worker,Player}=await import('../server/worker.js');
 // LOCAL=1 — проверить и новую версию без сети: нужен Node 22+ с node:sqlite.
 const {DatabaseSync}=process.env.LOCAL?await import('node:sqlite'):{};
@@ -21,6 +21,7 @@ const env={PLAYER:{idFromName:x=>x,get(id){
  }
  return {fetch:(url,options)=>players.get(id).fetch(new Request(url,options))};
 }}};
+export const stores=players;
 export async function localApi(page){
  for(const path of process.env.LOCAL?['/api','/v2']:['/api'])await page.route('**'+path,async route=>{
   const request=route.request();

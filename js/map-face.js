@@ -1,6 +1,6 @@
 // Таблички баз на карте мира: портрет игрока из Telegram в броневой рамке, имя, уровень штаба и боевая мощь.
 // Каждая табличка рисуется один раз и дальше кладётся на карту готовой картинкой, поэтому сотня баз ничего не стоит.
-import {vipPicture} from './vip-mark.js';
+import {vipPicture,vipRatio} from './vip-mark.js';
 export const tone={mine:'#4fffe0',friend:'#7dff8a',foe:'#ff5b4a',other:'#ffc861'};
 const hues=['#a8552f','#3d6f8e','#5b7a35','#7b4f94','#a07a24','#2f7d72'];
 const photos=new Map(),plates=new Map(),glows=new Map();
@@ -32,7 +32,7 @@ function portrait(g,x,y,r,p,img,color){
 // size: full — портрет с табличкой, small — строчка, site — хозяин захваченной точки, face и tiny — один портрет, когда табличке нет места или карта далеко.
 export function plate(p,size,ratio,words){
  const lone=size==='tiny'||size==='face';
- const img=photo(p.photo),color=tone[p.side],key=[size,ratio,p.name,p.l,p.side,size==='full'?short(p.might):'',img?p.photo:'',words,lone?'':p.vip+'/'+!!vipPicture(p.vip||0)].join('|');
+ const img=photo(p.photo),color=tone[p.side],key=[size,ratio,p.name,p.l,p.side,size==='full'?short(p.might):'',img?p.photo:'',words,size==='tiny'?'':p.vip+'/'+!!vipPicture(p.vip||0)].join('|');
  let c=plates.get(key);if(c)return c;
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
  const font=size==='full'||size==='site'?'800 12px system-ui':'700 11px system-ui';g.font=font;
@@ -40,9 +40,9 @@ export function plate(p,size,ratio,words){
  if(!lone&&g.measureText(name).width>room){while(name.length>2&&g.measureText(name+'…').width>room)name=name.slice(0,-1);name+='…'}
  const line=words+' '+short(p.might);let extra=0;if(size==='full'){g.font='700 10px system-ui';extra=g.measureText(line).width;g.font=font}
  const R=size==='full'?20:size==='face'||size==='site'?15:size==='small'?11:10,pad=lone?3:4;
- // Знак VIP сидит на правом краю таблички. У чужих — с первого уровня, у себя всегда.
- const medal=!lone&&(p.vip||p.side==='mine')?vipPicture(p.vip||0):null,mh=size==='full'?47:size==='site'?33:27,mw=medal?mh*medal.naturalWidth/medal.naturalHeight:0,seat=medal?mw-(size==='full'?7:5):0;
- const w=lone?2*R+2*pad:seat+Math.ceil(2*R+Math.max(g.measureText(name).width,extra)+(size==='full'?25:17)),h=size==='full'?48:2*R+2*pad;
+ // Знак VIP сидит на правом краю таблички и на углу одинокого портрета. Виден у всех, с нулевого уровня.
+ const medal=size!=='tiny'&&p.vip!=null?vipPicture(p.vip):null,mh=size==='full'?47:size==='site'?33:size==='face'?24:27,badge=size!=='tiny'&&p.vip!=null,mw=badge?mh*vipRatio[p.vip]:0,seat=badge?mw-(size==='full'?7:size==='face'?9:5):0;
+ const w=lone?2*R+2*pad+seat:seat+Math.ceil(2*R+Math.max(g.measureText(name).width,extra)+(size==='full'?25:17)),h=size==='full'?48:2*R+2*pad;
  canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);g.scale(ratio,ratio);
  const x=R+pad,y=size==='full'?R+pad-1:h/2;
  if(!lone){
@@ -65,7 +65,7 @@ export function plate(p,size,ratio,words){
   g.font='900 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b1a04';g.fillText(text,x,ly+.5);
  }
  let vip=null;
- if(medal){vip={level:p.vip||0,x:w-mw-1,y:(h-mh)/2,w:mw,h:mh};g.imageSmoothingQuality='high';g.shadowColor='#000a';g.shadowBlur=4*ratio;g.drawImage(medal,vip.x,vip.y,mw,mh);g.shadowBlur=0}
+ if(medal){vip={level:p.vip||0,x:w-mw-1,y:lone?h-mh:(h-mh)/2,w:mw,h:mh};g.imageSmoothingQuality='high';g.shadowColor='#000a';g.shadowBlur=4*ratio;g.drawImage(medal,vip.x,vip.y,mw,mh);g.shadowBlur=0}
  c={canvas,w,h,x,y,R,color,vip};plates.set(key,c);trim(plates,120);return c;
 }
 function halo(color){

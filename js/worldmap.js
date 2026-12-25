@@ -299,75 +299,59 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(a+3*r<0||a-3*r>w)continue;
    footprints.push({p,a,b,r});
   }
-  for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
-  for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
   // Stable priority order, without sorting all neighbours on every swipe.
   for(const row of priorityRows)row.length=0;
   for(const p of objects){
-   const priority=(p.x-x)**2+(p.y-z)**2<1?0:p.mine?1:p.type?2:fades.get(p.id)?.visible?3:4;
+   const priority=p.mine?0:p.friend||p.occupied?1:p.type?2:fades.get(p.id)?.visible?3:4;
    priorityRows[priority].push(p);
   }
   for(const rowObjects of priorityRows)for(const p of rowObjects){
    const node=nodes.get(p.id);if(!node?.group)continue;
    const [a,b]=project(p,1);
-   if(!(a>=0&&b>=68&&a<=w&&b<=h))continue;
+   if(!(a>=-150&&b>=0&&a<=w+150&&b<=h+180))continue;
    const color=p.mine||p.occupied?'#69ffda':p.friend?'#7dff8a':p.foe?'#ff5b4a':colors[p.type]||'#ffdfbe';
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
    const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
    const status=p.type?(owner||tr('Свободна')):'';
    const troops=owner?'':p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
    // Хозяин захваченной точки — портретом и именем прямо над постройкой.
-   const flag=p.type&&owner?plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,vip:p.occupied?data.vip:p.occupantVip,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},span<85?'site':'tiny',sharp,''):null;
+   const flag=p.type&&owner?plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,vip:(p.occupied?data.vip:p.occupantVip)||0,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},span<85?'site':'tiny',sharp,''):null;
    const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?4.57+rank(p)*.14:p.type==='steel'?4.18:p.type==='tokens'?3.65:3.08);
    // База — табличка с портретом, точка с ресурсом — прежняя подпись.
    const camp=p.mine?'mine':p.friend?'friend':p.foe?'foe':'other',far=span>=85;
-   const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites?.hq?.l||1,might:data.might,vip:data.vip,side:camp}:{name:title(p),vip:p.vip,photo:p.photo,l:p.l,might:p.might,side:camp};
+   const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites?.hq?.l||1,might:data.might,vip:data.vip,side:camp}:{name:title(p),vip:p.vip||0,photo:p.photo,l:p.l,might:p.might,side:camp};
    const card=who&&plate(who,far?'small':'full',sharp,tr('БМ'));
    const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0,flag?flag.w:0);
    const old=fades.get(p.id),kept=old?.visible;
    const row=card?far?2:27:flag?30:troops&&span<85?20:0;
    // Табличка базы лежит на крыше своей постройки: выше она казалась бы подписью к соседней.
    const y0=card?b-4-height*(far?.6:.66)*h/span:b-14-height*h/span;
-   let cx=a,cy=y0,visible=false;
-   // Keep both rows together. Slide away from the inset before hiding a label.
+   // Подпись стоит намертво над своей постройкой и никуда не съезжает. Мешает соседней — остаётся один портрет на том же месте.
+   // Мини-карта и верхняя панель просто лежат поверх, поэтому при движении карты ничего не прыгает и не мигает.
+   const cx=a,cy=y0;let visible=false;
    if(p.mine||span<(kept?110:102)){
-    for(const y of [y0,y0-23,y0+23,top+side+52+row,b+scaleFor(p)*2.35*h/span+row+15]){
-     if(y<96+inset+row||y>h-13||Math.abs(y-y0)>Math.max(96,span<40?h*.52:0))continue;
-     const right=y-row<top+side+47?left-14:w-5;
-     const min=y-row<top+83?141:5;
-     if(right-min<width)continue;
-     const u=Math.min(right-width/2,Math.max(min+width/2,a));
-     if(Math.abs(u-a)>width*.55||busy.some(([i,j,d])=>
-      Math.abs(i-u)<(d+width)/2+2&&j>y-row-21&&j<y+21))continue;
-     // Портрету с именем можно зайти на край чужой постройки, своей базе — тем более: важнее видеть, кто где.
-     const [fu,fd]=card?[2.5,.9]:[3.7,1.94],fw=card?1.5:2.35;
-     if(!p.mine&&footprints.some(q=>q.p!==p&&Math.abs(q.a-u)<width/2+fw*q.r&&y+10>q.b-fu*q.r&&y-row-10<q.b+fd*q.r))continue;
-     cx=u;cy=y;visible=true;break;
-    }
-   }
-   if(old&&old.alpha>0){
-    const k=1-Math.exp(-dt*20);
-    if(visible){cx=a+old.dx+(cx-a-old.dx)*k;cy=b+old.dy+(cy-b-old.dy)*k}
-    else{cx=a+old.dx;cy=b+old.dy}
+    const [fu,fd]=card?[2.5,.9]:[3.7,1.94],fw=card?1.5:2.35;
+    visible=!busy.some(([i,j,d])=>Math.abs(i-cx)<(d+width)/2+2&&j>cy-row-21&&j<cy+21)&&
+     (p.mine||!footprints.some(q=>q.p!==p&&Math.abs(q.a-cx)<width/2+fw*q.r&&cy+10>q.b-fu*q.r&&cy-row-10<q.b+fd*q.r));
    }
    const alpha=clamp((old?.alpha||0)+(visible?1:-1)*dt/C.fadeMs,1);
-   fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
+   fades.set(p.id,{visible,alpha});p.fade=alpha;
    if(visible){
     busy.push([cx,cy,width]);
-    if(card?row>2:flag||troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
+    if(card?row>2:flag||troops&&span<85)busy.push([cx,cy-20,width]);
    }
    if(card){
     if(p.fade>.04){ctx.globalAlpha=p.fade;const u=cx-card.w/2,v=cy+11-card.h;vipGlow(ctx,card,u,v,scaleMode,now,camp);stamp(ctx,card,u,v,high,now,camp);vipShine(ctx,card,u,v,scaleMode,now,camp);ctx.globalAlpha=1}
    }else if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
     if(flag)stamp(ctx,flag,cx-flag.w/2,cy-12-flag.h,high,now,p.occupied?'mine':p.friend?'friend':'other');
-    if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
+    if(troops&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
    if(p.fade<.96){
     ctx.globalAlpha=(1-p.fade)*node.alpha;
     // Табличка не поместилась — остаётся портрет прямо над базой.
-    if(card){const tiny=plate(who,far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,(far?b:Math.max(112+inset,y0+8))-tiny.h/2,false,now,camp)}
-    else if(flag){const tiny=plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,Math.max(112+inset,y0)-tiny.h/2,false,now,camp)}
+    if(card){const tiny=plate(who,far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.x,(far?b:y0+8)-tiny.y,false,now,camp)}
+    else if(flag){const tiny=plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,vip:(p.occupied?data.vip:p.occupantVip)||0,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.x,y0-tiny.y,false,now,camp)}
     else dot(a,b,3.4,color);
     ctx.globalAlpha=1;
    }
@@ -376,6 +360,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const centered=labels.find(q=>q.p.type&&Math.hypot(q.p.x-x,q.p.y-z)<1&&q.width>0);
   const focusType=centered?.p.type||'';
   if(canvas.dataset.site!==focusType)canvas.dataset.site=focusType;
+  // Надписи маршей ищут свободное место сами, поэтому обходят мини-карту и кнопки.
+  for(let i=top;i<=top+side+25;i+=15)busy.push([left+side/2,i,side+9]);
+  for(let i=top;i<top+60;i+=15)busy.push([65,i,132]);
   for(const [label,px,py,ink] of tags){
    const width=widthOf(label),cx=Math.max(width/2+3,Math.min(w-width/2-3,px));
    for(const dy of [0,-22,22,-44,44,-66,66,-88,88]){

@@ -1,8 +1,8 @@
 // Загрузчик моделей из корня репозитория (файлы OBJ и MTL) с кэшем, а также GLB из папок models-lite и models.
 import { THREE } from './core.js';
-import { OBJLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
-import { MTLLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
-import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { OBJLoader } from '../vendor/three/loaders/OBJLoader.js';
+import { MTLLoader } from '../vendor/three/loaders/MTLLoader.js';
+import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 
 const cache = new Map();
 // Все незавершённые загрузки: экран загрузки ждёт, пока они кончатся, чтобы база не «вспыхивала» по частям.

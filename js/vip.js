@@ -1,9 +1,9 @@
 // Знак VIP в верхней панели, окно «Мой VIP» и праздник нового уровня. Уровни, пороги и льготы приходят с сервера.
 import {tr,lang} from './i18n.js';
+import {vipRatio} from './vip-mark.js';
 export const vipTone=['#c9d8e0','#ffd45e','#ffd45e','#ffd45e','#ffbf3f','#ffab3f','#5fc2ff','#ffbf3f','#ffab3f','#8fd0ff','#ff6a45'];
 // Знак по картинке Куна (img/vip). Сияние, блик и искры добавляет command.css, на экономной графике их нет.
 // Отношение ширины к высоте каждой картинки: ширину задаём числом, Safari на айфоне сам её считает неверно и сплющивает знак.
-const vipRatio=[.6741,.6259,.6037,.6037,.6741,.637,.6181,.6632,.6042,.625,.6458];
 export const vipBadge=(n,cls='')=>'<span class="vb '+cls+'" style="--r:'+vipRatio[n]+';--tone:'+vipTone[n]+';--p:url(img/vip/'+n+'.webp);--w:'+n+'" role="img" aria-label="VIP '+n+'"><img alt="" src="img/vip/'+n+'.webp"><i></i><i></i><i></i></span>';
 export const vipLevel=(s,n)=>({speed:Math.round(n*s.vipGives.speed*100),builder:n>=s.vipGives.builder,at:n?s.shop.vip[n-1]:0});
 const word=n=>{const a=n%100,b=n%10;return lang==='en'?n===1?tr('жетон'):tr('жетонов'):tr(a>10&&a<15?'жетонов':b===1?'жетон':b>1&&b<5?'жетона':'жетонов')};
