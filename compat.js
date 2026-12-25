@@ -23,7 +23,9 @@
   var s=document.createElement('style');s.textContent='dialog{display:none}dialog[open]{display:block;position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-width:94vw;max-height:94vh;overflow:auto;z-index:1000;box-shadow:0 0 0 100vmax #000a}';document.head.appendChild(s);
  }
  var can=function(q){try{return !!(window.CSS&&CSS.supports(q))}catch(e){return false}};
- var has=can('selector(:has(a))'),dvh=can('height:1dvh'),mix=can('color:color-mix(in srgb,red,blue)'),move=can('translate:1px');
+ // Safari 15.4–16.3 знает :has(), но теряет из-за него рамки окон, поэтому старым браузерам :has() не доверяем.
+ var fresh=!!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap'));
+ var has=fresh&&can('selector(:has(a))'),dvh=can('height:1dvh'),mix=can('color:color-mix(in srgb,red,blue)'),move=can('translate:1px');
  if(has&&dvh&&mix&&move)return;
  // Состояния, которые новые браузеры узнают через :has(), старым подсказываем классами.
  var states=[
@@ -42,6 +44,8 @@
   });
  }
  if(!has){
+  // iOS 14: градиентные буквы заголовка внутри flex невидимы.
+  var plain=document.createElement('style');plain.dataset.old='1';plain.textContent='#ops #sheet #windowTitle{display:block;color:#eef2f3;background:none!important}#ops #sheet #windowTitle svg{vertical-align:middle}';document.head.appendChild(plain);
   var queued=false,later=function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;mark()})};
   new MutationObserver(later).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
  }
