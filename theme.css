@@ -92,7 +92,7 @@ body:has(#ops) #ctrl #home span{white-space:nowrap;font-size:clamp(9px,2.7vw,14p
 #ops #sheet .clanRow button{margin:0}
 /* Верхняя панель и кнопки поверх базы */
 #ops header{border:10px solid transparent;border-radius:0;border-image:var(--frame) 40 fill/20px;background:none;box-shadow:none;padding:0;filter:drop-shadow(0 4px 7px #0009)}
-#ops header>button{border:0;background:none!important;box-shadow:none}
+#ops header .who>button{border:0;background:none!important;box-shadow:none}
 #ops header section button{border:5px solid transparent;border-radius:0;border-image:var(--card) 14 fill/9px;background:none;box-shadow:none;min-height:36px!important}
 #ops #nav,#ops aside button,body:has(#ops) #ctrl #home,#ops #tools button{border:8px solid transparent;border-radius:0;border-image:var(--steel) 14 fill/12px;background:none;box-shadow:none;filter:drop-shadow(0 2px 3px #0008)}
 #ops #nav{padding:0}

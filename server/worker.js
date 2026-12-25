@@ -4,7 +4,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import {inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {vip,inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {welcome,sweep,SWEEP} from './gate.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
@@ -65,7 +65,7 @@ function compact(s){
 async function refreshRegion(env,s,body,door,flagPhoto){
  const map=await regionCall(env,{pid:s.pid,l:s.sites.hq.l,name:s.name||'AB-'+s.pid.slice(0,5),
   might:basePower(s),shield:s.shield||0,center:body.center,scout:body.op==='scout'?body.base:null,door,
-  info:{flagPhoto,graceUntil:s.graceUntil||0,dryUntil:s.dryUntil||0,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
+  info:{flagPhoto,vip:vip(s),graceUntil:s.graceUntil||0,dryUntil:s.dryUntil||0,defense:resistance(s),army:s.army,res:s.res,sites:{intel:{k:'intel',l:s.sites.intel?.l||1}}}});
  for(const p of activeSites(s)){
   const i=map.points.findIndex(q=>q.id===p.id);
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
@@ -453,7 +453,7 @@ export class Player extends Legacy {
       await this.schedule(s,view(s),now);
     }
     // К карте обращаемся, когда она открыта, есть марши или что-то важное изменилось, иначе раз в пять минут.
-    const mapKey=[s.sites.hq.l,s.name,s.shield>now?s.shield:0,s.graceUntil||0].join();
+    const mapKey=[s.sites.hq.l,s.name,s.shield>now?s.shield:0,s.graceUntil||0,vip(s)].join();
     const wantMap=shared&&(body.map||body.center||!s.mapAt||now-s.mapAt>C.sync.map||s.mapAt>now||s.mapKey!==mapKey||s.marches.some(m=>m.kind!=='camp'||m.end<=now)||!['state','rank','alliances'].includes(op));
     if(wantMap){await refreshRegion(this.env,s,body,id,flagPhoto);s.mapAt=now;s.mapKey=mapKey}
     if(op==='window'){

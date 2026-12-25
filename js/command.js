@@ -12,6 +12,7 @@ import {picture} from './vehicles.js';
 import {disc,roll,tones,wheelModel,wheelButton} from './wheel.js';
 import {chips,shares} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
+import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
@@ -20,7 +21,7 @@ root.innerHTML='<header></header><nav><button id="nav" aria-expanded="false">☰
 document.body.append(root);
 const $=sel=>root.querySelector(sel),sheet=$('#sheet'),header=$('header');
 const plain=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names=()=>({comrades:tr('Пригласи друга'),wheel:tr('Рулетка'),spin:tr('Прокрут рулетки'),cmd:tr('Командир'),allies:tr('Союзники'),aid:tr('Подкрепление'),places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
+const names=()=>({vip:tr('Мой VIP'),comrades:tr('Пригласи друга'),wheel:tr('Рулетка'),spin:tr('Прокрут рулетки'),cmd:tr('Командир'),allies:tr('Союзники'),aid:tr('Подкрепление'),places:tr('Точки рядом'),shield:tr('Щит'),turret:tr('Турель'),raid:tr('Атака базы'),relocate:tr('Переезд'),region:tr('Карта региона'),report:tr('Сводка'),hammer:tr('Стройка'),scouts:tr('Разведчики'),walls:tr('Стены и турели'),
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Полевая медицина'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
@@ -76,9 +77,8 @@ const duration=(n,limit=2)=>{
 };
 const item=id=>kind(id)==='squad'?tr(s.roster.find(u=>u.id===id.slice(6))?.name||id):name(kind(id))+(id.includes(':')?' '+duration(+id.split(':')[1]):'');
 const entries=o=>Object.entries(o).map(([k,n])=>k==='squad'?'<span class="price"><img class="mini" alt="" src="'+picture(s.roster.find(u=>u.id===n.id))+'">'+tr(s.roster.find(u=>u.id===n.id).name)+' × '+n.n+'</span>':['fuel','food','energy','steel','tokens'].includes(k)?'<span class="price" title="'+name(k)+'" aria-label="'+name(k)+' '+fmt(n)+'">'+art(k)+fmt(n)+'</span>':'<span class="price goods" title="'+item(k)+'" aria-label="'+item(k)+' × '+fmt(n)+'"><i>'+art(k)+'</i><b>'+(k.includes(':')?duration(+k.split(':')[1]):name(k))+'</b><small>'+(k.includes(':')?name(kind(k)):'')+'</small><em>× '+fmt(n)+'</em></span>').join(' ');
-const colors=['#b4bfc6','#da9166','#d4e4fa','#90df74','#4ee4b6','#60c8ff','#8e99ff','#c089ff','#ff80b8','#ffc24b','#ff6348'];
-const vipBadge=()=>'<strong class="tier" style="--tone:'+colors[s.vip]+';--pace:'+(8-s.vip*.44)+'s;--angle:'+(90+s.vip*9)+'deg">VIP '+s.vip+'</strong>';
 let crestIndex=0;
+const colors=['#b4bfc6','#da9166','#d4e4fa','#90df74','#4ee4b6','#60c8ff','#8e99ff','#c089ff','#ff80b8','#ffc24b','#ff6348'];
 const motifs=[
  'M10 8L19 14L24 11L29 14L38 8L34 25L24 37L14 25ZM15 18L22 23L17 23ZM33 18L26 23L31 23ZM21 28H27L24 32Z',
  'M11 16L16 10L24 13L32 10L37 16L34 29L24 35L14 29ZM19 12L22 19L23 12H25L26 19L29 12M12 18L20 21L13 22M36 18L28 21L35 22M15 26L20 25L16 29M33 26L28 25L32 29M21 27H27L24 31Z',
@@ -323,8 +323,9 @@ async function send(action){
  if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
- failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;s=data.state;queueMicrotask(drawStrip);
+ failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;queueMicrotask(drawStrip);
  for(const b of s.map.bases){b.friend=!!relation(b.id);b.foe=!b.friend&&!!s.foes?.[b.id]}
+ if(!first&&rank<s.vip)promote();
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase()).then(()=>{let off;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}if(!off)consent()});
  drawBar();
  status(first);
@@ -718,7 +719,7 @@ function inventory(){
 }
 function settings(){
  const toggle=(key,label,on)=>btn(tr(label)+'<i></i>',key).replace('<button','<button class="toggle" role="switch" aria-checked="'+on+'"');
- return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><p>'+vipBadge()+' · '+tr('Мощь')+' '+fmt(s.might)+'</p>'+
+ return '<div class="identity">'+art('avatar')+'<input id="title" maxlength="22" value="'+plain(s.name)+'">'+btn(tr('Сохранить'),'profile')+'</div><div class="rankLine">'+btn(vipBadge(s.vip)+'<span>VIP '+s.vip+' ›</span>','go vip')+'<span>'+tr('Мощь')+' '+fmt(s.might)+'</span></div>'+
  '<div class="toggleRow">'+toggle('sound','Звук',audible)+toggle('haptic','Вибрация',!globalThis.localStorage?.getItem?.('ab_haptic_off'))+toggle('notify','Уведомления',s.notify)+toggle('sure','Спрашивать перед дорогой стройкой',!globalThis.localStorage?.getItem?.('ab_sure_off'))+'</div>'+
  (s.notify?'<details class="more"><summary>'+tr('О чём писать в Telegram')+' ▾</summary><div class="toggleRow">'+[['attack','Нападения'],['build','Стройка и наука'],['army','Найм и лечение'],['full','Склад полон'],['friend','Дружба'],['invite','Приглашения'],['streak','Ежедневный вход']].map(([k,label])=>toggle('mute '+k,label,!(s.mute||[]).includes(k))).join('')+'</div></details>':'')+
  btn(tr('Пройти обучение заново'),'coach again').replace('<button','<button class="wide"')+
@@ -799,6 +800,7 @@ function content(){
  case 'alliances':return s.sites.clan?.l?social():tr('Сначала постройте штаб альянса');
  case 'profile':return settings();
  case 'news':return s.news?'<article class="bulletin"><p>'+plain(tr(s.news))+'</p>'+(s.news.includes('друз')?btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass wide"'):'')+'</article>':tr('Новых сообщений нет');
+ case 'vip':return vipWindow(s,vipPick??Math.min(s.shop.vip.length,s.vip+1),{btn,art,fmt});
  case 'comrades':return inviteWindow(s,inviteKit());
  }
  return '';
@@ -829,10 +831,12 @@ function render(keep=true){
  }
  sheet.dataset.screen=page;
  const bagScroll=page==='bag'?sheet.querySelector('.slots')?.scrollTop:0;
+ const strip=keep?sheet.querySelector('.vipStrip')?.scrollLeft:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
  panelOpen(!!page);sheet.classList.toggle('open',!!page);
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+name(page.startsWith('look:')?page.slice(5):kind(page))+'</b>'+btn('✕','close')+'</div>'+content():'';
  fillSites(sheet);
+ if(strip&&page==='vip')sheet.querySelector('.vipStrip').scrollLeft=strip;
  if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
   const url=thumb(img.dataset.siteThumb)||thumb('hq');
   if(url)img.src=url;
@@ -842,9 +846,9 @@ function render(keep=true){
  if($('#model')){const el=preview(page);if(el)$('#model').append(el)}
  sheet.querySelectorAll('.qty').forEach(total);bunkerLimits();sheet.scrollTop=top;times();estimate();
 }
-function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k)==='wind'?'gust':kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='wheel')won=null;if(k==='bag')bagGroup='all';
+function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k)==='wind'?'gust':kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='vip')vipPick=null;if(k==='wheel')won=null;if(k==='bag')bagGroup='all';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
- render(false);if(k==='alliances'||k==='rank')send({op:k})}
+ render(false);if(k==='vip')centerVip();if(k==='alliances'||k==='rank')send({op:k})}
 function times(){
  for(const el of sheet.querySelectorAll('[data-camp]')){
   const m=s.marches.find(m=>m.uid===+el.dataset.camp),p=s.map.points.find(p=>p.id===m?.to);
@@ -995,6 +999,7 @@ root.addEventListener('click',async e=>{
   const el=document.createElement('div');el.id='grand';el.className='feast';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Награда получена!'));
   el.innerHTML=inviteFeast(s,inviteKit());root.append(el);sound('win');pulse('medium');render();return;
  }
+ if(op==='vipLook'){vipPick=+id;sound('tick');render();centerVip(true);return}
  if(op==='crown')return crown(true);
  if(op==='crownset'){choice=id;sound('tick');crownPick();return}
  if(op==='crownget'){
@@ -1307,11 +1312,19 @@ function refreshCounters(){
  }
 }
 let barKey='';
+// Новый VIP: праздник показываем, когда на экране нет другого большого окна и рулетка остановилась.
+let vipPick=null;
+function centerVip(smooth){const box=sheet.querySelector('.vipStrip'),el=box?.querySelector('.on');if(el)box.scrollTo({left:el.offsetLeft-box.offsetLeft-(box.clientWidth-el.offsetWidth)/2,behavior:smooth?'smooth':'auto'})}
+function promote(tries=0){
+ if($('#grand')||rolling){if(tries<60)setTimeout(promote,1000,tries+1);return}
+ const el=document.createElement('div');el.id='grand';el.className='feast';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Новый уровень')+': VIP '+s.vip);
+ vipPick=null;el.innerHTML=vipFeast(s,{btn});root.append(el);sound('win');pulse('medium');
+}
 function drawBar(){
  const home=document.querySelector('#home');
  if(home)home.innerHTML=art('relocate')+'<span>'+tr('К штабу')+'</span>';
  document.querySelector('#build')?.setAttribute('aria-label',tr('Стройка'));
- const html=btn('<i class="portrait" style="--vip:'+colors[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>'+vipBadge()+'<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">'+tr('БМ')+'</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile')+
+ const html='<div class="who">'+btn('<i class="portrait" style="--vip:'+vipTone[s.vip]+'">'+art('avatar')+(s.photo?'<img alt="" referrerpolicy="no-referrer" onerror="this.remove()" src="'+plain(s.photo)+'">':'')+'</i><b class="callname">'+plain(s.name)+'</b>','go profile')+btn(vipBadge(s.vip),'go vip').replace('<button','<button class="vipKey" aria-label="VIP '+s.vip+'"')+btn('<span>'+tr('Штаб')+' '+s.sites.hq.l+'</span><span><b class="bm">'+tr('БМ')+'</b> '+compact(s.might)+'</span>'+(s.demo?'<small>'+tr('ТЕСТ')+'</small>':''),'go profile').replace('<button','<button class="meters"')+'</div>'+
  '<section>'+['fuel','energy','food','steel','tokens'].map(r=>btn(art(r)+'<span data-stock="'+r+'">'+counter(r)+'</span>','res '+r).replace('<button','<button aria-label="'+name(r)+'"')).join('')+'</section>';
  // Не пересобираем панель, если поменялись только числа: иначе блеск жетонов и рамка VIP перезапускаются и мелькают.
  const key=html.replace(/(data-stock="\w+">)[^<]*/g,'$1').replace(/metal\d+/g,'m');

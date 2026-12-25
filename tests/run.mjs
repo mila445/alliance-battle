@@ -506,7 +506,7 @@ try {
   }
  }
  for(const [code,title] of [['uk','Налаштування'],['en','Settings'],['ru','Настройки']]){
-  await page.locator('#ops header [data-c="go profile"]').evaluate(el=>el.click());
+  await page.locator('#ops header [data-c="go profile"]').first().evaluate(el=>el.click());
   await page.locator('[data-c="lang '+code+'"]').evaluate(el=>el.click());
   const ok=await page.evaluate(([code,title])=>document.documentElement.lang===code&&localStorage.ab_language===code&&document.querySelector('#sheet .cap b').textContent===title,[code,title]);
   report.checks.push({name:'language '+code,ok});
