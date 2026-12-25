@@ -780,6 +780,8 @@ export function act(s,a,t){
   const offer=ahead(s,k);check(!offer.need.length,'locked');
   pay(s,offer.price);s.queue.push({uid:++s.seq,k,target:offer.target,price:offer.price});return;
  }
+ // Очистить историю: пропадают только отчёты, отряды в пути не трогаем.
+ if(op==='forget'){s.reports=[];return}
  if(op==='unqueue'){
   const i=s.queue.findIndex(q=>q.uid===a.uid);check(i>=0,'locked');
   refund(s,s.queue.splice(i,1)[0]);return;
@@ -930,7 +932,7 @@ export function raidStart(s,a,t,target){
  s.shield=0;s.newbie=false;foe(s,target.id,t);
  const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:C.map.longest,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
- const m={uid:++s.seq,kind:'raid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
+ const m={uid:++s.seq,kind:'raid',target:target.id,name:target.name,...(target.photo?{photo:target.photo}:{}),at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
  s.marches.push(m);return m;
 }
 // Защитник считает бой у себя: армия дома + турели против отряда. Добыча — треть того, что вне бункера.
@@ -990,7 +992,7 @@ export function defend(s,raid,t){
    if(stock>0&&vals(loot).reduce((a,b)=>a+b,0)>=stock*R.graceThreshold)s.graceUntil=t+R.graceMs;
   }
   result={win,reason,attack:round(A),defense:round(D),attackerLosses,defenderLosses,saved,survivors,loot};
-  s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),defense:true,win:!win,loot,saved,losses:defenderLosses}];
+  s.reports=[...s.reports.slice(-19),{t,key:'Атака на базу',title:'Атака на базу · '+raid.name,text:(win?'Оборона прорвана':'Атака отбита')+' · '+round(A)+' / '+round(D)+(Object.keys(loot).length?' · потеряно '+entry(loot).map(([r,n])=>r+' '+n).join(' '):''),killed:attackerLosses,raid:true,foe:{name:raid.name,...(raid.photo?{photo:raid.photo}:{})},defense:true,win:!win,loot,saved,losses:defenderLosses}];
  }
  s.raided[key]=result;
  const keys=Object.keys(s.raided);if(keys.length>50)delete s.raided[keys[0]];
@@ -1001,11 +1003,11 @@ export function raidEnd(s,m,result,t){
   s.reports=[...s.reports.slice(-19),{t,title:'База под щитом · '+m.name,text:'Отряд вернулся без боя'}];
   Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,recalled:true,type:null});return;
  }
- const losses=result.attackerLosses||{};
+ const losses=result.attackerLosses||{},sent={...m.army};
  const saved=Object.keys(losses).length?battleLosses(s,losses,m.army):0;
  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
  if(result.win)s.raidAt={...Object.fromEntries(entry(s.raidAt||{}).filter(([,at])=>at>t-C.raid.againMs)),[m.target]:t};
- s.reports=[...s.reports.slice(-19),{t,note:result.reason||'',title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses}];
+ s.reports=[...s.reports.slice(-19),{t,note:result.reason||'',title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses,killed:result.defenderLosses||{},sent,raid:true,foe:{name:m.name,...(m.photo?{photo:m.photo}:{})}}];
  if(!Object.keys(m.army).length){s.marches=s.marches.filter(x=>x!==m);return}
  Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,raidLoot:result.loot||{}});
 }
@@ -1017,7 +1019,7 @@ function detect(s,m){
  if(m.hidden)return {...data,hidden:true};
  if(l>=10)data.approx=Math.ceil(total/10)*10;
  if(l>=20)data.army=Object.fromEntries(entry(m.army||{}).map(([k,n])=>[k,l>=C.max?n:null]));
- if(l>=20)Object.assign(data,{from:m.from,name:m.name});
+ if(l>=20)Object.assign(data,{from:m.from,name:m.name,photo:m.photo});
  return data;
 }
 export function view(s){

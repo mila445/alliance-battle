@@ -74,7 +74,7 @@ async function refreshRegion(env,s,body,door,flagPhoto){
   if(i<0)map.points.push(p);else map.points[i]={...p,occupant:map.points[i].occupant,busy:true};
  }
  // Входящие атаки других игроков — вражеские марши для тревоги и запрета щита.
- s.marches=s.marches.filter(m=>!m.raidIn).concat((map.incoming||[]).map(r=>({enemy:true,raidIn:true,uid:'in:'+r.attacker+':'+r.uid,start:r.data.start||r.arrival-60000,end:r.arrival,name:r.name,from:r.data.from,hidden:!!r.data.hidden,army:r.data.army||{}})));
+ s.marches=s.marches.filter(m=>!m.raidIn).concat((map.incoming||[]).map(r=>({enemy:true,raidIn:true,uid:'in:'+r.attacker+':'+r.uid,start:r.data.start||r.arrival-60000,end:r.arrival,name:r.name,photo:r.data.photo,from:r.data.from,hidden:!!r.data.hidden,army:r.data.army||{}})));
  delete map.incoming;
  s.map=map;
 }
@@ -311,7 +311,7 @@ export class Player extends Legacy {
         // Подружились, пока отряд был в пути: боя нет.
         const {relation}=await world(this.env,{op:'relation',pid:s.pid,target:m.target});
         if(relation){results[m.uid]={shielded:true,friend:true};continue}
-        const r=await call(this.env,info.door,'raid',{from:s.pid,uid:m.uid,army:m.army,tech:m.tech,might:m.might,name:s.name||'AB-'+s.pid.slice(0,5)});
+        const r=await call(this.env,info.door,'raid',{from:s.pid,uid:m.uid,army:m.army,tech:m.tech,might:m.might,photo:m.own,name:s.name||'AB-'+s.pid.slice(0,5)});
         const d=await r.json();if(d.ok)results[m.uid]=d.result;
       }catch{/* defender unavailable: retry on the next request */}
     }
@@ -552,8 +552,8 @@ export class Player extends Legacy {
       const info=await regionCall(this.env,{op:'door',pid:s.pid,target:body.base});
       if(!info.base||!info.door)return fail('unavailable');
       let m;
-      try{m=raidStart(s,body,now,info.base)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
-      await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,army:m.army.cmdstealth?{}:m.army,hidden:m.army.cmdstealth>0}});
+      try{m=raidStart(s,body,now,info.base);if(flagPhoto)m.own=flagPhoto}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid')}
+      await regionCall(this.env,{op:'raid',pid:s.pid,uid:m.uid,target:info.base.id,arrival:m.end,name:state0Name(s),data:{start:m.start,from:s.map.me,photo:flagPhoto,army:m.army.cmdstealth?{}:m.army,hidden:m.army.cmdstealth>0}});
     }else if(!['rank','alliances'].includes(op)){
       try{ringAction(s,body,now)}catch(e){
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');

@@ -210,7 +210,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    result.base=b.name||b.occupant||b.owner||('X '+b.x+' Y '+b.y);result.title+=' · '+result.base;
    const success=result.lost==null;
    if(site&&success){
-    delete result.resources;result.army=target.army;result.site=true;
+    delete result.resources;result.army=target.army;result.site=true;result.type=site.type;
     result.total=Object.values(target.army).reduce((n,k)=>n+k,0);result.text='⚔ '+result.total;
    }
    const defense=site?Object.entries(target.army).reduce((n,[id,k])=>n+k*(byId[id].stats[1]+c.guardAttack*byId[id].stats[0]),0):target.defense;
@@ -239,12 +239,14 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   for(const p of r.points){
    const march=s.marches.find(m=>!m.enemy&&m.to===p.id&&m.kind!=='return');
    if(p.tier!==me.tier&&!march)continue;
-   const {guard,garrison,...visible}=p,owned=march?.kind==='camp';
+   const {guard,garrison,crew,...visible}=p,owned=march?.kind==='camp';
    const troops=owned?march.army:garrison||guard,known=owned||!!(s.seen?.[p.id]&&s.seen[p.id].rev===p.rev);
    const count=Object.values(troops||{}).reduce((n,v)=>n+v,0);
    points.push({...visible,guard:known?troops:null,kinds:Object.keys(troops||{}).filter(id=>troops[id]>0),guarded:!!count,known,
     strength:known||!count?count:Math.max(c.approx,Math.round(count/c.approx)*c.approx),
-    ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned,...(march?.kind==='attack'?{going:true}:{})});
+    ...travel(p),hold:hold(s,p),normalHold:c.hold[p.type==='tokens'?'tokens':'res'],occupied:owned,...(march?.kind==='attack'?{going:true}:{}),
+    // Точная защита после разведки: по ней окно атаки советует отряд.
+    ...(known&&!owned?{defense:Math.round(!count?0:garrison?stat({tech:crew||{}},garrison,1)+c.guardAttack*stat({tech:crew||{}},garrison,0):Object.entries(guard).reduce((n,[id,k])=>n+k*(byId[id].stats[1]+c.guardAttack*byId[id].stats[0]),0))}:{})});
   }
   return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],movers:r.movers||[],
    bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};

@@ -49,7 +49,7 @@ export function regional(storage,d,t){
    return {ok:true};
   }
   if(d.op==='door'){
-   const base=first('SELECT id,x,y,name,shield,might,json_extract(info,\'$.graceUntil\') AS graceUntil FROM bases WHERE id=?',d.target);
+   const base=first('SELECT id,x,y,name,shield,might,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.flagPhoto\') AS photo FROM bases WHERE id=?',d.target);
    return {door:first('SELECT door FROM doors WHERE pid=?',d.target)?.door||null,base:base||null};
   }
   // Удаление аккаунта: база уходит с карты, занятые точки свободны, отряды противников повернут домой.
@@ -304,7 +304,7 @@ export function regional(storage,d,t){
    .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,owner,due,squad})=>{
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
     const contestable=!!(post?.garrison&&owner!==pid);
-    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner,contestable,due};
+    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,...(post?.garrison&&owner!==pid?{crew:post.tech||{}}:{}),occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner,contestable,due};
    });
   // Чужие машины на дорогах к точкам: кто, откуда, куда и когда. Состав отряда не показываем.
   const movers=rows(`SELECT tr.owner,tr.uid,tr.arrival,tr.departure,tr.home,json_extract(tr.data,'$.start') AS start,json_extract(tr.data,'$.recalled') AS turned,json_extract(tr.data,'$.at.x') AS ax,json_extract(tr.data,'$.at.y') AS ay,s.x,s.y,b.x AS bx,b.y AS by,b.name
