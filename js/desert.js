@@ -2,10 +2,11 @@ import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
 import {clearOf,layout,random,radii,tau} from './desert-layout.js';
+import {winter,frostGeometry} from './winter.js';
 
 const {sin,cos,PI}=Math,cache=new Map();
-const sandstone=[0xcc7540,0xe39252,0xc4703f,0xe09a5f];
-function shape(kind,detail){
+const sandstone=winter?[0x66727f,0x7c8996,0x5d6975,0x74818d]:[0xcc7540,0xe39252,0xc4703f,0xe09a5f];
+export function shape(kind,detail){
  const id=kind+detail;
  if(cache.has(id))return cache.get(id);
  const kit=modelKit(detail),{fine,mid,face,shell,rod,box}=kit;
@@ -30,9 +31,9 @@ function shape(kind,detail){
    for(let j=0;j<n;j++){
     const q=(j+1)%n,shade=.85+.23*cos(phase-(j+.5)*tau/n+1.98);
     face(c,[toe[j],toe[q],lip[q],lip[j]],shade,.59);
-    face(0xf1aa67,[lip[j],lip[q],top[q],top[j]],shade+.2);
+    face(winter?0x9fb0c0:0xf1aa67,[lip[j],lip[q],top[q],top[j]],shade+.2);
    }
-   face(i===count-1?0xf1ad6a:0xe39955,top,1.03);
+   face(winter?0xdfeaf5:i===count-1?0xf1ad6a:0xe39955,top,1.03);
   }
  }
  function tuft(x,z,r,green){
@@ -73,7 +74,55 @@ function shape(kind,detail){
   }
   kit.fx=[0,0,0,0];
  }
- if(kind.startsWith('slab')){
+ // Зима: ели вместо акаций и пальм, замёрзшие озёра, сугробы и снеговики в касках.
+ function fir(x,z,h,a=0){
+  rod(0x4d3a30,[x,0,z],[x,h*.26,z],h*.045,5);
+  const tiers=fine?5:mid?4:3,n=fine?9:mid?7:6;
+  for(let i=0;i<tiers;i++){
+   const t=i/tiers,y=h*(.17+t*.66),r=h*.34*(1-t*.8),top=[x,y+h*(.34-.07*t),z];
+   const low=ring(x,y,z,r,r,n*2,a+i).map((p,j)=>j%2?[x+(p[0]-x)*.72,p[1]+h*.035,z+(p[2]-z)*.72]:p);
+   for(let j=0;j<n*2;j++){
+    const p=low[j],q=low[(j+1)%(n*2)],m=k=>[top[0]+(k[0]-top[0])*.62,top[1]+(k[1]-top[1])*.62,top[2]+(k[2]-top[2])*.62],P=m(p),Q=m(q);
+    const s=.86+.3*sin(a+i+j*tau/(n*2)+.7);
+    face(j%2?0x2f5f55:0x3a7263,[p,q,Q,P],s,.8);face(0xe9f2fb,[P,Q,top],s*.35+.72);
+   }
+  }
+ }
+ function mound(x,z,w,d,h){
+  const n=fine?14:mid?10:7,phase=rnd()*3,R=Array.from({length:n},()=>.82+rnd()*.3),lay=[[1,.0],[.86,.45],[.55,.83],[.2,1]].map(([k,y])=>Array.from({length:n},(_,i)=>{const q=phase-i*tau/n;return [x+w*k*R[i]*cos(q),y*h+.008,z+d*k*R[i]*sin(q)]}));
+  for(let l=1;l<lay.length;l++)for(let i=0;i<n;i++){const j=(i+1)%n,s=.93+.07*cos(phase-(i+.5)*tau/n+2);face([0xd5e4f3,0xe6f0fa,0xf6faff][l-1],[lay[l-1][i],lay[l-1][j],lay[l][j],lay[l][i]],s,l===1?.93:1)}
+  face(0xffffff,lay[3],1);
+ }
+ function ball(x,y,z,r){
+  const n=fine?14:mid?10:7,m=fine?7:5,L=Array.from({length:m+1},(_,i)=>{const t=-PI/2+PI*i/m;return Array.from({length:n},(_,j)=>{const q=-j*tau/n;return [x+r*cos(t)*cos(q),y+r*sin(t),z+r*cos(t)*sin(q)]})});
+  for(let i=0;i<m;i++)for(let j=0;j<n;j++){const q=(j+1)%n,u=(i+.5)/m;face(0xf4f9ff,[L[i][j],L[i][q],L[i+1][q],L[i+1][j]],.66+.36*u+.08*sin(-(j+.5)*tau/n+.8),1)}
+ }
+ if(winter&&kind==='snowman'){
+  mound(0,0,.95,.8,.16);ball(0,.5,0,.52);ball(0,1.17,0,.37);ball(0,1.68,0,.27);
+  rod(0xf08025,[0,1.68,.24],[0,1.65,.58],.05,5);
+  for(const s of [-1,1]){rod(0x1c2024,[s*.1,1.76,.22],[s*.1,1.76,.28],.035,5);rod(0x5a4030,[s*.3,1.25,0],[s*.82,1.55,.1],.035,4);rod(0x5a4030,[s*.66,1.45,.07],[s*.78,1.33,.16],.024,4)}
+  for(const y of [1.02,1.17,1.32])rod(0x1c2024,[0,y,.33],[0,y,.39],.035,5);
+  // Шарф и армейская каска.
+  const scarf=(y,k)=>ring(0,y,0,.3*k,.3*k,10);shell(0xd23b34,[scarf(1.4,1),scarf(1.46,1.12),scarf(1.52,.92)],false);
+  face(0xd23b34,[[.1,1.44,.3],[.27,1.42,.24],[.31,1.02,.36],[.14,1.02,.4]],1.05,.8);
+  shell(0x57683d,[ring(0,1.8,0,.36,.38,10),ring(0,1.9,0,.31,.32,10),ring(0,2.03,0,.2,.2,10),ring(0,2.08,0,.05,.05,10)]);
+ }else if(winter&&kind==='acacia'){
+  fir(0,0,3.5,.4);if(mid)fir(1.02,.55,2.05,1.7);mound(.3,.2,1.35,1,.14);
+ }else if(winter&&kind==='grass'){
+  mound(0,0,.68,.45,.2);
+ }else if(winter&&kind==='shrub'){
+  mound(0,0,.85,.6,.32);if(mid)mound(.5,.3,.45,.36,.2);
+ }else if(winter&&kind==='pond'){
+  const n=fine?26:16,R=j=>{const a=j*tau/n;return [cos(a)*2.74*(1+.106*sin(a*3)+.059*cos(a*5)),sin(a)*1.797*(1+.106*sin(a*3)+.059*cos(a*5))]},shore=(i,k,y)=>[R(i%n)[0]*k,y,R(i%n)[1]*k];
+  for(let i=0;i<n;i++){
+   face(0xf0f6fd,[shore(i,1.2,.012),shore(i+1,1.2,.012),shore(i+1,1.02,.12),shore(i,1.02,.12)],.96);
+   face(0xbcd3e6,[shore(i,1.02,.12),shore(i+1,1.02,.12),shore(i+1,.95,.03),shore(i,.95,.03)],.85);
+   face(0x86bfdc,[shore(i,.97,.034),shore(i+1,.97,.034),[0,.034,0]],.86,1.18);
+   if(i%4===0)mound(R(i)[0]*1.12,R(i)[1]*1.12,.5+rnd()*.4,.36,.24);
+  }
+  for(let i=0;i<(mid?9:4);i++){let a=rnd()*tau,x=rnd()*1.2-.6,z=rnd()*.7-.35;for(let j=0;j<3;j++){a+=rnd()*.9-.45;const L=.3+rnd()*.55,u=x+L*cos(a),v=z+L*.66*sin(a),w=.018;face(0xf2faff,[[x-w*sin(a),.04,z+w*cos(a)],[u-w*sin(a),.04,v+w*cos(a)],[u+w*sin(a),.04,v-w*cos(a)],[x+w*sin(a),.04,z-w*cos(a)]],1);x=u;z=v}}
+  for(const [i,a] of [2.68,3.25,3.81,4.56,5.18,5.88,.637].entries())fir(2.9*cos(a),2.2*sin(a),[1.9,2.5,1.6,3,2.1,2.7,1.5][i],a);
+ }else if(kind.startsWith('slab')){
   const v=Number(kind.at(-1)),big=v===3;
   stack(-.17,0,big?1.53:1.08+.08*v,[.67,1.18,.94,1.973][v],mid?2+v%3:2,v);
   stack(1.027,.322,.641,big?.863:.431,2,(v+1)%4);
@@ -132,7 +181,7 @@ function shape(kind,detail){
   box(0x57473a,.137,.836,0,.95,.317,.786,.079);
   for(const a of [-1,1])for(const b of [-1,1])rod(0x393339,[a*.602,.238,b*.377],[a*.602,.238,b*.617],.246,7);
  }
- const geo=kit.finish();
+ const geo=kit.finish();if(winter&&/^(slab|ridge|wreck|path)/.test(kind))frostGeometry(geo);
  cache.set(id,geo);
  return geo;
 }
@@ -182,6 +231,8 @@ export function desert(world){
    let tile=chunks.get(id);
    if(!tile){
     tile={list:layout(i,j),rev:-1};
+    // Снеговики на месте части сугробов: всегда одни и те же, у всех одинаковые.
+    if(winter){let k=0;tile.list=tile.list.map(p=>p.kind==='grass'&&p.level<2&&(++k+i*3+j*5)%7===0?{...p,kind:'snowman',scale:.82,level:0,angle:.5*sin(i+j+k)}:p)}
     chunks.set(id,tile);
    }
    tile.used=t;

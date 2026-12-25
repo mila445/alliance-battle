@@ -69,7 +69,7 @@ function trails(){
  return map;
 }
 const routes=trails();
-export const radii={path:.59,grass:.72,shrub:.77,acacia:1.95,pond:4.45,wreck:1.51,slab0:2.05,slab1:2.25,slab2:2.25,slab3:2.38,ridge:4.95};
+export const radii={snowman:1.1,path:.59,grass:.72,shrub:.77,acacia:1.95,pond:4.45,wreck:1.51,slab0:2.05,slab1:2.25,slab2:2.25,slab3:2.38,ridge:4.95};
 export function clearOf(p,objects){
  const radius=radii[p.kind]*p.scale;
  for(const o of objects){

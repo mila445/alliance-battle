@@ -1,3 +1,4 @@
+import {frostVertex,frostFragment} from './winter.js';
 import {modelKit} from './model-kit.js';
 // Map fortress. Build indexed, vertex-coloured geometry directly, without
 // creating several hundred temporary meshes per building or per window.
@@ -319,7 +320,7 @@ function geometry(rank,detail){
 
 // One colour pass per visible rank/detail pair. Owner colours travel with
 // the instance, so the same geometry serves both friendly and enemy bases.
-const vertexShader=`
+const vertexShader=frostVertex(`
  attribute vec4 action;
  uniform float seconds,period;
  varying vec3 tint;
@@ -343,8 +344,8 @@ const vertexShader=`
   }
   if(code==6.)tint=instanceColor;
   gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
- }`;
-const fragmentShader=`
+ }`);
+const fragmentShader=frostFragment(`
  uniform sampler2D badge;
  varying vec3 tint;
  varying vec2 flagUV;
@@ -357,7 +358,7 @@ const fragmentShader=`
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
- }`;
+ }`,'flagUV.x<0.');
 function emblem(path){
  const c=document.createElement('canvas');c.width=192;c.height=128;
  const ctx=c.getContext('2d');ctx.fillStyle='white';
@@ -376,7 +377,7 @@ export function fortresses(world){
  const seconds={value:0};
  function material(path){
   if(!paints.has(path))paints.set(path,new T.ShaderMaterial({
-   vertexColors:true,side:T.DoubleSide,vertexShader,fragmentShader,
+   vertexColors:true,side:T.DoubleSide,vertexShader,fragmentShader,extensions:{derivatives:true},
    uniforms:{seconds,period:{value:C.beaconSeconds},badge:{value:emblem(path)}}
   }));
   return paints.get(path);

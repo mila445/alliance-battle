@@ -1,3 +1,4 @@
+import {winter} from './winter.js';
 import {layout,clearOf,radii} from './desert-layout.js';
 import {CONFIG as C} from './map-config.js';
 // Tiles use the same generator and site clearances as the ground scene.
@@ -15,16 +16,16 @@ export function radarLand(){
    g.save();g.translate(p.x,p.z);g.rotate(-p.angle);
    oval(.35,.65,r,r*.58,'#261c1788');
    if(p.kind==='pond'){
-    oval(0,0,r,r*.67,'#768146');oval(0,0,r*.84,r*.54,'#128884');oval(0,-.38,r*.57,r*.31,'#2fbbb0');
+    oval(0,0,r,r*.67,winter?'#f4f9ff':'#768146');oval(0,0,r*.84,r*.54,winter?'#5f9fc4':'#128884');oval(0,-.38,r*.57,r*.31,winter?'#a5d6ee':'#2fbbb0');
     for(const x of [-.74,.49,.82]){
      g.save();g.translate(r*x,-r*.28);
      g.fillStyle='#442818';g.fillRect(-.15,-1.7,.3,2);g.translate(0,-1.7);
-     for(let a=0;a<6;a++){g.rotate(1.047);oval(.63,0,.84,.24,a%2?'#abc552':'#405724')}
+     for(let a=0;a<6;a++){g.rotate(1.047);oval(.63,0,.84,.24,winter?a%2?'#e9f3fb':'#2f5f55':a%2?'#abc552':'#405724')}
      g.restore();
     }
    }else{
-    oval(0,0,r,r*.49,'#754230');oval(0,-.42,r*.94,r*.42,'#cb8651');
-    oval(-.3,-.59,r*.63,r*.36,'#8a4b31');oval(-.3,-1,r*.58,r*.32,'#e1aa70');
+    oval(0,0,r,r*.49,winter?'#4f5f6e':'#754230');oval(0,-.42,r*.94,r*.42,winter?'#8fa3b5':'#cb8651');
+    oval(-.3,-.59,r*.63,r*.36,winter?'#66788a':'#8a4b31');oval(-.3,-1,r*.58,r*.32,winter?'#f2f8fe':'#e1aa70');
    }
    g.restore();
   }

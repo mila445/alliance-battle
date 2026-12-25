@@ -74,9 +74,10 @@ export function stats(storage,rows,exec,d,t){
 const num=x=>Math.round(x).toLocaleString('ru-RU'),part=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 export const span=ms=>ms<hour?Math.max(1,Math.round(ms/60000))+' мин':ms<2*day?(ms/hour).toFixed(1).replace('.',',').replace(',0','')+' ч':(ms/day).toFixed(1).replace('.',',').replace(',0','')+' дн';
 const clock=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы'],['wheel','🎡 Рулетка']];
+const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы'],['wheel','🎡 Рулетка'],['winter','❄️ Зима']];
 const heroNames={cmdtank:'Танк «Цербер»',cmdghost:'«Фурия»',cmdnuke:'Бомбардировщик «Армагеддон»',cmdstealth:'Разведчик «Тень»'};
 const text={
+ winter:r=>'❄️ Зима\n\n'+(r.snow?'🟢 Включена для всех игроков':'🔴 Для игроков выключена')+'\n\nЛёд, снег, сугробы, ели и снеговики на базе и на общей карте, снегопад, снег на рамках. Меняется только вид, на бои и ресурсы зима не влияет.\n\nТы видишь зиму в игре всегда. Остальные увидят перемену, когда зайдут в игру заново.',
  wheel:r=>'🎡 Рулетка\n\n'+(r.on?'🟢 Включена':'🔴 Выключена, игроки её не видят')+(r.on&&r.since?' с '+clock(r.since):'')+'\nПродажа прокрутов: '+(r.sale?'🟢 включена: '+Object.entries(C.wheel.packs).map(([n,p])=>n+' за '+p).join(', ')+' жетонов':'🔴 выключена, только бесплатные на 7-й день входа')+
   '\n🍀 Час удачи: '+(r.lucky>Date.now()?'🟢 идёт до '+clock(r.lucky)+', ночной спецназ '+C.wheel.lucky.chance+'% для всех':'выключен')+
   '\n\nПрокрутов сделали: '+num(r.spins||0)+'\nКуплено прокрутов: '+num((r.sold||0)*10+(r.bought||0))+'\nГлавный приз выпал: '+num(r.prizes||0)+' (по 5 командиров на выбор)\nКого выбирают:'+(Object.keys(r.won||{}).length?'':' пока никого')+
@@ -101,10 +102,10 @@ const text={
 };
 const gone=/kicked|not a member|chat not found|deactivated|forbidden/i;
 export async function panel(env,world,tab='players',page=0){
- const flip=({wheelon:{on:true},wheeloff:{on:false},luckyon:{lucky:true},luckyoff:{lucky:false},saleon:{sale:true},saleoff:{sale:false}})[tab];
- if(flip)tab='wheel';
+ const flip=({wheelon:{on:true},wheeloff:{on:false},luckyon:{lucky:true},luckyoff:{lucky:false},saleon:{sale:true},saleoff:{sale:false},snowon:{snow:true},snowoff:{snow:false}})[tab];
+ if(flip)tab='snow' in flip?'winter':'wheel';
  if(!text[tab])tab='players';
- let r=tab==='wheel'?await world({op:'wheel',act:flip?'set':'read',...flip}):await world({op:'stats',act:tab,page});
+ let r=['wheel','winter'].includes(tab)?await world({op:'wheel',act:flip?'set':'read',...flip}):await world({op:'stats',act:tab,page});
  if(tab==='rooms'){
   // Название и число людей спрашиваем у Telegram прямо сейчас.
   const live=await Promise.all(r.list.map(async g=>{
@@ -118,6 +119,7 @@ export async function panel(env,world,tab='players',page=0){
  }
  const keys=[tabs.slice(0,2),tabs.slice(2,4),tabs.slice(4)].map(row=>row.map(([id,label])=>({text:label,callback_data:'st:'+id+':0',...(id===tab?{style:'success'}:{style:'primary'})})));
  if(tab==='rooms'&&r.total>8)keys.push([...(r.page?[{text:'◀️ Назад',callback_data:'st:rooms:'+(r.page-1)}]:[]),...(r.total>(r.page+1)*8?[{text:'Дальше ▶️',callback_data:'st:rooms:'+(r.page+1)}]:[])]);
+ if(tab==='winter')keys.unshift([r.snow?{text:'☀️ Выключить зиму для всех',callback_data:'st:snowoff:0',style:'danger'}:{text:'❄️ Включить зиму для всех',callback_data:'st:snowon:0',style:'success'}]);
  if(tab==='wheel')keys.unshift([{text:'🎁 Выдать или забрать прокруты',callback_data:'sp:ask',style:'primary'}],...(r.on?[[r.lucky>Date.now()?{text:'⛔ Остановить час удачи',callback_data:'st:luckyoff:0',style:'danger'}:{text:'🍀 Час удачи: спецназ '+C.wheel.lucky.chance+'% на 1 час',callback_data:'st:luckyon:0',style:'success'}]]:[]),[{text:r.on?'⛔ Выключить рулетку':'✅ Включить рулетку',callback_data:'st:'+(r.on?'wheeloff':'wheelon')+':0',style:r.on?'danger':'success'}],[{text:r.sale?'⛔ Выключить продажу':'💰 Включить продажу',callback_data:'st:'+(r.sale?'saleoff':'saleon')+':0',style:r.sale?'danger':'success'}]);
  keys.push([{text:'🔄 Обновить',callback_data:'st:'+tab+':'+page}]);
  return {text:(text[tab](r)+'\n\nОбновлено: '+clock(Date.now())).slice(0,4000),reply_markup:{inline_keyboard:keys}};

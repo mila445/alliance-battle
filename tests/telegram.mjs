@@ -186,6 +186,8 @@ console.log('OK: quiet hours and grouped attack warning');
   await tab('luckyon',5);assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,0);
   await tab('luckyon');const end=registry(store,{op:'wheel',act:'get'},T).lucky;assert(end>0);assert.match(last().text,/Час удачи/);
   await tab('luckyon');assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,end);assert.equal(registry(store,{op:'wheel',act:'get'},end).lucky,0);assert.equal(registry(store,{op:'wheel',act:'get'},end-1).lucky,end);
+  // Зима для всех: включает и выключает только владелец.
+  await tab('snowon',5);assert(!registry(store,{op:'wheel',act:'get'},T).snow);await tab('snowon');assert.equal(registry(store,{op:'wheel',act:'get'},T).snow,true);assert.match(last().text,/Включена для всех/);await tab('snowoff');assert(!registry(store,{op:'wheel',act:'get'},T).snow);assert.match(last().text,/выключена/);
   await tab('luckyoff');assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,0);
   await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false,lucky:0});
   // Выдача прокрутов кнопкой: только владелец, один вопрос — одна выдача.

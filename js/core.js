@@ -1,17 +1,18 @@
 // Ядро: сцена, камера, свет, земля, материалы и общие помощники.
 import * as THREE from 'three';
 import {autopilot} from './device.js';
+import {winter,bare,snowfall} from './winter.js';
 
 export { THREE };
 
 export const SIZE = 30; // половина стороны базы
 export const edge = SIZE - 2;
 
-const SKY = 0xc9a77a;
+const SKY = winter ? 0xb4cbdf : 0xc9a77a;
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 70, 185);
+scene.fog = new THREE.Fog(SKY, winter ? 105 : 70, winter ? 290 : 185);
 
 // Ближняя плоскость намеренно далеко, а дальняя — близко: чем уже диапазон,
 // тем точнее буфер глубины и тем меньше поверхности мигают друг через друга.
@@ -58,8 +59,8 @@ for(const e of ['resize','orientationchange','pageshow'])addEventListener(e,fit)
 setInterval(fit,1000);
 
 // ---------- свет ----------
-scene.add(new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));
-const sun = new THREE.DirectionalLight(0xffd9a0, 1.35);
+scene.add(winter ? new THREE.HemisphereLight(0xe2eeff, 0xa9c0de, 1.42) : new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));
+const sun = new THREE.DirectionalLight(winter ? 0xffeedb : 0xffd9a0, winter ? 1.5 : 1.35);
 sun.position.set(18, 28, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -70,7 +71,7 @@ sun.shadow.camera.far = 80;
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.035;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xffe0bb, 0.3);
+const fill = new THREE.DirectionalLight(winter ? 0xbcd6ff : 0xffe0bb, 0.3);
 fill.position.set(-20, 14, -16);
 scene.add(fill);
 
@@ -94,8 +95,8 @@ groundGeo.rotateX(-Math.PI / 2);
 {
   const p = groundGeo.attributes.position;
   const col = new Float32Array(p.count * 3);
-  const low = new THREE.Color(0xb98c52);
-  const high = new THREE.Color(0xe3c487);
+  const low = new THREE.Color(winter ? 0xd9e8f6 : 0xb98c52);
+  const high = new THREE.Color(winter ? 0xffffff : 0xe3c487);
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const h = duneHeight(p.getX(i), p.getZ(i));
@@ -110,6 +111,7 @@ export const ground = new THREE.Mesh(
   groundGeo,
   new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false })
 );
+if (winter) bare(ground.material);
 ground.name = 'BaseSand';
 ground.receiveShadow = true;
 scene.add(ground);
@@ -124,8 +126,9 @@ pad.position.y = 0.06;
 pad.receiveShadow = true;
 scene.add(pad);
 
-const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, 0x6b5636, 0x7a6342);
-grid.material.opacity = 0.4;
+const grid = new THREE.GridHelper(SIZE * 2 - 10, 10, winter ? 0x7f9cba : 0x6b5636, winter ? 0x7f9cba : 0x7a6342);
+grid.material.opacity = winter ? 0.22 : 0.4;
+snowfall(scene, 380);
 grid.material.transparent = true;
 grid.material.depthWrite = false;
 grid.position.y = 0.1;

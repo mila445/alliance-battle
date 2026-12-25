@@ -3,6 +3,7 @@ import {grassland,sandPixels} from './desert-layout.js';
 import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {tr} from './i18n.js';
+import {winter,bare,snowTexture} from './winter.js';
 const {sin,cos,PI}=Math;
 const forms={cooler:new T.LatheGeometry([[.51,0],[.38,.37],[.31,1.05],[.43,1.51]].map(([x,y])=>new T.Vector2(x,y-.76)),16),box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(.55),tube:new T.CylinderGeometry(.5,.5,1,10),tent:new T.CylinderGeometry(.08,.7,1,4),leaf:new T.OctahedronGeometry(.6)};
 const paint=new T.MeshLambertMaterial({flatShading:true});
@@ -23,6 +24,7 @@ const height=()=>0;
 let sandMap;
 function sandTexture(){
  if(sandMap)return sandMap;
+ if(winter)return sandMap=snowTexture('map');
  const side=512;
  sandMap=new T.DataTexture(sandPixels(side,C.seed),side,side);
  sandMap.colorSpace=T.SRGBColorSpace;
@@ -50,7 +52,7 @@ function sand(size){
  const terrain=new T.PlaneGeometry(1,1,axis.length-1,axis.length-1);
  terrain.userData.axis=axis;
  const pos=terrain.attributes.position,uv=terrain.attributes.uv,colors=[];
- const color=new T.Color(),dry=new T.Color(.99,1.067,1.249),savanna=new T.Color(.521,1.156,.642),far=new T.Color(.663,.564,.557);
+ const color=new T.Color(),dry=winter?new T.Color(1,1,1):new T.Color(.99,1.067,1.249),savanna=winter?new T.Color(.9,.96,1.03):new T.Color(.521,1.156,.642),far=winter?new T.Color(.72,.82,.95):new T.Color(.663,.564,.557);
  for(let i=0;i<pos.count;i++){
   const x=axis[i%axis.length],z=axis[Math.floor(i/axis.length)];
   const rim=T.MathUtils.smoothstep(Math.max(-x,x-size,-z,z-size),24,65);
@@ -61,6 +63,7 @@ function sand(size){
  }
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
  const mesh=new T.Mesh(terrain,new T.MeshLambertMaterial({vertexColors:true,map:sandTexture()}));
+ if(winter)bare(mesh.material);
  mesh.name='region-sand';
  return mesh;
 }

@@ -1,3 +1,4 @@
+import {winter,season} from './winter.js';
 import {warmCards} from './delivery.js';
 import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume,announce,voiced} from './sound.js';
@@ -303,6 +304,8 @@ async function send(action){
   if(region){s.map=data.state.map;sides();region.update(s)}
   return true;
  }
+ // Время года сменилось: на экране загрузки начинаем заново, посреди игры только запоминаем до следующего входа.
+ if(data.state&&season(!!data.state.winter,!s&&!data.thanks))return new Promise(()=>{});
  if(data.thanks)thanks=data.thanks;
  if(action.op==='erase')return !!data.ok;
  if(action.op==='visit'){enterBase(data.visit);return true}
@@ -1362,3 +1365,4 @@ naming(k=>name(kind(k)));
 startTutor({state:()=>s,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
  skip:()=>send({op:'coach',skip:true}),tidy:()=>{if(!strip.hidden)closeStrip()},
  amount:(id,n)=>{const row=[...sheet.querySelectorAll('.qty')].find(r=>r.dataset.id===id);if(row){const need=Math.min(n,+row.firstChild.max||n);set(row,need)}}});
+if(winter){import('./winter-yard.js');import('./winter-hud.js')}

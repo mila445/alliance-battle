@@ -1,3 +1,4 @@
+import {frostVertex,frostFragment} from './winter.js';
 import {THREE as T} from './core.js';
 import {modelKit} from './model-kit.js';
 import {CONFIG as C} from './map-config.js';
@@ -463,7 +464,7 @@ export function drive(t){
  const dx=.1-1.28*cos(b)-x,dy=2.35-1.28*sin(b)-y;
  return [a,b,Math.atan2(-dx,dy),1.6*b];
 }
-const vertexShader=`
+const vertexShader=frostVertex(`
  attribute vec4 action;
  uniform float seconds;
  uniform vec4 motion;
@@ -498,8 +499,8 @@ const vertexShader=`
    if(id==12.)p.y+=lift;
   }
   gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
- }`;
-const fragmentShader=`
+ }`);
+const fragmentShader=frostFragment(`
  varying vec3 tint;
  varying vec3 uvCode;
  uniform float seconds;
@@ -516,7 +517,7 @@ const fragmentShader=`
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
- }`;
+ }`,'!(uvCode.z>4.5&&uvCode.z<6.5)');
 function surface(type,name,photo,mine){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
  const g=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);
@@ -587,7 +588,7 @@ export function resourceSites(scene){
   let mesh=batches.get(key);
   if(!mesh||mesh.count===mesh.instanceMatrix.count){
    if(!shapes.has(id))shapes.set(id,build(type,detail));
-   if(!materials.has(paint))materials.set(paint,new T.ShaderMaterial({uniforms:{seconds:time,motion,atlas:{value:surface(type,name,photo,p.occupied)}},vertexShader,fragmentShader,vertexColors:true,side:T.DoubleSide}));
+   if(!materials.has(paint))materials.set(paint,new T.ShaderMaterial({uniforms:{seconds:time,motion,atlas:{value:surface(type,name,photo,p.occupied)}},vertexShader,fragmentShader,vertexColors:true,side:T.DoubleSide,extensions:{derivatives:true}}));
    const prev=mesh;
    mesh=new T.InstancedMesh(shapes.get(id),materials.get(paint),prev?prev.count*2:8);
    mesh.name='site-'+id;mesh.frustumCulled=false;mesh.count=0;

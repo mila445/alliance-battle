@@ -675,7 +675,7 @@ export class Player extends Legacy {
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
       if(gone){s.clan=null;state.clan=null}
-      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale;s.wheelLucky=kept.wheel.lucky;wheelWelcome(s,boss)}
+      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale;s.wheelLucky=kept.wheel.lucky;s.snow=!!kept.wheel.snow;wheelWelcome(s,boss)}
       delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));
@@ -683,6 +683,8 @@ export class Player extends Legacy {
     }catch{state.socialOffline=true}
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
+    // Зима: владелец видит её всегда, остальные — когда он включит её в боте.
+    if(boss||s.snow)state.winter=true;
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }
 }

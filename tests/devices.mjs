@@ -18,7 +18,7 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
 const server=http.createServer(async(q,r)=>{
  if(q.url.startsWith('/v2')){let b='';for await(const c of q)b+=c;try{const a=await localAnswer({request:()=>({url:()=>'https://game/v2',method:()=>q.method,postData:()=>b})});r.writeHead(a.status,{'content-type':'application/json'});r.end(JSON.stringify(await a.json()))}catch(e){r.writeHead(500);r.end('{}')}return}
  const u=decodeURIComponent(q.url.split('?')[0]),p=path.join(ROOT,u==='/'?'index.html':u);if(!fs.existsSync(p)||fs.statSync(p).isDirectory()){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':MIME[path.extname(p)]||'application/octet-stream','last-modified':new Date(1.7e12).toUTCString()});if(q.method==='HEAD')return r.end();fs.createReadStream(p).pipe(r)});
-await new Promise(r=>server.listen(+process.env.PORT||8080,r));const HOME='http://localhost:'+(+process.env.PORT||8080)+'/?base=2'+(process.env.SHIM?'&shim=1':'');
+await new Promise(r=>server.listen(+process.env.PORT||8080,r));const HOME='http://localhost:'+(+process.env.PORT||8080)+'/?base=2'+(process.env.SHIM?'&shim=1':'')+(process.env.WINTER?'&winter=1':'');
 // Колесо включает только владелец, на стенде включаем его сами вместе с продажей.
 await fetch('http://localhost:'+(+process.env.PORT||8080)+'/v2',{method:'POST',body:JSON.stringify({guest:'devwarmup01x',op:'state'})});
 {const hub=[...stores.keys()].find(k=>k.startsWith('registry:'));if(!hub)throw Error('нет общего хранилища');await stores.get(hub).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',on:true,sale:true,lucky:true})}))}

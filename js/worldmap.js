@@ -11,6 +11,7 @@ import {landscape,visibleGround,warm,models,lights,remove} from './region-models
 import {tr} from './i18n.js';
 import {plate,stamp} from './map-face.js';
 import {vipGlow,vipShine} from './vip-mark.js';
+import {winter,snowfall} from './winter.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
@@ -46,7 +47,7 @@ function release(o){
 }
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
- const sun=new T.DirectionalLight(0xffefcd,1.95);sun.position.set(-40,65,24);
+ const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
  const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world);
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
@@ -55,9 +56,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:2,far:190});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00045;sun.shadow.normalBias=.055;
  world.add(sun.target);
- world.add(sun,new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
- world.background=new T.Color(0xe2b984);
- world.fog=new T.Fog(0xe4bd8a,175,205);
+ world.add(sun,winter?new T.HemisphereLight(0xe3efff,0x8fa8c8,1.7):new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
+ world.background=new T.Color(winter?0xc3d6e8:0xe2b984);
+ world.fog=new T.Fog(winter?0xc3d6e8:0xe4bd8a,175,205);
+ const calm=snowfall(world,460);
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
  scene.userData.region=true;document.body.classList.add('regionMode');
@@ -383,7 +385,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const k=(side/2-7)/R,cx=side/2,cy=side/2;
    const inner=side/2-5,at=p=>[cx+(p.x-ox)*k,cy+(p.y-oz)*k];
    mc.save();mc.beginPath();mc.arc(cx,cy,inner,0,tau);mc.clip();
-   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,'#927849');bg.addColorStop(.76,'#51482a');bg.addColorStop(1,'#121e1b');
+   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,winter?'#dbe9f5':'#927849');bg.addColorStop(.76,winter?'#8fb0cb':'#51482a');bg.addColorStop(1,winter?'#1d3347':'#121e1b');
    mc.fillStyle=bg;mc.fillRect(0,0,side,side);
    terrain(mc,ox,oz,R,k,cx,objects,modelRev,size);
    mc.strokeStyle='#f5ebb455';mc.lineWidth=.75;mc.setLineDash([3,3]);
@@ -611,7 +613,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 

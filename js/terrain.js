@@ -1,12 +1,14 @@
 // Ставит на площадку базы текстуру потрескавшейся земли.
 import { pad, THREE, ground } from './core.js';
 import { crackedSoilTexture } from './soil.js';
+import { winter, bare, snowTexture } from './winter.js';
 
-const soil = crackedSoilTexture(512, 14);
+const soil = winter ? snowTexture('pad', 2.2) : crackedSoilTexture(512, 14);
+if (winter) { bare(pad.material); pad.material.roughness = .62; } else
 soil.repeat.set(8, 8);   // плитка трещины примерно 0.45 метра
 pad.material.color.set(0xffffff);
 pad.material.map = soil;
-pad.material.bumpMap = soil;
+if (!winter) pad.material.bumpMap = soil;
 pad.material.bumpScale = 0.25;
 pad.material.needsUpdate = true;
 
@@ -14,6 +16,7 @@ pad.material.needsUpdate = true;
 let seed=792;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 function sand(){
+ if(winter){ground.material.map=snowTexture('ground',5);ground.material.needsUpdate=true;return}
  const c=document.createElement('canvas');c.width=c.height=512;
  const ctx=c.getContext('2d');ctx.fillStyle='#fff1d5';ctx.fillRect(0,0,512,512);
  for(let j=-2;j<34;j++){

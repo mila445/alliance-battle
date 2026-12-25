@@ -6,6 +6,8 @@ export function wheel(rows,exec,d,t){
  if(d.act==='set'){
   if('on' in d){if(d.on&&!w.on)w.since=t;w.on=!!d.on}
   if('sale' in d)w.sale=!!d.sale;
+  // Зимний вид игры для всех. Живёт здесь же: это такой же общий выключатель владельца.
+  if('snow' in d)w.snow=!!d.snow;
   // Час удачи кончается сам. Повторное нажатие кнопки идущий час не продлевает.
   if('lucky' in d){if(!d.lucky)w.lucky=0;else if(w.on&&!(w.lucky>t))w.lucky=t+C.wheel.lucky.ms}
   save();
@@ -16,5 +18,5 @@ export function wheel(rows,exec,d,t){
   w.won??={};for(const id of d.won||[])w.won[id]=(w.won[id]||0)+1;
   save();
  }
- return d.act==='get'?{on:w.on,sale:w.sale,lucky:w.lucky>t?w.lucky:0}:w;
+ return d.act==='get'?{on:w.on,sale:w.sale,lucky:w.lucky>t?w.lucky:0,...(w.snow?{snow:true}:{})}:w;
 }
