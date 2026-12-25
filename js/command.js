@@ -383,7 +383,7 @@ function wheel(){
  const all=Math.min(w.batch,w.have);
  return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+(p.list?'':'<b>'+(p.key==='cmd'?'★':short(p.n))+'</b>'))+
   '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+(w.picks?btn('★ '+tr('Выбрать командиров')+(w.picks>1?' · '+w.picks:''),'crown').replace('<button','<button class="brass buySpins"'):'')+
-  (w.sale?btn(tr('Купить прокруты')+' × '+w.pack+' · '+art('tokens')+' '+fmt(w.price),'spins',rolling).replace('<button','<button class="buySpins"'):'')+
+  (w.sale?'<h3>'+tr('Купить прокруты')+'</h3><div class="spinRow shelf">'+Object.entries(w.packs||{[w.pack]:w.price}).map(([n,price])=>btn('<b>× '+n+'</b><span>'+art('tokens')+' '+fmt(price)+'</span>','spins '+n,rolling)).join('')+'</div>':'')+
   (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander||p.key==='cmd';return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
   '<article class="pity"><b>'+tr('Командир гарантирован')+'</b><progress max="'+w.sure+'" value="'+w.dry+'"></progress><p>'+tr('Самое позднее через')+' '+(w.sure-w.dry)+' '+tr('прокр.')+' '+tr('Повезёт раньше — отсчёт начнётся заново.')+'</p></article>'+
   '<p>'+tr('Бесплатно')+': '+w.free+' '+tr('прокр.')+' '+tr('на 7-й день ежедневного входа.')+'</p>'+
@@ -1010,8 +1010,9 @@ root.addEventListener('click',async e=>{
  }
  if(op==='spin')return turnWheel(+id);
  if(op==='spins'){
-  if(!await ask(tr('Купить прокруты?'),s.wheel.pack+' '+tr('прокр.')+' · '+fmt(s.wheel.price)+' '+tr('жетонов.')+' '+tr('Командир гарантирован на 150-м прокруте, шансы указаны ниже.'),tr('Купить')))return;
-  if(await send({op})){won=null;render(false)}return;
+  const n=+id||s.wheel.pack,price=s.wheel.packs?.[n]||s.wheel.price;
+  if(!await ask(tr('Купить прокруты?'),n+' '+tr('прокр.')+' · '+fmt(price)+' '+tr('жетонов.')+' '+tr('Командир гарантирован на 150-м прокруте, шансы указаны ниже.'),tr('Купить')))return;
+  if(await send({op,n})){won=null;render(false)}return;
  }
  if(op==='shieldOn'){if(await send({op:'shield',id}))render();return}
  if(op==='turret'){if(await send({op:'turret',slot:+id}))render();return}

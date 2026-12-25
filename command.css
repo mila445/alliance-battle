@@ -1058,3 +1058,9 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
  #ops .mission .loot{gap:3px 5px}
 }
 @media(max-width:350px){#ops #sheet [data-c^="lang "]{padding-inline:0;font-size:11.5px;letter-spacing:-.02em}}
+#ops #sheet .shelf button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding-inline:4px}#ops #sheet .shelf span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+/* Углы повёрнутого круга не растягивают окно; плакат рулетки помещается на низком экране. */
+#ops .wheelBox{overflow:clip}
+@media(max-height:660px){#ops #grand{align-content:safe center;overflow:hidden auto;gap:6px;padding:12px}#ops #grand .rays{position:fixed}#ops #grand .fan{height:min(18vh,112px)}#ops #grand .fan img{width:min(11.5vh,72px);margin-left:max(-5.75vh,-36px)}#ops #grand .big{width:min(26vh,150px);margin-top:-40px}#ops #grand h2{margin:0;font-size:clamp(20px,4.6vh,28px)}#ops #grand p{font-size:14px;line-height:1.3}#ops #grand .present{font-size:16px}}
+@media(max-width:350px){#ops .wheelDisc span i{width:32px;margin-left:-16px}#ops .wheelDisc :is(svg,img){width:22px;height:22px}#ops .wheelDisc i>img:only-child{width:27px;height:32px}#ops .wheelDisc b{font-size:9.5px;letter-spacing:-.03em}}
+@media(max-height:480px){#ops #grand{gap:3px;padding:6px}#ops #grand .fan{height:62px}#ops #grand .fan img{width:42px;margin-left:-21px}#ops #grand .big{width:88px;margin-top:-24px}#ops #grand p{max-width:640px;font-size:13px}}

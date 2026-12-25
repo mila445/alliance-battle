@@ -578,7 +578,7 @@ export class Player extends Legacy {
         return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'invalid');
       }
       if(s.wheelOn&&['spin','spins','pick'].includes(op))try{
-        await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{sold:1}:op==='pick'?{won:[body.id]}:{spins:body.n,prizes:s.wheel.last.filter(p=>p.key==='cmd').length})});
+        await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{bought:+(body.n??10)}:op==='pick'?{won:[body.id]}:{spins:body.n,prizes:s.wheel.last.filter(p=>p.key==='cmd').length})});
       }catch{/* счётчик владельца не важнее выигрыша */}
     }
     if(prior){

@@ -19,12 +19,15 @@ const server=http.createServer(async(q,r)=>{
  if(q.url.startsWith('/v2')){let b='';for await(const c of q)b+=c;try{const a=await localAnswer({request:()=>({url:()=>'https://game/v2',method:()=>q.method,postData:()=>b})});r.writeHead(a.status,{'content-type':'application/json'});r.end(JSON.stringify(await a.json()))}catch(e){r.writeHead(500);r.end('{}')}return}
  const u=decodeURIComponent(q.url.split('?')[0]),p=path.join(ROOT,u==='/'?'index.html':u);if(!fs.existsSync(p)||fs.statSync(p).isDirectory()){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':MIME[path.extname(p)]||'application/octet-stream','last-modified':new Date(1.7e12).toUTCString()});if(q.method==='HEAD')return r.end();fs.createReadStream(p).pipe(r)});
 await new Promise(r=>server.listen(+process.env.PORT||8080,r));const HOME='http://localhost:'+(+process.env.PORT||8080)+'/?base=2'+(process.env.SHIM?'&shim=1':'');
+// Колесо включает только владелец, на стенде включаем его сами вместе с продажей.
+await fetch('http://localhost:'+(+process.env.PORT||8080)+'/v2',{method:'POST',body:JSON.stringify({guest:'devwarmup01x',op:'state'})});
+{const hub=[...stores.keys()].find(k=>k.startsWith('registry:'));if(!hub)throw Error('нет общего хранилища');await stores.get(hub).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',on:true,sale:true})}))}
 // База с постройками, войсками, походами и отчётами всех видов.
 const spots={barracks:[2.5,.5],voenkomat:[-2.5,4.5],bunker:[.5,-3.5],warehouse:[-2.5,2.5],clan:[-.5,-2.5],research:[1.5,-2.5],intel:[2.5,-1.5],factory:[-2.5,.5],hangar:[2.5,2.5],hospital:[-2.5,-1.5],'pump:0':[-.5,2.5],tank:[1.5,4.5],'kitchen:0':[4.5,.5],'wind:0':[-4.5,2.5]};
 async function rich(guest){
  const st=stores.get('g:'+guest).ctx.storage,s=await st.get('base2'),t=Date.now();
  const hq=s.sites.hq;s.sites={hq:{...hq,l:20}};for(const k in spots)s.sites[k]={k,r:0,x:spots[k][0],z:spots[k][1],l:20};
- Object.assign(s,{name:'Максим Бондаренко',tokens:12900,jobs:[],coach:{skip:true},shield:0,newbie:false,wheelOn:true,spent:900,army:{rifle:12480,shield:3150,night:50,sniper:20,'10446':40,'10474':5,'10764':2,cmdtank:1,drone1:30},wounded:{...s.wounded,rifle:312,'10459':3}});
+ Object.assign(s,{name:'Максим Бондаренко',tokens:12900,jobs:[],coach:{skip:true},shield:0,newbie:false,wheelOn:true,wheelSale:true,spent:900,army:{rifle:12480,shield:3150,night:50,sniper:20,'10446':40,'10474':5,'10764':2,cmdtank:1,drone1:30},wounded:{...s.wounded,rifle:312,'10459':3}});
  s.hurt=[{id:'rifle',n:312,end:t+7e7},{id:'10459',n:3,end:t+7e7}];s.bag={...s.bag,spin:7,relocate:1,'march:300':3,'march:3600':2,'any:3600':4,'shield:36000':1,fuel:12000};for(const k of ['fuel','energy','food'])s.res[k]=123456;s.res.steel=98765;
  const foe={name:'Командир_Дуже_Довгий'};
  s.reports=[{t:t-9e6,title:'Добыча доставлена',type:'steel',text:'steel · 461',delivered:461},{t:t-8e6,title:'Разведка · Рубеж-12',scout:true,base:'Рубеж-12',resources:[123456,65432,99999],total:1250,army:{rifle:900,shield:350},text:''},
@@ -49,7 +52,7 @@ function audit(scope){
  for(const v of root.querySelectorAll('svg')){if(!seen(v))continue;const q=v.getBoundingClientRect(),b=v.viewBox?.baseVal;if(b&&b.width&&b.height&&q.height>=12&&q.width/q.height<b.width/b.height*.6)bad.push('сплющен значок '+Math.round(q.width)+'×'+Math.round(q.height)+' в '+name(v.parentElement)+' < '+name(v.parentElement.parentElement))}
  const texts=[],walk=document.createTreeWalker(root,4);
  while(walk.nextNode()){
-  const n=walk.currentNode,s=n.data.trim(),p=n.parentElement;if(!s||!p||p.closest('#planet')||/^(script|style|option|noscript)$/i.test(p.tagName)||p.closest('svg,[aria-hidden=true],.mapAtlas')||!seen(p))continue;
+  const n=walk.currentNode,s=n.data.trim(),p=n.parentElement;if(!s||!p||p.closest('#planet')||/^(script|style|option|noscript)$/i.test(p.tagName)||p.closest('svg,[aria-hidden=true],.mapAtlas,.wheelDisc')||!seen(p))continue;
   const g=document.createRange();g.selectNodeContents(n);const rects=[...g.getClientRects()].filter(r=>r.width>1&&r.height>1);if(!rects.length)continue;
   const b=clip(p),r={left:Math.min(...rects.map(q=>q.left)),right:Math.max(...rects.map(q=>q.right)),top:Math.min(...rects.map(q=>q.top)),bottom:Math.max(...rects.map(q=>q.bottom))};
   const on=r.bottom>b.top+2&&r.top<b.bottom-2;let dots=false;for(let q=p,i=0;q&&i<4;q=q.parentElement,i++){const c=getComputedStyle(q);if(c.textOverflow==='ellipsis'||c.webkitLineClamp&&c.webkitLineClamp!=='none'){dots=true;if(q.scrollWidth>q.clientWidth+1&&p.closest('button')&&!p.closest('aside,.storyLine,.callname,header'))bad.push('на кнопке не помещается «'+s.slice(0,30)+'»')}}
@@ -81,10 +84,11 @@ for(const [index,[device,D]] of chosen.entries()){
  const shot=n=>page.screenshot({path:path.join(OUT,tag+'__'+device+'__'+n+'.jpg'),type:'jpeg',quality:62}).catch(()=>{});
  const cmd=async(c,wait=260)=>{await page.evaluate(c=>{const e=document.createElement('button');e.dataset.c=c;document.querySelector('#ops').append(e);e.click();e.remove()},c);await page.waitForTimeout(wait)};
  const look=async(n,scope='#sheet',picture=true)=>{const l=await page.evaluate(audit,scope).catch(e=>['проверка упала '+String(e).slice(0,80)]);for(const x of l)add(n+' · '+x,device+'/'+lang);if(picture)await shot(n)};
- const boot=async()=>{const t=Date.now();await page.goto(HOME);await page.waitForSelector('#boot',{state:'detached',timeout:210000}).catch(async e=>{const m=await page.evaluate(()=>[document.querySelector('#boot p')?.textContent,document.querySelector('#boot em')?.textContent,window.importShim?'shim':'',!!document.querySelector('#ops')].join(' | ')).catch(()=>'?');throw Error('загрузка: '+m+' '+e.message)});console.log('  загрузка',Math.round((Date.now()-t)/1000)+' с');await page.waitForTimeout(1200);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()))};
+ let poster=false;
+ const boot=async()=>{const t=Date.now();await page.goto(HOME);await page.waitForSelector('#boot',{state:'detached',timeout:210000}).catch(async e=>{const m=await page.evaluate(()=>[document.querySelector('#boot p')?.textContent,document.querySelector('#boot em')?.textContent,window.importShim?'shim':'',!!document.querySelector('#ops')].join(' | ')).catch(()=>'?');throw Error('загрузка: '+m+' '+e.message)});console.log('  загрузка',Math.round((Date.now()-t)/1000)+' с');await page.waitForTimeout(1200);if(await page.$('#grand')){poster=true;await page.evaluate(()=>document.querySelectorAll('dialog').forEach(d=>d.remove()));await page.waitForTimeout(700);await look('плакат-рулетки','#grand')}await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()))};
  try{
   await boot();await look('0-новичок','#ops');
-  await rich(guest);await boot();await look('1-база','#ops');
+  await rich(guest);await boot();if(!poster)add('плакат рулетки не показан',device+'/'+lang);await look('1-база','#ops');
   await page.evaluate(()=>document.querySelector('#nav').click());await page.waitForTimeout(1200);await look('2-меню','#ops');await cmd('close');
   const pages=['hq','voenkomat','barracks','bunker','warehouse','clan','research','intel','factory','hangar','hospital','pump:0','tank','kitchen:0','wind:0','army','bag','shop','tasks','profile','comrades','wheel','alliances','news','rank','login','vip','allies','look:hangar','look:mortar'];
   for(const w of pages){

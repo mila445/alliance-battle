@@ -86,7 +86,7 @@ export const CONFIG={
  // Шансы закрытых призов достаются сырью, поэтому сумма всегда 100.
  // hq — с какого уровня штаба рулетка появляется у игрока.
  // gift — подарок при открытии рулетки. reward — сколько командиров даёт главный приз, какого именно, выбирает игрок.
- wheel:{hq:1,gift:3,reward:5,free:10,pack:10,price:500,sure:150,batch:10,
+ wheel:{hq:1,gift:3,reward:5,free:10,packs:{1:50,3:150,10:500},sure:150,batch:10,
   // Чей командир: какое здание и какого уровня нужно.
   heroes:{cmdtank:['factory',1],cmdghost:['voenkomat',1],cmdnuke:['hangar',1],cmdstealth:['intel',1]},
   // pool — любой боец рода войск. Сколько штук — в pools, от слабого к сильному, каждый следующий реже предыдущего (fall).
@@ -803,7 +803,7 @@ export function act(s,a,t){
  }
  if(op==='spin'){spin(s,n);return}
  if(op==='pick'){pick(s,id);return}
- if(op==='spins'){spend(s,C.wheel.price);count(s.bag,'spin',C.wheel.pack);return}
+ if(op==='spins'){const k=n??10,price=positive(k)&&C.wheel.packs[k];check(price);spend(s,price);count(s.bag,'spin',k);return}
  if(op==='open'){
   check(own(s.bag,id)&&positive(n)&&s.bag[id]>=n);
   let used=n;
@@ -1048,7 +1048,7 @@ export function view(s){
  jobs:s.jobs.map(({helpers,...j})=>({...j,helps:helpers?.length})),log:s.log,tech:trees.map(k=>node(s,k)),branches,clan:s.clan,clanPrice:C.clanPrice,clanLimit:C.clanLimit,
  map:world.view(s),marches:s.marches.map(m=>detect(s,m)),reports:s.reports,bag:s.bag,steps:tasks(s),login:s.lastDay!==s.day,streak:s.streak,
  builderDays:C.builderDays,dailyGifts:Array.from({length:7},(_,i)=>dailyGift(s,i)),vip:vip(s),vipGives:{speed:C.vipBoost,builder:C.second},spent:s.spent,tokens:s.tokens,notify:s.notify,mute:s.mute||[],news:C.NEWS,invite:{...C.invite,got:s.invited||0,last:s.inviteLast},
- wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],picks:s.wheel?.picks||0,picked:s.wheel?.picked||null,reward:C.wheel.reward,advice:advise(s),free:C.wheel.free,pack:C.wheel.pack,price:C.wheel.price,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
+ wheel:{open:wheelReady(s),sale:!!s.wheelSale,have:s.bag.spin||0,dry:s.wheel?.dry||0,seq:s.wheel?.seq||0,last:s.wheel?.last||[],picks:s.wheel?.picks||0,picked:s.wheel?.picked||null,reward:C.wheel.reward,advice:advise(s),free:C.wheel.free,pack:10,price:C.wheel.packs[10],packs:C.wheel.packs,sure:C.wheel.sure,batch:C.wheel.batch,prizes:wheelPrizes(s)},
  closed:Object.fromEntries(units.filter(u=>!unitOpen(s,u)).map(u=>[u.id,homeOf(u)])),
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  percent:Object.fromEntries(['troops','vehicles','air'].map(k=>[k,['damage','armor','cargo'].map(x=>round(bonus(s,k,x)*100))])),

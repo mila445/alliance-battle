@@ -555,6 +555,7 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  assert.throws(()=>act(s,{op:'spin',n:1},t),/spins/);
  assert.throws(()=>act(s,{op:'spins'},t),/tokens/);
  s.tokens=500;act(s,{op:'spins'},t);assert.equal(s.bag.spin,10);assert.equal(s.tokens,0);
+ s.tokens=200;act(s,{op:'spins',n:1},t);act(s,{op:'spins',n:3},t);assert.equal(s.bag.spin,14);assert.equal(s.tokens,0);s.tokens=999;for(const n of [0,2,-1,1.5,'toString',1e9])assert.throws(()=>act(s,{op:'spins',n},t));assert.equal(s.tokens,999);s.bag.spin=10;s.tokens=0;
  for(const n of [0,11,1.5,-1,NaN])assert.throws(()=>act(s,{op:'spin',n},t));
  // Командир ровно на 150-м прокруте без удачи, недоступный лежит закрытым в рюкзаке.
  s.bag.spin=150;for(let i=0;i<14;i++)spin(s,10,()=>.5);
