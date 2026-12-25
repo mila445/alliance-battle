@@ -488,6 +488,9 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  {const post=(path,b)=>(now+=1001,objects.get('g:'+g)).fetch(new Request('https://x/'+path,{method:'POST',body:JSON.stringify(b)})).then(r=>r.json());
   assert((await post('gift',{key:'spin',n:10,once:'sp:1',from:'owner'})).ok);await post('gift',{key:'spin',n:10,once:'sp:1',from:'owner'});assert.equal((await post('wallet',{})).spins,10,'двойное нажатие не выдаёт дважды');
   assert.deepEqual(await post('gift',{take:3,once:'sp:2'}),{ok:true,taken:3,left:7});{const again=await post('gift',{take:3,once:'sp:2'});assert.equal(again.left,7,JSON.stringify(again))};assert.deepEqual(await post('gift',{take:1e9,once:'sp:3'}),{ok:true,taken:7,left:0});assert.equal((await request(g,'state')).state.wheel.have,0)}
+ // Час удачи: вошедший сразу видит новые шансы, час кончился — старые.
+ const night=v=>v.wheel.prizes.flatMap(p=>p.list||[p]).find(p=>p.key==='squad:night').chance;
+ {const before=night((await request(g,'state')).state);await turn({act:'set',lucky:true});const v=(await request(g,'state',{arrival:true})).state;assert(Math.abs(night(v)-50)<1e-9);assert.equal(v.wheel.lucky.unit,'night');now=Math.max(now,v.wheel.lucky.until)+1000;assert.equal(night((await request(g,'state')).state),before)}
  await turn({act:'set',on:false});assert.equal((await request(g,'spin',{n:1})).error,'off');
  console.log('OK: wheel switch, sale switch, counters');
 }
@@ -541,9 +544,10 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  const cleared=await request(B,'forget',{},'/v2',1001);assert(cleared.ok);assert.equal(cleared.state.reports.length,0);assert(cleared.state.marches.length>0);
  // 3. Пришёл, когда хозяин уже ушёл: просто занял.
  const L=trip(C,free.id);await go(D,{rifle:200});due(D,L.end+5000);now=L.end+5001;await state(D,0);assert.equal(trip(D,free.id).kind,'camp');assert.equal(row(free.id).owner,id(D));
+ const quiet=g=>request(g,'state',{center:{x:free.x,y:free.y}},'/v2',1001); // без входа в игру: он обновил бы список друзей с сервера
  // 4. Союзники не дерутся: второй возвращается целым.
- reset();lay({rifle:40,shield:20});for(const g of [A,B])edit(g,s=>{s.social={...(s.social||{}),friends:[{pid:id(g===A?B:A)}]};s.listAt=now;s.mapAt=0});await state(A);edit(B,s=>{s.social.friends=[{pid:id(A)}]});await state(B);
- await go(A,{rifle:500});await go(B,{rifle:500});T=now+100000;due(A,T);due(B,T+10000);now=T+10001;await state(A,0);await state(B,0);
+ reset();lay({rifle:40,shield:20});for(const g of [A,B])edit(g,s=>{s.social={...(s.social||{}),friends:[{pid:id(g===A?B:A)}]};s.listAt=now;s.mapAt=0});await quiet(A);edit(B,s=>{s.social.friends=[{pid:id(A)}]});await quiet(B);
+ await go(A,{rifle:500});await go(B,{rifle:500});T=now+100000;due(A,T);due(B,T+10000);now=T+10001;await quiet(A,0);await quiet(B,0);
  if(JSON.parse(read('SELECT info FROM bases WHERE id=?',id(A))[0].info).pals.length||JSON.parse(read('SELECT info FROM bases WHERE id=?',id(B))[0].info).pals.length){assert.equal(trip(A,free.id).kind,'camp');assert.equal(trip(B,free.id).army.rifle,500);assert.equal(log(B).at(-1).key||log(B).at(-1).title,'Отряд вернулся')}else throw Error('список друзей не дошёл до карты');
  // 5. Проиграл охране: она поредела, разведывать заново не нужно.
  reset();lay({rifle:44,shield:22});await state(D);await go(D,{rifle:50});now=trip(D,free.id).end+1;const view=(await state(D,0)).state,left=JSON.parse(row(free.id).data).guard;

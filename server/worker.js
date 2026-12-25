@@ -508,7 +508,7 @@ export class Player extends Legacy {
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
     if(['spin','spins'].includes(op)){
       const w=await world(this.env,{op:'wheel',act:'get'});
-      s.wheelOn=w.on;s.wheelSale=w.sale;
+      s.wheelOn=w.on;s.wheelSale=w.sale;s.wheelLucky=w.lucky;
       if(!boss&&(!wheelReady(s)||op==='spins'&&!w.sale))return fail('off');
     }
     // Своих не атакуем и не разведываем: ни базу, ни захваченную точку.
@@ -630,7 +630,7 @@ export class Player extends Legacy {
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
-    const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
+    const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||op==='state'&&(body.arrival||body.wheel)||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
     if(!wantList)Object.assign(state,s.social);
     const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     if(wantList)try{
@@ -643,7 +643,7 @@ export class Player extends Legacy {
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
       if(gone){s.clan=null;state.clan=null}
-      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale;wheelWelcome(s,boss)}
+      if(kept.wheel){s.wheelOn=kept.wheel.on;s.wheelSale=kept.wheel.sale;s.wheelLucky=kept.wheel.lucky;wheelWelcome(s,boss)}
       delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));

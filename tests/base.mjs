@@ -557,6 +557,13 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  s.tokens=500;act(s,{op:'spins'},t);assert.equal(s.bag.spin,10);assert.equal(s.tokens,0);
  s.tokens=200;act(s,{op:'spins',n:1},t);act(s,{op:'spins',n:3},t);assert.equal(s.bag.spin,14);assert.equal(s.tokens,0);s.tokens=999;for(const n of [0,2,-1,1.5,'toString',1e9])assert.throws(()=>act(s,{op:'spins',n},t));assert.equal(s.tokens,999);s.bag.spin=10;s.tokens=0;
  for(const n of [0,11,1.5,-1,NaN])assert.throws(()=>act(s,{op:'spin',n},t));
+ { // Час удачи: ровно 50% на ночной спецназ, сумма 100, командир не меняется, по окончании всё как было.
+  const q=structuredClone(s),chance=v=>v.wheel.prizes.flatMap(p=>p.list||[p]).find(p=>p.key==='squad:night').chance,sum=v=>v.wheel.prizes.reduce((n,p)=>n+p.chance,0),usual=view(q);
+  q.wheelOn=true;q.wheelLucky=q.t+1000;const v=view(q);assert(Math.abs(chance(v)-50)<1e-9);assert(Math.abs(sum(v)-100)<1e-9);assert.equal(v.wheel.prizes[0].chance,.0001);assert.equal(v.wheel.lucky.until,q.t+1000);
+  for(const p of v.wheel.prizes)if(p.list)assert(Math.abs(p.list.reduce((n,x)=>n+x.chance,0)-p.chance)<1e-9);
+  let seed=7,hit=0;const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;for(let i=0;i<2000;i++){q.bag.spin=10;q.wheel={dry:0,seq:0};hit+=spin(q,10,rnd).filter(p=>p.key==='squad:night').length}assert(hit>9600&&hit<10400,'выпало '+hit);
+  q.wheelLucky=q.t;assert.equal(view(q).wheel.lucky,0);assert.equal(chance(view(q)),chance(usual));hit=0;for(let i=0;i<2000;i++){q.bag.spin=10;q.wheel={dry:0,seq:0};hit+=spin(q,10,rnd).filter(p=>p.key==='squad:night').length}assert(Math.abs(hit/200-chance(usual))<.4,'обычный '+hit/200);
+ }
  // Командир ровно на 150-м прокруте без удачи, недоступный лежит закрытым в рюкзаке.
  s.bag.spin=150;for(let i=0;i<14;i++)spin(s,10,()=>.5);
  assert(!Object.keys(s.bag).some(k=>k.startsWith('squad:cmd')));

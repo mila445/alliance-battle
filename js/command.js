@@ -381,7 +381,7 @@ function wheel(){
  const rows=[...w.prizes].sort((a,b)=>b.tier-a.tier||a.chance-b.chance);
  const odd=(p,tier)=>'<div style="--tone:'+tones[tier]+'"><i>'+prizeIcon(p.key)+'</i><span>'+prizeName(p.key)+(p.list?' ▾':' × '+fmt(p.n))+'</span><b>'+percent(p.chance)+'</b></div>';
  const all=Math.min(w.batch,w.have);
- return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+disc(w.prizes,p=>prizeIcon(p.key)+(p.list?'':'<b>'+(p.key==='cmd'?'★':short(p.n))+'</b>'))+
+ return (w.hidden?'<p class="hint">'+tr('Рулетка выключена: её видишь только ты.')+'</p>':'')+(w.lucky?'<div class="luckyBar"><b>'+w.lucky.chance+'%</b><span>'+tr(luckyUnit().name)+'<small>'+tr('Час удачи')+' · '+luckyTime()+'</small></span></div>':'')+disc(w.prizes,p=>prizeIcon(p.key)+(p.list?'':'<b>'+(p.key==='cmd'?'★':short(p.n))+'</b>'))+
   '<p class="spinsLeft">'+tr('Прокрутов')+' · <b>'+fmt(w.have)+'</b></p><div class="spinRow">'+btn(tr('Крутить'),'spin 1',!w.have||rolling).replace('<button','<button class="brass"')+(all>1?btn(tr('Крутить')+' × '+all,'spin '+all,rolling).replace('<button','<button class="brass"'):'')+'</div>'+(w.picks?btn('★ '+tr('Выбрать командиров')+(w.picks>1?' · '+w.picks:''),'crown').replace('<button','<button class="brass buySpins"'):'')+
   (w.sale?'<h3>'+tr('Купить прокруты')+'</h3><div class="spinRow shelf">'+Object.entries(w.packs||{[w.pack]:w.price}).map(([n,price])=>btn('<b>× '+n+'</b><span>'+art('tokens')+' '+fmt(price)+'</span>','spins '+n,rolling)).join('')+'</div>':'')+
   (won?'<h3>'+tr('Выпало')+'</h3><div class="wonGrid">'+won.map(p=>{const u=prizeUnit(p.key),hero=u?.commander||p.key==='cmd';return '<article class="'+(hero?'hero':'')+'" style="--tone:'+tones[w.prizes[p.at]?.tier||0]+'">'+prizeIcon(p.key)+'<small>'+prizeName(p.key)+'</small><b>×'+fmt(p.n)+'</b>'+(p.kept?'<em>'+tr('в рюкзаке')+'</em>':'')+'</article>'}).join('')+'</div>':'')+
@@ -477,6 +477,20 @@ const story=()=>({
 });
 let branch='economy',summary='',unread=false;
 const channel=document.createElement('aside');root.append(channel);
+// Час удачи: уведомление один раз на каждый такой час, у всех одинаковое. Прочитал — больше не появится, кончился час — исчезнет само.
+let luckyTimer;
+const luckyUnit=()=>s.roster.find(u=>u.id===s.wheel.lucky.unit);
+const luckyTime=()=>'<time data-end="'+s.wheel.lucky.until+'">'+duration((s.wheel.lucky.until-clock())/1000)+'</time>';
+function luckyBanner(){
+ clearTimeout(luckyTimer);
+ const until=s.wheel?.lucky?.until||0,key='ab_lucky-'+s.pid;
+ try{if(!(until>clock())||+localStorage.getItem(key)===until)return}catch{return}
+ if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){luckyTimer=setTimeout(luckyBanner,3000);return}
+ localStorage.setItem(key,String(until));
+ const u=luckyUnit(),L=s.wheel.lucky,el=document.createElement('div');el.id='grand';el.className='luckyHour';el.dataset.until=until;el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Час удачи')+': '+tr(u.name)+' '+L.chance+'%');
+ el.innerHTML='<div class="lhCard"><img class="lhArt" alt="" src="img/wheel/lucky-night.webp"><i class="lhSparks" aria-hidden="true">'+Array.from({length:14},(_,i)=>'<u style="--x:'+(i*37%97)+'%;--d:'+(i*.53%5).toFixed(2)+'s;--t:'+(5+i*1.7%4).toFixed(1)+'s;--s:'+(2+i%3)+'px"></u>').join('')+'</i><div class="lhText"><span class="lhLive">'+tr('Час удачи')+luckyTime()+'</span><strong>'+L.chance+'%</strong><h2>'+tr(u.name)+'</h2><p>'+tr('Такой шанс в рулетке сейчас у всех игроков.')+'</p>'+btn(tr('Крутить'),'grand wheel').replace('<button','<button class="lhGo"')+btn(tr('Понятно'),'grand').replace('<button','<button class="lhOk"')+'</div></div>';
+ root.append(el);sound('win');
+}
 // Баннер открытия: один раз, когда рулетка впервые доступна и экран свободен от окон и обучения.
 let bannerTimer;
 function wheelBanner(){
@@ -491,6 +505,7 @@ function wheelBanner(){
  root.append(el);sound('win');pulse('medium');
 }
 function status(first){
+ setTimeout(luckyBanner,first?5000:600);
  setTimeout(wheelBanner,first?6000:900);
  if(first&&s.away){
   const earned=Object.fromEntries(Object.entries(s.away.gain).filter(([,n])=>n));
@@ -514,7 +529,7 @@ function status(first){
  const fw=$('#fortune');fw.hidden=!s.wheel?.open;
  if(!fw.hidden){
   if(!fw.firstChild)fw.innerHTML=wheelButton()+'<b></b>';
-  fw.setAttribute('aria-label',name('wheel'));fw.querySelector('em').textContent=tr('Крутить');fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have>99?'99+':s.wheel.have||0;
+  fw.setAttribute('aria-label',name('wheel'));fw.querySelector('em').textContent=s.wheel.lucky?s.wheel.lucky.chance+'%':tr('Крутить');fw.classList.toggle('luckyNow',!!s.wheel.lucky);fw.lastChild.textContent=s.wheel.picks?'★':s.wheel.have>99?'99+':s.wheel.have||0;
  }
  const pals=$('#comrades'),gifts=inviteReady(s);pals.hidden=false;
  if(!pals.firstChild)pals.innerHTML=inviteBadge()+'<small></small><b></b>';
@@ -843,7 +858,7 @@ function render(keep=true){
 }
 function go(k){if(!s||failures>=3)return;if(k==='hammer'||k==='sites'||k==='walls'){openStrip(k==='sites'?'build':k==='walls'?'walls':stripTab);return}region?.menu(null);if(k.startsWith('look:'))lookAt=k.slice(5);expand(false);sound(!k?'close':'open');if(s.sites[k])sound(kind(k)==='wind'?'gust':kind(k));if(page==='report'){summary='';status(false)}page=k;tab='';if(k==='vip')vipPick=null;if(k==='wheel')won=null;if(k==='bag')bagGroup='all';
  if(['rank','bag','alliances'].includes(k)){localStorage.setItem(k+'-'+s.pid,String(k==='rank'?s.rankRevision:k==='bag'?s.bagRevision:s.allianceRevision));status(false)}
- render(false);if(k==='vip')centerVip();if(k==='alliances'||k==='rank')send({op:k})}
+ render(false);if(k==='vip')centerVip();if(k==='alliances'||k==='rank')send({op:k});if(k==='wheel'&&!s.wheel?.lucky)send({op:'state',wheel:1})}
 function times(){
  for(const el of sheet.querySelectorAll('[data-camp]')){
   const m=s.marches.find(m=>m.uid===+el.dataset.camp),p=s.map.points.find(p=>p.id===m?.to);
@@ -852,7 +867,7 @@ function times(){
  for(const lane of sheet.querySelectorAll('.lane[data-start]')){const f=Math.max(0,Math.min(1,(clock()-lane.dataset.start)/(lane.dataset.end-lane.dataset.start||1)));lane.style.setProperty('--p',lane.classList.contains('back')?1-f:f);lane.setAttribute('aria-valuenow',Math.round(f*100))}
  for(const bar of sheet.querySelectorAll('progress[data-load]')){const m=s.marches.find(m=>m.uid===+bar.dataset.load),p=s.map.points.find(p=>p.id===m?.to);if(m)bar.value=p?Math.min(m.max,p.total*(clock()-m.start)/(m.full||m.end-m.start)):m.gathered}
  for(const bar of sheet.querySelectorAll('progress[data-start]'))bar.value=100*(clock()-bar.dataset.start)/(bar.dataset.end-bar.dataset.start||1);
- if(s)[...sheet.querySelectorAll('time'),...root.querySelectorAll('#visit time')].forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
+ if(s)[...sheet.querySelectorAll('time'),...root.querySelectorAll('#visit time,#grand time')].forEach(el=>el.textContent=duration((+el.dataset.end-clock())/1000))}
 function total(row){
  if(!['hire','rotor','medical','scouts','wounded'].includes(tab))return;
  const id=row.dataset.id,unit=tab!=='wounded'?s.catalog[page]?.find(u=>u.id===id):s.healing[id];
@@ -1286,6 +1301,8 @@ addEventListener('building',e=>{if(!guest2&&s?.sites[e.detail.key])go(e.detail.k
 setInterval(()=>{
  if(document.hidden||pending)return;
  times();
+ // Час удачи кончился: убираем уведомление и просим у сервера обычные шансы.
+ if(s?.wheel?.lucky&&s.wheel.lucky.until<=clock()&&!rolling){s.wheel.lucky=0;$('#grand.luckyHour')?.remove();if(!offline){send({op:'state',wheel:1}).then(()=>{if(page==='wheel')render(false)});return}}
  if(s&&!offline)refreshCounters();
  if((Date.now()>=next&&(!page||offline))||(!offline&&s&&(s.jobs.some(j=>j.end<=clock())||s.marches.some(m=>m.kind&&!m.enemy&&m.end<=clock()))))send({op:page==='rank'||page==='alliances'?page:'state'});
 },1000);

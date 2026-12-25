@@ -78,6 +78,7 @@ const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['gro
 const heroNames={cmdtank:'Танк «Цербер»',cmdghost:'«Фурия»',cmdnuke:'Бомбардировщик «Армагеддон»',cmdstealth:'Разведчик «Тень»'};
 const text={
  wheel:r=>'🎡 Рулетка\n\n'+(r.on?'🟢 Включена':'🔴 Выключена, игроки её не видят')+(r.on&&r.since?' с '+clock(r.since):'')+'\nПродажа прокрутов: '+(r.sale?'🟢 включена: '+Object.entries(C.wheel.packs).map(([n,p])=>n+' за '+p).join(', ')+' жетонов':'🔴 выключена, только бесплатные на 7-й день входа')+
+  '\n🍀 Час удачи: '+(r.lucky>Date.now()?'🟢 идёт до '+clock(r.lucky)+', ночной спецназ '+C.wheel.lucky.chance+'% для всех':'выключен')+
   '\n\nПрокрутов сделали: '+num(r.spins||0)+'\nКуплено прокрутов: '+num((r.sold||0)*10+(r.bought||0))+'\nГлавный приз выпал: '+num(r.prizes||0)+' (по 5 командиров на выбор)\nКого выбирают:'+(Object.keys(r.won||{}).length?'':' пока никого')+
   Object.entries(r.won||{}).map(([id,n])=>'\n    '+(heroNames[id]||id)+' — '+n).join('')+'\n\nРулетка открыта всем со штаба '+C.wheel.hq+'. При первом открытии каждый один раз получает прокрутов: '+C.wheel.gift+'. Перемену увидят в течение пяти минут. Ты видишь рулетку в игре всегда.',
  players:r=>'👥 Игроки\n\n🟢 Сейчас в игре: '+num(r.online)+'\nРекорд за сегодня: '+num(r.peak)+' · за всё время: '+num(r.ever)+
@@ -100,7 +101,7 @@ const text={
 };
 const gone=/kicked|not a member|chat not found|deactivated|forbidden/i;
 export async function panel(env,world,tab='players',page=0){
- const flip=({wheelon:{on:true},wheeloff:{on:false},saleon:{sale:true},saleoff:{sale:false}})[tab];
+ const flip=({wheelon:{on:true},wheeloff:{on:false},luckyon:{lucky:true},luckyoff:{lucky:false},saleon:{sale:true},saleoff:{sale:false}})[tab];
  if(flip)tab='wheel';
  if(!text[tab])tab='players';
  let r=tab==='wheel'?await world({op:'wheel',act:flip?'set':'read',...flip}):await world({op:'stats',act:tab,page});
@@ -117,7 +118,7 @@ export async function panel(env,world,tab='players',page=0){
  }
  const keys=[tabs.slice(0,2),tabs.slice(2,4),tabs.slice(4)].map(row=>row.map(([id,label])=>({text:label,callback_data:'st:'+id+':0',...(id===tab?{style:'success'}:{style:'primary'})})));
  if(tab==='rooms'&&r.total>8)keys.push([...(r.page?[{text:'◀️ Назад',callback_data:'st:rooms:'+(r.page-1)}]:[]),...(r.total>(r.page+1)*8?[{text:'Дальше ▶️',callback_data:'st:rooms:'+(r.page+1)}]:[])]);
- if(tab==='wheel')keys.unshift([{text:'🎁 Выдать или забрать прокруты',callback_data:'sp:ask',style:'primary'}],[{text:r.on?'⛔ Выключить рулетку':'✅ Включить рулетку',callback_data:'st:'+(r.on?'wheeloff':'wheelon')+':0',style:r.on?'danger':'success'}],[{text:r.sale?'⛔ Выключить продажу':'💰 Включить продажу',callback_data:'st:'+(r.sale?'saleoff':'saleon')+':0',style:r.sale?'danger':'success'}]);
+ if(tab==='wheel')keys.unshift([{text:'🎁 Выдать или забрать прокруты',callback_data:'sp:ask',style:'primary'}],...(r.on?[[r.lucky>Date.now()?{text:'⛔ Остановить час удачи',callback_data:'st:luckyoff:0',style:'danger'}:{text:'🍀 Час удачи: спецназ '+C.wheel.lucky.chance+'% на 1 час',callback_data:'st:luckyon:0',style:'success'}]]:[]),[{text:r.on?'⛔ Выключить рулетку':'✅ Включить рулетку',callback_data:'st:'+(r.on?'wheeloff':'wheelon')+':0',style:r.on?'danger':'success'}],[{text:r.sale?'⛔ Выключить продажу':'💰 Включить продажу',callback_data:'st:'+(r.sale?'saleoff':'saleon')+':0',style:r.sale?'danger':'success'}]);
  keys.push([{text:'🔄 Обновить',callback_data:'st:'+tab+':'+page}]);
  return {text:(text[tab](r)+'\n\nОбновлено: '+clock(Date.now())).slice(0,4000),reply_markup:{inline_keyboard:keys}};
 }

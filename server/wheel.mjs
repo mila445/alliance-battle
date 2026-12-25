@@ -1,10 +1,13 @@
 // Рулетка: общий выключатель и счётчики. Прокруты считает сама база игрока (domain/engine.mjs), здесь только «включено» и итоги.
+import {CONFIG as C} from '../domain/engine.mjs';
 export function wheel(rows,exec,d,t){
  const w={on:false,sale:false,...JSON.parse(rows("SELECT value FROM settings WHERE key='wheel'")[0]?.value||'{}')};
  const save=()=>exec("INSERT OR REPLACE INTO settings VALUES('wheel',?)",JSON.stringify(w));
  if(d.act==='set'){
   if('on' in d){if(d.on&&!w.on)w.since=t;w.on=!!d.on}
   if('sale' in d)w.sale=!!d.sale;
+  // Час удачи кончается сам. Повторное нажатие кнопки идущий час не продлевает.
+  if('lucky' in d){if(!d.lucky)w.lucky=0;else if(w.on&&!(w.lucky>t))w.lucky=t+C.wheel.lucky.ms}
   save();
  }
  if(d.act==='log'){
@@ -13,5 +16,5 @@ export function wheel(rows,exec,d,t){
   w.won??={};for(const id of d.won||[])w.won[id]=(w.won[id]||0)+1;
   save();
  }
- return d.act==='get'?{on:w.on,sale:w.sale}:w;
+ return d.act==='get'?{on:w.on,sale:w.sale,lucky:w.lucky>t?w.lucky:0}:w;
 }

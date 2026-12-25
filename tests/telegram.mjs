@@ -181,8 +181,13 @@ console.log('OK: quiet hours and grouped attack warning');
   await write(own,'🎡 Рулетка');assert.match(last().text,/Выключена/);
   await tab('wheelon',5);assert.equal(registry(store,{op:'wheel',act:'get'},T).on,false);
   await tab('wheelon');assert.match(last().text,/🟢 Включена/);assert.match(last().text,/Продажа прокрутов: 🔴/);
-  await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true});
-  await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false});
+  await tab('saleon');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:true,sale:true,lucky:0});
+  // Час удачи: ровно час, повторное нажатие не продлевает, кончается сам, посторонний не включит.
+  await tab('luckyon',5);assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,0);
+  await tab('luckyon');const end=registry(store,{op:'wheel',act:'get'},T).lucky;assert(end>0);assert.match(last().text,/Час удачи/);
+  await tab('luckyon');assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,end);assert.equal(registry(store,{op:'wheel',act:'get'},end).lucky,0);assert.equal(registry(store,{op:'wheel',act:'get'},end-1).lucky,end);
+  await tab('luckyoff');assert.equal(registry(store,{op:'wheel',act:'get'},T).lucky,0);
+  await tab('wheeloff');await tab('saleoff');assert.deepEqual(registry(store,{op:'wheel',act:'get'},T),{on:false,sale:false,lucky:0});
   // Выдача прокрутов кнопкой: только владелец, один вопрос — одна выдача.
   {
    const press=(data,id=1)=>tell({callback_query:{id:'q',from:{id},data,message:{message_id:77,chat:{id,type:'private'}}}}),gifts=()=>erased.filter(e=>e[1]==='gift').length,n=gifts();

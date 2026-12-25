@@ -950,6 +950,8 @@ export const dictionary={
  "В бою командир гибнет редко. Погибшего можно выкупить в госпитале.":["У бою командир гине рідко. Загиблого можна викупити в госпіталі.", "Commanders rarely die in battle. You can buy a fallen one back at the hospital."],
  "Один прокрут рулетки":["Один прокрут рулетки", "One spin of the wheel"],
  "Командир. Мест в казармах не занимает.":["Командир. Місць у казармах не займає.", "A commander. Takes no barracks space."],
+ "Час удачи":["Година удачі", "Lucky hour"],
+ "Такой шанс в рулетке сейчас у всех игроков.":["Такий шанс у рулетці зараз у всіх гравців.", "Every player has this chance on the wheel right now."],
  "К рулетке":["До рулетки", "To the wheel"],
  "На 7-й день":["На 7-й день", "On day 7"],
  "Главный приз — легендарный командир.":["Головний приз — легендарний командир.", "The top prize is a legendary commander."],
