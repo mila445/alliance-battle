@@ -193,7 +193,10 @@ console.log('OK: quiet hours and grouped attack warning');
    await answer('Никто');assert.match(last().text,/не найден/);
    await answer('@S401');assert.match(last().text,/S401/);assert(JSON.stringify(last().reply_markup).includes('sp:10:tg:401'));assert.equal(gifts(),n,'до выбора числа ничего не выдано');
    await press('sp:10:tg:401');assert.equal(gifts(),n+1);assert.equal(erased.at(-1)[0],'tg:401');assert.match(last().text,/Выдано: S401 · прокрутов 10/);
-   await press('sp:999:tg:401');await press('sp:no');assert.equal(gifts(),n+1);
+   await press('sp:-5:tg:401',5);assert.equal(gifts(),n+1,'посторонний не заберёт');
+   await press('sp:-all:tg:401');assert.equal(gifts(),n+2);assert.match(last().text,/Забрал у S401/);
+   await press('sp:take:tg:401');assert.match(last().text,/Прокрутов сейчас/);assert.equal(gifts(),n+2);
+   await press('sp:999:tg:401');await press('sp:-999:tg:401');await press('sp:no');assert.equal(gifts(),n+2);
   }
   // Пропуск в чат: новичка просим построить базу, администраторов и своих не трогаем.
   {

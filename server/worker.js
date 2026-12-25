@@ -220,12 +220,18 @@ export class Player extends Legacy {
     // Кошелёк игрока для карточки владельца.
     if(path==='/wallet'){
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
-      return reply({ok:true,tokens:s.demo?Math.max(s.tokens,C.demoTokens):s.tokens,bought:Object.values(s.receipts||{}).sort((a,b)=>b.t-a.t).slice(0,5).map(({t,stars,amount,before,refunded})=>({t,stars,amount,before,refunded}))});
+      return reply({ok:true,tokens:s.demo?Math.max(s.tokens,C.demoTokens):s.tokens,spins:s.bag?.spin||0,bought:Object.values(s.receipts||{}).sort((a,b)=>b.t-a.t).slice(0,5).map(({t,stars,amount,before,refunded})=>({t,stars,amount,before,refunded}))});
     }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
       let s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
       // Незаконченный поход хранит старую копию рюкзака: сначала завершаем его, иначе подарок затрётся.
       if(s.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
+      // Владелец забирает прокруты: не больше, чем есть. Повтор того же нажатия ничего не меняет.
+      if(data.take){
+        if(s.boxedAll?.includes(data.once))return reply({ok:true,taken:0,left:s.bag.spin||0});
+        const taken=Math.min(s.bag.spin||0,data.take);s.bag.spin=(s.bag.spin||0)-taken;s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];
+        await this.ctx.storage.put(slot,s);return reply({ok:true,taken,left:s.bag.spin});
+      }
       // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
       if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens});
       if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];s.present={key:data.key,n:data.n,t:Date.now(),...(data.from==='owner'?{from:'owner'}:{})}}

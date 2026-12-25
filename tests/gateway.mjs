@@ -484,6 +484,9 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  await turn({act:'set',sale:true});assert.equal((await request(g,'spins')).error,'tokens');
  const db=objects.get('g:'+g).ctx.storage,slot='base2',raw=db.get(slot);raw.bag.spin=10;db.put(slot,raw);
  const r=await request(g,'spin',{n:10});assert(r.ok);assert.equal(r.state.wheel.last.length,10);assert.equal(r.state.wheel.have,0);{const raw=db.get(slot);raw.wheel.picks=1;db.put(slot,raw);assert((await request(g,'pick',{id:'cmdghost'})).ok);assert.equal((await turn({act:'read'})).won.cmdghost,1);assert.equal((await request(g,'pick',{id:'cmdghost'})).ok,false)}assert.equal((await turn({act:'read'})).spins,10);
+ {const post=(path,b)=>(now+=1001,objects.get('g:'+g)).fetch(new Request('https://x/'+path,{method:'POST',body:JSON.stringify(b)})).then(r=>r.json());
+  assert((await post('gift',{key:'spin',n:10,once:'sp:1',from:'owner'})).ok);await post('gift',{key:'spin',n:10,once:'sp:1',from:'owner'});assert.equal((await post('wallet',{})).spins,10,'двойное нажатие не выдаёт дважды');
+  assert.deepEqual(await post('gift',{take:3,once:'sp:2'}),{ok:true,taken:3,left:7});{const again=await post('gift',{take:3,once:'sp:2'});assert.equal(again.left,7,JSON.stringify(again))};assert.deepEqual(await post('gift',{take:1e9,once:'sp:3'}),{ok:true,taken:7,left:0});assert.equal((await request(g,'state')).state.wheel.have,0)}
  await turn({act:'set',on:false});assert.equal((await request(g,'spin',{n:1})).error,'off');
  console.log('OK: wheel switch, sale switch, counters');
 }

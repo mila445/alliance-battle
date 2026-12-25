@@ -322,7 +322,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
    }
   }else if(['group','supergroup'].includes(m?.chat?.type)){if(world&&!await guard(env,m,world,later).catch(e=>{console.log('gate',e.message);return false}))await groupTalk(env,m,world);
   }else if(m?.chat?.type==='private'){
-   if(String(sender)===env.ADMIN_TELEGRAM_ID&&await answerWho(env,m,world)){/* выдача прокрутов */}
+   if(String(sender)===env.ADMIN_TELEGRAM_ID&&await answerWho(env,m,world,call)){/* выдача прокрутов */}
    else if(await talk(env,m,call,world)){/* ответили */}
    else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text));
    const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
