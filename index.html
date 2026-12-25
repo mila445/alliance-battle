@@ -56,6 +56,7 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
 @keyframes reveal{from{filter:brightness(.35) saturate(.6);transform:scale(1.07)}to{filter:none;transform:none}}
 @media(prefers-reduced-motion:reduce){.signal .radar:before{animation:none}}
 </style>
+<script src="compat.js"></script>
 <link rel="stylesheet" href="base.css">
 </head>
 <body>
@@ -70,9 +71,12 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
 </section></div>
 <script>
 let bootTranslate=x=>x;
+// iOS до 16.4 не понимает карту адресов: там модули грузит vendor/es-module-shims.js, остальным он не нужен и не скачивается.
+const oldModules=!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap'))||/[?&]shim=1/.test(location.search);
+const load=url=>oldModules?window.importShim(url):import(url);
 if(new URLSearchParams(location.search).get('base')==='2'){
  // Строго после карты адресов: старый WebView не принимает её, если модули уже начали грузиться.
- addEventListener('addresses',()=>import('./js/i18n.js').then(({tr,localizeShell})=>{bootTranslate=tr;localizeShell()}));
+ addEventListener('addresses',()=>load('./js/i18n.js').then(({tr,localizeShell})=>{bootTranslate=tr;localizeShell()}));
 }
 function bootMessage(message){
  const box=document.getElementById('boot');
@@ -103,7 +107,7 @@ addEventListener('boot-progress',e=>{const {done,total}=e.detail||{};if(total)bo
 <script>
 // Браузер хранит старые файлы игры до 10 минут, и обновление приходило с опозданием или по частям.
 // Поэтому у каждого файла в адресе стоит время последней выкладки сайта: новая выкладка — новые адреса.
-const MODULES="device hd battle map-face vip-mark vip invite power army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse wheel worldmap";
+const MODULES="device tidy hd battle map-face vip-mark vip invite power army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse wheel worldmap";
 const ready=(async()=>{
  let v='';
  try{
@@ -111,10 +115,11 @@ const ready=(async()=>{
   const at=Date.parse(r.headers.get('last-modified'));if(at)v='?v='+(at/1000).toString(36);
  }catch{}
  window.BUILD=v;
- const imports={three:'https://unpkg.com/three@0.160.0/build/three.module.js'};
+ const imports={three:'./vendor/three/three.module.min.js'};
  if(v)for(const name of MODULES.split(' '))imports['./js/'+name+'.js']='./js/'+name+'.js'+v;
- const map=document.createElement('script');map.type='importmap';map.textContent=JSON.stringify({imports});document.head.append(map);
+ const map=document.createElement('script');map.type=oldModules?'importmap-shim':'importmap';map.textContent=JSON.stringify({imports});document.head.append(map);
  if(v){const css=document.createElement('link');css.rel='stylesheet';css.href='base.css'+v;document.head.append(css)}
+ if(oldModules){window.esmsInitOptions={shimMode:true};await new Promise((yes,no)=>{const s=document.createElement('script');s.src='vendor/es-module-shims.js';s.onload=yes;s.onerror=no;document.head.append(s)})}
  dispatchEvent(new Event('addresses'));
 })();
 // Экран загрузки висит, пока база полностью не готова, затем плавное открытие.
@@ -128,9 +133,9 @@ function leaveBoot(box){
 }
 addEventListener('base-ready',openGame);
 bootBar.target=.22;
-ready.then(()=>import('./js/main.js')).then(async()=>{
+ready.then(()=>load('./js/main.js')).then(async()=>{
  bootBar.target=Math.max(bootBar.target,.3);
- if(new URLSearchParams(location.search).get('base')!=='2'){const m=await import('./js/boot.js');m.revealBase()}
+ if(new URLSearchParams(location.search).get('base')!=='2'){const m=await load('./js/boot.js');m.revealBase()}
  setTimeout(openGame,25000);
 }).catch(error=>{
  console.error(error);
