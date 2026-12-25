@@ -952,6 +952,7 @@ export const dictionary={
  "Командир. Мест в казармах не занимает.":["Командир. Місць у казармах не займає.", "A commander. Takes no barracks space."],
  "Час удачи":["Година удачі", "Lucky hour"],
  "Такой шанс в рулетке сейчас у всех игроков.":["Такий шанс у рулетці зараз у всіх гравців.", "Every player has this chance on the wheel right now."],
+ "К этой базе уже едут три твоих отряда":["До цієї бази вже їдуть три твої загони", "Three of your squads are already heading to this base"],
  "К рулетке":["До рулетки", "To the wheel"],
  "На 7-й день":["На 7-й день", "On day 7"],
  "Главный приз — легендарный командир.":["Головний приз — легендарний командир.", "The top prize is a legendary commander."],

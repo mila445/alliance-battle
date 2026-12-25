@@ -388,6 +388,15 @@ console.log('OK: post-raid timer and regional dispatch guard');
  assert((await request(a,'state')).state.foes.enemy);
  const home=(await request(c,'recall',{uid:m.uid})).state;
  assert.equal(home.marches.find(x=>x.uid===m.uid).army.rifle,left);assert.equal(player(a).get('base2').aid.length,0);
+ // Повтор отзыва (ответ потерялся) отдаёт тех же уцелевших, а не весь отряд. Молчание друга не лечит погибших.
+ const at=(id,path,d)=>objects.get('g:'+id).fetch(new Request('https://x/'+path,{method:'POST',body:JSON.stringify(d)})).then(r=>r.json());
+ assert.equal((await at(a,'aid',{op:'leave',from:Cc,uid:m.uid})).army.rifle,left);
+ {edit(c,s=>{s.marches=[];s.army.rifle=300});const g=(await request(c,'aid',{base:A,army:{rifle:100}})).state.marches.find(x=>x.kind==='aid');now=g.end;await alarm(c);
+  const host=objects.get('g:'+a),real=host.fetch;host.fetch=async r=>r.url.endsWith('/aid')?Response.json({ok:false,error:'rate'},{status:429}):real.call(host,r);
+  assert.equal((await request(c,'recall',{uid:g.uid})).error,'unavailable');assert.equal(player(c).get('base2').marches.find(x=>x.uid===g.uid).kind,'guard');host.fetch=real;
+  // Десять внутренних вызовов в одну секунду не упираются в предел частоты игрока.
+  const burst=await Promise.all(Array.from({length:10},()=>at(a,'peek',{pid:Cc})));assert(burst.every(r=>r.ok));
+  assert((await request(c,'recall',{uid:g.uid})).ok);edit(c,s=>{s.marches=[]})}
  // Просмотр базы: друг видит, посторонний нет.
  assert((await request(c,'visit',{target:A})).visit.sites.hq);assert.equal((await request(c,'visit',{target:B})).error,'locked');
  // Разрыв защищает ещё сутки.
@@ -395,6 +404,13 @@ console.log('OK: post-raid timer and regional dispatch guard');
  assert.equal((await request(c,'raid',{base:A,army:{rifle:5}})).error,'friend');
  now+=86400001;edit(c,s=>{s.marches=[]});edit(a,s=>{s.shield=0;s.graceUntil=0});await request(a,'state');
  assert((await request(c,'raid',{base:A,army:{rifle:5}})).ok);
+ // К одной базе не больше трёх отрядов сразу.
+ for(let i=0;i<2;i++)assert((await request(c,'raid',{base:A,army:{rifle:1}})).ok);assert.equal((await request(c,'raid',{base:A,army:{rifle:1}})).error,'waves');
+ // Заблокированный ничего не может сделать, после разблокировки играет дальше.
+ {const reg=objects.get([...objects.keys()].find(k=>k.startsWith('registry:'))),ask=d=>reg.fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify(d)}));
+  await ask({op:'admin',act:'ban',name:'g:'+c});assert.equal((await request(c,'state',{arrival:true})).error,'banned');const t=player(c).get('base2').tokens;edit(c,s=>{s.tokens=500});
+  assert.equal((await request(c,'buy',{id:'relocate'})).error,'banned');assert.equal(player(c).get('base2').tokens,500);
+  await ask({op:'admin',act:'unban',name:'g:'+c});assert((await request(c,'state')).ok);assert((await request(c,'buy',{id:'relocate'})).ok);edit(c,s=>{s.tokens=t})}
  // Чат, лидер, исключение, выход.
  const say=(await request(b,'squad',{act:'say',text:' <b>привет</b> '}));assert.equal(say.squad.chat.at(-1).text,'<b>привет</b>');
  assert.equal((await request(b,'squad',{act:'say',text:'ещё'})).error,'rate');

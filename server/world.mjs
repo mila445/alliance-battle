@@ -64,7 +64,7 @@ export function registry(storage,d,t){
   if(!d.clan)return {list:[]};
   return {list:rows('SELECT pid,account,builds FROM users WHERE clan=? AND pid<>?',d.clan,d.pid).map(u=>({...u,builds:JSON.parse(u.builds).filter(j=>j.end>t)})).filter(u=>u.builds.length)};
  }
- if(d.op==='recipients')return rows('SELECT account FROM subscribers WHERE account>? ORDER BY account LIMIT 10',d.cursor);
+ if(d.op==='recipients')return rows('SELECT account FROM subscribers WHERE account>? ORDER BY account LIMIT 20',d.cursor);
  if(d.op==='sync'){
    if(d.id.startsWith('tg:')){
      if(d.notify)sql.exec('INSERT OR IGNORE INTO subscribers VALUES(?)',d.id);

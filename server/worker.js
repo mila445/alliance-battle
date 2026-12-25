@@ -159,7 +159,8 @@ export class Player extends Legacy {
       }
       return reply(result);
     }
-    if(path!=='/assist'){
+    // Предел частоты только для самого игрока. Внутренние вызовы (подмога, бой, подарок) терять нельзя.
+    if(path==='/'||path==='/base'){
       const now=Date.now();
       this.hits=this.hits.filter(t=>t>now-1000);
       if(this.hits.length>=C.rps)return fail('rate',429);
@@ -234,19 +235,22 @@ export class Player extends Legacy {
       }
       // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
       if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens});
-      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];s.present={key:data.key,n:data.n,t:Date.now(),...(data.from==='owner'?{from:'owner'}:{})}}
+      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];if(!data.quiet)s.present={key:data.key,n:data.n,t:Date.now(),...(data.from==='owner'?{from:'owner'}:{})}}
       if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
       await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
     });
     if(path==='/rename')return this.ctx.blockConcurrencyWhile(async()=>{
-      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      let s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      if(s.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
       s.name=data.name;s.tgName=null;s.listAt=0;s.mapAt=0;await this.ctx.storage.put(slot,s);return reply({ok:true});
     });
     if(path==='/aid')return this.ctx.blockConcurrencyWhile(async()=>{
       // Чужой отряд просится на базу. Повтор того же запроса не создаёт второй отряд.
-      const s=await this.ctx.storage.get(slot),now=Date.now();
-      if(!s||s.pendingWorld)return fail('unavailable');
-      s.aid??=[];
+      let s=await this.ctx.storage.get(slot);const now=Date.now();
+      // Базы больше нет: отряду незачем там оставаться.
+      if(!s)return data.op==='leave'?reply({ok:true,army:null}):fail('unavailable');
+      if(s.pendingWorld)s=(await resolvePending(this.env,this.ctx.storage,s)).committed;
+      s.aid=(s.aid||[]).filter(g=>!(g.end<now-7*86400000));
       const old=s.aid.find(g=>g.from===data.from&&g.uid===data.uid);
       if(data.op==='join'){
         if(!old){
@@ -256,8 +260,10 @@ export class Player extends Legacy {
         }
         return reply({ok:true});
       }
-      if(old&&data.op==='leave'){s.aid=s.aid.filter(g=>g!==old);await this.ctx.storage.put(slot,s)}
-      return reply({ok:true,army:old?.army||null});
+      // Ответ мог потеряться: помним, кто с чем ушёл, чтобы повтор не вернул погибших.
+      const gone=s.aidGone?.find(g=>g.from===data.from&&g.uid===data.uid);
+      if(old&&data.op==='leave'){s.aid=s.aid.filter(g=>g!==old);s.aidGone=[...(s.aidGone||[]).slice(-19),{from:old.from,uid:old.uid,army:old.army}];await this.ctx.storage.put(slot,s)}
+      return reply({ok:true,army:(old||gone)?.army||null});
     });
     const raids=path==='/base'?await this.resolveRaids():{};
     if(path==='/base'&&data.body.op==='help'){
@@ -341,6 +347,8 @@ export class Player extends Legacy {
     if(s?.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
     if(!s)return reply({ok:true});
     if(s.pid){
+      // Своя подмога у друзей уходит вместе с базой.
+      for(const m of s.marches||[])if(m.kind==='guard')try{const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target:m.target});await this.fetchAid(s,m,door)}catch{}
       await regionCall(this.env,{op:'erase',pid:s.pid});
       await world(this.env,{op:'erase',pid:s.pid,id});
     }
@@ -355,6 +363,8 @@ export class Player extends Legacy {
   async fetchAid(s,m,door){
     if(!door)return null;
     const r=await (await call(this.env,door,'aid',{op:'leave',from:s.pid,uid:m.uid})).json();
+    // Друг не ответил — не значит, что отряд цел: повторим позже.
+    if(!r.ok)throw Error('aid');
     return r.army;
   }
   async applyRaids(s,now,results){
@@ -404,17 +414,29 @@ export class Player extends Legacy {
       await db.put('handover',Date.now());this.moved=true;
     }catch(e){console.log('handover',e.message)}
   }
+  // Сбой связи не должен навсегда остановить подарки, бои и сообщения: пробуем снова через минуту.
   async alarm(){
+    try{await this.ring()}catch(e){
+      console.log('alarm',e.message);
+      const db=this.ctx.storage,at=await db.getAlarm(),soon=Date.now()+60000;
+      if(at==null||at>soon)await db.setAlarm(soon);
+    }
+  }
+  async ring(){
     const db=this.ctx.storage,env=this.env,now=Date.now();
     if(C.MAINTENANCE){await db.setAlarm(now+300000);return}
     const news=await db.get('bulletin');
     if(news&&!news.done&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
-      for(const u of users){
-        try{await telegram(env,'sendMessage',{chat_id:u.account.slice(3),text:news.text})}catch{/* blocked bot or unavailable chat */}
-      }
-      if(users.length===10&&(await db.get('bulletin'))?.seq===news.seq){
-        news.cursor=users.at(-1).account;await db.put('bulletin',news);await db.setAlarm(Date.now()+2000);return;
+      const post=u=>telegram(env,'sendMessage',{chat_id:u.account.slice(3),text:news.text});
+      const late=(await Promise.all(users.map(u=>post(u).then(()=>null,e=>/Too Many|retry after/i.test(e.message)?u:null)))).filter(Boolean);
+      // Telegram попросил сбавить темп: ждём и шлём этим ещё раз. Остальные закрыли бота.
+      if(late.length){await new Promise(ok=>setTimeout(ok,3000));for(const u of late)await post(u).catch(()=>{})}
+      if(users.length===20&&(await db.get('bulletin'))?.seq===news.seq){
+        news.cursor=users.at(-1).account;await db.put('bulletin',news);
+        // Подарки в чатах и уборка сообщений рассылку не ждут.
+        if(await db.get('boxes'))await this.chores(db,env,now);
+        await db.setAlarm(Date.now()+1100);return;
       }
       // Разослано всем: следующий будильник не должен повторить последних получателей.
       const fresh=await db.get('bulletin');
@@ -424,15 +446,21 @@ export class Player extends Legacy {
     }
     if(await db.get('boxes')){
       if(!env.BOT_TOKEN)return;
+      const times=await this.chores(db,env,now);
+      if(times.length)await db.setAlarm(Math.max(Math.min(...times),Date.now()+2000));
+      return;
+    }
+    await this.awake(db,env,now);
+  }
+  async chores(db,env,now){
       const ask=d=>registry(db,d,Date.now());
       try{await sweep(env,d=>ask({op:'sweep',...d}))}catch(e){console.log('sweep',e.message)}
       const box=d=>ask({op:'boxes',...d});
       try{await repay(box,async(id,path,data)=>(await call(env,id,path,data)).json())}catch(e){console.log('repay',e.message)}
       await drop(env,box,now);
-      const times=['boxes','sweep'].map(op=>ask({op,act:'next'}).at).filter(at=>at!=null);
-      if(times.length)await db.setAlarm(Math.max(Math.min(...times),Date.now()+2000));
-      return;
-    }
+      return ['boxes','sweep'].map(op=>ask({op,act:'next'}).at).filter(at=>at!=null);
+  }
+  async awake(db,env,now){
     const raids=await this.resolveRaids();
     await this.ctx.blockConcurrencyWhile(async()=>{
       let s=await db.get(slot);
@@ -470,6 +498,8 @@ export class Player extends Legacy {
       return reply({ok:true,ms});
     }
     const {op}=body;
+    // Заблокированный видит только сообщение о блокировке, его действия не выполняются.
+    if(s.banned&&op!=='state'&&op!=='erase')return fail('banned',403);
     if(op==='erase')return body.text==='erase'?this.erase(id):fail('invalid');
     // Имя из Telegram обновляется, пока игрок не выбрал своё.
     if(tgName&&(!s.name||s.name===s.tgName))s.name=s.tgName=tgName;
@@ -487,12 +517,13 @@ export class Player extends Legacy {
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
     const trip=s.marches.find(m=>!m.enemy&&m.uid===body.uid);
-    if(trip?.kind==='raid'&&trip.end<=now&&op==='recall')return fail('busy');
+    if(['raid','aid'].includes(trip?.kind)&&trip.end<=now&&op==='recall')return fail('busy');
     if(op==='recall'&&['aid','guard'].includes(trip?.kind)){
       // Отзыв подкрепления: в пути — разворот, на базе друга — забрать уцелевших.
       if(trip.kind==='guard'){
         const {door}=await regionCall(this.env,{op:'door',pid:s.pid,target:trip.target});
-        aidEnd(s,trip,await this.fetchAid(s,trip,door),now);
+        let left;try{left=await this.fetchAid(s,trip,door)}catch{return fail('unavailable')}
+        aidEnd(s,trip,left,now);
       }else{trip.eta=Math.max(1,Math.ceil((now-trip.start)/1000));aidEnd(s,trip,null,now)}
       body.op='state';
     }
@@ -630,7 +661,7 @@ export class Player extends Legacy {
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
-    const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||op==='state'&&(body.arrival||body.wheel)||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
+    const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||op==='state'&&(body.arrival||body.wheel)||s.banned||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
     if(!wantList)Object.assign(state,s.social);
     const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
     if(wantList)try{
@@ -640,6 +671,7 @@ export class Player extends Legacy {
       // Базу ждали для пропуска в чат: сообщаем, что можно писать.
       if(guest)this.ctx.waitUntil(welcome(this.env,id,guest));
       Object.assign(state,all);
+      if(!!banned!==!!s.banned){s.banned=!!banned;await db.put(slot,compact(s))}
       if(banned)return fail('banned',403);
       // Исключили из альянса: снимаем отметку у игрока.
       if(gone){s.clan=null;state.clan=null}

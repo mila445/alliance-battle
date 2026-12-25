@@ -284,5 +284,9 @@ console.log('OK: quiet hours and grouped attack warning');
  }
  for(const w of Object.values(giftWords))for(const v of [w.notOwner,w.ownGuest,w.ownRetry,w.ownWait(23,59),w.late('Х'.repeat(30)),w.late(),w.won(w.prize['any:3600']),w.mineAlready,w.guest,w.retry,w.wait(23,59)])assert(v.length<=200,v);
  await tell({my_chat_member:{from:{id:200},chat:{id:chatId,type:'supergroup'},new_chat_member:{status:'kicked'}}});assert.equal(ask({act:'next'}).at,null);
+ { // Игрок закрыл бота: Telegram не должен слать нам то же самое снова и снова. Просьба подождать — повод повторить.
+  const real=globalThis.fetch,hit=async description=>{globalThis.fetch=async()=>Response.json({ok:false,description},{status:400});try{return (await tell({message:{message_id:5,from:{id:777,language_code:'ru'},chat:{id:777,type:'private'},text:'/help'}})).status}finally{globalThis.fetch=real}};
+  assert.equal(await hit('Forbidden: bot was blocked by the user'),200);assert.equal(await hit('Too Many Requests: retry after 3'),503);
+ }
  console.log('OK: bot commands, chat pass, invites, menu, bug group, support tickets, account deletion');
 }

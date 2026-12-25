@@ -92,7 +92,7 @@ export async function hook(env,db,origin,now){
 }
 const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
-async function command(env,text,send,call,world,confirmed){
+async function command(env,text,send,call,world,confirmed,once){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
  const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
  if(cmd==='admin')return send(helpText);
@@ -118,7 +118,7 @@ async function command(env,text,send,call,world,confirmed){
   const [,,key,n]=gift,[kind,sec]=key.split(':');
   if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy','spin'].includes(key))||+n<1)return send('Такого предмета нет');
   if(!confirmed)return send('Выдать «'+card+'»: '+key+' × '+n+'?',text);
-  const r=await call(user.account,'gift',{key,n:+n});return send(r.ok?'Выдано':'Не получилось');
+  const r=await call(user.account,'gift',{key,n:+n,...(once?{once,quiet:true}:{})});return send(r.ok?'Выдано':'Не получилось');
  }
  if(!confirmed)return send(({ban:'Заблокировать',unban:'Разблокировать',rename:'Переименовать'})[cmd]+' «'+card+'»'+(fresh?' в «'+fresh+'»':'')+'?',text);
  if(cmd==='rename'){const r=await call(user.account,'rename',{name:fresh});return send(r.ok?'Готово':'Не получилось')}
@@ -291,7 +291,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
   }
   if(press&&['erase','keep'].includes(press.data)&&press.message?.chat?.type==='private'){
    const chat=press.from.id,w=words[(await world({op:'lang',account:'tg:'+chat})).lang||lang(press.from.language_code)];
-   await telegram(env,'answerCallbackQuery',{callback_query_id:press.id});
+   await telegram(env,'answerCallbackQuery',{callback_query_id:press.id}).catch(()=>{});
    await telegram(env,'editMessageReplyMarkup',{chat_id:chat,message_id:press.message.message_id}).catch(()=>{});
    let done=true;if(press.data==='erase')try{done=(await call('tg:'+chat,'erase',{id:'tg:'+chat})).ok}catch{done=false}
    await telegram(env,'sendMessage',{chat_id:chat,text:press.data==='keep'?w.kept:done?w.erased:w.failed});
@@ -299,10 +299,10 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
   }
   if(press){
    if(String(press.from?.id)===env.ADMIN_TELEGRAM_ID&&press.data?.startsWith('y/')&&world){
-    await telegram(env,'answerCallbackQuery',{callback_query_id:press.id});
+    await telegram(env,'answerCallbackQuery',{callback_query_id:press.id}).catch(()=>{});
     // Кнопка срабатывает один раз.
     await telegram(env,'editMessageReplyMarkup',{chat_id:press.from.id,message_id:press.message?.message_id}).catch(()=>{});
-    await command(env,press.data.slice(1),reply(press.from.id),call,world,true);
+    await command(env,press.data.slice(1),reply(press.from.id),call,world,true,'y:'+press.message?.message_id);
    }
    return new Response('ok');
   }
@@ -324,7 +324,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
   }else if(m?.chat?.type==='private'){
    if(String(sender)===env.ADMIN_TELEGRAM_ID&&await answerWho(env,m,world,call)){/* выдача прокрутов */}
    else if(await talk(env,m,call,world)){/* ответили */}
-   else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text));
+   else if(String(sender)===env.ADMIN_TELEGRAM_ID&&m.text?.startsWith('/')&&world)await command(env,m.text.replace(/ да$/,''),reply(sender),call,world,/ да$/.test(m.text),'m:'+m.message_id);
    const back=/^\/refund (\d{1,16}) (\S{1,200})$/.exec(m.text||'');
    if(back&&String(sender)===env.ADMIN_TELEGRAM_ID){
     const r=await rpc('tg:'+back[1],{refund:back[2]});
@@ -337,7 +337,11 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
    }
   }
   return new Response('ok');
- }catch{return new Response('retry',{status:503})}
+ }catch(e){
+  // Игрок закрыл бота или сообщение устарело: повтор ничего не изменит, а очередь бота встанет.
+  if(/^telegram .*(Forbidden|Bad Request)/i.test(e.message)){console.log('webhook',e.message);return new Response('ok')}
+  return new Response('retry',{status:503});
+ }
 }
 const messages={beat:'Ты разбил отряд',beaten:'Твой отряд разбил',friend:'Вам предложили дружбу',invite:'Твой друг дорос до нужного штаба. Забери награду!',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
 const kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});

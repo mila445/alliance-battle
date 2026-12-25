@@ -132,7 +132,7 @@ export const CONFIG={
  shield:{newbie:259200,durations:[600,3600,36000,86400,259200,604800],fees:[20,60,300,500,1200,2500]},
  // Атака базы: грабёж только вне бункера, не больше трети; анти-ферма по соотношению БМ.
  // Один и тот же нападающий грабит базу раз в 12 часов, все вместе уносят за сутки не больше 40% запасов вне бункера.
- raid:{againMs:43200000,dayShare:.4,earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:14400000,retryMs:5000,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
+ raid:{againMs:43200000,dayShare:.4,earlyShare:1/6,earlyUntil:14,graceThreshold:.2,graceMs:14400000,retryMs:5000,waves:3,share:1/3,loss:.5,farm:[[.25,0],[.5,.25]]},
  // Турели: 4 гнезда на периметре, открываются при штабе 4/4/10/15, уровень не выше штаба.
  // Пулемётные вышки: 4 шт. (штаб 4/4/10/15), 100 защиты на 1 уровне и рост с уровнем, строятся сразу (без таймера), но дорого.
  // Гарнизон штаба: база без войск не беззащитна.
@@ -938,6 +938,8 @@ export function raidStart(s,a,t,target){
  check(target&&target.id!==s.pid,'locked');
  check(!(target.shield>t||target.graceUntil>t),'shield');
  check(!(s.raidAt?.[target.id]>t-C.raid.againMs),'again');
+ // Не больше трёх отрядов сразу к одной базе: иначе одиночными бойцами можно вечно держать соседа под тревогой без щита.
+ check(s.marches.filter(m=>m.kind==='raid'&&m.target===target.id).length<C.raid.waves,'waves');
  const army={};
  for(const [id,n] of entry(a.army||{})){
   if(!n)continue;
