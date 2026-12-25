@@ -378,6 +378,7 @@ body:has(#ops){--alloy:linear-gradient(167deg,#35454c 0%,#172429 42%,#0e191d 90%
 #ops aside b{color:#ffd380;font-size:17px}
 body:has(#ops) #ctrl #home{display:flex;align-items:center;justify-content:center;gap:3px;border-radius:9px;right:var(--side);padding:2px 4px;margin:0;width:calc(clamp(81px,25vw,109px) - 5px);font-size:clamp(10px,3vw,14px)}
 #ctrl #home svg{filter:sepia(1) saturate(2)}
+#ctrl #home svg{width:18px}#ctrl #home span{white-space:nowrap;font-size:clamp(10.5px,2.95vw,13px);letter-spacing:-.01em}
 body:has(#ops):not(.editing) #ctrl #build,#ops .brass,#ops #sheet button.brass{background:linear-gradient(#ffedac,#ffc654 46%,#c88824);border:1px solid #ffdf8a;color:#2d1c07;font-weight:850;box-shadow:0 3px 6px #0009,inset 0 1px #fff8,inset 0 -2px #885417}
 body:has(#ops):not(.editing) #ctrl #build{font-size:26px;width:50px;padding:0}
 body:has(#ops nav.expanded) #ctrl{pointer-events:none}

@@ -5,7 +5,7 @@ import {resourceSites,siteTypes} from './resource-sites.js';
 import {fortresses} from './fortress.js';
 import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
-import {THREE as T,renderer,scene,quality,setGraphics,autoLevel} from './core.js';
+import {THREE as T,renderer,scene,quality,setGraphics,autoLevel, view } from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
@@ -17,7 +17,7 @@ const icons=new Map();
 // Радиус мини-карты в клетках мира: чем дальше камера, тем шире круг.
 let miniSpan=30,overview=false,overviewKey='';
 const overviewCanvas=document.createElement('canvas');
-function overviewSize(){return Math.round(Math.min(innerWidth*.9,innerHeight*.62,460))}
+function overviewSize(){return Math.round(Math.min(view.w*.9,view.h*.62,460))}
 function miniRange(){return Math.max(28,Math.min(90,miniSpan*1.52))}
 function drawIcon(ctx,key,x,y,size){
  let img=icons.get(key);
@@ -528,8 +528,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const targetMs=1000/(low?C.lowFPS:C.highFPS);
   if(document.hidden||ms-last<targetMs-1.4)return;
   adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
-  if(w!==innerWidth||h!==innerHeight){
-   w=innerWidth;h=innerHeight;const d=defaultRatio();readInset();
+  if(w!==view.w||h!==view.h){
+   w=view.w;h=view.h;const d=defaultRatio();readInset();
    sharp=d;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);
   }
   const depth=Math.sqrt(1-tilt*tilt);

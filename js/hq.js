@@ -4,7 +4,7 @@
 //
 // ВАЖНО: ни одна грань не должна лежать ровно в одной плоскости с другой — иначе при повороте
 // камеры они начинают мигать друг через друга. Карнизы утоплены в ярус, плиты торчат выше карниза.
-import { THREE, scene, camera, shadowed, updaters } from './core.js';
+import { THREE, scene, camera, shadowed, updaters, view } from './core.js';
 
 export const hq = new THREE.Group();
 scene.add(hq);
@@ -290,8 +290,8 @@ const pointer = new THREE.Vector2();
 let bounceT = -1;
 
 export function tryPickHQ(clientX, clientY) {
-  pointer.x = (clientX / innerWidth) * 2 - 1;
-  pointer.y = -(clientY / innerHeight) * 2 + 1;
+  pointer.x = (clientX / view.w) * 2 - 1;
+  pointer.y = -(clientY / view.h) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   if (raycaster.intersectObject(hq, true).length) {
     bounceT = 0;

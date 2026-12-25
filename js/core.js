@@ -28,7 +28,16 @@ export let quality='auto';
 try{const q=localStorage.getItem('ab_gfx');if(staging&&modes.includes(q))quality=q}catch{}
 const real=q=>q==='auto'?autoLevel():q,low=q=>staging&&real(q)==='low';
 export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
-renderer.setSize(innerWidth, innerHeight);
+// Размер экрана берём у самой картинки: её растягивает CSS. Айфон при раскрытии окна Telegram присылает
+// resize раньше, чем меняет innerHeight, и низ базы оставался чёрным.
+export const view={w:innerWidth,h:innerHeight};
+const stage=renderer.domElement;stage.style.width=stage.style.height='100%';
+export function fit(){
+ const w=stage.clientWidth||innerWidth,h=stage.clientHeight||innerHeight;
+ if(fit.done&&w===view.w&&h===view.h)return;
+ fit.done=true;view.w=w;view.h=h;
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+}
 export function setGraphics(q,save=true){
  if(!modes.includes(q))return;
  quality=q;
@@ -43,6 +52,10 @@ export function setGraphics(q,save=true){
 setGraphics(quality,false);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
+fit();
+if(globalThis.ResizeObserver)new ResizeObserver(fit).observe(stage);
+for(const e of ['resize','orientationchange','pageshow'])addEventListener(e,fit);
+setInterval(fit,1000);
 
 // ---------- свет ----------
 scene.add(new THREE.HemisphereLight(0xffe8c8, 0xa07d4e, 1.15));

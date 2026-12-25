@@ -1,5 +1,5 @@
 import { icon } from './topbar.js';
-import { THREE,scene,camera,renderer,updaters } from './core.js';
+import { THREE,scene,camera,renderer,updaters, view } from './core.js';
 import { BUILDINGS as sites } from './labels.js';
 import { rebuild } from './arrange.js';
 const home=scene.userData.home=sites.find(b=>b.key==='hq');
@@ -83,7 +83,7 @@ const v=new THREE.Vector3();
 // Используем тот же кадр и дробные координаты, что и при отрисовке базы.
 updaters.push(()=>{
  camera.updateMatrixWorld();
- const w=innerWidth/2,h=innerHeight/2;
+ const w=view.w/2,h=view.h/2;
  for(const item of labels){
   const {el,b}=item;
   if(!item.active)continue;

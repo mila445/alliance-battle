@@ -181,11 +181,7 @@ addEventListener('keydown', e => {
 const homeBtn = document.getElementById('home');
 if (homeBtn) homeBtn.addEventListener('pointerdown', e => { e.preventDefault(); homing = true; });
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+// Размер картинки следит за экраном сам: fit() в js/core.js.
 
 // ---------- цикл ----------
 // Не чаще 60–90 кадров на быстрых экранах: ровный шаг важнее лишних кадров, и телефон не греется.

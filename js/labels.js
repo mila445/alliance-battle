@@ -3,7 +3,7 @@
 // Чтобы добавить новое здание, допиши строку в BUILDINGS и поставь его в js/arrange.js.
 //
 // key открывает серверную панель через js/hud.js.
-import { THREE, scene, camera } from './core.js';
+import { THREE, scene, camera, view } from './core.js';
 
 export const BUILDINGS = [
   { name: 'КОМАНДНЫЙ ЦЕНТР',          x: 0,     z: 0,     r: 7, key: 'hq' },
@@ -35,8 +35,8 @@ const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
 
 export function tryPickBuilding(clientX, clientY) {
-  ndc.x = (clientX / innerWidth) * 2 - 1;
-  ndc.y = -(clientY / innerHeight) * 2 + 1;
+  ndc.x = (clientX / view.w) * 2 - 1;
+  ndc.y = -(clientY / view.h) * 2 + 1;
   ray.setFromCamera(ndc, camera);
   if (!ray.ray.intersectPlane(ground, hit)) return false;
 

@@ -4,7 +4,7 @@ import {rebuildBatches,regroup} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
 import { icon } from './topbar.js';
-import { THREE,scene,camera,renderer,updaters } from './core.js';
+import { THREE,scene,camera,renderer,updaters, view } from './core.js';
 import { BUILDINGS as sites } from './labels.js';
 import { rebuild } from './arrange.js';
 scene.userData.sectorV2=true;
@@ -112,7 +112,7 @@ updaters.push(t=>{
  anchor.set(5*pending.x,4.4,5*pending.z).project(camera);
  // Табличка держится над зданием, но не уходит за край экрана.
  const w=confirmBar.offsetWidth,h=confirmBar.offsetHeight,fit=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
- confirmBar.style.transform='translate('+fit((anchor.x+1)/2*innerWidth-w/2,8,innerWidth-w-8)+'px,'+fit((1-anchor.y)/2*innerHeight-h,150,innerHeight-h-90)+'px)';
+ confirmBar.style.transform='translate('+fit((anchor.x+1)/2*view.w-w/2,8,view.w-w-8)+'px,'+fit((1-anchor.y)/2*view.h-h,150,view.h-h-90)+'px)';
  if(ghost)ghost.material.opacity=.32+.12*Math.sin(t*4);
 });
 confirmBar.querySelector('.yes').onclick=()=>{
@@ -181,7 +181,7 @@ export function startEdit(){
 // Где здание на экране: центр и примерный радиус, для подсветки в обучении.
 export function screenOf(k){
  const b=sites.find(b=>b.key===k);if(!b)return null;
- const at=(x,y,z)=>{v.set(x,y,z).project(camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
+ const at=(x,y,z)=>{v.set(x,y,z).project(camera);return [(v.x+1)/2*view.w,(1-v.y)/2*view.h]};
  const w=2.5*size(k),[x,y]=at(b.x,1.2,b.z),r=Math.max(...[[w,w],[w,-w],[-w,w],[-w,-w]].map(([a,c])=>Math.abs(at(b.x+a,0,b.z+c)[0]-x)));
  return {x,y,r:Math.max(34,Math.min(120,r)),at:{x:b.x,z:b.z}};
 }
@@ -225,7 +225,7 @@ export function annotate(name,clock,duration){
  updaters.push(()=>{
   const now=performance.now();if(!state||scene.userData.panelOpen)return;
   const dt=now-last;last=now;
-  const w=innerWidth,h=innerHeight,d=renderer.getPixelRatio();
+  const w=view.w,h=view.h,d=renderer.getPixelRatio();
   if(tags.width!==Math.floor(w*d)||tags.height!==Math.floor(h*d)){tags.width=w*d;tags.height=h*d}
   ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
   if(scene.userData.edit)return;

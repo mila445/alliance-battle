@@ -235,7 +235,7 @@ function show(c){
 }
 const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
 function layout(){
- const spot=cue.target?.(),W=innerWidth,H=innerHeight;let r=null;
+ const spot=cue.target?.(),W=document.documentElement.clientWidth,H=document.documentElement.clientHeight;let r=null;
  if(spot?.getBoundingClientRect){const b=spot.getBoundingClientRect();r={x:b.left-6,y:b.top-6,w:b.width+12,h:b.height+12}}
  else if(spot)r={x:spot.x-spot.r,y:spot.y-spot.r,w:2*spot.r,h:2*spot.r};
  ring.hidden=!r;finger.toggleAttribute('hidden',!r);
@@ -277,7 +277,7 @@ function talk(){
 }
 function hold(){
  ring.hidden=true;finger.toggleAttribute('hidden',true);box.classList.add('dark');next.hidden=true;
- veils.forEach((v,i)=>v.hidden=i>0);put(veils[0],0,0,innerWidth,innerHeight);
+ veils.forEach((v,i)=>v.hidden=i>0);put(veils[0],0,0,document.documentElement.clientWidth,document.documentElement.clientHeight);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cue?.live)cue.cut=true});
 function tick(){

@@ -31,8 +31,14 @@ try{
  check('текст игры не выделяется',sel.every(x=>x==='none'),sel.join());
  const touch=await page.evaluate(()=>{const go=t=>{const e=new Event('touchstart',{bubbles:true,cancelable:true});t.dispatchEvent(e);return e.defaultPrevented};return [go(document.querySelector('canvas')),go(document.querySelector('#ops header button'))]});
  check('касание базы не включает лупу, кнопки живы',touch[0]&&!touch[1],touch.join());
+ // Окно Telegram выросло, а innerHeight ещё старый (так делает айфон): картинка всё равно на весь экран, и на базе, и на карте.
+ const full=async name=>{const r=await page.evaluate(()=>{const c=document.querySelector('body>canvas'),b=c.getBoundingClientRect(),H=document.documentElement.clientHeight,W=document.documentElement.clientWidth;return {b:[b.width,b.height],s:[W,H],ratio:c.width/c.height}});check(name,Math.abs(r.b[1]-r.s[1])<1&&Math.abs(r.b[0]-r.s[0])<1&&Math.abs(r.ratio-r.s[0]/r.s[1])<.02,JSON.stringify(r))};
+ const size=page.viewportSize();
+ await page.setViewportSize({width:size.width,height:size.height-150});await page.waitForTimeout(1500);await full('низкое окно');
+ await page.evaluate(()=>{const h=innerHeight;Object.defineProperty(window,'innerHeight',{configurable:true,get:()=>h})});
+ await page.setViewportSize(size);await page.waitForTimeout(1500);await full('окно выросло, innerHeight отстал');await shot('grown');
  // Касание базы по-прежнему работает.
- await cmd('map');await page.waitForTimeout(6000);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()));await shot('map');
+ await cmd('map');await page.waitForTimeout(6000);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()));await full('карта на весь экран');await shot('map');
 }catch(e){bad.push(String(e));await shot('fail').catch(()=>{})}
 console.log('ошибки страницы',errors.slice(0,8));await browser.close();server.close();
 if(bad.length){console.error('НЕ ПРОШЛО',bad);process.exit(1)}console.log('OK: iPhone');process.exit(0);
