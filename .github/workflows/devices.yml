@@ -3,7 +3,7 @@ name: Devices
 # Стенд телефонов: запускается вручную или отправкой в ветку devices. Снимки складывает в ветку device-shots.
 on:
   push:
-    branches: [diag]
+    branches: [devices]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  new:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tag: ios-new-1, engine: webkit, devices: 'mini-320,iphone-se,iphone-13,sheet-390', turn: 0}
+          - {tag: ios-new-2, engine: webkit, devices: 'iphone-max,ipad,album-844,desktop-1280', turn: 1}
+          # Новый Android и компьютер на Chromium проверяются дома той же командой: в облаке без видеокарты он в разы медленнее.
+          - {tag: firefox-new, engine: firefox, devices: 'android-360,desktop-1280', turn: 0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: |
+          echo '{"type":"module"}' > package.json
+          npm install playwright
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - run: xvfb-run -a node tests/devices.mjs
+        env: {ENGINE: '${{ matrix.engine }}', TAG: '${{ matrix.tag }}', DEVICES: '${{ matrix.devices }}', TURN: '${{ matrix.turn }}'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'shots-${{ matrix.tag }}', path: device-shots}
+
   old:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -25,6 +50,8 @@ jobs:
           - {tag: ios-14, engine: webkit, pw: 1.12.3, devices: 'iphone-se,iphone-13'}
           - {tag: ios-15, engine: webkit, pw: 1.22.2, devices: 'iphone-se,iphone-13'}
           - {tag: ios-16, engine: webkit, pw: 1.25.2, devices: 'iphone-13,ipad'}
+          - {tag: android-old, engine: chromium, pw: 1.12.3, devices: 'android-360,pixel-412,tablet-600'}
+          - {tag: android-102, engine: chromium, pw: 1.22.2, devices: 'android-360-tg'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +65,14 @@ jobs:
         if: always()
         with: {name: 'shots-${{ matrix.tag }}', path: device-shots}
 
+  collect:
+    needs: [new, old]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: all, merge-multiple: true}
+      - run: |
+          cd all && git init -q -b device-shots && git add -A
+          git -c user.name=game-test-bot -c user.email=bot@users.noreply.github.com commit -qm "Device shots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" device-shots
