@@ -11,6 +11,8 @@
  if(window.AbortSignal)def(AbortSignal,'timeout',function(ms){var c=new AbortController();setTimeout(function(){c.abort()},ms);return c.signal});
  var round=function(x,y,w,h,r){r=Math.min(Math.abs(+(r&&r.length?r[0]:r)||0),Math.abs(w)/2,Math.abs(h)/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
  [window.CanvasRenderingContext2D,window.Path2D].forEach(function(C){if(C)def(C.prototype,'roundRect',round)});
+ // Старый Safari знает OffscreenCanvas, но не умеет отдать его видеочипу: картинки на моделях были бы чёрными.
+ if(window.OffscreenCanvas&&!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap'))&&/AppleWebKit/.test(navigator.userAgent)&&!/Chrome/.test(navigator.userAgent))try{delete window.OffscreenCanvas}catch(e){}
  // Окно <dialog>: показываем поверх всего с затемнением.
  if(!window.HTMLDialogElement){
   var P=window.HTMLElement.prototype;

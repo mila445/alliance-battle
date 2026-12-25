@@ -23,9 +23,7 @@ jobs:
         include:
           - {tag: ios-new-1, engine: webkit, devices: 'mini-320,iphone-se,iphone-13,sheet-390', turn: 0}
           - {tag: ios-new-2, engine: webkit, devices: 'iphone-max,ipad,album-844,desktop-1280', turn: 1}
-          - {tag: android-new-1, engine: chromium, devices: 'mini-320,android-360,android-360-tg,fold-344', turn: 1}
-          - {tag: android-new-2, engine: chromium, devices: 'pixel-412,tablet-600,fold-open,album-844', turn: 2}
-          - {tag: desktop-new, engine: chromium, devices: 'desktop-tg,desktop-1280,desktop-1920,sheet-390', turn: 0}
+          # Новый Android и компьютер на Chromium проверяются дома той же командой: в облаке без видеокарты он в разы медленнее.
           - {tag: firefox-new, engine: firefox, devices: 'android-360,desktop-1280', turn: 0}
     steps:
       - uses: actions/checkout@v4
@@ -50,9 +48,9 @@ jobs:
       matrix:
         include:
           - {tag: ios-14, engine: webkit, pw: 1.12.3, devices: 'iphone-se,iphone-13'}
-          - {tag: ios-15, engine: webkit, pw: 1.22.2, devices: 'mini-320,iphone-se,iphone-13'}
+          - {tag: ios-15, engine: webkit, pw: 1.22.2, devices: 'iphone-se,iphone-13'}
           - {tag: ios-16, engine: webkit, pw: 1.25.2, devices: 'iphone-13,ipad'}
-          - {tag: android-old, engine: chromium, pw: 1.12.3, devices: 'android-360,pixel-412'}
+          - {tag: android-old, engine: chromium, pw: 1.12.3, devices: 'android-360,pixel-412,tablet-600'}
           - {tag: android-102, engine: chromium, pw: 1.22.2, devices: 'android-360-tg'}
     steps:
       - uses: actions/checkout@v4

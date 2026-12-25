@@ -43,6 +43,7 @@ function audit(scope){
   const k=(w-parseFloat(c.paddingLeft)*2)/(h-parseFloat(c.paddingTop)*2)/(i.naturalWidth/i.naturalHeight);if(k>1.06||k<.94)bad.push('сплющена картинка '+(i.getAttribute('src')||'').split('/').slice(-2).join('/').slice(-34)+' ×'+k.toFixed(2)+' в '+name(i.parentElement));
  }
  for(const i of root.querySelectorAll('img'))if(i.complete&&!i.naturalWidth&&i.getAttribute('src')&&seen(i)&&!/^https?:/.test(i.getAttribute('src')))bad.push('нет картинки '+i.getAttribute('src').slice(-40));
+ for(const v of root.querySelectorAll('svg')){if(!seen(v))continue;const q=v.getBoundingClientRect(),b=v.viewBox?.baseVal;if(b&&b.width&&b.height&&q.height>=12&&q.width/q.height<b.width/b.height*.6)bad.push('сплющен значок '+Math.round(q.width)+'×'+Math.round(q.height)+' в '+name(v.parentElement)+' < '+name(v.parentElement.parentElement))}
  const texts=[],walk=document.createTreeWalker(root,4);
  while(walk.nextNode()){
   const n=walk.currentNode,s=n.data.trim(),p=n.parentElement;if(!s||!p||p.closest('#planet')||/^(script|style|option|noscript)$/i.test(p.tagName)||p.closest('svg,[aria-hidden=true],.mapAtlas')||!seen(p))continue;
@@ -79,11 +80,11 @@ for(const [index,[device,D]] of chosen.entries()){
  const shot=n=>page.screenshot({path:path.join(OUT,tag+'__'+device+'__'+n+'.jpg'),type:'jpeg',quality:62}).catch(()=>{});
  const cmd=async(c,wait=260)=>{await page.evaluate(c=>{const e=document.createElement('button');e.dataset.c=c;document.querySelector('#ops').append(e);e.click();e.remove()},c);await page.waitForTimeout(wait)};
  const look=async(n,scope='#sheet',picture=true)=>{const l=await page.evaluate(audit,scope).catch(e=>['проверка упала '+String(e).slice(0,80)]);for(const x of l)add(n+' · '+x,device+'/'+lang);if(picture)await shot(n)};
- const boot=async()=>{await page.goto(HOME);await page.waitForSelector('#boot',{state:'detached',timeout:150000});await page.waitForTimeout(1200);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()))};
+ const boot=async()=>{const t=Date.now();await page.goto(HOME);await page.waitForSelector('#boot',{state:'detached',timeout:210000}).catch(async e=>{const m=await page.evaluate(()=>[document.querySelector('#boot p')?.textContent,document.querySelector('#boot em')?.textContent,window.importShim?'shim':'',!!document.querySelector('#ops')].join(' | ')).catch(()=>'?');throw Error('загрузка: '+m+' '+e.message)});console.log('  загрузка',Math.round((Date.now()-t)/1000)+' с');await page.waitForTimeout(1200);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()))};
  try{
   await boot();await look('0-новичок','#ops');
   await rich(guest);await boot();await look('1-база','#ops');
-  await page.evaluate(()=>document.querySelector('#nav').click());await page.waitForTimeout(500);await look('2-меню','#ops');await cmd('close');
+  await page.evaluate(()=>document.querySelector('#nav').click());await page.waitForTimeout(1200);await look('2-меню','#ops');await cmd('close');
   const pages=['hq','voenkomat','barracks','bunker','warehouse','clan','research','intel','factory','hangar','hospital','pump:0','tank','kitchen:0','wind:0','army','bag','shop','tasks','profile','comrades','wheel','alliances','news','rank','login','vip','allies','look:hangar','look:mortar'];
   for(const w of pages){
    await cmd('close',120);await cmd('go '+w,350);if(!await page.evaluate(()=>!!document.querySelector('#sheet.open #windowTitle'))){continue}

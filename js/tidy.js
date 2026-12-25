@@ -10,8 +10,8 @@ function trouble(n,p,box){
   if(r.length>1){let a=null,b=null;for(const q of r)if(q.width>1){a??=q;b=q}if(a&&Math.abs(a.top-b.top)>4)return true}
  }
  if(!box)return false;
- range.selectNodeContents(n);const r=range.getBoundingClientRect(),q=box.getBoundingClientRect();
- return r.width>0&&(r.right>q.right-3||r.left<q.left+3||r.bottom>q.bottom+1);
+ const pad=box.closest('header')?-2:box.tagName==='BUTTON'?Math.min(8,box.offsetWidth*.07):2;range.selectNodeContents(n);const r=range.getBoundingClientRect(),q=box.getBoundingClientRect();
+ return r.width>0&&(r.right>q.right-pad||r.left<q.left+pad||r.bottom>q.bottom+1);
 }
 const skip='svg,script,style,textarea,select,.carousel .slide,[aria-hidden=true],#lesson';
 function one(n){
