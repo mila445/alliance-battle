@@ -1030,7 +1030,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 }
 /* Телефон на боку: лента стройки закрывает кнопки под собой, поэтому они на это время прячутся. */
 @media(max-height:560px){
- #ops:has(#strip:not([hidden])) :is(#nav,#planet,aside),body:has(#ops #strip:not([hidden])) #ctrl{visibility:hidden}
+ #ops:has(#strip:not([hidden])) :is(header,#nav,#planet,aside),body:has(#ops #strip:not([hidden])) #ctrl{visibility:hidden}
 }
 #ops #strip .card button.info,#ops #strip .card [data-c^="about "]{min-width:30px;min-height:30px}
 @media(max-width:380px){
