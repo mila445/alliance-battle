@@ -37,7 +37,7 @@ function localReport(r,lang){
   text=text.replace(/^(Оборона прорвана|Атака отбита)/,tr)
     .replace(/(спасено|добыча|потеряно)/g,tr).replace(/(fuel|energy|food|steel|tokens)(?= )/g,resource);
  }
- if(key==='Отряд вернулся')text=tr(r.text==='ally'?'На точке уже стоит союзник, драться не стали.':'Точка опустела, пока отряд ехал.');
+ if(key==='Отряд вернулся'&&r.foe!==undefined)text=tr(r.text==='ally'?'На точке уже стоит союзник, драться не стали.':'Точка опустела, пока отряд ехал.');
  if(r.note)text+=' · '+tr(r.note);
  const title=tr(key)+(r.base?' · '+r.base:suffix.length?' · '+suffix.join(' · '):'');
  return {...r,key,title,text};
@@ -55,8 +55,19 @@ async function settlePlayer(env,s,now){
   const {events}=await regionCall(env,{op:'outcomes',pid:s.pid,ack:s.siteAck||0});
   s.siteEvents=events.filter(e=>e.end<=now);
   if(s.siteEvents.length)s.siteAck=s.siteEvents.at(-1).seq;
+  rivals(env,s,now);
  }
  settle(s,now);
+}
+// Бой с игроком у точки: своё сообщение кладём сразу, а хозяину точки, который мог спать, шлём известие.
+// Ответа не ждём, чтобы двое, напавшие друг на друга, не ждали друг друга вечно.
+function rivals(env,s,now){
+ for(const e of s.siteEvents){
+  if(!e.opponent||e.guard||e.quiet||e.held)continue;
+  const place=s.marches.find(m=>m.uid===e.uid)?.type;
+  if(s.notify)s.notices=[...(s.notices||[]).slice(-15),{kind:e.win?'beat':'beaten',who:e.opponent,place,t:now}];
+  if(e.rival)regionCall(env,{op:'door',pid:s.pid,target:e.rival}).then(({door})=>door&&call(env,door,'note',{kind:e.win?'beaten':'beat',who:state0Name(s),place,key:e.site+':'+e.end,map:true})).catch(()=>{});
+ }
 }
 const activeSites=s=>s.map.points.filter(p=>s.marches.some(m=>m.to===p.id&&m.kind!=='return'&&!m.enemy));
 function compact(s){
@@ -194,7 +205,8 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot),now=Date.now();
       if(!s||s.pendingWorld)return reply({ok:true});
       s.listAt=0;if(data.map)s.mapAt=0;
-      if(data.kind&&s.notify)s.notices=[...s.notices.slice(-15),{kind:data.kind,t:now}];
+      if(data.key){if(s.noted?.includes(data.key))return reply({ok:true});s.noted=[...(s.noted||[]).slice(-9),data.key]}
+      if(data.kind&&s.notify)s.notices=[...s.notices.slice(-15),{kind:data.kind,...(data.who?{who:data.who,place:data.place}:{}),t:now}];
       await this.ctx.storage.put(slot,s);
       if(data.kind&&s.notify)await this.schedule(s,view(s),now);
       return reply({ok:true});
@@ -442,6 +454,7 @@ export class Player extends Legacy {
     const shared=!C.map.demoNeighbors||C.LAUNCH;
     if(shared&&!s.map)s.map={shared:true,me:{x:0,y:0,tier:1},points:[],bases:[],pending:[]};
     s.lastSeen=now;
+    const heard=s.siteAck||0;
     await settlePlayer(this.env,s,now);
     if(path==='/assist'){
       const ms=clan&&s.clan?.id===clan&&ally!==s.pid&&help(s,uid,ally,now);
@@ -607,7 +620,7 @@ export class Player extends Legacy {
     if(s.present&&now-s.present.t<7*86400000)state.present=s.present;
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
     // Простое обновление экрана ничего нового не создаёт: добыча и таймеры точно пересчитаются от прошлой записи.
-    if(op!=='state'||!saved||body.arrival||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));
+    if(op!=='state'||!saved||body.arrival||heard!==(s.siteAck||0)||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
     // No callback to another player while the registry holds a transaction.
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);

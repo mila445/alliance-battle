@@ -1052,6 +1052,6 @@ export function view(s){
  closed:Object.fromEntries(units.filter(u=>!unitOpen(s,u)).map(u=>[u.id,homeOf(u)])),
  shop:{movePrice:C.map.movePrice,moveDays:C.map.moveDays,steel:{packs:C.steel.packs},goods:resourcePacks(s),types:C.types,fees:C.fees,durations:C.durations,packs:C.packs,bonus:C.bonus,first:!s.doubled,vip:C.vip},shield:s.shield||0,graceUntil:s.graceUntil||0,newbie:!!s.newbie,seen:s.seen||{},turrets:[0,1,2,3].map(i=>turretPlan(s,i)),fence:{at:s.fence||[],slots:C.fence.slots,unlock:C.fence.unlock,one:fencePrice(s,1),bonus:Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus),cap:C.fence.cap,base:C.fence.price,step:C.fence.growth},shields:C.shield,coach:s.coach||{skip:false,seen:[]},
  percent:Object.fromEntries(['troops','vehicles','air'].map(k=>[k,['damage','armor','cargo'].map(x=>round(bonus(s,k,x)*100))])),
- estimate:{band:C.map.equalBand,haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2),fightStat(s.tech,{[u.id]:1},1)]]))},
+ estimate:{band:C.map.equalBand,loss:[C.map.loss,C.raid.loss],haul:C.map.haul,units:Object.fromEntries(units.map(u=>[u.id,[fightStat(s.tech,{[u.id]:1},0),fightStat(s.tech,{[u.id]:1},2),fightStat(s.tech,{[u.id]:1},1)]]))},
  techRules:{levels:C.tech.levels,step:C.tech.bonus,row:C.tech.row,vehicleHQ:C.unlock.factory[0],airHQ:C.unlock.hangar[0]},roster:units,steel:C.STEEL_ENABLED,max:C.max,protected:C.protected};
 }

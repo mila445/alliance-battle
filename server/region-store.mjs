@@ -120,8 +120,8 @@ export function regional(storage,d,t){
     if(allied(q.owner,p.owner)){turn(q,m,at,'ally',card(p.owner));continue}
     const post=JSON.parse(b.data),def={...post,army:post.garrison,start:b.arrival,duration:post.duration||b.departure-b.arrival};
     const {attack,defense,left,remaining}=siteBattle(info,m,def,at),A=card(q.owner),D=card(p.owner);
-    outcome(q,m,at,{kind:'duel',...attack},{left,opponent:D?.name,photo:D?.photo,killed:defense.losses});
-    outcome(b,post,at,{kind:'duel',...defense},{left,opponent:A?.name,photo:A?.photo,killed:attack.losses});
+    outcome(q,m,at,{kind:'duel',...attack},{left,opponent:D?.name,photo:D?.photo,killed:defense.losses,rival:p.owner});
+    outcome(b,post,at,{kind:'duel',...defense},{left,opponent:A?.name,photo:A?.photo,killed:attack.losses,held:true});
     occupy(p,attack.win?q:{owner:p.owner},info,attack.win?attack:defense,left,remaining);
     continue;
    }
@@ -299,12 +299,12 @@ export function regional(storage,d,t){
     if(b.info)delete b.info.flagPhoto;
    }
   }
-  const points=rows(`SELECT s.*,b.name AS occupant,json_extract(b.info,'$.flagPhoto') AS occupantPhoto,tr.data AS squad FROM sites s LEFT JOIN bases b ON b.id=s.owner LEFT JOIN trips tr ON tr.owner=s.owner AND tr.site=s.id AND tr.arrival<=? AND tr.departure>?
+  const points=rows(`SELECT s.*,b.name AS occupant,json_extract(b.info,'$.flagPhoto') AS occupantPhoto,json_extract(b.info,'$.vip') AS occupantVip,tr.data AS squad FROM sites s LEFT JOIN bases b ON b.id=s.owner LEFT JOIN trips tr ON tr.owner=s.owner AND tr.site=s.id AND tr.arrival<=? AND tr.departure>?
    WHERE s.respawn IS NULL AND ((s.tier=? AND s.x BETWEEN ? AND ? AND s.y BETWEEN ? AND ?) OR s.owner=?)`,t,t,level,...bounds,pid)
-   .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,owner,due,squad})=>{
+   .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,occupantVip,owner,due,squad})=>{
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
     const contestable=!!(post?.garrison&&owner!==pid);
-    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,...(post?.garrison&&owner!==pid?{crew:post.tech||{}}:{}),occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,busy:!!owner,contestable,due};
+    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,...(post?.garrison&&owner!==pid?{crew:post.tech||{}}:{}),occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,occupantVip:post&&occupantVip||undefined,busy:!!owner,contestable,due};
    });
   // Чужие машины на дорогах к точкам: кто, откуда, куда и когда. Состав отряда не показываем.
   const movers=rows(`SELECT tr.owner,tr.uid,tr.arrival,tr.departure,tr.home,json_extract(tr.data,'$.start') AS start,json_extract(tr.data,'$.recalled') AS turned,json_extract(tr.data,'$.at.x') AS ax,json_extract(tr.data,'$.at.y') AS ay,s.x,s.y,b.x AS bx,b.y AS by,b.name

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import {CONFIG,migrate,view,settle} from '../domain/engine.mjs';
 // Rendering only, no WebGL or connection. Worker and real browser have separate tests.
 let source=fs.readFileSync(new URL('../js/command.js',import.meta.url),'utf8');
-Object.assign(globalThis,await import('../js/wheel.js'),await import('../js/power.js'),await import('../js/invite.js'),await import('../js/vip.js'));
+Object.assign(globalThis,await import('../js/wheel.js'),await import('../js/power.js'),await import('../js/invite.js'),await import('../js/vip.js'),await import('../js/battle.js'));
 globalThis.autoLevel=()=>'high';globalThis.vipPick=null;
 globalThis.voiced={ru:[],uk:[],en:['hello']};
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
@@ -107,8 +107,25 @@ for(const code of Object.keys(languages))for(const demo of [true,false]){
   s.reports=[{t:state.t,title:'<tag>',army:{shield:3}}];
   s.marches.push({scout:true,end:state.t+120000,army:{}});
   const radar=test('intel','marches');
-  assert(radar.includes('class="crest drone"')&&radar.includes('<progress'));
-  assert(radar.includes('× ?')&&radar.includes('× 3')&&!radar.includes('<tag>'));
+  assert(radar.includes('ride drone')&&radar.includes('class="lane"')&&radar.includes('forget'));
+  assert(radar.includes('×?')&&!radar.includes('<tag>'));
+  // Отчёт о бое: соперник по имени, уничтоженные, раненые отдельно от погибших, добыча. Все виды рисуются и без портретов.
+  const {reportCard,tripCard,adviceBox,verdictLine,advise}=await import('../js/battle.js');
+  const kit={btn:(l,c)=>'<button data-c="'+c+'">'+l+'</button>',face:p=>'<i class="face">'+(p||'')+'</i>',plain:v=>String(v??'').replaceAll('<','&lt;'),fmt:n=>String(Math.floor(n)),picture:u=>u.id,clock:()=>s.now,entries:o=>JSON.stringify(o),duration:n=>n+'s',regionName:p=>p.type,name:k=>k,extra:()=>''};
+  const fight={t:5,key:'Победа',title:'Победа · Nick<b>',text:'Nick · 960 / 500',win:true,type:'food',losses:{rifle:10},saved:3,killed:{shield:7},foe:{name:'Nick<b>',photo:'p.jpg'}};
+  const won=reportCard(s,fight,5,true,true,kit);
+  assert(won.includes(tr('ПОБЕДА'))&&won.includes('Nick&lt;b>')&&!won.includes('Nick<b>')&&won.includes('×7')&&won.includes('−10')&&won.includes(tr('Ранены')+' 3')&&won.includes(tr('Погибли')+' 7')&&won.includes('960'));
+  const beaten=reportCard(s,{...fight,win:false,saved:0},5,true,false,kit);
+  assert(beaten.includes(tr('ПОРАЖЕНИЕ'))&&beaten.includes('×7')&&beaten.includes(tr('Ранены')+' 0')&&!beaten.includes('fresh'));
+  for(const r of [{t:1,title:'Поражение · AB',text:'x',win:false,losses:{rifle:1}},{t:1,title:'Атака на базу · AB',text:'1 / 2',defense:true,raid:true,win:false,loot:{fuel:5},losses:{rifle:1}},{t:1,scout:true,title:'Разведка · AB',resources:[1,2,3],total:4,base:'AB'},{t:1,scout:true,title:'Разведка',lost:2},{t:1,title:'Добыча доставлена',type:'steel',delivered:8},{t:1,title:'Раненые потеряны',text:'y',losses:{rifle:2}}])for(const open of [true,false]){const h=reportCard(s,r,1,open,open,kit);assert(!/NaN|undefined|null|\[object/.test(h),h)}
+  // Совет: набирает из своих с запасом, честно говорит, когда не хватает.
+  const spot={id:'q',type:'food',tier:1,left:1000,total:1000,guarded:true,known:true,defense:900,guard:{rifle:40},kinds:[]},own={...s.army};
+  s.army={rifle:200,shield:50};const each=s.estimate.units.rifle[0],plan=advise(s,spot,900);
+  assert(plan.win&&plan.army.rifle*each>=900*1.25&&plan.army.rifle<200);
+  assert(adviceBox(s,spot,kit).includes('advise q')&&verdictLine(s,spot,plan.army,kit).includes('class="win"')&&verdictLine(s,spot,{rifle:5},kit).includes('class="lose"'));
+  s.army={rifle:3};assert(!advise(s,spot,900).win&&adviceBox(s,spot,kit).includes('weak'));
+  assert(adviceBox(s,{...spot,known:false},kit).includes('region:scan:q')&&!adviceBox(s,{...spot,known:false},kit).includes('900'));
+  s.army=own;
   assert.match(test('research','research'),/economy:fuel:0/);
   assert(test('hospital','wounded').includes(tr('Раненых нет. После боя часть бойцов попадёт сюда, на лечение есть 24 часа.')));
   assert.match(test('bunker','reserve'),/type="range"/);

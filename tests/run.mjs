@@ -736,7 +736,7 @@ try {
  fs.writeFileSync(path.join(OUT,'sector-tower-near.jpg'),Buffer.from(tower.near.split(',')[1],'base64'));
  report.checks.push({name:'v2 four gun towers with gunners and fence',ok:tower.count===4&&tower.gunners===4&&tower.fence>=6});
  await show('intel');await press('tab marches');await capture('marches-sample');
- report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.convoy progress').count()===4&&await page.locator('.convoy .drone').count()===1});
+ report.checks.push({name:'v2 march progress and recon',ok:await page.locator('.trip .lane').count()===4&&await page.locator('.trip .ride.drone').count()===1&&await page.locator('.tripEnd .face, .tripEnd .ridePic').count()===8});
  await page.evaluate(async()=>{(await import('/js/core.js')).setGraphics('high',false)});
  await page.locator('[data-c="locate 71"]').first().evaluate(el=>el.click());
  await page.waitForSelector('#atlas',{timeout:12000});await page.waitForTimeout(1500);

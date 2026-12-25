@@ -333,7 +333,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
   return new Response('ok');
  }catch{return new Response('retry',{status:503})}
 }
-const messages={friend:'Вам предложили дружбу',invite:'Твой друг дорос до нужного штаба. Забери награду!',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
+const messages={beat:'Ты разбил отряд',beaten:'Твой отряд разбил',friend:'Вам предложили дружбу',invite:'Твой друг дорос до нужного штаба. Забери награду!',lost:'Оборона прорвана',repelled:'Атака отбита',protected:'Щит защитил базу',build:'Стройка завершена',hire:'Войска наняты',tank:'Резервуары заполнены',warehouse:'Склад заполнен',streak:'До сброса серии осталось 3 часа',study:'Исследование завершено',heal:'Лечение завершено'};
 const kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function remind(s,now){
  if(s.notify&&s.streak&&s.lastDay===s.day-1&&s.warned!==s.day&&kyiv.format(now)>='21:00'){
@@ -345,12 +345,12 @@ function quiet(now){
  return hour>=22||hour<8;
 }
 // Что можно выключить по отдельности.
-const group=k=>['incoming','lost','repelled','protected'].includes(k)?'attack':['tank','warehouse'].includes(k)?'full':['build','study'].includes(k)?'build':['hire','heal'].includes(k)?'army':k;
+const group=k=>['incoming','lost','repelled','protected','beat','beaten'].includes(k)?'attack':['tank','warehouse'].includes(k)?'full':['build','study'].includes(k)?'build':['hire','heal'].includes(k)?'army':k;
 export async function deliver(s,env,now){
  if(!s.notify||!s.recipient||!env.BOT_TOKEN||env.SEND_NOTICES!=='true')return;
  const muted=s.mute||[],live=s.notices.filter(n=>!muted.includes(group(n.kind))&&(n.kind==='incoming'?n.end>now:now-n.t<12*3600000&&messages[n.kind]));
- const lines=[...new Set(live.map(n=>n.kind==='incoming'?translate('До атаки на базу, мин',s.language)+' · '+Math.ceil((n.end-now)/60000):translate(messages[n.kind],s.language)))];
- const urgent=live.some(n=>['incoming','lost','repelled','protected'].includes(n.kind));
+ const lines=[...new Set(live.map(n=>n.kind==='incoming'?translate('До атаки на базу, мин',s.language)+' · '+Math.ceil((n.end-now)/60000):translate(messages[n.kind],s.language)+(n.who?' '+n.who+(n.place?' · '+translate(({steel:'Металлургический завод',food:'Столовая',energy:'Большой ветрогенератор',fuel:'Большая качалка',tokens:'Хранилище жетонов'})[n.place]||'',s.language):''):'')))];
+ const urgent=live.some(n=>['incoming','lost','repelled','protected','beat','beaten'].includes(n.kind));
  if(!lines.length||(!urgent&&quiet(now))||now-(s.lastSent||0)<(urgent?30000:600000))return;
  try{await telegram(env,'sendMessage',{chat_id:s.recipient,text:lines.join('\n'),disable_notification:quiet(now)})}
  catch(e){
@@ -377,7 +377,7 @@ export function nextAlert(s,state,now){
   }
  }
  for(const n of s.notices){
-  const urgent=['incoming','lost','repelled','protected'].includes(n.kind);
+  const urgent=['incoming','lost','repelled','protected','beat','beaten'].includes(n.kind);
   if(n.kind==='incoming'?n.end<=now:now-n.t>=12*3600000)continue;
   let due=Math.max(now+15000,(s.lastSent||0)+(urgent?30000:600000));
   if(!urgent&&quiet(due)){

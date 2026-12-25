@@ -144,9 +144,21 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const X=a.x+f*(b.x-a.x),Y=a.y+f*(b.y-a.y);
    vehicles.push({m,a,b,x:X,y:Y,top:height(X,Y)+.15,dir:Math.atan2(b.x-a.x,b.y-a.y),scale:Math.max(.88,span/38)});
   }
-  const posts=[];
-  for(const o of nodes.values())if(o.group&&o.p.type&&o.p.strength)posts.push({...o.p,top:o.y});
-  convoy.update(vehicles,posts,data.roster||[],t,scaleMode,x,z,span);
+  // Машины других игроков едут к точкам и домой по той же дороге. Состав отряда сервер не присылает.
+  for(const m of data.map.movers||[]){
+   if(m.end<=now)continue;
+   const f=clamp((now-m.start)/Math.max(1,m.end-m.start),1),[a,b]=m.back?[m.at,m.home]:[m.home,m.at];
+   const X=a.x+f*(b.x-a.x),Y=a.y+f*(b.y-a.y);
+   vehicles.push({m,other:true,a,b,x:X,y:Y,top:height(X,Y)+.15,dir:Math.atan2(b.x-a.x,b.y-a.y),scale:Math.max(.88,span/38)});
+  }
+  const posts=[],parked=[];
+  // На захваченной точке бойцов не видно: рядом стоит машина хозяина.
+  for(const o of nodes.values())if(o.group&&o.p.type){
+   const p=o.p;
+   if(p.occupied||p.occupant)parked.push({m:p,parked:true,x:p.x+C.parkX,y:p.y+C.parkY,top:height(p.x+C.parkX,p.y+C.parkY)+.05,dir:C.parkTurn,scale:1.05});
+   else if(p.strength)posts.push({...p,top:o.y});
+  }
+  convoy.update([...vehicles,...parked],posts,data.roster||[],t,scaleMode,x,z,span);
  }
  const keyFor=p=>[scaleMode,p.id,p.type,p.l,p.tier,p.emblem,!!p.occupant,!!p.guarded||!!p.guard,!!p.occupied,!!p.mine].join('/');
  function update(s){
@@ -260,6 +272,12 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   for(const q of vehicles){
    const {m,a,b}=q;
    units.push(q);
+   if(q.other){
+    const [px,py]=project(q,q.top+2.2*q.scale);
+    ctx.globalAlpha=.55;ctx.lineWidth=1.6;ctx.setLineDash([4,7]);ctx.lineDashOffset=-now/130;line(project(a),project(b),'#ffe3ad');ctx.setLineDash([]);ctx.globalAlpha=1;
+    if(span<90&&px>-10&&px<w+10&&py>74&&py<h)tags.push(['⚑ '+m.name,px,py,'#ffe3ad']);
+    continue;
+   }
    const red=m.enemy,ink=red?'#ff442b':'#38edce';
    ctx.lineWidth=3;line(project(a),project(b),'#17272795');
    ctx.globalAlpha=red?.72+.27*Math.sin(now/390):1;
@@ -297,15 +315,17 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const text=(p.mine?tr('Моя база'):title(p))+(span<74?' · '+(p.l||p.tier):'');
    const owner=p.occupied?own.name||data.name||tr('Моя база'):p.occupant;
    const status=p.type?(owner||tr('Свободна')):'';
-   const troops=p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
+   const troops=owner?'':p.strength?'⚔ '+(p.known?'':'≈')+p.strength+' · '+status:status;
+   // Хозяин захваченной точки — портретом и именем прямо над постройкой.
+   const flag=p.type&&owner?plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,vip:p.occupied?data.vip:p.occupantVip,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},span<85?'site':'tiny',sharp,''):null;
    const height=scaleFor(p)*(p.type==='energy'?4.45:p.l?4.57+rank(p)*.14:p.type==='steel'?4.18:p.type==='tokens'?3.65:3.08);
    // База — табличка с портретом, точка с ресурсом — прежняя подпись.
    const camp=p.mine?'mine':p.friend?'friend':p.foe?'foe':'other',far=span>=85;
    const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites?.hq?.l||1,might:data.might,vip:data.vip,side:camp}:{name:title(p),vip:p.vip,photo:p.photo,l:p.l,might:p.might,side:camp};
    const card=who&&plate(who,far?'small':'full',sharp,tr('БМ'));
-   const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
+   const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0,flag?flag.w:0);
    const old=fades.get(p.id),kept=old?.visible;
-   const row=card?far?2:27:troops&&span<85?20:0;
+   const row=card?far?2:27:flag?30:troops&&span<85?20:0;
    // Табличка базы лежит на крыше своей постройки: выше она казалась бы подписью к соседней.
    const y0=card?b-4-height*(far?.6:.66)*h/span:b-14-height*h/span;
    let cx=a,cy=y0,visible=false;
@@ -334,21 +354,24 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    fades.set(p.id,{visible,alpha,dx:cx-a,dy:cy-b});p.fade=alpha;
    if(visible){
     busy.push([cx,cy,width]);
-    if(card?row>2:troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
+    if(card?row>2:flag||troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
    }
    if(card){
     if(p.fade>.04){ctx.globalAlpha=p.fade;const u=cx-card.w/2,v=cy+11-card.h;vipGlow(ctx,card,u,v,scaleMode,now,camp);stamp(ctx,card,u,v,high,now,camp);vipShine(ctx,card,u,v,scaleMode,now,camp);ctx.globalAlpha=1}
    }else if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
+    if(flag)stamp(ctx,flag,cx-flag.w/2,cy-12-flag.h,high,now,p.occupied?'mine':p.friend?'friend':'other');
     if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
     ctx.globalAlpha=1}
    if(p.fade<.96){
     ctx.globalAlpha=(1-p.fade)*node.alpha;
     // Табличка не поместилась — остаётся портрет прямо над базой.
-    if(card){const tiny=plate(who,far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,(far?b:Math.max(112+inset,y0+8))-tiny.h/2,false,now,camp)}else dot(a,b,3.4,color);
+    if(card){const tiny=plate(who,far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,(far?b:Math.max(112+inset,y0+8))-tiny.h/2,false,now,camp)}
+    else if(flag){const tiny=plate({name:owner,photo:p.occupied?data.photo:p.occupantPhoto,side:p.occupied?'mine':p.friend?'friend':p.foe?'foe':'other'},far?'tiny':'face',sharp,'');stamp(ctx,tiny,a-tiny.w/2,Math.max(112+inset,y0)-tiny.h/2,false,now,camp)}
+    else dot(a,b,3.4,color);
     ctx.globalAlpha=1;
    }
-   labels.push({a,b,p,cx,cy,rise:card?row:0,width:visible?width:0});
+   labels.push({a,b,p,cx,cy,rise:card||flag?row:0,width:visible?width:0});
   }
   const centered=labels.find(q=>q.p.type&&Math.hypot(q.p.x-x,q.p.y-z)<1&&q.width>0);
   const focusType=centered?.p.type||'';
@@ -381,8 +404,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    mc.setLineDash([]);mc.beginPath();mc.moveTo(cx-inner,cy);mc.lineTo(cx+inner,cy);mc.moveTo(cx,cy-inner);mc.lineTo(cx,cy+inner);mc.stroke();
    // Марши: пунктир к цели, точка отряда.
    for(const p of units){const [a,b]=at(p),m=p.m||{};const to=m.to&&objects.find(o=>o.id===m.to);
-    if(to){const [ta,tb]=at(to);mc.strokeStyle=m.enemy?'#ff6a4d':'#56e3ff';mc.lineWidth=1.2;mc.setLineDash([3,3]);mc.beginPath();mc.moveTo(a,b);mc.lineTo(ta,tb);mc.stroke();mc.setLineDash([])}
-    mc.beginPath();mc.arc(a,b,2.4,0,tau);mc.fillStyle=m.enemy?'#ff6041':'#00dbff';mc.fill();mc.strokeStyle='#071216';mc.lineWidth=1;mc.stroke()}
+    if(to){const [ta,tb]=at(to);mc.strokeStyle=m.enemy?'#ff6a4d':p.other?'#ffe3ad88':'#56e3ff';mc.lineWidth=1.2;mc.setLineDash([3,3]);mc.beginPath();mc.moveTo(a,b);mc.lineTo(ta,tb);mc.stroke();mc.setLineDash([])}
+    mc.beginPath();mc.arc(a,b,p.other?1.8:2.4,0,tau);mc.fillStyle=m.enemy?'#ff6041':p.other?'#ffd79a':'#00dbff';mc.fill();mc.strokeStyle='#071216';mc.lineWidth=1;mc.stroke()}
    for(const p of [...data.map.bases,...data.map.points,own]){
     const [a,b]=at(p);if(Math.hypot(a-cx,b-cy)>inner+6)continue;
     const r=(p===own?7:p.type?5:3.7)*(side>180?1.44:1);

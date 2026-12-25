@@ -526,9 +526,16 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  assert.equal(log(A)[0].foe.name,second.state.map.me.name);assert.equal(log(A)[0].win,false);assert(log(A)[0].killed.rifle>0,'проигравший видит, кого успел убить');
  assert.deepEqual(log(B)[1].killed,{rifle:40,shield:20});assert.equal(log(B)[0].sent.rifle,900);
  // 2. Отжать занятую: щит сгорает, у проигравшего добыча остаётся.
+ for(const g of [B,C])edit(g,s=>{s.notify=true;s.notices=[]});
  now+=60000;const take=await go(C,{rifle:4000});assert(take.ok,take.error);assert(!(take.state.shield>now),'занятая точка — щит сгорел');
- due(C,now+5000);now+=5001;await state(C,0);await state(B,0);assert.equal(row(free.id).owner,id(C));assert.equal(trip(B,free.id).kind,'return');assert(trip(B,free.id).loot>0);
+ due(C,now+5000);now+=5001;await state(C,0);await new Promise(r=>setTimeout(r,20));
+ // Хозяин точки узнаёт о бое, даже если спал. Повторный запрос второго известия не шлёт.
+ assert.deepEqual(player(B).get('base2').notices.map(n=>[n.kind,n.who,n.place]),[['beaten',take.state.map.me.name,'food']]);assert.deepEqual(player(C).get('base2').notices.map(n=>n.kind),['beat']);
+ await state(C,0);await new Promise(r=>setTimeout(r,20));assert.equal(player(B).get('base2').notices.length,1);
+ await state(B,0);assert.equal(player(B).get('base2').notices.length,1);assert.equal(row(free.id).owner,id(C));assert.equal(trip(B,free.id).kind,'return');assert(trip(B,free.id).loot>0);
  assert.equal(log(B).at(-1).foe.name,take.state.map.me.name);assert(log(C).at(-1).win);
+ // Очистка истории: отчёты пропадают, отряд в пути остаётся.
+ const cleared=await request(B,'forget',{},'/v2',1001);assert(cleared.ok);assert.equal(cleared.state.reports.length,0);assert(cleared.state.marches.length>0);
  // 3. Пришёл, когда хозяин уже ушёл: просто занял.
  const L=trip(C,free.id);await go(D,{rifle:200});due(D,L.end+5000);now=L.end+5001;await state(D,0);assert.equal(trip(D,free.id).kind,'camp');assert.equal(row(free.id).owner,id(D));
  // 4. Союзники не дерутся: второй возвращается целым.

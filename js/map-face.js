@@ -29,24 +29,24 @@ function portrait(g,x,y,r,p,img,color){
  g.lineWidth=Math.max(1.6,r*.15);g.strokeStyle=metal;octagon(g,x,y,r-.5);g.stroke();
  g.lineWidth=1.3;g.strokeStyle=color;octagon(g,x,y,r-2.6);g.stroke();
 }
-// size: full — портрет с табличкой, small — строчка, face и tiny — один портрет, когда табличке нет места или карта далеко.
+// size: full — портрет с табличкой, small — строчка, site — хозяин захваченной точки, face и tiny — один портрет, когда табличке нет места или карта далеко.
 export function plate(p,size,ratio,words){
  const lone=size==='tiny'||size==='face';
  const img=photo(p.photo),color=tone[p.side],key=[size,ratio,p.name,p.l,p.side,size==='full'?short(p.might):'',img?p.photo:'',words,lone?'':p.vip+'/'+!!vipPicture(p.vip||0)].join('|');
  let c=plates.get(key);if(c)return c;
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
- const font=size==='full'?'800 12px system-ui':'700 11px system-ui';g.font=font;
+ const font=size==='full'||size==='site'?'800 12px system-ui':'700 11px system-ui';g.font=font;
  let name=String(p.name);const room=size==='full'?122:104;
  if(!lone&&g.measureText(name).width>room){while(name.length>2&&g.measureText(name+'…').width>room)name=name.slice(0,-1);name+='…'}
  const line=words+' '+short(p.might);let extra=0;if(size==='full'){g.font='700 10px system-ui';extra=g.measureText(line).width;g.font=font}
- const R=size==='full'?20:size==='face'?15:size==='small'?11:10,pad=lone?3:4;
+ const R=size==='full'?20:size==='face'||size==='site'?15:size==='small'?11:10,pad=lone?3:4;
  // Знак VIP сидит на правом краю таблички. У чужих — с первого уровня, у себя всегда.
- const medal=!lone&&(p.vip||p.side==='mine')?vipPicture(p.vip||0):null,mh=size==='full'?47:27,mw=medal?mh*medal.naturalWidth/medal.naturalHeight:0,seat=medal?mw-(size==='full'?7:5):0;
+ const medal=!lone&&(p.vip||p.side==='mine')?vipPicture(p.vip||0):null,mh=size==='full'?47:size==='site'?33:27,mw=medal?mh*medal.naturalWidth/medal.naturalHeight:0,seat=medal?mw-(size==='full'?7:5):0;
  const w=lone?2*R+2*pad:seat+Math.ceil(2*R+Math.max(g.measureText(name).width,extra)+(size==='full'?25:17)),h=size==='full'?48:2*R+2*pad;
  canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);g.scale(ratio,ratio);
  const x=R+pad,y=size==='full'?R+pad-1:h/2;
  if(!lone){
-  const top=size==='full'?y-15:y-9.5,H=size==='full'?30:19,cut=size==='full'?8:5,left=x,right=w-3-mw*.45;
+  const top=size==='full'?y-15:size==='site'?y-11.5:y-9.5,H=size==='full'?30:size==='site'?23:19,cut=size==='full'?8:5,left=x,right=w-3-mw*.45;
   const shape=()=>{g.beginPath();g.moveTo(left,top);g.lineTo(right-cut,top);g.lineTo(right,top+cut);g.lineTo(right,top+H);g.lineTo(left,top+H);g.closePath()};
   const steel=g.createLinearGradient(0,top,0,top+H);steel.addColorStop(0,'#34454ef5');steel.addColorStop(.5,'#1a262df5');steel.addColorStop(1,'#0c1317f5');
   shape();g.fillStyle=steel;g.fill();g.lineWidth=2.6;g.strokeStyle='#070c0f';g.stroke();g.lineWidth=1.1;g.strokeStyle='#d9a44c';g.stroke();

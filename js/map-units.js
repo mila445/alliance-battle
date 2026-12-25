@@ -236,6 +236,11 @@ export function mapUnits(world){
      }
     }
    }else{
+    if(q.parked){
+     put(truck(!high),mat,0,.06,0);
+     for(const i of [-1,1])for(const n of [-.86,0,.86])put(tire(!high),mat,i*.65,.33,n);
+     continue;
+    }
     put(truck(!high),mat,0,.06+.032*Math.sin(11*t),0,1,1,1,.026*Math.sin(t*6),0,.018*Math.cos(t*5));
     for(const i of [-1,1]){
      for(const n of [-.86,0,.86])put(tire(!high),mat,i*.65,.33,n,1,1,1,t*6);
@@ -269,3 +274,5 @@ export function mapUnits(world){
  }
  return {update,dispose(){for(const m of pools.values()){m.removeFromParent();m.dispose()}for(const mat of [matte,flat,running,glow,dust])mat.dispose()}};
 }
+// Детали моделей для картинок в радаре (img/ride): сняты один раз с тех же моделей, что ездят по карте.
+export const rideParts={truck,tire,drone,propeller};

@@ -9,8 +9,14 @@ const shapes={
 };
 export const statIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+shapes[k]+'</svg>';
 const chip=(k,value,title,extra='')=>'<i class="stat '+k+'" title="'+title+'" aria-label="'+title+' '+value+'">'+statIcon(k)+'<b>'+value+'</b>'+(extra?'<small>'+extra+'</small>':'')+'</i>';
-export function chips(u,s,{fmt,tr}){
- const [atk,cargo,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],plus=s.percent?.[u.kind]||[0,0,0],p=n=>n?'+'+n+'%':'';
+// n — сколько бойцов: крупно сумма за всех, мелко за одного. Без n — значения одного бойца с прибавкой исследований.
+export function chips(u,s,{fmt,tr},n=0){
+ const [atk,cargo,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],plus=s.percent?.[u.kind]||[0,0,0];
+ if(n>1){
+  const all=(k,v,title)=>v?chip(k,fmt(Math.round(v*n)),title,fmt(v)+' '+tr('за 1')):'';
+  return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+all('cargo',cargo,tr('Груз'))+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
+ }
+ const p=n=>n?'+'+n+'%':'';
  return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fmt(cargo),tr('Груз'),p(plus[2])):'')+
   (u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+(u.scout?chip('scout',fmt(u.scout),tr('Разведка'),u.id==='cmdstealth'?'+2,5%':''):'')+(u.med?chip('heal',fmt(u.healing),tr('Лечение')):'')+'</div>';
 }
