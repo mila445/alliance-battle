@@ -10,6 +10,7 @@ import {CONFIG as C} from './map-config.js';
 import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
 import {plate,stamp} from './map-face.js';
+import {vipCard,vipStamp} from './vip-mark.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
@@ -301,12 +302,14 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    // База — табличка с портретом, точка с ресурсом — прежняя подпись.
    const camp=p.mine?'mine':p.friend?'friend':p.foe?'foe':'other',far=span>=85;
    const who=p.type?null:p.mine?{name:own.name||data.name||tr('Моя база'),photo:data.photo,l:data.sites?.hq?.l||1,might:data.might,side:camp}:{name:title(p),photo:p.photo,l:p.l,might:p.might,side:camp};
-   const card=who&&plate(who,far?'small':'full',sharp,tr('БМ'));
+   // Над своей базой вместо таблички стоит знак VIP.
+   const mark=p.mine?vipCard(data.vip,far,sharp):null;
+   const card=mark||who&&plate(who,far?'small':'full',sharp,tr('БМ'));
    const width=card?card.w:Math.max(widthOf(text)+(p.type?22:0),troops?widthOf(troops):0);
    const old=fades.get(p.id),kept=old?.visible;
-   const row=card?far?2:27:troops&&span<85?20:0;
+   const row=mark?mark.h-21:card?far?2:27:troops&&span<85?20:0;
    // Табличка базы лежит на крыше своей постройки: выше она казалась бы подписью к соседней.
-   const y0=card?b-4-height*(far?.6:.66)*h/span:b-14-height*h/span;
+   const y0=card?b-4-height*(mark?.8:far?.6:.66)*h/span:b-14-height*h/span;
    let cx=a,cy=y0,visible=false;
    // Keep both rows together. Slide away from the inset before hiding a label.
    if(p.mine||span<(kept?110:102)){
@@ -336,7 +339,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
     if(card?row>2:troops&&cy>111+inset&&span<85)busy.push([cx,cy-20,width]);
    }
    if(card){
-    if(p.fade>.04){ctx.globalAlpha=p.fade;stamp(ctx,card,cx-card.w/2,cy+11-card.h,high,now,camp);ctx.globalAlpha=1}
+    if(p.fade>.04){ctx.globalAlpha=p.fade;if(mark)vipStamp(ctx,mark,cx-mark.w/2,cy+11-mark.h,scaleMode,now);else stamp(ctx,card,cx-card.w/2,cy+11-card.h,high,now,camp);ctx.globalAlpha=1}
    }else if(p.fade>.04){ctx.globalAlpha=p.fade;badge(text,cx+(p.type?10:0),cy,color);
     if(p.type)drawIcon(ctx,p.type,cx-widthOf(text)/2-1,cy,22);
     if(troops&&cy>111+inset&&span<85)badge(troops,cx,cy-20,owner?'#9ce8ff':'#ffdda6');
