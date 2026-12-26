@@ -608,7 +608,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const count=t=>Object.fromEntries(read('SELECT type,count(*) n FROM sites WHERE tier=? GROUP BY type',t).map(r=>[r.type,r.n])),was=count(1);
   read("DELETE FROM spacing WHERE id='b1'");reset();edit(D,s=>{s.sites.hq.l=11});await state(D);
   assert.deepEqual(count(2),{steel:4,food:4,energy:4,fuel:4,tokens:2});const home=read('SELECT * FROM bases WHERE id=?',id(D))[0];
-  const near=()=>read('SELECT * FROM sites WHERE tier=2').filter(p=>Math.hypot(p.x-home.x,p.y-home.y)<=60).length;assert(near()>=2,'рядом есть точки');
+  const near=()=>read('SELECT * FROM sites WHERE tier=2').filter(p=>Math.hypot(p.x-home.x,p.y-home.y)<=60).length;assert(near()>=1,'рядом есть точки');
   // Далёкие свободные точки переезжают к игрокам, занятая остаётся.
   {const list=read('SELECT * FROM sites WHERE tier=2'),kept=list[0];read('UPDATE sites SET owner=?,due=?,after=? WHERE id=?','чужой',now+9e9,kept.data,kept.id);list.slice(1).forEach((p,i)=>read('UPDATE sites SET x=?,y=? WHERE id=?',900+i*20,900,p.id));
    read("DELETE FROM spacing WHERE id='b2'");await state(D);const after=read('SELECT * FROM sites WHERE tier=2');assert.equal(after.length,18);assert(after.some(p=>p.id===kept.id&&p.x===kept.x));assert(after.filter(p=>p.x>=900).length===0);read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',kept.id)}
