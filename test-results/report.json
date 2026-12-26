@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-26T11:11:04.590Z",
+  "startedAt": "2026-12-26T11:22:48.704Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -506,22 +506,27 @@
       "ok": true
     },
     {
-      "name": "v2 live",
-      "ok": false,
-      "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#lesson').locator('.skip')\n    - locator resolved to <button class=\"skip\">Пропустить обучение</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling in"
+      "name": "training: greeting, spotlight, skip",
+      "ok": true,
+      "hello": "Здравия желаю, новобранец! Я майор Грач. Теперь эта база твоя. Делай, что покажу, и скоро будешь командовать сам.",
+      "goods": "Наверху твои запасы: топливо, энергия, еда и сталь. На них строится всё. Кончились запасы — встала и база.",
+      "ring": true,
+      "places": 1,
+      "left": true,
+      "back": true
     }
   ],
   "mobile": {
     "preset": "low",
-    "peak": 171,
+    "peak": 174,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 26,
-    "ms": 4123,
-    "fps": 6.31,
-    "calls": 170,
-    "triangles": 318742,
+    "frames": 38,
+    "ms": 4086,
+    "fps": 9.3,
+    "calls": 166,
+    "triangles": 318462,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -532,15 +537,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 174,
+    "peak": 179,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 17,
-    "ms": 4038,
-    "fps": 4.21,
-    "calls": 165,
-    "triangles": 318870,
+    "frames": 24,
+    "ms": 4062,
+    "fps": 5.91,
+    "calls": 179,
+    "triangles": 318716,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -552,13 +557,13 @@
   "mapMotion": [
     {
       "preset": "low",
-      "windows": 16,
+      "windows": 12,
       "frames": 602,
       "calls": 63,
-      "triangles": 68948,
-      "mean": 50.03,
-      "p95": 52.3,
-      "long": 257,
+      "triangles": 68404,
+      "mean": 50,
+      "p95": 50.2,
+      "long": 194,
       "before": {
         "geometries": 1712,
         "textures": 16
@@ -578,12 +583,12 @@
     {
       "preset": "low",
       "windows": 16,
-      "frames": 862,
+      "frames": 902,
       "calls": 15,
-      "triangles": 32316,
-      "mean": 34.94,
-      "p95": 40.9,
-      "long": 4,
+      "triangles": 32286,
+      "mean": 33.33,
+      "p95": 33.5,
+      "long": 0,
       "before": {
         "geometries": 1711,
         "textures": 20
@@ -603,12 +608,12 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 175,
+      "frames": 180,
       "calls": 43,
       "triangles": 73772,
-      "mean": 34.25,
-      "p95": 40.1,
-      "long": 3,
+      "mean": 33.33,
+      "p95": 34,
+      "long": 0,
       "before": {
         "geometries": 1713,
         "textures": 16
@@ -628,11 +633,11 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 146,
+      "frames": 208,
       "calls": 16,
-      "triangles": 48538,
-      "mean": 41.28,
-      "p95": 47.6,
+      "triangles": 48667,
+      "mean": 29.08,
+      "p95": 34.9,
       "long": 0,
       "before": {
         "geometries": 1712,
@@ -653,12 +658,12 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 116,
+      "frames": 118,
       "calls": 43,
       "triangles": 63512,
-      "mean": 51.81,
-      "p95": 57.4,
-      "long": 52,
+      "mean": 50.84,
+      "p95": 51.1,
+      "long": 54,
       "before": {
         "geometries": 1715,
         "textures": 16
@@ -678,12 +683,12 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 115,
+      "frames": 159,
       "calls": 15,
       "triangles": 22802,
-      "mean": 52.29,
-      "p95": 60.4,
-      "long": 76,
+      "mean": 37.72,
+      "p95": 44.9,
+      "long": 5,
       "before": {
         "geometries": 1714,
         "textures": 20
@@ -701,6 +706,6 @@
       "baseline": false
     }
   ],
-  "finishedAt": "2026-12-26T11:20:46.167Z",
-  "ok": false
+  "finishedAt": "2026-12-26T11:30:16.940Z",
+  "ok": true
 }
