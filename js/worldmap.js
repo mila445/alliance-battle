@@ -14,6 +14,7 @@ import {vipGlow,vipShine} from './vip-mark.js';
 import {winter,snowfall,plan} from './winter.js';
 import {mapGarlands} from './garland.js';
 import {festive} from './map-festive.js';
+import {holiday} from './map-winter.js';
 import {nightfall,LAMP} from './winter-night.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
@@ -51,7 +52,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
- const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null,night=winter?nightfall(world):null;
+ const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null,night=winter?nightfall(world):null,fair=winter?holiday(world):null;
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -242,6 +243,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    }
   }
   scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size);
+  fair?.draw(t,span,scenery,festoon,night);
   forts.end();sites.end();domes.end();festoon?.end(span);
   lights(t);
  }
@@ -618,7 +620,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();fair?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 

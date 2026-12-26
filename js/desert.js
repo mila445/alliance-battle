@@ -3,6 +3,7 @@ import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
 import {clearOf,layout,random,radii,tau} from './desert-layout.js';
 import {winter,frostGeometry} from './winter.js';
+import {POSTS,crown,TREE,TREE_SCALE} from './map-winter.js';
 
 const {sin,cos,PI}=Math,cache=new Map();
 const sandstone=winter?[0x66727f,0x7c8996,0x5d6975,0x74818d]:[0xcc7540,0xe39252,0xc4703f,0xe09a5f];
@@ -88,8 +89,8 @@ export function shape(kind,detail){
    }
   }
  }
- function mound(x,z,w,d,h){
-  const n=fine?14:mid?10:7,phase=rnd()*3,R=Array.from({length:n},()=>.82+rnd()*.3),lay=[[1,.0],[.86,.45],[.55,.83],[.2,1]].map(([k,y])=>Array.from({length:n},(_,i)=>{const q=phase-i*tau/n;return [x+w*k*R[i]*cos(q),y*h+.008,z+d*k*R[i]*sin(q)]}));
+ function mound(x,z,w,d,h,n=fine?14:mid?10:7){
+  const phase=rnd()*3,R=Array.from({length:n},()=>.82+rnd()*.3),lay=[[1,.0],[.86,.45],[.55,.83],[.2,1]].map(([k,y])=>Array.from({length:n},(_,i)=>{const q=phase-i*tau/n;return [x+w*k*R[i]*cos(q),y*h+.008,z+d*k*R[i]*sin(q)]}));
   for(let l=1;l<lay.length;l++)for(let i=0;i<n;i++){const j=(i+1)%n,s=.93+.07*cos(phase-(i+.5)*tau/n+2);face([0xd5e4f3,0xe6f0fa,0xf6faff][l-1],[lay[l-1][i],lay[l-1][j],lay[l][j],lay[l][i]],s,l===1?.93:1)}
   face(0xffffff,lay[3],1);
  }
@@ -97,7 +98,38 @@ export function shape(kind,detail){
   const n=fine?14:mid?10:7,m=fine?7:5,L=Array.from({length:m+1},(_,i)=>{const t=-PI/2+PI*i/m;return Array.from({length:n},(_,j)=>{const q=-j*tau/n;return [x+r*cos(t)*cos(q),y+r*sin(t),z+r*cos(t)*sin(q)]})});
   for(let i=0;i<m;i++)for(let j=0;j<n;j++){const q=(j+1)%n,u=(i+.5)/m;face(0xf4f9ff,[L[i][j],L[i][q],L[i+1][q],L[i+1][j]],.66+.36*u+.08*sin(-(j+.5)*tau/n+.8),1)}
  }
- if(winter&&kind==='snowman'){
+ // Фонарь-леденец: полосатый столбик, стеклянная голова, шапка снега.
+ function lamp(x,z,k){
+  const n=mid?6:4,seg=fine?9:6;mound(x,z,.42*k,.36*k,.13*k);
+  for(let i=0;i<seg;i++)rod(i%2?0xf6fafd:0xd0222b,[x,2.05*k*i/seg,z],[x,2.05*k*(i+1)/seg,z],.075*k,n);
+  rod(0x2b323a,[x,2.02*k,z],[x,2.12*k,z],.17*k,n);rod(0xffdc8a,[x,2.12*k,z],[x,2.5*k,z],.16*k,n);rod(0x2b323a,[x,2.5*k,z],[x,2.58*k,z],.22*k,n);
+  const r=(y,q)=>ring(x,y*k,z,q*k,q*k,mid?8:5);shell(0xf6faff,[r(2.56,.25),r(2.66,.22),r(2.76,.1)]);
+  if(mid)for(const s of [-1,1])face(0xd0222b,[[x,1.72*k,z+.09*k],[x+s*.26*k,1.86*k,z+.12*k],[x+s*.26*k,1.6*k,z+.12*k]],1.05,.85);
+ }
+ if(kind==='lantern'){
+  lamp(0,0,1);
+ }else if(kind==='xtree'){
+  // Главная ёлка: ярусы с заснеженными лапами, шары, звезда, подарки и сугроб под ней.
+  mound(0,0,2.5,2.3,.34,mid?22:12);rod(0x4d3a30,[0,0,0],[0,1.3,0],.26,8);
+  const n=fine?11:mid?9:7;
+  crown.forEach(([y,r,top],i)=>{
+   const low=ring(0,y,0,r,r,n*2,i*.5).map((p,j)=>j%2?[p[0]*.8,p[1]+.2,p[2]*.8]:p),peak=[0,top,0];
+   for(let j=0;j<n*2;j++){
+    const p=low[j],q=low[(j+1)%(n*2)],m=k=>[k[0]*.42,k[1]+(top-k[1])*.52,k[2]*.42],P=m(p),Q=m(q),s=.9+.27*sin(i*.5-j*tau/(n*2)+.9);
+    face(j%2?0x1f6a4c:0x2a805c,[p,q,Q,P],s,.72);face(j%2?0xe9f2fb:0x2f8a64,[P,Q,peak],j%2?s*.3+.76:s,1);
+    // Снег на кончиках лап.
+    if(!(j%2)){const v=low[(j+n*2-1)%(n*2)],to=(u,k)=>[(p[0]+(u[0]-p[0])*k)*1.03,p[1]+(u[1]-p[1])*k+.03,(p[2]+(u[2]-p[2])*k)*1.03],up=to(P,.62);face(0xf4f9ff,[to(v,.72),to(p,0),up],s*.25+.8);face(0xf4f9ff,[to(p,0),to(q,.72),up],s*.25+.86)}
+   }
+   if(mid)for(let j=0;j<n;j++){const [x,,z]=ring(0,0,0,r*.9,r*.9,n,i*.5+.28)[j],c=[0xe02634,0xf2b63a,0x2f7fe0,0xd9e4ee][(j+i)%4],h=y+.02,b=.115;
+    const L=ring(x,h,z,b,b,fine?7:5);for(let q=0;q<L.length;q++){const w=L[(q+1)%L.length],s=.85+.3*cos(q*1.1);face(c,[L[q],w,[x,h+b,z]],s+.2);face(c,[w,L[q],[x,h-b,z]],s-.12)}}
+  });
+  // Звезда на макушке: два объёмных бока.
+  const Y=TREE+.36,pt=j=>{const a=j*PI/5,r=j%2?.24:.6;return [r*sin(a),Y+r*cos(a),0]};
+  for(const turn of [0,1])for(const s of [-1,1])for(let j=0;j<10;j++){const w=p=>turn?[p[2],p[1],p[0]]:p,A=w(pt(j)),B=w(pt((j+1)%10)),M=w([0,Y,s*.17]);face(j%2?0xffd24a:0xffe98a,s>0?[A,M,B]:[A,B,M],1.12,1.02)}
+  for(const [a,r,w,c,b] of [[.5,1.5,.42,0xd3202c,0xf2c04c],[1.15,1.62,.32,0x2566c8,0xf4f8fc],[1.75,1.45,.38,0x1f8a4c,0xe02634],[2.6,1.6,.34,0xf0f4f8,0xd3202c],[-.25,1.62,.3,0x8a3fc0,0xf2c04c]]){
+   const x=r*cos(a),z=r*sin(a);box(c,x,.3+w/2,z,w,w*.85,w,.02);box(b,x,.3+w/2,z,w*.22,w*.9,w*1.04,.01);box(b,x,.3+w/2,z,w*1.04,w*.9,w*.22,.01);
+  }
+ }else if(winter&&kind==='snowman'){
   mound(0,0,.95,.8,.16);ball(0,.5,0,.52);ball(0,1.17,0,.37);ball(0,1.68,0,.27);
   rod(0xf08025,[0,1.68,.24],[0,1.65,.58],.05,5);
   for(const s of [-1,1]){rod(0x1c2024,[s*.1,1.76,.22],[s*.1,1.76,.28],.035,5);rod(0x5a4030,[s*.3,1.25,0],[s*.82,1.55,.1],.035,4);rod(0x5a4030,[s*.66,1.45,.07],[s*.78,1.33,.16],.024,4)}
@@ -121,6 +153,7 @@ export function shape(kind,detail){
    if(i%4===0)mound(R(i)[0]*1.12,R(i)[1]*1.12,.5+rnd()*.4,.36,.24);
   }
   for(let i=0;i<(mid?9:4);i++){let a=rnd()*tau,x=rnd()*1.2-.6,z=rnd()*.7-.35;for(let j=0;j<3;j++){a+=rnd()*.9-.45;const L=.3+rnd()*.55,u=x+L*cos(a),v=z+L*.66*sin(a),w=.018;face(0xf2faff,[[x-w*sin(a),.04,z+w*cos(a)],[u-w*sin(a),.04,v+w*cos(a)],[u+w*sin(a),.04,v-w*cos(a)],[x+w*sin(a),.04,z-w*cos(a)]],1);x=u;z=v}}
+  for(const a of POSTS)lamp(3.05*cos(a),2.25*sin(a),.62);
   for(const [i,a] of [2.68,3.25,3.81,4.56,5.18,5.88,.637].entries())fir(2.9*cos(a),2.2*sin(a),[1.9,2.5,1.6,3,2.1,2.7,1.5][i],a);
  }else if(kind.startsWith('slab')){
   const v=Number(kind.at(-1)),big=v===3;
@@ -186,6 +219,16 @@ export function shape(kind,detail){
  return geo;
 }
 
+// Фонари вдоль троп: через равные промежутки, то с одной стороны, то с другой, и только где свободно.
+function lanterns(list){
+ const out=[];let k=0;
+ for(const p of list)if(p.kind==='path'&&++k%19===10){
+  const s=(k%38===10?1:-1)*1.15,q={kind:'lantern',x:p.x+s*sin(p.angle),z:p.z+s*cos(p.angle),scale:.9,level:0,angle:0};
+  if(!list.some(o=>o.kind!=='path'&&Math.hypot(o.x-q.x,o.z-q.z)<radii[o.kind]*o.scale+.5))out.push(q);
+ }
+ return out;
+}
+
 // One instanced draw for each visible prototype across all streamed chunks.
 export function desert(world){
  const time={value:0},material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -214,13 +257,22 @@ export function desert(world){
   }
   return m;
  }
- let lastKey='',lastObjects=null;
+ let lastKey='',lastObjects=null,shown=new Map(),tree=null,treeRev=-1,crowd=[];
+ // Место главной ёлки: ближайшее к центру карты, где она никому не мешает. Стоит, пока место свободно.
+ function plant(objects,size){
+  const fits=p=>clearOf(p,objects)&&!objects.some(o=>Math.hypot(o.x-p.x,o.y-p.z)<8.5),put=(x,z)=>({kind:'xtree',x,z,scale:TREE_SCALE,angle:0,level:0});
+  // Сначала ищем место, где высокая ёлка не закроет базу за собой.
+  const open=p=>!objects.some(o=>{const u=o.x-p.x,v=o.y-p.z,far=.218*u+.976*v;return Math.abs(.976*u-.218*v)<6&&far<0&&far>-19});
+  if(tree&&fits(tree)&&open(tree))return;
+  tree=null;for(const strict of [1,0])for(let i=0;i<(strict?420:260)&&!tree;i++){const r=1.15*Math.sqrt(i),a=i*2.39996,p=put(size/2+r*cos(a),size/2+r*sin(a));if(fits(p)&&(!strict||open(p)))tree=p}
+ }
  function draw(x,z,width,span,yaw,detail,objects,t,revision,size){
   time.value=t;
   const halfX=width/2,halfZ=span/(2*.78),cs=cos(yaw),sn=sin(yaw);
   const edge=C.chunk,extentX=halfX*Math.abs(cs)+halfZ*Math.abs(sn)+9,extentZ=halfZ*Math.abs(cs)+halfX*Math.abs(sn)+9;
   // Reuse visibility lists between sub-cell gestures. The overscan covers
   // translation and angular quantization even at the largest map scale.
+  if(winter&&(treeRev!==revision||lastObjects!==objects)){treeRev=revision;const was=tree;plant(objects,size);crowd=tree?[...objects,{type:'xtree',x:tree.x,y:tree.z}]:objects;if(was!==tree)for(const c of chunks.values())c.rev=-1}
   const key=[Math.floor(x),Math.floor(z),Math.ceil(width),Math.ceil(span),Math.floor(yaw*40),detail,revision,size].join('/');
   if(key===lastKey&&lastObjects===objects)return;
   lastKey=key;lastObjects=objects;
@@ -232,12 +284,12 @@ export function desert(world){
    if(!tile){
     tile={list:layout(i,j),rev:-1};
     // Снеговики на месте части сугробов: всегда одни и те же, у всех одинаковые.
-    if(winter){let k=0;tile.list=tile.list.map(p=>p.kind==='grass'&&p.level<2&&(++k+i*3+j*5)%7===0?{...p,kind:'snowman',scale:.82,level:0,angle:.5*sin(i+j+k)}:p)}
+    if(winter){let k=0;tile.list=tile.list.map(p=>p.kind==='grass'&&p.level<2&&(++k+i*3+j*5)%7===0?{...p,kind:'snowman',scale:.82,level:0,angle:.5*sin(i+j+k)}:p);tile.list.push(...lanterns(tile.list))}
     chunks.set(id,tile);
    }
    tile.used=t;
    if(tile.rev!==revision){
-    const near=objects.filter(p=>p.x>=i*edge-14&&p.x<=(i+1)*edge+14&&p.y>=j*edge-14&&p.y<=(j+1)*edge+14);
+    const near=(winter?crowd:objects).filter(p=>p.x>=i*edge-14&&p.x<=(i+1)*edge+14&&p.y>=j*edge-14&&p.y<=(j+1)*edge+14);
     tile.clear=tile.list.filter(p=>clearOf(p,near));
     tile.rev=revision;
    }
@@ -248,13 +300,15 @@ export function desert(world){
     visible.get(p.kind).push(p);
    }
   }
+  if(tree){const dx=tree.x-x,dz=tree.z-z;if(Math.abs(cs*dx-sn*dz)<halfX+7&&Math.abs(sn*dx+cs*dz)<halfZ+18)visible.set('xtree',[tree])}
+  shown=visible;
   if(chunks.size>96)for(const [id,c] of chunks)if(t-c.used>3)chunks.delete(id);
   for(const m of meshes.values())m.visible=false;
   const lod=span>82?0:span>49?Math.min(detail,1):detail;
   for(const [kind,list] of visible){
    const m=batch(kind,lod,list.length);
    m.count=list.length;m.visible=true;
-   m.castShadow=detail===2&&!['grass','path','shrub'].includes(kind);
+   m.castShadow=detail===2&&!['grass','path','shrub','lantern'].includes(kind);
    for(let i=0;i<list.length;i++){
     const p=list[i],a=cos(p.angle)*p.scale,b=sin(p.angle)*p.scale;
     matrix.set(a,0,b,p.x,0,p.scale,0,0,-b,0,a,p.z,0,0,0,1);
@@ -263,7 +317,7 @@ export function desert(world){
    m.instanceMatrix.needsUpdate=true;
   }
  }
- return {draw,dispose(){
+ return {draw,seen:kind=>shown.get(kind)||[],dispose(){
   for(const m of meshes.values()){m.removeFromParent();m.dispose()}
   material.dispose();meshes.clear();chunks.clear();
  }};
