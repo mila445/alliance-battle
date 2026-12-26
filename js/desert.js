@@ -3,7 +3,7 @@ import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
 import {clearOf,layout,random,radii,tau} from './desert-layout.js';
 import {winter,frostGeometry} from './winter.js';
-import {POSTS,crown,TREE,TREE_SCALE} from './map-winter.js';
+import {POSTS,crown,TREE,TREE_SCALE} from './map-tree.js';
 
 const {sin,cos,PI}=Math,cache=new Map();
 const sandstone=winter?[0x66727f,0x7c8996,0x5d6975,0x74818d]:[0xcc7540,0xe39252,0xc4703f,0xe09a5f];

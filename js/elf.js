@@ -1,7 +1,7 @@
 // Эльф: одна фигурка для базы и для катков на карте. Шаг и взмах рук считает видеокарта.
 import {THREE as T} from './core.js';
 import {bare} from './winter.js';
-import {clay} from './winter-life.js';
+import {clay} from './clay.js';
 const PI=Math.PI;
 export function elf(coat=0x2f9a4f,trim=0xd8232a,skates=false){
  const k=clay(),skin=0xf0b892,snow=0xfbf7f0,gold=0xf0b93a,dark=0x3a2418,hair=0xd98a3d,stripe=(x,y,z)=>new T.Color(Math.floor(y*14)%2?0xfaf5ee:trim);

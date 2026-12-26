@@ -1,14 +1,11 @@
 // Праздник на общей карте: гирлянды и свет главной ёлки, фонари у троп и эльфы на коньках. Только вид, мест на карте не занимает.
 import {THREE as T} from './core.js';
 import {plan} from './winter.js';
+import {POSTS,crown,TREE} from './map-tree.js';
 import {tones} from './garland.js';
 import {elf,elfMaterial,Crew} from './elf.js';
 import {AMBER,LAMP,WARM} from './winter-night.js';
 const {sin,cos,PI,atan2}=Math;
-// Ярусы ёлки: высота края, радиус, верх яруса. Модель рисует desert.js.
-export const crown=[[.95,2.1,3.2],[1.95,1.75,4.1],[2.95,1.4,4.95],[3.9,1.05,5.7],[4.75,.68,6.35]],TREE=6.3,TREE_SCALE=1.9;
-// Фонари вокруг катка (углы на овале озера).
-export const POSTS=[.25,1.7,2.35];
 const strands=()=>[...crown.map(([y,r],i)=>({tier:0,closed:true,line:[...Array(9)].map((_,j)=>{const a=j*2*PI/9+i*.35;return [r*1.03*cos(a),y+.26,r*1.03*sin(a)]})})),
  ...crown.map(([y,r,top],i)=>({tier:0,closed:true,line:[...Array(7)].map((_,j)=>{const a=j*2*PI/7+i*.6;return [r*.66*cos(a),y+(top-y)*.42,r*.66*sin(a)]})}))];
 export function holiday(world){
