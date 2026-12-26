@@ -491,7 +491,7 @@ function luckyBanner(){
  clearTimeout(luckyTimer);
  const until=s.wheel?.lucky?.until||0,key='ab_lucky-'+s.pid;
  try{if(!(until>clock())||+localStorage.getItem(key)===until)return}catch{return}
- if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){luckyTimer=setTimeout(luckyBanner,3000);return}
+ if(page||region||rolling||teaching()||working()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){luckyTimer=setTimeout(luckyBanner,3000);return}
  localStorage.setItem(key,String(until));
  const u=luckyUnit(),L=s.wheel.lucky,el=document.createElement('div');el.id='grand';el.className='luckyHour';el.dataset.until=until;el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Час удачи')+': '+tr(u.name)+' '+L.chance+'%');
  el.innerHTML='<div class="lhCard"><img class="lhArt" alt="" src="img/wheel/lucky-night.webp"><i class="lhSparks" aria-hidden="true">'+Array.from({length:14},(_,i)=>'<u style="--x:'+(i*37%97)+'%;--d:'+(i*.53%5).toFixed(2)+'s;--t:'+(5+i*1.7%4).toFixed(1)+'s;--s:'+(2+i%3)+'px"></u>').join('')+'</i><div class="lhText"><span class="lhLive">'+tr('Час удачи')+luckyTime()+'</span><strong>'+L.chance+'%</strong><h2>'+tr(u.name)+'</h2><p>'+tr('Такой шанс в рулетке сейчас у всех игроков.')+'</p>'+btn(tr('Крутить'),'grand wheel').replace('<button','<button class="lhGo"')+btn(tr('Понятно'),'grand').replace('<button','<button class="lhOk"')+'</div></div>';
@@ -504,7 +504,7 @@ function wheelBanner(){
  try{if(!s.wheel?.open||localStorage.getItem(key))return}catch{return}
  clearTimeout(bannerTimer);
  // Занято окном, картой или обучением — подождём, пока освободится.
- if(page||region||rolling||teaching()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
+ if(page||region||rolling||teaching()||working()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
  localStorage.setItem(key,'1');
  const el=document.createElement('div');el.id='grand';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Рулетка открыта!'));
  el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel()+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p>'+(s.wheel.have?'<p class="present">'+tr('Дарим прокруты')+' × '+s.wheel.have+'</p>':'')+'<p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
@@ -907,6 +907,8 @@ root.oninput=e=>{
  if(e.target.dataset.volume){setVolume(e.target.dataset.volume,e.target.value);e.target.nextElementSibling.textContent=e.target.value+'%';return}
  if(e.target.type==='range')sound('tick');
  if(e.target.closest('.qty')&&e.target.value!=='')set(e.target.parentElement,e.target.value)};
+// Игрок строит, двигает здания или листает меню: плакаты подождут.
+const working=()=>!strip.hidden||!!root.querySelector('nav.expanded')||document.body.classList.contains('editing');
 function expand(on){
  $('nav').classList.toggle('expanded',on);
  $('#nav').setAttribute('aria-expanded',String(on));
