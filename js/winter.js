@@ -19,7 +19,7 @@ export function season(on,booting){
 }
 
 // ---------- снег на всём, что смотрит вверх ----------
-const NOISE=`
+let NOISE=`
 float wSoft(vec2 p){return .5+.25*(sin(p.x*1.9+1.7*sin(p.y*1.3))+sin(p.y*2.3+1.5*sin(p.x*1.7+2.)));}
 float wCover(vec3 n,vec3 p){float k=wSoft(p.xz*1.15+p.y);return smoothstep(.56,.8,n.y+(k-.5)*.3)*smoothstep(.02,.3,k+min(.2,.12/max(.3,p.y+.3)));}
 `;
@@ -27,7 +27,13 @@ float wCover(vec3 n,vec3 p){float k=wSoft(p.xz*1.15+p.y);return smoothstep(.56,.
 export const frostVertex=vs=>winter?vs.replace('void main(){','varying vec3 wP;\n void main(){').replace(/gl_Position=projectionMatrix\*modelViewMatrix\*instanceMatrix\*vec4\(p,1\.\);/,'$& wP=(modelMatrix*instanceMatrix*vec4(p,1.)).xyz;'):vs;
 const FACE='vec3 wN=normalize(cross(dFdx(wP),dFdy(wP)));if(wN.y<0.)wN=-wN;';
 export const frostFragment=(fs,skip='true')=>winter?NOISE+'varying vec3 wP;\n'+fs.replace(/gl_FragColor=vec4\((\w+),1\.\);/,(_,c)=>`if(${skip}){${FACE}float wS=wCover(wN,wP);${c}=mix(${c},vec3(.86,.93,1.)*(.86+.16*wSoft(wP.xz*2.)),wS*.9);${c}*=mix(vec3(1.),vec3(.88,.95,1.1),.6);}gl_FragColor=vec4(${c},1.);`):fs;
-if(winter){
+// Сколько зимы рисовать на каждом уровне графики: доля леса и снежинок, стада, олени в стаде и в упряжке, пыль из-под саней.
+const PLANS={low:{woods:.4,flakes:.3,herds:0,herd:0,run:3,team:2,dust:0},medium:{woods:.7,flakes:.65,herds:2,herd:3,run:4,team:4,dust:0},high:{woods:1,flakes:1,herds:4,herd:4,run:5,team:6,dust:1}};
+export const plan=()=>PLANS[document.documentElement.dataset.fx]||PLANS.high;
+// На экономной графике узор снега считается без синусов: видеочипу вчетверо меньше работы.
+export function frost(cheap){
+ if(!winter||frost.done)return;frost.done=true;
+ if(cheap)NOISE=NOISE.replace(/float wSoft[^\n]*/,'float wSoft(vec2 p){return .62;}');
  // Материалы со светом: одна вставка в общий кусок шейдера закрывает снегом дома, технику, бойцов и стены.
  T.ShaderChunk.normal_pars_fragment+=NOISE;
  T.ShaderChunk.normal_fragment_maps+=`
@@ -63,7 +69,7 @@ export function snowfall(world,count=420){
    gl_Position=vec4(x*2.1-1.05,y*2.1-1.05,0.,1.);gl_PointSize=px*(1.6+5.4*z*z*z);a=.35+.5*z;}`,
   fragmentShader:`varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(.97,.985,1.,a*smoothstep(.5,.12,d));}`});
  const p=new T.Points(g,m);p.name='snowfall';p.frustumCulled=false;p.renderOrder=999;p.raycast=()=>{};
- p.onBeforeRender=(gl,_,cam)=>{time.value=performance.now()/1000%3600;m.uniforms.px.value=gl.getPixelRatio();g.setDrawRange(0,document.documentElement.dataset.fx==='low'?Math.round(count*.45):count)};
+ p.onBeforeRender=gl=>{time.value=performance.now()/1000%3600;m.uniforms.px.value=gl.getPixelRatio();g.setDrawRange(0,Math.round(count*plan().flakes))};
  world.add(p);
  return ()=>{p.removeFromParent();g.dispose();m.dispose()};
 }

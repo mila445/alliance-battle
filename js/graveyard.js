@@ -1,5 +1,6 @@
 // Пустошь вокруг базы: подбитая техника, ящики, бочки, блоки, развалины и мины.
 // Всё, что стоит с одной стороны, слито в одну модель: четыре вызова отрисовки на всю пустошь.
+import {winter} from './winter.js';
 import {THREE as T,scene,ground} from './core.js';
 import {copyModel} from './replicas.js';
 let seed=412;
@@ -93,6 +94,8 @@ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:
 let mines=0;
 sides.forEach((list,side)=>{
  const parts=[...list];
+ // Зимой мины под снегом: по этой полосе бегают олени и едет Санта.
+ if(!winter)
  for(let i=0;i<6;i++){parts.push(['mine',-27+i*10.5+rand()*4,32.2+rand()*1.6,0]);mines++}
  const turn=side*Math.PI/2,s=Math.round(Math.sin(turn)),c=Math.round(Math.cos(turn)),pose=new T.Object3D(),up=new T.Vector3(0,1,0),v=new T.Vector3(),rgb=new T.Color(),turned=new T.Matrix3();
  const total=parts.reduce((a,[id])=>a+model(id).attributes.position.count,0);

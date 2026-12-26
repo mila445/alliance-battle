@@ -1,7 +1,7 @@
 // Ядро: сцена, камера, свет, земля, материалы и общие помощники.
 import * as THREE from 'three';
 import {autopilot} from './device.js';
-import {winter,bare,snowfall} from './winter.js';
+import {winter,bare,snowfall,frost} from './winter.js';
 
 export { THREE };
 
@@ -51,6 +51,7 @@ export function setGraphics(q,save=true){
  document.documentElement.dataset.fx=reduced?'low':middle?'medium':'high';
 }
 setGraphics(quality,false);
+frost(low(quality));
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 fit();
