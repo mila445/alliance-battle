@@ -292,6 +292,7 @@ export const dictionary={
 "Склад полон: подарок ждёт в рюкзаке":["Склад повний: подарунок чекає в рюкзаку", "Warehouse is full: the present waits in your backpack"],
 "Уже на складе. Завтра на ёлке будет новый подарок.":["Уже на складі. Завтра на ялинці буде новий подарунок.", "Already in your warehouse. A new present comes tomorrow."],
 "Внутри жетоны, сталь, припасы и ночной спецназ":["Всередині жетони, сталь, припаси й нічний спецназ","Inside: tokens, steel, supplies and night special forces"],
+"Найти Санту":["Знайти Санту","Find Santa"],
 "Майор Грач":["Майор Грач", "Major Grach"],
 "Есть!":["Є!", "Yes, sir!"],
 "Дальше":["Далі", "Next"],

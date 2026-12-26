@@ -81,6 +81,16 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const insetTimer=setInterval(readInset,1000);
  const back=document.createElement('button');back.id='mapHome';back.setAttribute('aria-label',tr('К моей базе'));back.innerHTML='<i></i>'+art('hq');back.onclick=()=>{showMenu(null);fly(data.map.me,Math.min(zoom,59))};root.append(back);
  const listing=document.createElement('button');listing.id='mapPlaces';listing.dataset.c='go places';listing.setAttribute('aria-label',tr('Точки рядом'));listing.innerHTML=art('tasks');root.append(listing);
+ // Кнопка к городку Санты: только при включённой зиме. Огонёк с подарком горит, пока сегодняшний подарок с ёлки не забран.
+ let pole=null;
+ function guide(){
+  const n=winter&&data.map.north;if(!n){pole?.remove();pole=null;return}
+  if(!pole){
+   pole=document.createElement('button');pole.id='mapSanta';pole.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 33C7 17 17 7 27 7c9 0 15 7 16 18l-5 3c-2-6-5-9-8-9 4 4 6 9 6 14z" fill="#d81f2a"/><path d="M27 7c9 0 15 7 16 18l-5 3c-2-6-5-9-8-9-1-4-2-8-3-12z" fill="#a3121c"/><rect x="4" y="31" width="35" height="10" rx="5" fill="#fff"/><path d="M6 38c8 4 24 4 31 0" fill="none" stroke="#cfdff0" stroke-width="2"/><circle cx="42" cy="29" r="5" fill="#fff"/></svg><span>'+tr('Найти Санту')+'</span><em aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'</em><u aria-hidden="true"></u>';
+   pole.onclick=()=>{const n=data.map.north;if(!n)return;showMenu(null);fly({x:n.x,y:n.y-1.5},Math.max(40,Math.min(52,n.r*2.4/Math.min(1,w/h*1.9))))};root.append(pole);
+  }
+  pole.classList.toggle('gift',!!data.xtree&&!data.xtree.taken);
+ }
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
  let zoom=span,vx=0,vz=0,flight=null,dragAt=0,pivot=null;
@@ -187,6 +197,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    o.p=p;o.leaving=false;
   }
   for(const [id,o] of nodes)if(!wanted.has(id)&&!o.leaving){o.leaving=true;changed=true}
+  guide();
   if(changed)modelRev++;
   miniDirty=true;
   objects=rows;
@@ -622,7 +633,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;fair?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;fair?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();pole?.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 

@@ -191,6 +191,16 @@ const css=document.createElement('style');css.textContent=`
 @keyframes xsink{to{opacity:0;transform:translateY(calc(var(--u)*7)) scale(.72)}}
 @keyframes xpop{from{opacity:0;transform:translateY(calc(var(--u)*9)) scale(.2)}}
 @keyframes xconf{0%{opacity:0;transform:none}8%{opacity:1}55%{opacity:1}100%{opacity:0;transform:translate(calc(var(--x)*var(--u)),calc(var(--y)*var(--u) + var(--u)*46)) rotate(var(--r))}}
+#ops #mapSanta{position:fixed;z-index:6;left:50%;bottom:calc(max(16px,var(--inset-bottom)) + 9px);width:max-content;max-width:calc(100vw - 156px);height:52px;min-height:0;margin:0;padding:0 18px 0 8px;display:flex;align-items:center;gap:6px;transform:translateX(-50%);border:3px solid #ffd976;border-image:none;border-radius:26px;clip-path:none;background:repeating-linear-gradient(120deg,#c4202b 0 16px,#a9141f 16px 32px);box-shadow:0 0 0 2px #5b0a10,0 4px 12px #000a,inset 0 2px 0 #ff8a80aa;color:#fff3cf;font:800 17px/1.05 system-ui;text-shadow:0 2px 2px #4a0007;text-align:left}
+#ops #mapSanta::before,#ops #mapSanta::after{display:none}
+#ops #mapSanta svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 2px 2px #0007);transform-origin:50% 80%;animation:xhat 3s ease-in-out infinite}
+#ops #mapSanta:active{transform:translateX(-50%) scale(.96)}
+#ops #mapSanta em{position:absolute;left:16px;right:16px;top:-5px;display:flex;justify-content:space-between;pointer-events:none}
+#ops #mapSanta em i{width:7px;height:7px;border-radius:50%;background:hsl(calc(var(--n)*87),95%,58%);box-shadow:0 0 7px 1px hsl(calc(var(--n)*87),95%,58%);animation:xblink 1.800s ease-in-out calc(var(--n)*-.4s) infinite}
+#ops #mapSanta u{display:none}
+#ops #mapSanta.gift u{display:block;position:absolute;right:-7px;top:-11px;width:25px;height:25px;border-radius:50%;border:2px solid #fff;background:#1f9a4c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M4 11h7v9H5a1 1 0 0 1-1-1zm9 0h7v8a1 1 0 0 1-1 1h-6zM3 7h8v3H3zm10 0h8v3h-8zM12 6C9 6 7 5 7.500 3.500s3.500-.5 4.500 1.500c1-2 4-3 4.500-1.500S15 6 12 6z'/%3E%3C/svg%3E") center/17px no-repeat;box-shadow:0 0 10px #35ff8a}
+.regionMode:has(#ops #sheet.open) #ops #mapSanta,.worldOverview #ops #mapSanta,.regionMode:has(#ops #baseMenu:not([hidden])) #ops #mapSanta{visibility:hidden}
+@keyframes xhat{0%,70%,100%{transform:none}78%{transform:rotate(-9deg)}88%{transform:rotate(8deg)}}
 [data-fx=low] #ops #grand.xcard .lt{animation:none}
 @media(prefers-reduced-motion:reduce){#ops #grand.xcard .fl,#ops #grand.xcard .lt,#ops #grand.xcard .rays,#ops #grand.xcard .gift,#ops #grand.xcard .toy{animation:none}}`;document.head.append(css);
 // «Хо-хо-хо» при первом входе после включения зимы — один раз. Телефон разрешает звук только после касания, поэтому ждём его.
