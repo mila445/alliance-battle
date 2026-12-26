@@ -104,7 +104,7 @@ export function lampMaterial(shared,placed){
    float ph=turn*2.4${placed?'+place.x*1.7+place.z':''};
    glow=.72+.28*sin(time*1.9-turn*.55)+.1*sin(time*4.3+ph);
    c=tint;
-   gl_PointSize=(max(least,unit*bulb))*(.9+.16*glow)*(1.+.45*night);
+   gl_PointSize=(max(least,unit*bulb))*(.9+.16*glow)*(1.+.28*night);
    // Издалека лампочки сливались бы в полосу: оставляем каждую вторую.
    if((unit*.36<least*.42||dense<.75)&&odd>.5)gl_Position=vec4(9.,9.,9.,1.);
    gl_Position.z-=.0012*gl_Position.w;
@@ -115,7 +115,7 @@ export function lampMaterial(shared,placed){
    vec3 rgb=mix(c*(.72+.34*glow),vec3(1.,.98,.92),hot*.75*glow);
    // Погашенная лампочка — просто цветное стекло без сияния.
    rgb=mix(c*.55+.08,rgb,lit);halo*=lit;
-   gl_FragColor=vec4(rgb*body+c*halo*(.62+.45*night)*(1.-body),body+halo*.42*(1.-night)*(1.-body));}`});
+   gl_FragColor=vec4(rgb*body+c*halo*(.55+.2*night)*(1.-body),body+halo*.42*(1.-night)*(1.-body));}`});
 }
 export const wireMaterial=placed=>placed?new T.ShaderMaterial({vertexShader:'attribute vec4 place;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position*place.w+place.xyz,1.);gl_Position.z-=.0006*gl_Position.w;}',fragmentShader:'void main(){gl_FragColor=vec4(.07,.2,.13,1.);}'}):new T.LineBasicMaterial({color:0x14301f});
 

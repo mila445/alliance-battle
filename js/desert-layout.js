@@ -73,6 +73,7 @@ export const radii={snowman:1.1,lantern:.45,xtree:2.35,path:.59,grass:.72,shrub:
 export function clearOf(p,objects){
  const radius=radii[p.kind]*p.scale;
  for(const o of objects){
+  if(o.round){if(Math.hypot(o.x-p.x,o.y-p.z)<o.round+(p.kind==='path'?0:radius))return false;continue}
   const extent=o.type?C.siteScale*2.34:2.55*C.baseScale[C.stages.filter(l=>o.l>=l).length];
   const dx=Math.max(0,Math.abs(o.x-p.x)-extent),dz=Math.max(0,Math.abs(o.y-p.z)-extent);
   const gap=radius+(p.kind==='path'?.17:3);

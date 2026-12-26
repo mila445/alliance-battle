@@ -1,7 +1,10 @@
 // One instanced draw per moving part, independent of the number of marches.
-import {THREE as T} from './core.js';
+import {THREE as T,renderer} from './core.js';
 import {CONFIG as C} from './map-config.js';
-const box=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1);
+import {winter} from './winter.js';
+import {lampMaterial,tones} from './garland.js';
+import {dark as gloom} from './winter-night.js';
+const cone=new T.ConeGeometry(1,1,8),box=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1);
 const green=0x66704b,dark=0x242926,steel=0x85867a,black=0x151816,glass=0x315465,light=0xffdf92;
 const kit=new Map();
 function shape(name,build){
@@ -26,7 +29,7 @@ function shape(name,build){
 const oct=new T.CylinderGeometry(.87,1,1,8,1,false,Math.PI/8);
 function truck(low){
  return shape('truck'+low,a=>{
-  const tan=0xe9b66d,olive=0x818344,cyan=0x22eff1;
+  const tan=winter?0xf4f8fc:0xe9b66d,olive=winter?0xb51d28:0x818344,cyan=winter?0xffd15a:0x22eff1;
   a(box,dark,0,.408,0,1.1,.25,2.58);
   a(box,olive,0,.771,-.137,1.27,.62,2.31);
   a(box,olive,0,.708,1.07,1.25,.357,.65,.19);
@@ -66,6 +69,13 @@ function truck(low){
    a(box,black,s*.521,.728,-1.301,.193,.142,.032);
    a(box,0xd44721,s*.521,.728,-1.321,.156,.089,.021);
   }
+  if(winter){
+   // Зима: ёлочка и подарки на крыше, венок на носу, снег на кромках.
+   a(tube,0x5a3a22,0,1.72,-.119,.05,.22,.05);for(const [y,w,h] of [[1.95,.4,.5],[2.22,.31,.46],[2.47,.2,.42]])a(cone,0x1f7a4d,0,y,-.119,w,h,w);a(ball,0xffdc5e,0,2.74,-.119,.085,.085,.085);
+   for(const [x,z,c,b,q] of [[-.33,-1,0xffffff,0xd3202c,.36],[.3,-.95,0x2a66c4,0xffd15a,.4],[.02,-1.08,0x1f8a4c,0xffffff,.3]]){a(box,c,x,1.25+q/2,z,q,q,q,0,x);a(box,b,x,1.255+q/2,z,q*.24,q*1.02,q*1.03,0,x);a(box,b,x,1.255+q/2,z,q*1.03,q*1.02,q*.24,0,x)}
+   for(let i=0;i<10;i++){const w=i*Math.PI/5;a(ball,i%3?0x1f7a4d:0xd3202c,.2*Math.cos(w),.9+.2*Math.sin(w),1.45,.075,.075,.06)}
+   a(box,0xffffff,0,1.24,-.27,1.24,.045,1.97);a(box,0xffffff,0,.9,1.12,1.2,.05,.4,.19);
+  }
   if(low)return;
   for(const z of [-1.237,-.717])a(box,dark,0,1.336,z,1.019,.107,.049);
   a(box,dark,0,1.455,.326,.204,.191,.164);
@@ -100,7 +110,7 @@ const soldier=(detail=false)=>shape(detail?'infantry':'soldier',a=>{
  a(box,dark,0,.52,0,.34,.39,.23);
  a(box,green,0,.54,-.15,.29,.32,.15);
  a(ball,0xbf8960,0,.8,0,.14,.16,.14);
- a(oct,green,0,.91,0,.18,.14,.18);
+ a(oct,winter?0xc81e28:green,0,.91,0,.18,.14,.18);if(winter){a(box,0xffffff,0,.86,0,.37,.06,.37);a(ball,0xffffff,.05,1.06,-.1,.06,.06,.06)}
  a(box,black,.16,.6,.27,.075,.075,.62);
  if(detail){
   a(box,dark,0,.913,.115,.235,.084,.078);
@@ -119,7 +129,7 @@ const armor=()=>shape('armor',a=>{
 });
 function drone(simple=false){
  return shape('recon'+simple,a=>{
-  const pearl=0xb2b6c5,slate=0x515563,olive=0x797e45,ice=0x58efff;
+  const pearl=winter?0xf3f7fb:0xb2b6c5,slate=winter?0xb51d28:0x515563,olive=winter?0xb51d28:0x797e45,ice=winter?0xffd15a:0x58efff;
   // Extrude the planform once per LOD, then bake into the shared mesh.
   function panel(points,color,y,h,fin=0){
    const outline=new T.Shape(points.map(([x,z])=>new T.Vector2(x,z)));
@@ -190,7 +200,21 @@ export function mapUnits(world){
      transformed.z-=swing*.058;
   `);
  };
- const tint=new T.Color();
+ const tint=new T.Color(),size=new T.Vector2();
+ // Гирлянды на машинах и разведчике: те же лампочки, что на домах, — светят и поверх ночного затемнения.
+ const LIGHTS=1400,shared={time:{value:0},high:{value:1},dense:{value:1},bulb:{value:.42},least:{value:3},night:{value:0}},spots=winter?new T.BufferGeometry():null;let lit=0,lamps=null;
+ if(winter){for(const [k,n] of [['position',3],['tint',3],['turn',1]])spots.setAttribute(k,new T.BufferAttribute(new Float32Array(LIGHTS*n),n).setUsage(T.DynamicDrawUsage));lamps=new T.Points(spots,lampMaterial(shared,false));lamps.name='truck-garland';lamps.renderOrder=1002;lamps.frustumCulled=false;lamps.raycast=()=>{};world.add(lamps)}
+ const TONES=tones.party.map(c=>{const k=new T.Color(c).getHex(T.SRGBColorSpace);return [(k>>16)/255,(k>>8&255)/255,(k&255)/255]}),at=new T.Vector3();
+ const TRUCK=[];if(winter){for(let i=0;i<6;i++)for(const s of [-1,1])TRUCK.push([s*.66,1.17-.07*Math.sin(i/5*Math.PI),-1.16+i*.39]);for(const x of [-.42,0,.42])TRUCK.push([x,1.12,-1.31],[x,.98,1.27]);for(let i=0;i<9;i++){const f=i/9,w=.36*(1-f)+.06;TRUCK.push([w*Math.cos(i*2.1),1.86+f*.78,-.119+w*Math.sin(i*2.1)])}}
+ const WING=[];if(winter){for(let i=0;i<7;i++)for(const s of [-1,1]){const x=.3+i*.3;WING.push([s*x,.13,.49-(x-.1)*.2],[s*x,.13,-.5+(x-.1)*.09])}for(const s of [-1,1])for(let i=0;i<4;i++)WING.push([s*.825,.12,-.5-i*.33])}
+ function festoon(list,t,low,pair){
+  if(!winter)return;const step=low?2:1,blink=Math.floor(t*2.4);
+  for(let i=0;i<list.length&&lit<LIGHTS;i+=step){
+   const k=pair?i%2*2:i%5;if(!low&&!((i+blink)%4))continue;
+   at.fromArray(list[i]).applyMatrix4(body.matrix);spots.attributes.position.setXYZ(lit,at.x,at.y,at.z);spots.attributes.tint.setXYZ(lit,...TONES[k]);spots.attributes.turn.setX(lit++,i*2);
+  }
+ }
+
  function put(g,mat,x,y,z,w=1,h=w,d=w,rx=0,ry=0,rz=0,color=0xffffff){
   const key=g.id+'-'+mat.id;
   let m=pools.get(key);
@@ -209,7 +233,7 @@ export function mapUnits(world){
   body.position.set(x,y,z);body.rotation.set(0,dir,0);body.scale.setScalar(scale);body.updateMatrix();
  }
  function update(list,posts,roster,t,mode,x,z,range){
-  stride.value=t*11;particles=0;for(const m of pools.values())m.count=0;
+  stride.value=t*11;particles=0;lit=0;for(const m of pools.values())m.count=0;
   const low=mode==='low',high=mode==='high',mat=high?matte:flat;
   for(const p of posts){
    if(!p.strength||Math.hypot(p.x-x,p.y-z)>range)continue;
@@ -227,7 +251,7 @@ export function mapUnits(world){
     body.position.y+=q.scale*(2.9+.087*Math.sin(t*2));
     body.rotateZ(.052*Math.sin(t*1.59));body.rotateX(.031*Math.cos(t*2.1));body.updateMatrix();
     put(drone(!high),mat,0,0,0);
-    put(propeller(),mat,0,0,-.921,1,1,1,0,0,t*38);
+    put(propeller(),mat,0,0,-.921,1,1,1,0,0,t*38);festoon(WING,t,low,true);
     if(high){
      put(ball,glow,0,-.255,1.209,.083,.083,.065,0,0,0,0x00baff);
      for(const s of [-1,1]){
@@ -237,11 +261,11 @@ export function mapUnits(world){
     }
    }else{
     if(q.parked){
-     put(truck(!high),mat,0,.06,0);
+     put(truck(!high),mat,0,.06,0);festoon(TRUCK,t,low);
      for(const i of [-1,1])for(const n of [-.86,0,.86])put(tire(!high),mat,i*.65,.33,n);
      continue;
     }
-    put(truck(!high),mat,0,.06+.032*Math.sin(11*t),0,1,1,1,.026*Math.sin(t*6),0,.018*Math.cos(t*5));
+    put(truck(!high),mat,0,.06+.032*Math.sin(11*t),0,1,1,1,.026*Math.sin(t*6),0,.018*Math.cos(t*5));festoon(TRUCK,t,low);
     for(const i of [-1,1]){
      for(const n of [-.86,0,.86])put(tire(!high),mat,i*.65,.33,n,1,1,1,t*6);
      if(high)put(ball,glow,i*.488,.767,1.458,.13,.095,.14,0,0,0,0xffec98);
@@ -267,12 +291,13 @@ export function mapUnits(world){
     }
    }
   }
+  if(lamps){lamps.visible=lit>0;spots.setDrawRange(0,lit);if(lit)for(const k in spots.attributes)spots.attributes[k].needsUpdate=true;renderer.getDrawingBufferSize(size);shared.time.value=t%3600;shared.high.value=size.y;shared.least.value=3.2*renderer.getPixelRatio();shared.night.value=gloom()}
   for(const m of pools.values()){
    m.visible=!!m.count;m.castShadow=high&&(m.material===matte||m.material===running);
    if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
   }
  }
- return {update,dispose(){for(const m of pools.values()){m.removeFromParent();m.dispose()}for(const mat of [matte,flat,running,glow,dust])mat.dispose()}};
+ return {update,dispose(){for(const m of pools.values()){m.removeFromParent();m.dispose()}for(const mat of [matte,flat,running,glow,dust])mat.dispose();if(lamps){lamps.removeFromParent();spots.dispose();lamps.material.dispose()}}};
 }
 // Детали моделей для картинок в радаре (img/ride): сняты один раз с тех же моделей, что ездят по карте.
 export const rideParts={truck,tire,drone,propeller};

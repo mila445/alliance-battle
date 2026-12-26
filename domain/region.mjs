@@ -248,7 +248,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
     // Точная защита после разведки: по ней окно атаки советует отряд.
     ...(known&&!owned?{defense:Math.round(!count?0:garrison?stat({tech:crew||{}},garrison,1)+c.guardAttack*stat({tech:crew||{}},garrison,0):Object.entries(guard).reduce((n,[id,k])=>n+k*(byId[id].stats[1]+c.guardAttack*byId[id].stats[0]),0))}:{})});
   }
-  return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],movers:r.movers||[],
+  return {moveAfter:s.moved?s.moved+c.moveDays*86400000:0,size:r.size||c.size,tier:me.tier,me,window:r.window,center:r.center,groups:r.groups||[],movers:r.movers||[],...(r.north?{north:r.north}:{}),
    bases:r.bases.map(({info,...b})=>({...b,...travel(b)})),points,yields:c.yields};
  }
  // Predict the release of a reserved site using the same combat and cargo code.

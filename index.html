@@ -51,6 +51,10 @@
 .signal .meter em{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000;font-style:normal}
 @keyframes glint{to{background-position:260% 0}}
 .signal.art button{margin-top:12px}
+.signal .flakes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.signal .flakes i{position:absolute;top:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.85;animation:flake var(--t) linear var(--d) infinite}
+@keyframes flake{50%{transform:translate(var(--w),52vh)}to{transform:translate(0,106vh)}}
+@media(prefers-reduced-motion:reduce){.signal .flakes{display:none}}
 @media(prefers-reduced-motion:reduce){.signal .meter b:after{animation:none}}
 body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
 @keyframes reveal{from{filter:brightness(.35) saturate(.6);transform:scale(1.07)}to{filter:none;transform:none}}
@@ -60,7 +64,15 @@ body.reveal canvas{animation:reveal .95s cubic-bezier(.2,.8,.25,1) both}
 <link rel="stylesheet" href="base.css">
 </head>
 <body>
-<div class="signal art" id="boot" role="status"><div class="poster" aria-hidden="true"><img src="img/loading-1.webp" alt="" decoding="async" fetchpriority="high"><img src="img/loading-2.webp" alt="" decoding="async" fetchpriority="high"></div><section>
+<div class="signal art" id="boot" role="status"><div class="poster" aria-hidden="true"><img src="img/loading-1.webp" alt="" decoding="async" fetchpriority="high"><img src="img/loading-2.webp" alt="" decoding="async" fetchpriority="high"></div>
+<script>
+// Зимний экран загрузки: только там, где сервер уже включил зиму (ab_winter пишет js/winter.js).
+try{const q=new URLSearchParams(location.search),own=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&q.get('winter');
+ if(q.get('base')==='2'&&(own?own==='1':localStorage.getItem('ab_winter')==='1')){
+  const box=document.getElementById('boot');box.classList.add('frosty');box.querySelectorAll('.poster img').forEach((e,i)=>e.src='img/winter/loading-'+(i+1)+'.webp');
+  box.insertAdjacentHTML('beforeend','<div class="flakes" aria-hidden="true">'+Array.from({length:46},(_,i)=>'<i style="left:'+(i*37.7%100).toFixed(1)+'%;--s:'+(2+i*7%6)+'px;--t:'+(5+i*13%7)+'s;--d:-'+(i*1.7%11).toFixed(1)+'s;--w:'+(i%2?18:-14)+'px"></i>').join('')+'</div>');
+ }}catch{}
+</script><section>
  <small>КОМАНДОВАНИЕ // 01</small>
  <div class="radar"></div>
  <h1>БИТВА АЛЬЯНСОВ</h1>
@@ -107,7 +119,7 @@ addEventListener('boot-progress',e=>{const {done,total}=e.detail||{};if(total)bo
 <script>
 // Браузер хранит старые файлы игры до 10 минут, и обновление приходило с опозданием или по частям.
 // Поэтому у каждого файла в адресе стоит время последней выкладки сайта: новая выкладка — новые адреса.
-const MODULES="winter winter-life winter-yard winter-lights winter-town winter-elves winter-gift map-winter map-tree clay elf winter-night winter-sky fireworks garland map-festive winter-hud device tidy hd battle map-face vip-mark vip invite power army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse wheel worldmap";
+const MODULES="winter winter-life winter-yard winter-lights winter-town winter-elves winter-gift winter-guard winter-plane map-winter map-winter-town winter-parts map-tree clay elf winter-night winter-sky fireworks garland map-festive winter-hud device tidy hd battle map-face vip-mark vip invite power army arrange barracks base-batches base-tools batch-static boot bunker clan command core defense delivery depthfix desert desert-layout energy factories fortress gamedata graveyard hangar hospital hq hq-bunker hq-extra hud i18n insignia intel labels layout main map-config map-shield map-units mini-app model-kit models motion press pumpjack radar-land recruitment region-models replicas research resource-sites resources sector site-thumb soil sound tank terrain topbar tutor ui vehicles voenkomat walls warehouse wheel worldmap";
 const ready=(async()=>{
  let v='';
  try{

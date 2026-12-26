@@ -49,7 +49,7 @@ function release(o){
  }
 }
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
- const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
+ const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,30,330);
  const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
  const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null,night=winter?nightfall(world):null;
  // Праздник карты грузим только при включённой зиме: у остальных этих файлов в игре нет вовсе.
@@ -243,8 +243,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
     for(const fn of o.anim)fn(t);
    }
   }
-  scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size);
-  fair?.draw(t,span,scenery,festoon,night);
+  scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size,winter?data.map.north:null);
+  fair?.draw(t,span,x,z,w/h,data.map.north,scenery,festoon,night);
   forts.end();sites.end();domes.end();festoon?.end(span);
   lights(t);
  }
@@ -599,6 +599,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   const u=a-w+mini+10,v=b-C.miniTop-inset;
   if(Math.hypot(u-mini/2,v-mini/2)<=mini/2){overview=true;overviewKey='';miniDirty=true;return}
+  if(fair?.hit(a,b,project)){select({north:true});return}
   const hit=labels.find(q=>q.width&&Math.abs(q.cx-a)<q.width/2&&b<q.cy+12&&b>q.cy-12-q.rise)||
    labels.map(q=>({...q,d:Math.hypot(q.a-a,q.b-b)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&(hit.d==null||hit.d<Math.max(17,2.7*scaleFor(hit.p)*h/span)))select(hit.p);

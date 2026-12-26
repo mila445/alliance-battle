@@ -66,6 +66,8 @@ const why=()=>({
  goal:tr('Следующий уровень штаба откроет новые здания и награду.')
 });
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
+// Нажали на большую ёлку в городке Санты.
+const treeGift=()=>{if(winter)import('./winter-gift.js').then(m=>m.treeGift())};
 const errors=()=>({early:tr('Откроется 1 января'),waves:tr('К этой базе уже едут три твоих отряда'),spins:tr('Нет прокрутов'),off:tr('Рулетка сейчас закрыта'),closed:tr('Сначала постройте нужное здание'),occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
@@ -979,7 +981,7 @@ root.addEventListener('click',async e=>{
   loadingMap=true;
   try{
    const {openRegion}=await import('./worldmap.js');
-   region=openRegion(root,s,at||s.map.me,regionName,p=>p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,
+   region=openRegion(root,s,at||s.map.me,regionName,p=>p.north?treeGift():p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,
     center=>{if(!pending&&!page&&!offline)send({op:'window',center})},motifs);
    status(false);
    // Карта уже на экране, свежие точки и базы подтягиваются следом.
@@ -1366,4 +1368,4 @@ naming(k=>name(kind(k)));
 startTutor({state:()=>s,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
  skip:()=>send({op:'coach',skip:true}),tidy:()=>{if(!strip.hidden)closeStrip()},
  amount:(id,n)=>{const row=[...sheet.querySelectorAll('.qty')].find(r=>r.dataset.id===id);if(row){const need=Math.min(n,+row.firstChild.max||n);set(row,need)}}});
-if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-elves.js');import('./winter-gift.js').then(m=>m.start({state:()=>s,send,go,btn,art,fmt,root,sound,pulse,unit:id=>{const u=s.roster.find(u=>u.id===id);return {name:u.name,image:picture(u)}}}));import('./winter-hud.js')}
+if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-elves.js');import('./winter-guard.js');import('./winter-gift.js').then(m=>m.start({state:()=>s,send,go,btn,art,fmt,root,sound,pulse,unit:id=>{const u=s.roster.find(u=>u.id===id);return {name:u.name,image:picture(u)}}}));import('./winter-hud.js')}

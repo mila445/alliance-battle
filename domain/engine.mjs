@@ -106,6 +106,8 @@ export const CONFIG={
  NEWS:'Внимание, бойцы! Теперь можно звать друзей и получать подарки. Друг дорос до штаба 6 — тебе 10 жетонов. А за 25, 50, 75 и 100 друзей — лучшие войска.',
  // Приглашения: за каждого друга, доросшего до hq, each жетонов, не больше max друзей; steps — [друзей, боец, сколько].
  // Новогодний подарок на базе: стоит у всех со штабом hq, открывается 1 января по Киеву, один раз.
+ // Ёлка на общей карте: раз в день случайный из трёх ресурсов.
+ xtree:{n:1000},
  xmas:{hq:5,at:Date.UTC(2026,11,31,22),year:2027,tokens:100,steel:500,goods:5000,squad:['night',25]},
  invite:{hq:6,each:10,max:100,steps:[[25,'night',100],[50,'10743',10],[75,'10474',10],[100,'10764',5]]},
  schema:2,max:30,rps:5,perMinute:150,
@@ -122,6 +124,7 @@ export const CONFIG={
   reveal:1,demoNeighbors:false,window:60,growth:50,baseGap:8,near:12,dailyTokens:300,movePrice:10,moveDays:7,groups:[],
   size:200,secPerCoord:120,longest:43200,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
+  north:{r:14,least:9,margin:4},
   perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
   hold:{res:10800,tokens:21600},loadMin:60,respawn:1800,depleted:.02,refill:{ms:43200000},
   haul:[15,8,8],
@@ -818,6 +821,13 @@ export function act(s,a,t){
   if(squad&&!enlist(s,squad.id,squad.n))count(s.bag,'squad:'+squad.id,squad.n);
   return;
  }
+ if(op==='xtree'){
+  check(s.xtree?.day!==s.day,'claimed');
+  const r=goods[Math.min(goods.length-1,floor(Math.random()*goods.length))],n=C.xtree.n,kept=metrics(s).caps[r]-s.safe.res[r]-Math.ceil(s.res[r])<n;
+  // На складе нет места — подарок ждёт в рюкзаке.
+  if(kept)gift(s,{[r]:n});else s.res[r]+=n;
+  s.xtree={day:s.day,r,n,kept};return;
+ }
  if(op==='xmas'){
   const X=C.xmas;check(s.sites.hq.l>=X.hq,'locked');check(t>=X.at,'early');check(s.xmas?.year!==X.year,'claimed');
   const [id,n]=X.squad,kept=!enlist(s,id,n);if(kept)count(s.bag,'squad:'+id,n);
@@ -1062,7 +1072,7 @@ export function view(s){
   });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ return {...m,now:s.t,xtree:s.xtree?.day===s.day?{taken:true,...s.xtree}:{n:C.xtree.n},xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(s,u),rate=C.healTokens[u.id];

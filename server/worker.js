@@ -538,7 +538,7 @@ export class Player extends Legacy {
     // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
     // Подарок есть только пока включена зима (у владельца она всегда).
-    if(op==='xmas'&&!boss&&!(await db.get(slot))?.snow)return fail('locked');
+    if(['xmas','xtree'].includes(op)&&!boss&&!(await db.get(slot))?.snow)return fail('locked');
     if(['spin','spins'].includes(op)){
       const w=await world(this.env,{op:'wheel',act:'get'});
       s.wheelOn=w.on;s.wheelSale=w.sale;s.wheelLucky=w.lucky;
@@ -686,7 +686,7 @@ export class Player extends Legacy {
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
     // Зима: владелец видит её всегда, остальные — когда он включит её в боте.
-    if(boss||s.snow)state.winter=true;else delete state.xmas;
+    if(boss||s.snow)state.winter=true;else{delete state.xmas;delete state.xtree;if(state.map)delete state.map.north}
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }
 }

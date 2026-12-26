@@ -3,7 +3,7 @@ import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
 import {clearOf,layout,random,radii,tau} from './desert-layout.js';
 import {winter,frostGeometry} from './winter.js';
-import {POSTS,crown,TREE,TREE_SCALE} from './map-tree.js';
+import {POSTS,crown,TREE} from './map-tree.js';
 
 const {sin,cos,PI}=Math,cache=new Map();
 const sandstone=winter?[0x66727f,0x7c8996,0x5d6975,0x74818d]:[0xcc7540,0xe39252,0xc4703f,0xe09a5f];
@@ -147,12 +147,12 @@ export function shape(kind,detail){
  }else if(winter&&kind==='pond'){
   const n=fine?26:16,R=j=>{const a=j*tau/n;return [cos(a)*2.74*(1+.106*sin(a*3)+.059*cos(a*5)),sin(a)*1.797*(1+.106*sin(a*3)+.059*cos(a*5))]},shore=(i,k,y)=>[R(i%n)[0]*k,y,R(i%n)[1]*k];
   for(let i=0;i<n;i++){
-   face(0xf0f6fd,[shore(i,1.2,.012),shore(i+1,1.2,.012),shore(i+1,1.02,.12),shore(i,1.02,.12)],.96);
-   face(0xbcd3e6,[shore(i,1.02,.12),shore(i+1,1.02,.12),shore(i+1,.95,.03),shore(i,.95,.03)],.85);
-   face(0x86bfdc,[shore(i,.97,.034),shore(i+1,.97,.034),[0,.034,0]],.86,1.18);
+   face(0xf0f6fd,[shore(i,1.2,.02),shore(i+1,1.2,.02),shore(i+1,1.02,.2),shore(i,1.02,.2)],.96);
+   face(0xbcd3e6,[shore(i,1.02,.2),shore(i+1,1.02,.2),shore(i+1,.95,.07),shore(i,.95,.07)],.85);
+   face(0x86bfdc,[shore(i,.97,.1),shore(i+1,.97,.1),[0,.1,0]],.86,1.18);
    if(i%4===0)mound(R(i)[0]*1.12,R(i)[1]*1.12,.5+rnd()*.4,.36,.24);
   }
-  for(let i=0;i<(mid?9:4);i++){let a=rnd()*tau,x=rnd()*1.2-.6,z=rnd()*.7-.35;for(let j=0;j<3;j++){a+=rnd()*.9-.45;const L=.3+rnd()*.55,u=x+L*cos(a),v=z+L*.66*sin(a),w=.018;face(0xf2faff,[[x-w*sin(a),.04,z+w*cos(a)],[u-w*sin(a),.04,v+w*cos(a)],[u+w*sin(a),.04,v-w*cos(a)],[x+w*sin(a),.04,z-w*cos(a)]],1);x=u;z=v}}
+  for(let i=0;i<(mid?9:4);i++){let a=rnd()*tau,x=rnd()*1.2-.6,z=rnd()*.7-.35;for(let j=0;j<3;j++){a+=rnd()*.9-.45;const L=.3+rnd()*.55,u=x+L*cos(a),v=z+L*.66*sin(a),w=.018;face(0xf2faff,[[x-w*sin(a),.12,z+w*cos(a)],[u-w*sin(a),.12,v+w*cos(a)],[u+w*sin(a),.12,v-w*cos(a)],[x+w*sin(a),.12,z-w*cos(a)]],1);x=u;z=v}}
   for(const a of POSTS)lamp(3.05*cos(a),2.25*sin(a),.62);
   for(const [i,a] of [2.68,3.25,3.81,4.56,5.18,5.88,.637].entries())fir(2.9*cos(a),2.2*sin(a),[1.9,2.5,1.6,3,2.1,2.7,1.5][i],a);
  }else if(kind.startsWith('slab')){
@@ -257,22 +257,15 @@ export function desert(world){
   }
   return m;
  }
- let lastKey='',lastObjects=null,shown=new Map(),tree=null,treeRev=-1,crowd=[];
- // Место главной ёлки: ближайшее к центру карты, где она никому не мешает. Стоит, пока место свободно.
- function plant(objects,size){
-  const fits=p=>clearOf(p,objects)&&!objects.some(o=>Math.hypot(o.x-p.x,o.y-p.z)<8.5),put=(x,z)=>({kind:'xtree',x,z,scale:TREE_SCALE,angle:0,level:0});
-  // Сначала ищем место, где высокая ёлка не закроет базу за собой.
-  const open=p=>!objects.some(o=>{const u=o.x-p.x,v=o.y-p.z,far=.218*u+.976*v;return Math.abs(.976*u-.218*v)<6&&far<0&&far>-19});
-  if(tree&&fits(tree)&&open(tree))return;
-  tree=null;for(const strict of [1,0])for(let i=0;i<(strict?420:260)&&!tree;i++){const r=1.15*Math.sqrt(i),a=i*2.39996,p=put(size/2+r*cos(a),size/2+r*sin(a));if(fits(p)&&(!strict||open(p)))tree=p}
- }
- function draw(x,z,width,span,yaw,detail,objects,t,revision,size){
+ let lastKey='',lastObjects=null,shown=new Map(),crowd=[];
+ function draw(x,z,width,span,yaw,detail,objects,t,revision,size,zone=null){
   time.value=t;
   const halfX=width/2,halfZ=span/(2*.78),cs=cos(yaw),sn=sin(yaw);
   const edge=C.chunk,extentX=halfX*Math.abs(cs)+halfZ*Math.abs(sn)+9,extentZ=halfZ*Math.abs(cs)+halfX*Math.abs(sn)+9;
   // Reuse visibility lists between sub-cell gestures. The overscan covers
   // translation and angular quantization even at the largest map scale.
-  if(winter&&(treeRev!==revision||lastObjects!==objects)){treeRev=revision;const was=tree;plant(objects,size);crowd=tree?[...objects,{type:'xtree',x:tree.x,y:tree.z}]:objects;if(was!==tree)for(const c of chunks.values())c.rev=-1}
+  // Городок Санты занимает круг: пейзаж под ним убираем.
+  if(lastObjects!==objects||!crowd.length)crowd=zone?[...objects,{round:zone.r+.5,x:zone.x,y:zone.y}]:objects;
   const key=[Math.floor(x),Math.floor(z),Math.ceil(width),Math.ceil(span),Math.floor(yaw*40),detail,revision,size].join('/');
   if(key===lastKey&&lastObjects===objects)return;
   lastKey=key;lastObjects=objects;
@@ -289,7 +282,7 @@ export function desert(world){
    }
    tile.used=t;
    if(tile.rev!==revision){
-    const near=(winter?crowd:objects).filter(p=>p.x>=i*edge-14&&p.x<=(i+1)*edge+14&&p.y>=j*edge-14&&p.y<=(j+1)*edge+14);
+    const near=crowd.filter(p=>p.x>=i*edge-22&&p.x<=(i+1)*edge+22&&p.y>=j*edge-22&&p.y<=(j+1)*edge+22);
     tile.clear=tile.list.filter(p=>clearOf(p,near));
     tile.rev=revision;
    }
@@ -300,7 +293,6 @@ export function desert(world){
     visible.get(p.kind).push(p);
    }
   }
-  if(tree){const dx=tree.x-x,dz=tree.z-z;if(Math.abs(cs*dx-sn*dz)<halfX+7&&Math.abs(sn*dx+cs*dz)<halfZ+18)visible.set('xtree',[tree])}
   shown=visible;
   if(chunks.size>96)for(const [id,c] of chunks)if(t-c.used>3)chunks.delete(id);
   for(const m of meshes.values())m.visible=false;

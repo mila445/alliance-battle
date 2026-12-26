@@ -621,3 +621,9 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  assert.equal(view(s).xmas.taken,true);assert.throws(()=>open(X.at+5),/claimed/);assert.throws(()=>open(X.at+9e9),/claimed/);
  console.log('OK: xmas gift '+JSON.stringify(s.bag));
 }
+{ // Ёлка на карте: раз в день тысяча одного из трёх ресурсов; нет места на складе — в рюкзак.
+ const t=Date.UTC(2026,11,28,9),s=migrate(null,t,false);settle(s,t);const all=()=>['fuel','energy','food'].reduce((n,r)=>n+s.res[r]+(s.bag[r]||0),0),was=all();
+ act(s,{op:'xtree'},t);assert.equal(Math.round(all()-was),1000);assert.equal(view(s).xtree.taken,true);assert.throws(()=>act(s,{op:'xtree'},t+1000),/claimed/);
+ settle(s,t+86400000);assert(!view(s).xtree.taken);act(s,{op:'xtree'},t+86400000);
+ console.log('OK: xtree');
+}

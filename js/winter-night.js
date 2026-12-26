@@ -13,7 +13,7 @@ export function dark(now=Date.now()){
  return m<15?1-smooth(-2.5,2.5,m):m<45?smooth(27.5,32.5,m):1-smooth(57.5,62.5,m);
 }
 // Белый день → розовый закат → синяя ночь.
-const NOON=new T.Color(1,1,1),DUSK=new T.Color(.93,.76,.7),DEEP=new T.Color(.21,.27,.5);
+const NOON=new T.Color(.925,.94,.965),DUSK=new T.Color(.93,.76,.7),DEEP=new T.Color(.21,.27,.5);
 const shade=(n,c)=>n<.5?c.copy(NOON).lerp(DUSK,smooth(0,.5,n)):c.copy(DUSK).lerp(DEEP,smooth(.5,1,n));
 const LIMIT=340;
 export function nightfall(world){
@@ -31,10 +31,10 @@ export function nightfall(world){
  pools.name='lamplight';pools.renderOrder=1001;
  for(const m of [veil,pools]){m.frustumCulled=false;m.raycast=()=>{};m.visible=false;world.add(m)}
  let n=0,count=0;
- function spot(x,y,z,r,[a,b,c],k){if(count>=LIMIT||k<=.01)return;place.setXYZW(count,x,y,z,r);hue.setXYZ(count++,a*k,b*k,c*k)}
+ function spot(x,y,z,r,[a,b,c],k){if(count>=LIMIT||k<=.01)return;k*=.7;place.setXYZW(count,x,y,z,r);hue.setXYZ(count++,a*k,b*k,c*k)}
  return {
   get level(){return n},
-  begin(){n=dark();count=0;shade(n,tone);veil.visible=n>.002;return n},
+  begin(){n=dark();count=0;shade(n,tone);veil.visible=n>.002||plan().bulbs===1;return n},
   spot,
   // Свет одной постройки. Окна зажигаются не разом: у каждой свой момент в сумерках.
   house(x,y,z,r,seed){
