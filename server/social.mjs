@@ -110,6 +110,13 @@ export function social(sql,t){
   return {ok:true};
  }
  function admin({act,name,target}){
+  // Поиск для владельца: номер Telegram, @ник или кусочек имени. База сама не различает регистр только у латиницы, поэтому сравниваем здесь.
+  if(act==='search'){
+   const flat=x=>String(x||'').toLowerCase().replace(/^@/,'').replace(/ё/g,'е').trim(),q=flat(name),id=q.replace(/^(tg|id)[:\s]*/,'');
+   if(!q)return {list:[]};
+   const all=rows('SELECT account,name,might FROM users'),exact=all.filter(u=>u.account==='tg:'+id||u.account===name||flat(u.name)===q);
+   return {list:(exact.length?exact:q.length>1?all.filter(u=>flat(u.name).includes(q)):[]).sort((a,b)=>b.might-a.might).slice(0,10)};
+  }
   const find=q=>first('SELECT u.pid,u.account,u.name,u.might,u.clan,v.at,v.first FROM users u LEFT JOIN visits v ON v.pid=u.pid WHERE u.pid=? OR u.account=? OR lower(u.name)=lower(?) ORDER BY u.might DESC LIMIT 1',q,q,q);
   if(act==='stats'){
    const n=(q,...a)=>first(q,...a).n;

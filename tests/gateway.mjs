@@ -408,6 +408,12 @@ console.log('OK: post-raid timer and regional dispatch guard');
  for(let i=0;i<2;i++)assert((await request(c,'raid',{base:A,army:{rifle:1}})).ok);assert.equal((await request(c,'raid',{base:A,army:{rifle:1}})).error,'waves');
  // Заблокированный ничего не может сделать, после разблокировки играет дальше.
  {const reg=objects.get([...objects.keys()].find(k=>k.startsWith('registry:'))),ask=d=>reg.fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify(d)}));
+  // Владелец ищет по номеру, @нику с любыми буквами и кусочку имени.
+  {const add=(id,name)=>objects.get([...objects.keys()].find(k=>k.startsWith('registry:'))).ctx.storage.sql.exec('INSERT INTO users(pid,account,name,might) VALUES(?,?,?,?)','px'+id,'tg:'+id,name,id%97);
+   add(5550001,'@Taras_UA');add(5550002,'Козак Мамай');add(5550003,'Козак Нечай');
+   const look=async q=>(await (await ask({op:'admin',act:'search',name:q})).json()).list.map(u=>u.account).sort();
+   assert.deepEqual(await look('5550001'),['tg:5550001']);assert.deepEqual(await look('taras_ua'),['tg:5550001']);assert.deepEqual(await look('КОЗАК МАМАЙ'),['tg:5550002']);
+   assert.deepEqual(await look('козак'),['tg:5550002','tg:5550003']);assert.deepEqual(await look('нет такого'),[]);assert.deepEqual(await look('%'),[])}
   await ask({op:'admin',act:'ban',name:'g:'+c});assert.equal((await request(c,'state',{arrival:true})).error,'banned');const t=player(c).get('base2').tokens;edit(c,s=>{s.tokens=500});
   assert.equal((await request(c,'buy',{id:'relocate'})).error,'banned');assert.equal(player(c).get('base2').tokens,500);
   await ask({op:'admin',act:'unban',name:'g:'+c});assert((await request(c,'state')).ok);assert((await request(c,'buy',{id:'relocate'})).ok);edit(c,s=>{s.tokens=t})}

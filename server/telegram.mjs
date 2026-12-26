@@ -90,7 +90,7 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/troops ник — где войска игрока и что было в последних боях\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/troops ник или айди — где войска игрока и что было в последних боях\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed,once){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
@@ -107,8 +107,13 @@ async function command(env,text,send,call,world,confirmed,once){
  const gift=cmd==='gift'&&/^([\s\S]+?)\s+([a-z]+(?::\d+)?)\s+(\d{1,7})$/.exec(rest);
  const [who,fresh]=cmd==='rename'?rest.split('|').map(x=>x.trim()):[gift?gift[1]:rest.trim()];
  if(!who||cmd==='gift'&&!gift||cmd==='rename'&&!/^[\p{L}\p{N} _.-]{2,22}$/u.test(fresh||''))return send('Не понял. Подсказка: /admin');
- const {user,banned}=await world({op:'admin',act:'find',name:who});
- if(!user)return send('Игрок не найден');
+ let {user,banned}=await world({op:'admin',act:'find',name:who});
+ if(!user){
+  const {list=[]}=await world({op:'admin',act:'search',name:who.slice(0,64)});
+  if(list.length===1)({user,banned}=await world({op:'admin',act:'find',name:list[0].account}));
+  else if(list.length)return send('Похожих несколько. Повтори команду с номером:\n\n'+list.map(u=>u.name+' · БМ '+u.might+'\n/'+cmd+' '+u.account.replace(/^tg:/,'')).join('\n\n'));
+ }
+ if(!user)return send('Игрок не найден. Можно искать по номеру Telegram, @нику или кусочку имени из игры.');
  const card=user.name+' · БМ '+user.might;
  if(cmd==='player'){
   const w=await call(user.account,'wallet',{}).catch(()=>({}));
