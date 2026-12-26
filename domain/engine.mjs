@@ -211,6 +211,7 @@ const heroes=commanders.map(([id,name,like,n,kind,march=0])=>{
   ...(base.scout?{scout:base.scout*n}:{}),stats:base.stats.map((v,i)=>i===3?march:v*n),cost:{food:0,fuel:0,energy:0}};
 });
 const units=[...Object.values(sources).flat(),...heroes],byId=Object.fromEntries(units.map(u=>[u.id,u]));
+export const unitName=id=>byId[id]?.name||id;
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
 const type=k=>k.split(':')[0];
 const all=kinds.filter(b=>b!=="gun").flatMap(b=>C.unlock[b].map((level,i)=>({k:key(b,i),b,level})));

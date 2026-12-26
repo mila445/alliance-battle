@@ -68,6 +68,9 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR REPLACE INTO raids VALUES(?,?,?,?,?,?)',pid,d.uid,d.target,d.arrival,d.name,JSON.stringify(d.data||{}));
    return {ok:true};
   }
+  // Для владельца: что мир помнит об отрядах игрока. Только чтение.
+  if(d.op==='trips')return {trips:rows('SELECT t.uid,t.arrival,t.departure,t.home,t.data,s.tier,s.type,s.owner,s.respawn FROM trips t LEFT JOIN sites s ON s.id=t.site WHERE t.owner=?',pid)
+   .map(r=>{const m=JSON.parse(r.data);return {uid:r.uid,arrival:r.arrival,departure:r.departure,home:r.home,army:m.garrison||m.army,tier:r.tier,type:r.type,mine:r.owner===pid,gone:!r.type||!!r.respawn}}),waiting:first('SELECT count(*) n FROM arrivals WHERE owner=?',pid).n,unread:rows('SELECT data FROM outcomes WHERE owner=?',pid).length};
   if(d.op==='raidDone'){sql.exec('DELETE FROM raids WHERE attacker=? AND uid=?',pid,d.uid);return {ok:true}}
   if(d.ticket){
    const old=first('SELECT result FROM receipts WHERE pid=? AND ticket=?',pid,d.ticket);

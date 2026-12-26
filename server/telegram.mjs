@@ -1,5 +1,5 @@
 // Telegram is optional. Never send real invoices from the showcase slot.
-import {CONFIG as C} from '../domain/engine.mjs';
+import {CONFIG as C,unitName} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
 import {answerWho,pressSpins} from './spins.mjs';
 import {panel} from './stats.mjs';
@@ -90,14 +90,14 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/troops ник — где войска игрока и что было в последних боях\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed,once){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
  const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
  if(cmd==='admin')return send(helpText);
 
- if(!['player','gift','ban','unban','rename','renameclan'].includes(cmd))return false;
+ if(!['player','troops','gift','ban','unban','rename','renameclan'].includes(cmd))return false;
  if(cmd==='renameclan'){
   const [from,to]=rest.split('|').map(x=>x.trim());
   if(!from||!/^[\p{L}\p{N} _.-]{2,22}$/u.test(to||''))return send('Пример: /renameclan Старое | Новое');
@@ -114,6 +114,10 @@ async function command(env,text,send,call,world,confirmed,once){
   const w=await call(user.account,'wallet',{}).catch(()=>({}));
   return send(card+(w.ok?'\nЖетонов сейчас: '+w.tokens:'')+'\n'+user.account+'\nПервый вход: '+day(user.first)+'\nПоследний вход: '+day(user.at)+(banned?'\nЗаблокирован':'')+(w.bought?.length?'\n\nПокупки:\n'+w.bought.map(r=>day(r.t)+' · '+r.stars+' ⭐ → '+r.amount+' жетонов'+(Number.isFinite(r.before)?' (было '+r.before+')':'')+(r.refunded?' · возвращено':'')).join('\n'):''));
  }
+ if(cmd==='troops'){
+  const w=await call(user.account,'troops',{}).catch(()=>({}));if(!w.ok)return send('Не получилось прочитать');
+  return send(troopCard(card,w));
+ }
  if(cmd==='gift'){
   const [,,key,n]=gift,[kind,sec]=key.split(':');
   if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy','spin'].includes(key))||+n<1)return send('Такого предмета нет');
@@ -123,6 +127,16 @@ async function command(env,text,send,call,world,confirmed,once){
  if(!confirmed)return send(({ban:'Заблокировать',unban:'Разблокировать',rename:'Переименовать'})[cmd]+' «'+card+'»'+(fresh?' в «'+fresh+'»':'')+'?',text);
  if(cmd==='rename'){const r=await call(user.account,'rename',{name:fresh});return send(r.ok?'Готово':'Не получилось')}
  await world({op:'admin',act:cmd,name:user.account});return send('Готово');
+}
+// Карточка войск: коротко, чтобы владелец мог переслать целиком.
+const armyLine=a=>Object.entries(a||{}).filter(([,n])=>n>0).map(([id,n])=>unitName(id)+' '+n).join(', ')||'пусто';
+export function troopCard(card,w){
+ const at=t=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(t),kinds={attack:'едет на точку',camp:'стоит на точке',return:'едет домой',raid:'атакует базу',aid:'едет на помощь',guard:'стоит у друга',recon:'разведка'};
+ const known=new Set(w.marches.map(m=>m.uid)),lost=(w.world?.trips||[]).filter(t=>!known.has(t.uid)&&t.home>w.now);
+ return [card+' · штаб '+w.hq,'','Дома: '+armyLine(w.army),'В бункере: '+armyLine(w.safe),'Раненые: '+armyLine(w.wounded),'','Походы ('+w.marches.length+'):',
+  ...w.marches.map(m=>'• '+(kinds[m.kind]||m.kind)+(m.type?' '+m.type:'')+' до '+at(m.end)+(m.end<w.now?' (просрочен)':'')+': '+armyLine(m.army)+(m.loot!=null?' · везёт '+m.loot:'')),
+  ...(w.pending?['⚠️ есть незаконченное действие']:[]),...(w.world?[]:['⚠️ карта не ответила']),...lost.map(t=>'⚠️ карта помнит отряд, а база нет: '+(t.type||'?')+', '+armyLine(t.army)+', домой '+at(t.home)),...(w.world?.unread?['Непрочитанных итогов боёв: '+w.world.unread]:[]),
+  '','Последние события:',...w.reports.map(r=>'• '+at(r.t)+' '+r.title+' · '+r.text+(r.losses&&Object.keys(r.losses).length?' · потери: '+armyLine(r.losses)+(r.saved?' (спасено '+r.saved+')':''):'')+(r.held?' · на его точку напали':''))].join('\n').slice(0,4000);
 }
 // Поддержка: игрок отвечает на вопрос бота, владелец — на пересланное сообщение. Бот узнаёт обращение по номеру в тексте.
 const asked=new Map(),opened=new Map();

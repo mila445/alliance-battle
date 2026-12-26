@@ -593,5 +593,10 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   reset();hq(A,11);hq(B,20);lay(G);assert((await go(A,{rifle:200})).ok);due(A,now+5000);now+=5001;await state(A);assert.equal(log(A).at(-1).win,false);
   const left=JSON.parse(row(free.id).data).guard;assert(left.rifle<400&&left.rifle>200);const again=await eye(A);assert(Math.abs(again.guard.rifle/120-left.rifle/400)<.02);
   read('UPDATE sites SET tier=1 WHERE id=?',free.id);for(const g of N)edit(g,s=>{s.sites.hq.l=1})}
+ { // Карточка войск владельца: видит отряд, который помнит карта, но потеряла база.
+  const {troopCard}=await import('../server/telegram.mjs');reset();lay(null);assert((await go(A,{rifle:70})).ok);
+  const read0=()=>objects.get('g:'+A).fetch(new Request('https://x/troops',{method:'POST',body:'{}'})).then(r=>r.json());
+  let w=await read0(),text=troopCard('Т',w);assert.match(text,/едет на точку food.*Стрелок 70/);assert.doesNotMatch(text,/⚠️/);
+  edit(A,s=>{s.marches=[]});text=troopCard('Т',await read0());assert.match(text,/карта помнит отряд, а база нет: food, Стрелок 70/);reset();read('DELETE FROM arrivals')}
  CONFIG.map.secPerCoord=per;console.log('OK: clashes, takeovers, allies, worn guard, empty sites');
 }

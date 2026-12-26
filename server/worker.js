@@ -229,6 +229,14 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
       return reply({ok:true,tokens:s.demo?Math.max(s.tokens,C.demoTokens):s.tokens,spins:s.bag?.spin||0,bought:Object.values(s.receipts||{}).sort((a,b)=>b.t-a.t).slice(0,5).map(({t,stars,amount,before,refunded})=>({t,stars,amount,before,refunded}))});
     }
+    // Войска игрока для карточки владельца: где отряды, что говорят отчёты, не потерял ли кого мир. Ничего не меняет.
+    if(path==='/troops'){
+      const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
+      const world=await regionCall(this.env,{op:'trips',pid:s.pid}).catch(()=>null);
+      return reply({ok:true,now:Date.now(),hq:s.sites.hq.l,pending:!!s.pendingWorld,army:s.army,safe:s.safe?.army||{},wounded:s.wounded||{},
+        marches:s.marches.filter(m=>!m.enemy).map(({uid,kind,type,army,start,end,loot,recalled})=>({uid,kind,type,army,start,end,loot,recalled})),
+        reports:s.reports.slice(-12).map(({t,title,text,losses,saved,delivered,held,defense,foe})=>({t,title,text,losses,saved,delivered,held,defense,foe:foe?.name})),world});
+    }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
       let s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
       // Незаконченный поход хранит старую копию рюкзака: сначала завершаем его, иначе подарок затрётся.
