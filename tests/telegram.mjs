@@ -290,5 +290,24 @@ console.log('OK: quiet hours and grouped attack warning');
   const real=globalThis.fetch,hit=async description=>{globalThis.fetch=async()=>Response.json({ok:false,description},{status:400});try{return (await tell({message:{message_id:5,from:{id:777,language_code:'ru'},chat:{id:777,type:'private'},text:'/help'}})).status}finally{globalThis.fetch=real}};
   assert.equal(await hit('Forbidden: bot was blocked by the user'),200);assert.equal(await hit('Too Many Requests: retry after 3'),503);
  }
- console.log('OK: bot commands, chat pass, invites, menu, bug group, support tickets, account deletion');
+ { // Подарок с подписью: разбор команды, кнопка, личка игроку, бойцы.
+ const {giftParts:g}=await import('../server/telegram.mjs');
+ assert.deepEqual(g('Вася жетоны 50'),{who:'Вася',key:'tokens',unit:false,n:50,note:''});
+ assert.deepEqual(g('Рота семь 7 стрелки 30\nИзвини за  неудобства'),{who:'Рота семь 7',key:'rifle',unit:true,n:30,note:'Извини за неудобства'});
+ assert.equal(g('@olya Т-32 5').key,'10465');assert.equal(g('Вася ночной спецназ 4').key,'night');assert.equal(g('Вася any:3600 3 держи').key,'any:3600');assert.equal(g('Вася щитовик 2').unit,true);assert.equal(g('Вася shield:3600 2').key,'shield:3600');assert.equal(g('Вася слон 5'),null);assert.equal(g('Вася жетоны'),null);
+ const sent=[],gave=[],real=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push([String(u).split('/').at(-1),JSON.parse(o.body)]);return Response.json({ok:true,result:{}})};
+ const tell=u=>webhook(new Request('https://server/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(u)}),env,null,null,async(id,path,data)=>{gave.push([id,path,data]);return {ok:true}},async d=>d.op==='admin'?{user:{account:'tg:77',name:'Вася',might:5}}:d.op==='lang'?{lang:'en'}:{});
+ const own={id:1,language_code:'ru'},chat={id:1,type:'private'},write=text=>tell({message:{message_id:3,from:own,chat,text}});
+ await write('/gift');assert.match(sent.at(-1)[1].text,/жетоны 50[\s\S]*Извини/);await write('/gift Вася слон 5');assert.match(sent.at(-1)[1].text,/Не понял/);
+ await write('/gift Вася стрелки 30 Извини за неудобства');const ask=sent.at(-1)[1],data=ask.reply_markup.inline_keyboard[0][0].callback_data;assert.match(ask.text,/Стрелок × 30[\s\S]*Подпись: Извини/);assert(new TextEncoder().encode(data).length<=64);assert.equal(gave.length,0);
+ const press=(data,text,from=own)=>tell({callback_query:{id:'q',from,data,message:{chat,message_id:9,text}}});
+ await press(data,ask.text,{id:5});assert.equal(gave.length,0,'чужой не выдаст');
+ await press(data,ask.text);assert.deepEqual(gave[0],['tg:77','gift',{key:'rifle',n:30,unit:true,once:'y:9',from:'owner',note:'Извини за неудобства'}]);
+ const dm=sent.find(([,b])=>b.chat_id===77)[1];assert.match(dm.text,/A gift from command[\s\S]*× 30[\s\S]*Извини за неудобства/);
+ for(const w of ['10446','mg','Т-32','щитовик','бронеэвакуация','разведчик'].map(x=>x==='10446'?'медики':x)){await write('/gift Вася '+w+' 5000');const b=sent.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data;assert(new TextEncoder().encode(b).length<=64);const n=gave.length;await press(b,sent.at(-1)[1].text);assert.equal(gave.length,n+1,w);assert(gave.at(-1)[2].unit&&gave.at(-1)[2].quiet)}
+ await write('/gift Вася жетоны 50');const n=sent.length;await press(sent.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data,sent.at(-1)[1].text);assert(!sent.slice(n).some(([,b])=>b.chat_id===77),'без подписи — молча');
+ await write('/admin');assert(sent.at(-1)[1].text.length<4000);for(const c of ['player','troops','ban','unban','rename','renameclan']){await write('/'+c);assert.match(sent.at(-1)[1].text,/Пример/)}
+ globalThis.fetch=real;console.log('OK: gift with a note, soldiers, command hints');
+}
+console.log('OK: bot commands, chat pass, invites, menu, bug group, support tickets, account deletion');
 }

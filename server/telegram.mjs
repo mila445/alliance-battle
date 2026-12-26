@@ -90,9 +90,41 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/troops ник или айди — где войска игрока и что было в последних боях\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
+// Подсказка по каждой команде: что делает, как писать и живой пример. Команда без слов после неё показывает свою.
+const hints={
+ player:'/player ник — кто это, когда заходил, сколько жетонов, что купил\nПример: /player Вася',
+ troops:'/troops ник — где войска, последние бои, запасы и траты\nПример: /troops Вася',
+ gift:'/gift ник что сколько подпись — подарок игроку\nПример: /gift Вася жетоны 50\nС подписью: /gift Вася стрелки 30 Извини за неудобства\nПодпись можно и с новой строки. Её игрок увидит в игре и в личке от бота. Без подписи подарок придёт молча.\n\nЧто можно выдать:\n• жетоны, сталь, еда, топливо, энергия, прокруты\n• бойцы: стрелки, щитовики, медики, пулемётчики, снайперы, миномётчики, спецназ\n• техника по имени: Т-32, БП-4, Стриж, Д-2\n• ускорение на час: any:3600, щит на час: shield:3600',
+ ban:'/ban ник — закрыть вход в игру\nПример: /ban Вася',
+ unban:'/unban ник — вернуть вход\nПример: /unban Вася',
+ rename:'/rename ник | новый ник — сменить имя игроку\nПример: /rename Вася | Василий',
+ renameclan:'/renameclan название | новое — сменить имя альянсу\nПример: /renameclan Волки | Степные волки'};
+const helpText='Команды владельца.\nВместо ника подойдут @ник, номер Telegram или кусочек имени.\n\n👤 ИГРОКИ\n\n'+hints.player+'\n\n'+hints.troops+'\n\n/gift ник что сколько подпись — подарок игроку\nПример: /gift Вася жетоны 50 Извини за неудобства\nЧто можно выдать: нажми /gift\n\n'+hints.ban+'\n\n'+hints.unban+'\n\n'+hints.rename+'\n\n'+hints.renameclan+'\n\n📢 ВСЕМ СРАЗУ\n\n/news текст — рассылка всем игрокам. С картинкой: прикрепи её и впиши команду в подпись\nПример: /news Сегодня вышло обновление\n\n/winter — включить или выключить зиму для всех\n\n/wheel — рулетка: включить, выключить, итоги\n\n📊 ОСТАЛЬНОЕ\n\n/stats — сколько игроков, покупок, групп\n\n/refund номер чек — вернуть звёзды. Готовая команда приходит с каждой покупкой, просто скопируй\n\n/bugs — выбрать группу, куда падают баги\n\n/gate — пишется в группе: писать там смогут только игроки. Выключить: /gateoff';
+// Что выдать: по-русски, как владелец говорит, или ключом игры.
+const plain=t=>t.toLowerCase().replace(/ё/g,'е').replace(/[«»"\s-]/g,'');
+const spoken=[['tokens',/^жетон(ы|ов|а)?$/],['steel',/^стал[ьи]$/],['food',/^ед[аыу]$/],['fuel',/^топлив[оа]$/],['energy',/^энерги[яию]$/],['spin',/^(прокрут(ы|ов|а|ки|ок)?|spins)$/],
+ ['rifle',/^стрел(ок|ки|ков|ка)$/],['shield',/^щитовик(и|ов|а)?$/],['10446',/^(полев(ой|ые|ых))?медик(и|ов|а)?$/],['mg',/^пулеметчик(и|ов|а)?$/],['sniper',/^снайпер(ы|ов|а)?$/],['mortar',/^минометчик(и|ов|а)?$/],['night',/^(ночн(ой|ые|ых|ого))?спецназ(а|овец|овцы|овцев)?$/]];
+const things=Object.values(C.sources).flat();
+function thing(text){
+ const p=plain(text),said=spoken.find(([,r])=>r.test(p));if(said)return {key:said[0],unit:things.some(u=>u.id===said[0])};
+ const [kind,sec]=text.split(':');
+ if(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy','spin'].includes(text))return {key:text};
+ const u=things.find(u=>plain(u.name)===p||p.length>3&&plain(/«(.+)»/.exec(u.name)?.[1]||'')===p||u.id===text&&!/^\d+$/.test(text));return u&&{key:u.id,unit:true};
+}
+// «ник что сколько подпись»: в нике бывают пробелы и числа, поэтому ищем первое место, где названа настоящая вещь и число.
+export function giftParts(rest){
+ const w=[...rest.matchAll(/\S+/g)];
+ for(let i=1;i<w.length-1;i++)for(let k=Math.min(3,w.length-1-i);k>0;k--){
+  const n=w[i+k][0];if(!/^\d{1,7}$/.test(n)||+n<1)continue;
+  const what=thing(w.slice(i,i+k).map(x=>x[0]).join(' '));if(!what)continue;
+  return {who:rest.slice(0,w[i].index).trim(),...what,n:+n,note:rest.slice(w[i+k].index+n.length).replace(/\s+/g,' ').trim().slice(0,200)};
+ }
+ return null;
+}
+const thingName=(g)=>g.unit?unitName(g.key):({tokens:'жетоны',steel:'сталь',food:'еда',fuel:'топливо',energy:'энергия',spin:'прокруты'})[g.key]||g.key;
+const giftNote={ru:'🎁 Подарок от командования',uk:'🎁 Подарунок від командування',en:'🎁 A gift from command'};
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
-async function command(env,text,send,call,world,confirmed,once){
+async function command(env,text,send,call,world,confirmed,once,shown=''){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
  const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
  if(cmd==='admin')return send(helpText);
@@ -100,13 +132,13 @@ async function command(env,text,send,call,world,confirmed,once){
  if(!['player','troops','gift','ban','unban','rename','renameclan'].includes(cmd))return false;
  if(cmd==='renameclan'){
   const [from,to]=rest.split('|').map(x=>x.trim());
-  if(!from||!/^[\p{L}\p{N} _.-]{2,22}$/u.test(to||''))return send('Пример: /renameclan Старое | Новое');
+  if(!from||!/^[\p{L}\p{N} _.-]{2,22}$/u.test(to||''))return send(hints.renameclan);
   if(!confirmed)return send('Переименовать альянс «'+from+'» в «'+to+'»?',text);
   const r=await world({op:'admin',act:'renameClan',name:from,target:to});return send(r.ok?'Готово':'Альянс не найден');
  }
- const gift=cmd==='gift'&&/^([\s\S]+?)\s+([a-z]+(?::\d+)?)\s+(\d{1,7})$/.exec(rest);
- const [who,fresh]=cmd==='rename'?rest.split('|').map(x=>x.trim()):[gift?gift[1]:rest.trim()];
- if(!who||cmd==='gift'&&!gift||cmd==='rename'&&!/^[\p{L}\p{N} _.-]{2,22}$/u.test(fresh||''))return send('Не понял. Подсказка: /admin');
+ const gift=cmd==='gift'&&giftParts(rest);
+ const [who,fresh]=cmd==='rename'?rest.split('|').map(x=>x.trim()):[gift?gift.who:rest.trim()];
+ if(!who||cmd==='gift'&&!gift||cmd==='rename'&&!/^[\p{L}\p{N} _.-]{2,22}$/u.test(fresh||''))return send((rest.trim()?'Не понял. Пишется так:\n\n':'')+hints[cmd]);
  let {user,banned}=await world({op:'admin',act:'find',name:who});
  if(!user){
   const {list=[]}=await world({op:'admin',act:'search',name:who.slice(0,64)});
@@ -124,10 +156,19 @@ async function command(env,text,send,call,world,confirmed,once){
   await send(troopCard(card,w));return send(purseCard(card,w));
  }
  if(cmd==='gift'){
-  const [,,key,n]=gift,[kind,sec]=key.split(':');
-  if(!(sec?C.types.includes(kind)&&C.durations.includes(+sec)||kind==='shield'&&C.shield.durations.includes(+sec):['tokens','steel','food','fuel','energy','spin'].includes(key))||+n<1)return send('Такого предмета нет');
-  if(!confirmed)return send('Выдать «'+card+'»: '+key+' × '+n+'?',text);
-  const r=await call(user.account,'gift',{key,n:+n,...(once?{once,quiet:true}:{})});return send(r.ok?'Выдано':'Не получилось');
+  const {key,n,unit}=gift;if(unit&&n>5000)return send('Бойцов и техники за раз можно выдать до 5000');
+  const what=thingName(gift)+' × '+n;
+  // На кнопку помещается 64 байта, поэтому подпись едет в самом сообщении и читается из него при нажатии.
+  if(!confirmed||once?.startsWith('m:'))return send('Выдать «'+card+'»: '+what+'?'+(gift.note?'\n\nПодпись: '+gift.note:'\n\nБез подписи: игрок не получит сообщения.'),'/gift '+user.account+' '+(unit&&/^\d+$/.test(key)?plain(unitName(key)):key==='shield'?'щитовик':key)+' '+n);
+  const note=gift.note||/\n\nПодпись: ([\s\S]+)$/.exec(shown)?.[1]?.trim()||'';
+  const r=await call(user.account,'gift',{key,n,...(unit?{unit:true}:{}),...(once?{once,...(note?{from:'owner',note}:{quiet:true})}:{})});
+  if(!r.ok)return send('Не получилось');
+  let told='';
+  if(note&&/^tg:\d+$/.test(user.account)&&!r.again)try{
+   const l=(await world({op:'lang',account:user.account})).lang||'ru',label=translate(unit?unitName(key):({tokens:'Жетоны',steel:'Сталь',food:'Еда',fuel:'Топливо',energy:'Энергия',spin:'Рулетка'})[key]||(key.startsWith('shield')?'Щит':'Ускорение'),l)+' × '+n;
+   await telegram(env,'sendMessage',{chat_id:Number(user.account.slice(3)),text:(giftNote[l]||giftNote.ru)+'\n'+label+'\n\n'+note});told='\nПодпись отправлена игроку.';
+  }catch{told='\nВ личку не дошло: игрок закрыл бота. Подпись увидит в игре.'}
+  return send('Выдано: '+what+told);
  }
  if(!confirmed)return send(({ban:'Заблокировать',unban:'Разблокировать',rename:'Переименовать'})[cmd]+' «'+card+'»'+(fresh?' в «'+fresh+'»':'')+'?',text);
  if(cmd==='rename'){const r=await call(user.account,'rename',{name:fresh});return send(r.ok?'Готово':'Не получилось')}
@@ -332,7 +373,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
     await telegram(env,'answerCallbackQuery',{callback_query_id:press.id}).catch(()=>{});
     // Кнопка срабатывает один раз.
     await telegram(env,'editMessageReplyMarkup',{chat_id:press.from.id,message_id:press.message?.message_id}).catch(()=>{});
-    await command(env,press.data.slice(1),reply(press.from.id),call,world,true,'y:'+press.message?.message_id);
+    await command(env,press.data.slice(1),reply(press.from.id),call,world,true,'y:'+press.message?.message_id,press.message?.text||'');
    }
    return new Response('ok');
   }

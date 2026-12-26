@@ -255,9 +255,10 @@ export class Player extends Legacy {
         await this.ctx.storage.put(slot,s);return reply({ok:true,taken,left:s.bag.spin});
       }
       // Ящик из чата выдаётся один раз, даже если Telegram повторит нажатие.
-      if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens});
-      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];if(!data.quiet)s.present={key:data.key,n:data.n,t:Date.now(),...(data.from==='owner'?{from:'owner'}:{})}}
-      if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
+      if(data.once&&(s.boxed===data.once||s.boxedAll?.includes(data.once)))return reply({ok:true,tokens:s.tokens,again:true});
+      const unit=data.unit&&Object.values(C.sources).flat().some(u=>u.id===data.key);if(data.unit&&!unit)return fail('unavailable');
+      if(data.once){s.boxedAll=[...(s.boxedAll||[]).slice(-19),data.once];if(!data.quiet)s.present={key:data.key,n:data.n,t:Date.now(),...(unit?{unit}:{}),...(data.from==='owner'?{from:'owner'}:{}),...(data.note?{note:String(data.note).slice(0,200)}:{})}}
+      if(unit)s.army[data.key]=(s.army[data.key]||0)+data.n;else if(data.key==='tokens')s.tokens+=data.n;else s.bag[data.key]=(s.bag[data.key]||0)+data.n;
       await this.ctx.storage.put(slot,s);return reply({ok:true,tokens:s.tokens});
     });
     if(path==='/rename')return this.ctx.blockConcurrencyWhile(async()=>{

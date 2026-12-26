@@ -624,6 +624,10 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
    read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',held.id);await state(D);assert(cross(at(held))>=15);
    if(process.env.GAP)console.log('GAP',Math.min(...read('SELECT * FROM sites WHERE tier=2').map(cross)).toFixed(1))}
   edit(D,s=>{s.sites.hq.l=1});await state(D);assert.deepEqual(Object.keys(count(1)).sort(),Object.keys(was).sort())}
+ { // Подарок бойцами: приходит в казарму один раз, подпись видна игроку.
+  reset();const give=b=>objects.get('g:'+A).fetch(new Request('https://x/gift',{method:'POST',body:JSON.stringify(b)})).then(r=>r.json()),was=player(A).get('base2').army.rifle;
+  const g={key:'rifle',n:30,unit:true,once:'y:777',from:'owner',note:'Извини'};assert((await give(g)).ok);assert((await give(g)).again);assert.equal(player(A).get('base2').army.rifle,was+30);
+  assert(!(await give({key:'cmdtank',n:1,unit:true})).ok);const v=(await state(A)).state;assert.equal(v.present.note,'Извини');assert.equal(v.present.unit,true);assert.equal(v.army.rifle,was+30)}
  { // Причина количества видна: полный отряд, пустая точка, ранний отзыв.
   const trip0=async(left,army,early)=>{reset();lay(null,left);assert((await go(A,army)).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches[0];assert.equal(m.kind,'camp');
    if(early){now+=60000;assert((await request(A,'recall',{uid:m.uid},'/v2',1001)).ok)}else{now=m.end+1000;await state(A)}

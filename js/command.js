@@ -244,7 +244,7 @@ if(!guest){guest=crypto.randomUUID().replaceAll('-','');localStorage.setItem('ab
 let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false;
 const clock=()=>s.now+performance.now()-stamp;
 annotate(name,clock,duration);
-function toast(msg){const el=$('output');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3000)}
+function toast(msg,ms=3000){const el=$('output');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,ms)}
 // Табличка после помощи союзнику: кому помогли, сколько времени сняли и что получили.
 let thanks=null,thankTimer;
 function thank(t,who){
@@ -339,7 +339,7 @@ async function send(action){
  sides();
  if(!first&&rank<s.vip)promote();
  // Подарок из чата: говорим и в игре, что он уже в рюкзаке.
- if(s.present){const key='present-'+s.pid;let old;try{old=+localStorage.getItem(key)||0}catch{}if(s.present.t>old){try{localStorage.setItem(key,s.present.t)}catch{}const g=s.present;setTimeout(()=>{toast('🎁 '+tr(g.from==='owner'?'Подарок от командования':'Подарок из чата')+(g.key==='tokens'?'':' '+tr('в рюкзаке'))+': '+name(kind(g.key))+(g.key.includes(':')?' '+duration(+g.key.split(':')[1]):'')+' × '+g.n);sound('reward')},first?3500:600)}}
+ if(s.present){const key='present-'+s.pid;let old;try{old=+localStorage.getItem(key)||0}catch{}if(s.present.t>old){try{localStorage.setItem(key,s.present.t)}catch{}const g=s.present;setTimeout(()=>{toast('🎁 '+tr(g.from==='owner'?'Подарок от командования':'Подарок из чата')+(g.key==='tokens'||g.unit?'':' '+tr('в рюкзаке'))+': '+name(kind(g.key))+(g.key.includes(':')?' '+duration(+g.key.split(':')[1]):'')+' × '+g.n+(g.note?' · '+g.note:''),g.note?8000:3000);sound('reward')},first?3500:600)}}
  sync(s,send);region?.update(s);if(first)import('./boot.js').then(m=>m.revealBase()).then(()=>{let off;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}if(!off)consent()});
  drawBar();
  status(first);
