@@ -90,7 +90,7 @@ export async function hook(env,db,origin,now){
   await db.put('hookAt',now);await db.put('hookV',HOOK);
  }catch(e){console.log('setWebhook',e.message)}
 }
-const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем';
+const helpText='Команды владельца:\n/bugs — группа для сообщений о багах\n/winter — зимний вид игры: включить или выключить для всех\n/stats — статистика: игроки, покупки, прокачка, группы\n/player ник — данные игрока\n/gift ник что сколько — выдать (tokens, steel, food, fuel, energy, any:3600, spin — прокрут рулетки)\n/wheel — рулетка: включить, выключить, итоги\n/gate — пропуск в чат: писать могут только те, у кого есть база в игре\n/ban ник и /unban ник\n/rename ник | новый ник\n/renameclan название | новое название\n/refund id чек — вернуть звёзды\n/news текст — новость всем (можно подписью к картинке)';
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed,once){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
@@ -332,9 +332,13 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
     if(r.ok||r.error==='Уже возвращено')await world({op:'stats',act:'refund',charge:back[2]});
     await telegram(env,'sendMessage',{chat_id:sender,text:r.ok?'Возвращено ★'+r.stars+'. Списано жетонов: '+r.taken+' из '+r.amount:r.error||'Не получилось'});
    }
-   if(m.text?.startsWith('/news ')&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){
-    const text=m.text.slice(6).trim().slice(0,900);
-    if(text)await publish({text,seq:update.update_id});
+   // Новость всем: просто текстом или подписью к картинке.
+   const word=m.text||m.caption||'';
+   if(/^\/news(\s|$)/.test(word)&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){
+    const text=word.slice(5).trim().slice(0,900),photo=m.photo?.at(-1)?.file_id,say=t=>telegram(env,'sendMessage',{chat_id:sender,text:t}).catch(e=>console.log('news',e.message));
+    if(!text)await say('Нужен текст: /news и дальше новость. Картинку прикрепи к тому же сообщению.');
+    else if(!m.text&&!photo)await say('Не разослал: пришли картинку как фото, а не файлом.');
+    else{await publish({text,...(photo?{photo}:{}),seq:update.update_id});await say('Рассылка пошла'+(photo?' с картинкой':'')+'.')}
    }
   }
   return new Response('ok');

@@ -428,7 +428,7 @@ export class Player extends Legacy {
     const news=await db.get('bulletin');
     if(news&&!news.done&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
-      const post=u=>telegram(env,'sendMessage',{chat_id:u.account.slice(3),text:news.text});
+      const post=u=>telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.text}:{text:news.text})});
       const late=(await Promise.all(users.map(u=>post(u).then(()=>null,e=>/Too Many|retry after/i.test(e.message)?u:null)))).filter(Boolean);
       // Telegram попросил сбавить темп: ждём и шлём этим ещё раз. Остальные закрыли бота.
       if(late.length){await new Promise(ok=>setTimeout(ok,3000));for(const u of late)await post(u).catch(()=>{})}

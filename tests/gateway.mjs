@@ -471,6 +471,11 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  await hook({update_id:900,message:{from:{id:9},chat:{id:9,type:'private'},text:'/news новость'}});
  now=db.due;await hub.alarm();const once=news();assert(once>0);assert.equal(once,new Set(sent.filter(([,x])=>x.text==='новость').map(([,x])=>x.chat_id)).size);assert(db.due>now); // будильник ящиков жив и после новости
  for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(news(),once);
+ // Новость подписью к картинке уходит всем с картинкой, файлом — не уходит.
+ {const pics=()=>sent.filter(([m,x])=>m==='sendPhoto'&&x.photo==='big'&&x.caption==='зима\n\nпришла'),m={from:{id:9},chat:{id:9,type:'private'},caption:'/news зима\n\nпришла'};
+  await hook({update_id:901,message:{...m,document:{file_id:'d'}}});assert.match(sent.at(-1)[1].text,/как фото/);
+  await hook({update_id:902,message:{...m,photo:[{file_id:'small'},{file_id:'big'}]}});assert.match(sent.at(-1)[1].text,/с картинкой/);
+  for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(pics().length,once);}
  // Рюкзак не ответил сразу: подарок записан в долг и сам приходит с будильником, ровно один раз.
  {const w=d=>invoke('registry:base2','world',d),have=()=>objects.get('tg:700').ctx.storage.get('base2').bag.relocate||0,was=have(),owe={op:'boxes',act:'owe',once:'-1:77',account:'tg:700',key:'relocate',n:1};
   await w(owe);await w(owe);assert.equal(have(),was);assert(hub.ctx.storage.due<=now+20000);
