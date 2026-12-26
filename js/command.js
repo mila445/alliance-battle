@@ -12,7 +12,7 @@ import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
 import {adviceBox,advise,defenseOf,verdictLine,tripCard,reportCard} from './battle.js';
 import {disc,roll,tones,wheelModel,wheelButton} from './wheel.js';
-import {chips,muster} from './power.js';
+import {chips,muster,carryNote,trips} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
@@ -138,19 +138,19 @@ function baseMenu(p){
  return info+bond+action('scan','Разведка','go region:'+(point?'scan:':'')+suffix,p.shield>clock())+
   action('attack','Атаковать','go region:attack:'+suffix,!!(p.busy&&!p.contestable||point&&p.friend||p.occupied||p.shield>clock()||p.graceUntil>clock()));
 }
-const power=(u,n)=>chips(u,s,{fmt,tr},n);
+const power=(u,n,site)=>chips(u,s,{fmt,tr},n,site);
 const selection=u=>panel('<img loading="lazy" class="mini" alt="" src="'+picture(u)+'">'+tr(u.name)+' × '+fmt(s.army[u.id]),power(u,s.army[u.id])+qty(u.id,s.army[u.id],0));
 const warKit=()=>({btn,face,plain,fmt,picture,clock,entries,duration,regionName,name,extra:tripActions});
 const chosen=()=>Object.fromEntries([...sheet.querySelectorAll('.qty')].map(row=>[row.dataset.id,+row.firstChild.value]).filter(([,n])=>n>0));
 // Под рукой всегда итог боя, а на карточках — сумма за выбранных бойцов (никто не выбран — за всех, кто дома).
 function estimate(){
  const row=$('#forecast');if(!row||!s.estimate)return;
+ const p=[...s.map.points,...s.map.bases].find(p=>p.id===row.dataset.id);
  for(const box of sheet.querySelectorAll('.qty')){
   const u=s.roster.find(u=>u.id===box.dataset.id),old=box.previousElementSibling,n=+box.firstChild.value;
   if(!u||!old?.classList.contains('stats')||+old.dataset.n===n)continue;
-  old.outerHTML=power(u,n||s.army[u.id]).replace('<div','<div data-n="'+n+'"');
+  old.outerHTML=power(u,n||s.army[u.id],p?.type?p:null).replace('<div','<div data-n="'+n+'"');
  }
- const p=[...s.map.points,...s.map.bases].find(p=>p.id===row.dataset.id);
  if(p)row.innerHTML=verdictLine(s,p,chosen(),{fmt});
 }
 // ---------- Союзники ----------
@@ -214,14 +214,21 @@ function regionalCard(){
   // До разведки видно, кто охраняет, но не сколько.
   const troops=(p.kinds||[]).map(k=>[s.roster.find(v=>v.id===k),p.guard?.[k]]).filter(([u])=>u);
   const guard=troops.length?(p.known?'':'<p>⚔ ≈'+fmt(p.strength)+' · '+tr('Точное число покажет разведка')+'</p>')+'<div class="cards">'+troops.map(([u,n])=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+(n==null?'?':fmt(n)))).join('')+'</div>':tr('Свободна');
-  return caption+'<img class="siteArt" alt="" data-site="'+p.type+'">'+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('За захват')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr(p.going?'Ваш отряд уже едет сюда.':'Атаковать'),'go region:attack:'+p.id,!!(p.going||p.friend||p.busy&&!p.contestable||p.occupied))+detail(tr(p.type==='tokens'?'Жетоны не занимают место в грузе.':'Добыча ограничена грузоподъёмностью отряда.')+' '+tr('Отряд уйдёт домой, как только загрузится. Возвращаться можно, пока точка не опустеет. Если 12 часов никто не приходит, она наполнится заново.'));
+  return caption+'<img class="siteArt" alt="" data-site="'+p.type+'">'+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('Всего на точке')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr(p.going?'Ваш отряд уже едет сюда.':'Атаковать'),'go region:attack:'+p.id,!!(p.going||p.friend||p.busy&&!p.contestable||p.occupied))+haulHint(p)+detail(tr('Отряд уйдёт домой, как только загрузится. Возвращаться можно, пока точка не опустеет. Если 12 часов никто не приходит, она наполнится заново.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
  return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
   (s.shield>clock()&&(!p.type||p.busy)?'<p>⚠ '+tr('Разведка снимет ваш щит')+'</p>':'')+
   '<h3>'+tr('Разведка')+'</h3>'+detail(tr('Выберите дроны и БПЛА. Если разведка не удастся, часть техники будет потеряна.'))+
   (scouts.length?scouts.map(selection).join('')+btn(tr('Разведка'),'recon '+p.id):'<p>'+tr('Нет разведчиков. Нанимайте их в радаре или на заводе.')+'</p>'+btn(tr('Разведка'),'recon '+p.id,true));
+}
+// Сколько отсюда увезут войска, которые сейчас дома, и почему именно столько.
+function haulHint(p){
+ if(!s.estimate)return '';
+ if(p.type==='tokens')return '<p class="haulHint">'+tr('Жетоны не занимают место в грузе.')+' '+tr('Сегодня с карты можно получить ещё')+' <b>'+fmt(s.estimate.today??0)+'</b> '+tr('из')+' '+fmt(s.estimate.day??0)+'</p>';
+ const k=trips(s,p),all=s.roster.reduce((n,u)=>n+(s.army[u.id]||0)*(s.estimate.units[u.id]?.[1]||0),0)*k;
+ return '<p class="haulHint">'+tr('Все ваши войска дома увезут отсюда')+' <b>'+fmt(all+1e-6)+'</b>. '+(k>1?tr('Отряд делает несколько ходок, поэтому груз каждого умножается на')+' '+k+'.':tr('Сталь тяжёлая: груз не умножается.'))+'</p>';
 }
 function mapSummary(){
  const own=s.marches.filter(m=>!m.enemy);
@@ -459,7 +466,7 @@ function hiring(k){
  const cards=s.catalog[k].filter(u=>tab==='medical'?u.med:tab==='rotor'?u.category==='rotor':tab==='scouts'?u.scout:!u.med&&u.category!=='rotor'&&!(u.scout&&kind(k)==='factory'));
  return '<div class="carousel'+(kind(k)==='hangar'?' aviation':'')+'">'+cards.map((u,i)=>{
   const m=s.space[u.kind],max=u.maxHire??Math.max(0,m.max-m.used);
-  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><div class="brief">'+purpose(u)+power(u)+'</div><p>'+about(u)+'</p><p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' <span class="cost">· '+duration(u.seconds)+' '+tr('за 1')+'</span></p>'+
+  return '<article class="unit '+(u.available?'':'lock')+'"><div class="slide">'+btn('‹','slide '+(i-1),!i)+'<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="'+plain(tr(u.name))+'">'+btn('›','slide '+(i+1),i===cards.length-1)+'</div><div><small>'+(i+1)+' / '+cards.length+'</small> <b>'+tr(u.name)+'</b><div class="brief">'+purpose(u)+power(u)+'</div><p>'+about(u)+'</p>'+carryNote(u,s,{fmt,tr})+'<p>'+(u.scout&&u.steel?name('steel')+' '+u.steel+' · ':'')+tr('Лимит партии')+' '+u.batch+'</p><p>'+entries(u.price)+' <span class="cost">· '+duration(u.seconds)+' '+tr('за 1')+'</span></p>'+
  (u.available?qty(u.id,max,Math.min(1,max))+btn(tr('Нанять')+' · '+tr('Макс')+' '+max,'hire '+u.id,!max||s.jobs.some(j=>j.k===k)):'🔒 '+tr('Откроется на уровне')+' '+u.vk)+'</div></article>';
  }).join('')+'</div>';
 }

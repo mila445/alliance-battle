@@ -144,3 +144,12 @@ console.log('OK: panels for normal and showcase bases');
 // Список файлов в index.html полный: пропущенный файл обновлялся бы с опозданием.
 {const page=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),list=JSON.parse(/const MODULES=("[^"]+")/.exec(page)[1]).split(' ');
  assert.deepEqual(list.sort(),fs.readdirSync(new URL('../js/',import.meta.url)).filter(f=>f.endsWith('.js')).map(f=>f.slice(0,-3)).sort())}
+{ // Груз на карточках: числа со скриншота игрока — 50 стрелков, наука +5%, второй ярус.
+ const state=migrate(null,Date.now(),false);settle(state,state.t);state.tech={'troops:cargo:0':5};const s=view(state),kit={fmt:n=>String(Math.floor(n)),tr:x=>x},u=id=>s.roster.find(x=>x.id===id),at=(type,tier)=>({type,tier,left:300000});
+ assert.match(chips(u('rifle'),s,kit,50,at('energy',2)),/<b>7560<\/b><small>151 за 1/);assert.match(chips(u('rifle'),s,kit,50,at('food',1)),/<b>14175<\/b><small>283 за 1/);assert.match(chips(u('rifle'),s,kit,50,at('steel',2)),/<b>945<\/b><small>18 за 1/);assert.match(chips(u('rifle'),s,kit,50),/<b>945<\/b>/);
+ assert.match(chips(u('mortar'),s,kit,5,at('food',1)),/Добычу не возит/);assert.doesNotMatch(chips(u('rifle'),s,kit,5,at('tokens',1)),/cargo/);
+ for(const x of s.roster){const t=carryNote(x,s,kit);assert.equal(!!t,!x.scout);if(!x.scout)assert.equal(/не возит/.test(t),!x.stats[2])}
+ assert.match(carryNote(u('rifle'),s,kit),/283[\s\S]*151[\s\S]*151[\s\S]*>18</);
+ const p={...at('tokens',1),left:100};s.estimate.today=40;assert.match(verdictLine(s,p,{rifle:1},kit),/40 \S+ 100/);
+ console.log('OK: cargo on cards matches the site');
+}

@@ -51,7 +51,7 @@ export function adviceBox(s,p,kit){
 export function verdictLine(s,p,army,{fmt}){
  const d=defenseOf(s,p),power=strength(s,army),cargo=Object.entries(army).reduce((n,[id,k])=>n+k*(s.estimate.units[id]?.[1]||0),0);
  const haul=p.type&&p.type!=='steel'?s.estimate.haul?.[p.tier-1]||1:1;
- const load=p.type?tr('Унесёте')+' '+fmt(p.type==='tokens'?power?p.left:0:Math.min(cargo*haul,p.left))+' '+tr('из')+' '+fmt(p.left):tr('Грузоподъёмность')+' '+fmt(cargo);
+ const load=p.type?tr('Унесёте')+' '+fmt(p.type==='tokens'?power?Math.min(p.left,s.estimate.today??p.left):0:Math.min(cargo*haul,p.left))+' '+tr('из')+' '+fmt(p.left):tr('Грузоподъёмность')+' '+fmt(cargo);
  const part=d==null?0:Math.min(1,power/Math.max(1,d*1.25)),win=d!=null&&power>d;
  let word='',cls='unknown';
  if(d==null)word=tr('Исход неизвестен: нет разведки');

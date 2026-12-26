@@ -1097,3 +1097,15 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 @keyframes lhSpark{8%{opacity:.9}70%{opacity:.6}to{opacity:0;transform:translate(26px,-78vh)}}
 @keyframes lhSweep{40%,to{transform:translateX(110%)}}
 #ops #grand.luckyHour p{text-wrap:balance}
+
+/* Памятка о грузе на карточках бойцов и в окне точки */
+#ops .carry{margin:7px 0;padding:7px 8px;border:1px solid #ffc24b55;border-radius:9px;background:#0b1419a6;grid-column:1/-1}
+#ops #sheet .carry p,#ops #sheet .carryNone{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 5px;font-size:12px;line-height:15px;color:#ffd98a}
+#ops #sheet .carryNone{margin:6px 0;color:#b9c4c9;grid-column:1/-1}
+#ops :is(.carry,.carryNone) svg{width:15px;height:15px;flex:none;fill:#8a5f16;stroke:#ffc24b;stroke-width:1.6}
+#ops .carry>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#ops .carry span{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:4px 2px;border-radius:6px;background:#ffffff0d;text-align:center}
+#ops .carry small{font-size:10px;line-height:12px;color:#b9c4c9;overflow-wrap:anywhere}
+#ops .carry b{font-size:15px;line-height:19px;color:#fff}
+#ops #sheet .haulHint{font-size:13px;line-height:18px}
+#ops .haulHint b{color:#ffd98a}

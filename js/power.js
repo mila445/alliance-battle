@@ -9,15 +9,26 @@ const shapes={
 };
 export const statIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+shapes[k]+'</svg>';
 const chip=(k,value,title,extra='')=>'<i class="stat '+k+'" title="'+title+'" aria-label="'+title+' '+value+'">'+statIcon(k)+'<b>'+value+'</b>'+(extra?'<small>'+extra+'</small>':'')+'</i>';
+// Во сколько раз больше обычного груза увозят с этой точки: там отряд ходит за сырьём несколько раз. Сталь — без ходок, жетоны места не занимают.
+export const trips=(s,p)=>!p?.type?1:p.type==='tokens'?0:p.type==='steel'?1:s.estimate?.haul?.[p.tier-1]||1;
+const down=n=>Math.floor(n+1e-6);
+// Памятка на карточке: сколько увезёт один такой боец с каждого яруса, со сталью и при налёте на игрока.
+export function carryNote(u,s,{fmt,tr}){
+ const each=s.estimate?.units?.[u.id]?.[1],haul=s.estimate?.haul;if(u.scout||each==null||!haul)return '';
+ if(!each)return '<p class="carryNone">'+statIcon('cargo')+tr('Добычу не возит')+'</p>';
+ const cell=(title,n)=>'<span><small>'+title+'</small><b>'+fmt(down(n))+'</b></span>';
+ return '<div class="carry"><p>'+statIcon('cargo')+tr('Сколько увезёт один с точки')+'</p><div>'+haul.map((k,i)=>cell(tr('Ярус')+' '+(i+1),each*k)).join('')+cell(tr('Сталь')+' / '+tr('налёт'),each)+'</div></div>';
+}
 // n — сколько бойцов: крупно сумма за всех, мелко за одного. Без n — значения одного бойца с прибавкой исследований.
-export function chips(u,s,{fmt,tr},n=0){
- const [atk,cargo,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],plus=s.percent?.[u.kind]||[0,0,0];
+// site — точка, на которую идут: тогда груз сразу с учётом ходок, а кто не возит — с нулём.
+export function chips(u,s,{fmt,tr},n=0,site=null){
+ const [atk,base,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],cargo=base*(site?trips(s,site):1),load=site&&trips(s,site)&&!u.scout&&!u.med?0:null,plus=s.percent?.[u.kind]||[0,0,0];
  if(n>1){
   const all=(k,v,title)=>v?chip(k,fmt(Math.round(v*n)),title,fmt(v)+' '+tr('за 1')):'';
-  return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+all('cargo',cargo,tr('Груз'))+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
+  return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+(cargo?chip('cargo',fmt(down(cargo*n)),tr('Груз'),fmt(down(cargo))+' '+tr('за 1')):load===0?chip('cargo','0',tr('Добычу не возит')):'')+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
  }
  const p=n=>n?'+'+n+'%':'';
- return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fmt(cargo),tr('Груз'),p(plus[2])):'')+
+ return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fmt(down(cargo)),tr('Груз'),p(plus[2])):load===0?chip('cargo','0',tr('Добычу не возит')):'')+
   (u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+(u.scout?chip('scout',fmt(u.scout),tr('Разведка'),u.id==='cmdstealth'?'+2,5%':''):'')+(u.med?chip('heal',fmt(u.healing),tr('Лечение')):'')+'</div>';
 }
 // Карточка войск в штабе: портрет с числом, рядом сумма за всех, цена одного бойца и доля во всей армии, снизу — где кто находится.
@@ -30,5 +41,5 @@ export function muster(u,s,{fmt,tr,picture},note=''){
  }).join('')+(u.stats[3]?'<div class="force-row march">'+statIcon('march')+'<span>'+tr('Скорость марша')+'</span><b>+'+fmt(u.stats[3])+'</b></div>':'');
  const cell=(title,v,cls)=>'<span class="'+cls+(v?'':' none')+'"><b>'+fmt(v)+'</b>'+title+'</span>';
  return '<article class="rankCard"><div class="rankFace"><img loading="lazy" decoding="async" src="'+picture(u)+'" alt=""><b>×'+fmt(n)+'</b></div><div class="rankInfo"><h4>'+tr(u.name)+'</h4>'+rows+'</div>'+
-  '<div class="rankWhere">'+cell(tr('В строю'),n,'home')+cell(tr('Бункер'),s.safe.army[u.id]||0,'safe')+cell(tr(u.commander?'Погиб':'Ранено'),s.wounded[u.id]||0,'hurtCell')+cell(tr('В походе'),away,'away')+'</div>'+note+'</article>';
+  '<div class="rankWhere">'+cell(tr('В строю'),n,'home')+cell(tr('Бункер'),s.safe.army[u.id]||0,'safe')+cell(tr(u.commander?'Погиб':'Ранено'),s.wounded[u.id]||0,'hurtCell')+cell(tr('В походе'),away,'away')+'</div>'+carryNote(u,s,{fmt,tr})+note+'</article>';
 }
