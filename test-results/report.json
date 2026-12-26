@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-26T17:11:31.241Z",
+  "startedAt": "2026-12-26T17:37:29.902Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -518,15 +518,15 @@
   ],
   "mobile": {
     "preset": "low",
-    "peak": 172,
+    "peak": 175,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 30,
-    "ms": 4118,
-    "fps": 7.28,
-    "calls": 171,
-    "triangles": 319396,
+    "frames": 36,
+    "ms": 4015,
+    "fps": 8.97,
+    "calls": 175,
+    "triangles": 320824,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -537,15 +537,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 171,
+    "peak": 177,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 20,
-    "ms": 4168,
-    "fps": 4.8,
-    "calls": 165,
-    "triangles": 318624,
+    "frames": 24,
+    "ms": 4125,
+    "fps": 5.82,
+    "calls": 177,
+    "triangles": 320360,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -557,23 +557,23 @@
   "mapMotion": [
     {
       "preset": "low",
-      "windows": 16,
+      "windows": 12,
       "frames": 602,
       "calls": 62,
-      "triangles": 68908,
+      "triangles": 68364,
       "mean": 50,
-      "p95": 51.8,
-      "long": 219,
+      "p95": 50.3,
+      "long": 189,
       "before": {
-        "geometries": 1711,
+        "geometries": 1713,
         "textures": 16
       },
       "after": {
-        "geometries": 1712,
+        "geometries": 1714,
         "textures": 16
       },
       "returned": {
-        "geometries": 1711,
+        "geometries": 1713,
         "textures": 16
       },
       "rate": 1,
@@ -583,22 +583,22 @@
     {
       "preset": "low",
       "windows": 16,
-      "frames": 898,
+      "frames": 902,
       "calls": 15,
-      "triangles": 32316,
-      "mean": 33.52,
-      "p95": 34.4,
-      "long": 1,
+      "triangles": 32286,
+      "mean": 33.33,
+      "p95": 33.5,
+      "long": 0,
       "before": {
-        "geometries": 1710,
+        "geometries": 1712,
         "textures": 20
       },
       "after": {
-        "geometries": 1711,
+        "geometries": 1713,
         "textures": 21
       },
       "returned": {
-        "geometries": 1711,
+        "geometries": 1713,
         "textures": 21
       },
       "rate": 1,
@@ -608,62 +608,12 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 178,
+      "frames": 179,
       "calls": 43,
       "triangles": 73772,
-      "mean": 33.61,
-      "p95": 35.6,
-      "long": 3,
-      "before": {
-        "geometries": 1712,
-        "textures": 16
-      },
-      "after": {
-        "geometries": 1713,
-        "textures": 16
-      },
-      "returned": {
-        "geometries": 1712,
-        "textures": 16
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": true
-    },
-    {
-      "preset": "high",
-      "windows": 4,
-      "frames": 171,
-      "calls": 16,
-      "triangles": 48667,
-      "mean": 35.36,
-      "p95": 41.6,
+      "mean": 33.43,
+      "p95": 36.4,
       "long": 0,
-      "before": {
-        "geometries": 1711,
-        "textures": 21
-      },
-      "after": {
-        "geometries": 1713,
-        "textures": 22
-      },
-      "returned": {
-        "geometries": 1713,
-        "textures": 22
-      },
-      "rate": 1,
-      "seconds": 6,
-      "baseline": false
-    },
-    {
-      "preset": "low",
-      "windows": 4,
-      "frames": 117,
-      "calls": 43,
-      "triangles": 63512,
-      "mean": 51.42,
-      "p95": 51.5,
-      "long": 59,
       "before": {
         "geometries": 1714,
         "textures": 16
@@ -676,6 +626,56 @@
         "geometries": 1714,
         "textures": 16
       },
+      "rate": 1,
+      "seconds": 6,
+      "baseline": true
+    },
+    {
+      "preset": "high",
+      "windows": 4,
+      "frames": 200,
+      "calls": 16,
+      "triangles": 48667,
+      "mean": 30.19,
+      "p95": 34.8,
+      "long": 0,
+      "before": {
+        "geometries": 1713,
+        "textures": 21
+      },
+      "after": {
+        "geometries": 1715,
+        "textures": 22
+      },
+      "returned": {
+        "geometries": 1715,
+        "textures": 22
+      },
+      "rate": 1,
+      "seconds": 6,
+      "baseline": false
+    },
+    {
+      "preset": "low",
+      "windows": 4,
+      "frames": 117,
+      "calls": 43,
+      "triangles": 63512,
+      "mean": 51.27,
+      "p95": 55.2,
+      "long": 61,
+      "before": {
+        "geometries": 1716,
+        "textures": 16
+      },
+      "after": {
+        "geometries": 1717,
+        "textures": 16
+      },
+      "returned": {
+        "geometries": 1716,
+        "textures": 16
+      },
       "rate": 4,
       "seconds": 6,
       "baseline": true
@@ -683,22 +683,22 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 130,
+      "frames": 146,
       "calls": 15,
       "triangles": 22802,
-      "mean": 46.43,
-      "p95": 54.4,
-      "long": 13,
+      "mean": 41.2,
+      "p95": 47.2,
+      "long": 5,
       "before": {
-        "geometries": 1713,
+        "geometries": 1715,
         "textures": 20
       },
       "after": {
-        "geometries": 1713,
+        "geometries": 1715,
         "textures": 21
       },
       "returned": {
-        "geometries": 1713,
+        "geometries": 1715,
         "textures": 21
       },
       "rate": 4,
@@ -706,6 +706,6 @@
       "baseline": false
     }
   ],
-  "finishedAt": "2026-12-26T17:20:01.008Z",
+  "finishedAt": "2026-12-26T17:45:10.291Z",
   "ok": true
 }
