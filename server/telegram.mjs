@@ -121,7 +121,7 @@ async function command(env,text,send,call,world,confirmed,once){
  }
  if(cmd==='troops'){
   const w=await call(user.account,'troops',{}).catch(()=>({}));if(!w.ok)return send('Не получилось прочитать');
-  return send(troopCard(card,w));
+  await send(troopCard(card,w));return send(purseCard(card,w));
  }
  if(cmd==='gift'){
   const [,,key,n]=gift,[kind,sec]=key.split(':');
@@ -135,6 +135,16 @@ async function command(env,text,send,call,world,confirmed,once){
 }
 // Карточка войск: коротко, чтобы владелец мог переслать целиком.
 const armyLine=a=>Object.entries(a||{}).filter(([,n])=>n>0).map(([id,n])=>unitName(id)+' '+n).join(', ')||'пусто';
+const goodNames={fuel:'топливо',energy:'энергия',food:'еда',steel:'сталь',tokens:'жетоны'},deeds={build:'стройка',queue:'в очередь',unqueue:'снял с очереди',hire:'найм',study:'исследование',buy:'магазин',boost:'ускорение',heal:'лечение',healAll:'лечение всех',open:'открыл рюкзак',claim:'награда',login:'ежедневный вход',collect:'сбор',reserve:'спрятал в бункер',release:'достал из бункера',spin:'рулетка',spins:'купил прокруты',create:'создал альянс',relocate:'переезд',shield:'щит',turret:'вышка',fence:'забор',invite:'приглашения',xmas:'новогодний подарок',xtree:'подарок с ёлки',helpAll:'помощь союзникам',help:'помощь союзнику'};
+const goodsLine=o=>Object.entries(o||{}).filter(([k,n])=>goodNames[k]&&n).map(([k,n])=>goodNames[k]+' '+Math.round(n)).join(', ')||'пусто';
+// Вторая карточка: деньги. Сколько есть, что спрятано и на что уходило.
+export function purseCard(card,w){
+ const at=t=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(t);
+ const list=(w.purse||[]).map(p=>'• '+at(p.t)+' '+(deeds[p.op]||p.op)+(p.id?' '+(unitName(p.id)||p.id):'')+(p.n>1?' × '+p.n:'')+': '+Object.entries(p.d).map(([k,n])=>goodNames[k]+' '+(n>0?'+':'−')+Math.abs(n)).join(', ')+(p.d.tokens?' (осталось '+p.left+')':''));
+ const head=['💰 '+card,'','На складе: '+goodsLine(w.have),'В бункере: '+goodsLine(w.hidden),'В рюкзаке: '+goodsLine(w.bag),'Жетонов с карты за сегодня: '+w.mapTokens,'Потрачено жетонов за всё время: '+w.spent,'',list.length?'Последние траты и получения:':'Журнал трат пока пуст: он ведётся с вечера 26 декабря.'];
+ while(list.length&&[...head,...list].join('\n').length>4000)list.shift();
+ return [...head,...list].join('\n');
+}
 export function troopCard(card,w){
  const at=t=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(t),kinds={attack:'едет на точку',camp:'стоит на точке',return:'едет домой',raid:'атакует базу',aid:'едет на помощь',guard:'стоит у друга',recon:'разведка'};
  const known=new Set(w.marches.map(m=>m.uid)),lost=(w.world?.trips||[]).filter(t=>!known.has(t.uid)&&t.home>w.now);

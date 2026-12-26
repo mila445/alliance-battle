@@ -107,6 +107,13 @@ async function resolvePending(env,db,record){
  await db.put(slot,committed);
  return {committed,result};
 }
+// Журнал трат: что игрок сделал и сколько это стоило. Нужен, когда говорят «пропало». Добычу и доход показывают отчёты.
+const wealth=s=>({fuel:s.res.fuel,energy:s.res.energy,food:s.res.food,steel:s.res.steel||0,tokens:s.tokens});
+function journal(s,was,body,now){
+ const d=Object.entries(wealth(s)).map(([k,n])=>[k,Math.round(n-was[k])]).filter(([,n])=>n);
+ if(!d.length||['state','window'].includes(body.op))return;
+ s.purse=[...(s.purse||[]).slice(-59),{t:now,op:body.op,id:String(body.id??body.k??'').slice(0,24)||undefined,n:Number.isFinite(+body.n)&&body.n!=null?+body.n:undefined,d:Object.fromEntries(d),left:s.tokens}];
+}
 export class Player extends Legacy {
   hits=[];
   async fetch(req){
@@ -233,7 +240,7 @@ export class Player extends Legacy {
     if(path==='/troops'){
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
       const world=await regionCall(this.env,{op:'trips',pid:s.pid}).catch(()=>null);
-      return reply({ok:true,now:Date.now(),hq:s.sites.hq.l,pending:!!s.pendingWorld,army:s.army,safe:s.safe?.army||{},wounded:s.wounded||{},
+      return reply({ok:true,now:Date.now(),hq:s.sites.hq.l,pending:!!s.pendingWorld,army:s.army,safe:s.safe?.army||{},wounded:s.wounded||{},have:wealth(s),hidden:s.safe?.res||{},bag:s.bag||{},spent:s.spent||0,mapTokens:s.mapTokens?.amount||0,purse:(s.purse||[]).slice(-60),
         marches:s.marches.filter(m=>!m.enemy).map(({uid,kind,type,army,start,end,loot,recalled})=>({uid,kind,type,army,start,end,loot,recalled})),
         reports:s.reports.slice(-12).map(({t,title,text,losses,saved,delivered,held,defense,foe})=>({t,title,text,losses,saved,delivered,held,defense,foe:foe?.name})),world});
     }
@@ -504,6 +511,7 @@ export class Player extends Legacy {
     s.lastSeen=now;
     const heard=s.siteAck||0;
     await settlePlayer(this.env,s,now);
+    const purse=wealth(s);
     if(path==='/assist'){
       const ms=clan&&s.clan?.id===clan&&ally!==s.pid&&help(s,uid,ally,now);
       if(!ms)return fail('unavailable');
@@ -631,6 +639,7 @@ export class Player extends Legacy {
         await world(this.env,{op:'wheel',act:'log',...(op==='spins'?{bought:+(body.n??10)}:op==='pick'?{won:[body.id]}:{spins:body.n,prizes:s.wheel.last.filter(p=>p.key==='cmd').length})});
       }catch{/* счётчик владельца не важнее выигрыша */}
     }
+    journal(s,purse,body,now);
     if(prior){
       const request={pid:s.pid,ack:s.siteAck||0,ticket:crypto.randomUUID(),op};
       if(previousTrip?.kind==='raid'&&['recall','boost'].includes(op)){

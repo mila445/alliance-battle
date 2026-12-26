@@ -616,6 +616,8 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const {troopCard}=await import('../server/telegram.mjs');reset();lay(null);assert((await go(A,{rifle:70})).ok);
   const read0=()=>objects.get('g:'+A).fetch(new Request('https://x/troops',{method:'POST',body:'{}'})).then(r=>r.json());
   let w=await read0(),text=troopCard('Т',w);assert.match(text,/едет на точку food.*Стрелок 70/);assert.doesNotMatch(text,/⚠️/);
+  {const {purseCard}=await import('../server/telegram.mjs');edit(A,s=>{s.tokens=500;s.purse=[]});assert((await request(A,'buy',{id:'relocate'},'/v2',1001)).ok);await request(A,'state',{},'/v2',1001);
+   const p=await read0();assert.equal(p.purse.length,1);assert.equal(p.purse[0].d.tokens,-10);assert.match(purseCard('Т',p),/магазин relocate: жетоны −10 \(осталось 490\)/);assert(!JSON.stringify((await state(A)).state).includes('"purse"'))}
   edit(A,s=>{s.marches=[]});text=troopCard('Т',await read0());assert.match(text,/карта помнит отряд, а база нет: food, Стрелок 70/);reset();read('DELETE FROM arrivals')}
  CONFIG.map.secPerCoord=per;console.log('OK: clashes, takeovers, allies, worn guard, empty sites');
 }
