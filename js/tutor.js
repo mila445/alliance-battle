@@ -110,21 +110,26 @@ const info=(key,target)=>({key,target,next:true});
 const press=(key,target)=>({key,target});
 const site=k=>()=>screenOf(k);
 const el=s=>()=>q(s);
-// Любое лишнее окно сначала закрываем.
+// Игрок ушёл смотреть другое окно или карту — не дёргаем. Зовём обратно, только если он там затих.
+let touched=0,led='',taught='',where='';
+const idle=()=>performance.now()-touched;
+const FREE={free:true};
 function home(){
- game.tidy();
- if(game.page())return press('shut',el('#sheet .cap [data-c="close"]'));
- if(game.region())return press('map5',el('#planet'));
+ if(q('#strip')||q('#confirmBuild .yes')){if(idle()<20000)return FREE;game.tidy()}
+ if(game.page())return led===game.page()||idle()>20000?press('shut',el('#sheet .cap [data-c="close"]')):later(game.state())||FREE;
+ if(game.region())return led==='map'||idle()>20000?press('map5',el('#planet')):FREE;
  return null;
 }
+// Идёт стройка или найм: командир сказал пару слов и ушёл. Пока ждём, рассказывает про окна, которые игрок откроет сам.
+const waiting=(key,id)=>done.has(key+':'+id)?(game.page()&&game.page()!==taught&&later(game.state())||FREE):{key,quiet:true,mark:key+':'+id,enter:()=>game.tidy()};
 function construct(k,card){
  if(q('#confirmBuild .yes'))return {...press('build3',el('#confirmBuild .yes')),open:true};
- if(q('#strip'))return press(k==='clan'?'clan2':'build2',()=>{const e=q('#strip '+card);e?.scrollIntoView({block:'nearest',inline:'center'});return e?.querySelector('button')||null});
+ if(q('#strip'))return {...press(k==='clan'?'clan2':'build2',()=>q('#strip '+card)?.querySelector('button')||null),enter:()=>q('#strip '+card)?.scrollIntoView({block:'nearest',inline:'center'})};
  return home()||press('build1',el('#build'));
 }
 function improve(k,s){
  const key=k.split(':')[0];
- if(s.jobs.some(j=>j.k===k))return {key:'wait',quiet:true};
+ if(s.jobs.some(j=>j.k===k))return waiting('wait',k);
  if(game.page()!==k)return home()||{...press(key+'1',site(k)),look:k};
  if(q('#sheet [data-c="build '+k+'"]'))return press(key+'2',el('#sheet [data-c="build '+k+'"]'));
  return q('#sheet .switchTabs [data-c="tab info"]')&&game.tab()&&game.tab()!=='info'?press(key+'2',el('#sheet [data-c="tab info"]')):null;
@@ -132,6 +137,7 @@ function improve(k,s){
 const mapTour=()=>{
  if(!done.has('map4')){
   if(!game.region())return game.page()?home():press('map1',el('#planet'));
+  led='map';
   if(game.page())return null;
   return ['map2','map3','map4'].filter(k=>!done.has(k)).map(k=>info(k))[0];
  }
@@ -198,16 +204,16 @@ function choose(){
  if(!task)return done.has('hello')&&!done.has('bye')?home()||info('bye'):later(s);
  const talk=firstTalk();if(talk)return talk;
  if(task.done){
-  if(game.page()==='tasks')return press('reward2',()=>{const e=q('#sheet [data-c="claim '+task.id+'"]');e?.scrollIntoView({block:'nearest'});return e});
+  if(game.page()==='tasks')return press('reward2',el('#sheet [data-c="claim '+task.id+'"]'));
   return home()||press('reward1',el('#ops aside [data-c="go tasks"]'));
  }
  if(!['pump2','rifles'].includes(task.id)){const way=mapTour();if(way)return way}
  if(task.id==='pump2'){
-  if(s.jobs.some(j=>j.op==='build'&&j.k.startsWith('pump')))return {key:'wait',quiet:true};
+  if(s.jobs.some(j=>j.op==='build'&&j.k.startsWith('pump')))return waiting('wait','pump2');
   return construct('pump','[data-drag^="pump"]');
  }
  if(task.id==='rifles'){
-  if(s.jobs.some(j=>j.op==='hire'))return {key:'train',quiet:true};
+  if(s.jobs.some(j=>j.op==='hire'))return waiting('train','rifles');
   if(game.page()!=='voenkomat')return home()||{...press('hire1',site('voenkomat')),look:'voenkomat'};
   if(game.tab()!=='hire')return press('hire2',el('#sheet [data-c="tab hire"]'));
   if(!done.has('hire3'))return info('hire3',el('#sheet .carousel article'));
@@ -215,90 +221,155 @@ function choose(){
  }
  if(task.id==='clan'){
   if(game.page())return later(s);
-  if(s.sites.clan)return s.sites.clan.l?{...press('clan1',site('clan')),look:'clan'}:{key:'wait',quiet:true};
+  if(s.sites.clan)return s.sites.clan.l?{...press('clan1',site('clan')),look:'clan'}:waiting('wait','clan');
   return s.offers.clan&&!s.offers.clan.need.length?construct('clan','[data-drag^="clan"]'):null;
  }
  if(['hq','kitchen','warehouse'].includes(task.id))return improve(task.id==='kitchen'?'kitchen:0':task.id,s);
  return null;
 }
-function drop(){if(!cue)return;cue=null;box.hidden=true;hush()}
+// ---------- показ ----------
+// Командир вышел, сказал и ушёл: остаётся только рамка у нужной кнопки, экран свободен.
+// Место выбирается один раз на фразу, поэтому ничего не прыгает.
+let leaving=0,plan=null,spot=null,seenAt=0,still=0,lost=0,pending='',repeat=0,frame=0;
+const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
+function hide(){
+ clearTimeout(leaving);if(box.hidden)return;
+ box.classList.add('leave');leaving=setTimeout(()=>{box.hidden=true;box.classList.remove('leave')},220);
+}
+// keep — голос договаривает, экран уже свободен.
+function drop(keep){if(!cue)return;cue=null;spot=plan=null;hide();if(!keep)hush()}
 function show(c){
- cue=c;box.hidden=false;box.classList.toggle('quiet',!!c.quiet);
- box.querySelector('b').textContent=tr('Майор Грач');
- box.querySelector('p').textContent=lines()[c.key];
- next.textContent=tr(c.key==='bye'?'Есть!':c.story?'Понятно':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr(c.story?'Больше не подсказывать':'Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
- card.style.animation='none';void card.offsetWidth;card.style.animation='';
+ clearTimeout(leaving);
+ cue=c;c.voice='wait';c.tries=0;c.born=performance.now();c.out=false;plan=spot=null;still=lost=0;repeat=0;
  if(c.look){const p=screenOf(c.look);if(p)dispatchEvent(new CustomEvent('look-at',{detail:p.at}))}
  c.enter?.();
  const e=c.target?.();if(e?.closest?.('#sheet')&&!c.next)e.scrollIntoView({block:'center'});
- hush();c.voice='wait';c.tries=0;
+ box.hidden=true;box.classList.remove('leave');hush();
 }
-const put=(e,x,y,w,h)=>{e.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.max(0,w)+'px;height:'+Math.max(0,h)+'px'};
+function fill(){
+ const c=cue;box.className=c.quiet?'quiet':'';box.hidden=false;
+ box.querySelector('b').textContent=tr('Майор Грач');
+ box.querySelector('p').textContent=lines()[c.key];
+ next.textContent=tr(c.key==='bye'?'Есть!':c.story?'Понятно':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr(c.story?'Больше не подсказывать':'Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
+ // Высоту таблички меряем в обоих видах заранее: с большим Грачом и с маленьким портретом.
+ box.classList.add('stage');c.tall=card.offsetHeight;box.classList.remove('stage');c.low=card.offsetHeight;
+ card.style.animation='none';void card.offsetWidth;card.style.animation='';
+}
+function rect(){
+ const t=cue.target?.();
+ if(t?.getBoundingClientRect){const b=t.getBoundingClientRect();return b.width?{x:b.left-6,y:b.top-6,w:b.width+12,h:b.height+12}:null}
+ return t?{x:t.x-t.r,y:t.y-t.r,w:2*t.r,h:2*t.r}:null;
+}
+const near=(a,b,d)=>!a===!b&&(!a||Math.abs(a.x-b.x)<d&&Math.abs(a.y-b.y)<d&&Math.abs(a.w-b.w)<d&&Math.abs(a.h-b.h)<d);
+// Куда встать: сначала большой Грач у таблички, не помещается — маленький портрет.
+function decide(r){
+ const W=document.documentElement.clientWidth,H=document.documentElement.clientHeight,edge=12,tall=Math.min(290,Math.round(H*.34)),wide=Math.round(tall*hero.naturalWidth/(hero.naturalHeight||1))||tall*.8,sink=14;
+ const left=Math.max(4,(W-Math.min(W*.94,430))/2+10),right=W-left-wide,p={r,W,H,stand:null,below:true};
+ if(cue.quiet)return {...p,top:H-cue.low-96};
+ const place=h=>{
+  if(!r)return Math.round((H-h)/2);
+  p.below=H-(r.y+r.h)>h+76;const top=p.below?r.y+r.h+58:r.y-h-58;
+  return top<edge?r.y+r.h/2>H/2?edge:H-h-edge:top;
+ };
+ const h=cue.tall,first=place(h),clear=(x,t)=>t-tall+sink>=4&&(!r||x+wide<r.x-4||x>r.x+r.w+4||t+sink<r.y-4||t-tall+sink>r.y+r.h+4);
+ const tops=!r?[Math.max(first,Math.min(H-h-edge,Math.round((H+tall-h)/2)))]:p.below?[first,Math.round(r.y+r.h+tall+8)]:[first];
+ for(const t of tops)for(const x of r&&r.x+r.w/2<W/2?[right,left]:[left,right])if(!p.stand&&t+h+edge<=H&&clear(x,t))p.stand={x,y:t-tall+sink,w:wide,h:tall,top:t};
+ const top=p.stand?p.stand.top:place(cue.low),size=p.stand?h:cue.low;
+ return {...p,top:Math.max(edge,Math.min(H-size-edge,top))};
+}
 function layout(){
- const spot=cue.target?.(),W=document.documentElement.clientWidth,H=document.documentElement.clientHeight;let r=null;
- if(spot?.getBoundingClientRect){const b=spot.getBoundingClientRect();r={x:b.left-6,y:b.top-6,w:b.width+12,h:b.height+12}}
- else if(spot)r={x:spot.x-spot.r,y:spot.y-spot.r,w:2*spot.r,h:2*spot.r};
- ring.hidden=!r;finger.toggleAttribute('hidden',!r);
- const hole=r||{x:W/2,y:-1,w:0,h:0};
- put(ring,hole.x,hole.y,hole.w,hole.h);box.classList.toggle('dark',!r&&!cue.quiet);
- // Нажатие проходит только в окошко. Там, где игрок выбирает место сам, экран открыт весь.
- const shut=!cue.quiet&&!cue.open&&(cue.next||r);
- veils.forEach(v=>v.hidden=!shut);
- if(shut){
-  if(cue.next)put(veils[0],0,0,W,H),veils.slice(1).forEach(v=>v.hidden=true);
-  else{put(veils[0],0,0,W,hole.y);put(veils[1],0,hole.y+hole.h,W,H-hole.y-hole.h);put(veils[2],0,hole.y,hole.x,hole.h);put(veils[3],hole.x+hole.w,hole.y,W-hole.x-hole.w,hole.h)}
+ const W=document.documentElement.clientWidth,H=document.documentElement.clientHeight,now=performance.now();let r=rect();
+ // Окно перерисовалось, кнопки мгновение нет — держим прежнее место.
+ if(!r&&spot&&!lost)lost=now;if(r)lost=0;if(!r&&spot&&now-lost<500)r=spot;
+ still=near(r,spot,3)?still+1:0;spot=r;
+ // Выходим, когда камера доехала и кнопка встала на место: один раз и сразу куда надо.
+ if(!plan){if(cue.target&&(still<2||!r)&&now-cue.born<1500)return;fill();seenAt=now}
+ if(!plan||still===2&&!near(r,plan.r,28)||plan.W!==W||plan.H!==H){
+  if(plan&&plan.W!==W&&!cue.out)fill();
+  // Первое место — сразу, без проезда от прошлой фразы.
+  const fresh=!plan;if(fresh){box.classList.add('snap');requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.remove('snap')))}
+  plan=decide(r);box.classList.toggle('stage',!!plan.stand);if(plan.stand)put(hero,plan.stand.x,plan.stand.y,plan.stand.w,plan.stand.h);card.style.top=plan.top+'px';
  }
- const h=card.offsetHeight,edge=12;let top=cue.quiet?H-h-96:Math.round((H-h)/2),below=true;
- if(r){
-  below=H-(r.y+r.h)>h+76;
-  top=below?r.y+r.h+58:r.y-h-58;
-  if(top<edge)top=r.y+r.h/2>H/2?edge:H-h-edge;
-  finger.style.transform='translate('+Math.round(Math.max(4,Math.min(W-44,hole.x+hole.w/2-20)))+'px,'+Math.round(below?r.y+r.h+4:r.y-54)+'px)'+(below?'':' rotate(180deg)');
- }
- // Командир в полный рост стоит за табличкой, на стороне, свободной от кнопки. Не помещается — остаётся маленький портрет.
- const tall=Math.min(290,Math.round(H*.34)),wide=Math.round(tall*hero.naturalWidth/(hero.naturalHeight||1))||tall*.8;
- const left=Math.max(4,(W-Math.min(W*.94,430))/2+10),right=W-left-wide,sink=14;
- const clear=(x,t)=>t-tall+sink>=4&&(!r||x+wide<hole.x-4||x>hole.x+hole.w+4||t+sink<r.y-4||t-tall+sink>r.y+r.h+4);
- const spots=r&&r.x+r.w/2<W/2?[right,left]:[left,right],tops=[top];
- if(cue.quiet)tops.length=0;else if(!r)tops[0]=Math.max(top,Math.min(H-h-edge,Math.round((H+tall-h)/2)));else if(below)tops.push(Math.round(r.y+r.h+tall+8));
- let stand=null;
- for(const t of tops)for(const x of spots)if(!stand&&t+h+edge<=H&&clear(x,t))stand={x,t};
- box.classList.toggle('stage',!!stand);
- if(stand){top=stand.t;put(hero,stand.x,top-tall+sink,wide,tall)}
- card.style.top=Math.max(edge,Math.min(H-h-edge,top))+'px';
+ mark(r,W,H);
 }
+// Рамка и стрелка едут за кнопкой плавно, каждый кадр.
+function mark(r,W=document.documentElement.clientWidth,H=document.documentElement.clientHeight){
+ ring.hidden=!r;finger.toggleAttribute('hidden',!r);
+ box.classList.toggle('dark',!r&&!cue.quiet&&!cue.out);
+ // Экран закрыт, только пока командир говорит. Там, где игрок выбирает место сам, открыт весь.
+ const shut=!cue.quiet&&!cue.out&&!cue.open&&(cue.next||r);
+ veils.forEach((v,i)=>v.hidden=!shut||cue.next&&i>0);
+ if(shut){
+  if(cue.next)put(veils[0],0,0,W,H);
+  else{put(veils[0],0,0,W,r.y);put(veils[1],0,r.y+r.h,W,H-r.y-r.h);put(veils[2],0,r.y,r.x,r.h);put(veils[3],r.x+r.w,r.y,W-r.x-r.w,r.h)}
+ }
+ if(!r)return;
+ put(ring,r.x,r.y,r.w,r.h);const below=cue.out?H-(r.y+r.h)>70:plan.below;
+ finger.style.transform='translate('+Math.round(Math.max(4,Math.min(W-44,r.x+r.w/2-20)))+'px,'+Math.round(below?r.y+r.h+4:r.y-54)+'px)'+(below?'':' rotate(180deg)');
+}
+function follow(){frame=0;if(!cue||!plan||box.hidden)return;const r=rect();if(r)mark(r);frame=requestAnimationFrame(follow)}
 // Фраза включается сама, как только командир вышел. Оборвалась или не загрузилась — начинаем её снова.
 function talk(){
  const c=cue;
- if(!hasVoice(c.key,lang)||c.voice==='on'&&!c.cut||c.voice==='load'||c.tries>4)return;
+ if(c.out||!hasVoice(c.key,lang)||c.voice==='on'&&!c.cut||c.voice==='load'||c.tries>4)return;
  if(!canSpeak()){tryAudio();return}
  c.voice='load';c.cut=false;c.tries++;
  say(c.key,lang).then(ok=>{c.voice=ok?'on':'wait'});
 }
-function hold(){
- ring.hidden=true;finger.toggleAttribute('hidden',true);box.classList.add('dark');next.hidden=true;
- veils.forEach((v,i)=>v.hidden=i>0);put(veils[0],0,0,document.documentElement.clientWidth,document.documentElement.clientHeight);
+// Сказал — ушёл. Со звуком ждём конца фразы, без звука — время на чтение.
+function leave(){
+ const c=cue,now=performance.now(),talking=c.voice==='load'||c.voice==='on'&&(speaking()||c.cut);
+ if(talking)c.quietAt=0;else c.quietAt||=now;
+ const read=c.voice==='on'?1200:2600+lines()[c.key].length*65;
+ // Рассказы об окнах уходят сами чуть позже, вопросы с кнопкой «Дальше» ждут ответа.
+ if(!talking&&now-Math.max(c.quietAt,c.voice==='on'?0:seenAt)>read+(c.story?3500:0)&&(!c.next||c.story))retire();
+}
+function retire(){
+ const c=cue;if(!c||c.out)return;
+ if(c.quiet){done.add(c.mark);store();led='';drop();return}
+ if(c.story){next.onclick();return}
+ if(c.next)return;
+ c.out=true;c.outAt=performance.now();box.classList.add('free');veils.forEach(v=>v.hidden=true);box.classList.remove('dark');
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cue?.live)cue.cut=true});
+addEventListener('pointerdown',()=>{touched=performance.now()},{capture:true,passive:true});
 function tick(){
  if(!game?.state()||document.hidden)return;
  const pid=game.state().pid;
  if(owner!==pid){owner=pid;try{done=new Set((localStorage.getItem('ab_lesson_'+pid)||'').split(',').filter(Boolean))}catch{}}
- const c=off?null:choose();
- // Игрок уже нажал, а командир ещё говорит: даём договорить и только потом показываем следующее.
- if(cue&&!cue.quiet&&cue.voice==='on'&&speaking()&&c?.key!==cue.key)return hold();
- if(!c)return drop();
- if(!cue||cue.key!==c.key)show(c);else cue.target=c.target;
+ // Открыл окно или карту — значит, занят делом.
+ const now=game.page()+'/'+!!game.region();if(now!==where){where=now;touched=performance.now()}
+ if(!game.page()&&!game.region())led='';
+ // О здании, куда привёл сам, второй раз подряд не рассказываем.
+ if(game.page()!==taught)taught='';
+ let c=off?null:choose();if(c?.free)c=null;
+ if(cue&&c?.key!==cue.key){
+  // Окно перерисовывается: шаг меняем, только когда новый продержался два такта.
+  const to=c?.key||'-';if(pending!==to){pending=to;return}
+  if(cue.look&&game.page()===cue.look)led=taught=cue.look;
+  if(cue.key.startsWith('reward')&&game.page()==='tasks')led='tasks';
+  drop(true);
+ }
+ pending='';
+ if(!c)return;
+ // Прежняя фраза ещё звучит — даём договорить, экран при этом свободен.
+ if(!cue&&speaking())return;
+ if(!cue)show(c);else cue.target=c.target;
+ layout();if(!cue||!plan)return;
+ if(!frame)frame=requestAnimationFrame(follow);
  talk();cue.live=cue.voice==='on'&&speaking();
- layout();
+ if(!cue.out)leave();
+ // Игрок надолго затих: командир напоминает ещё раз, не больше двух раз.
+ else if(repeat<2&&idle()>35000&&performance.now()-cue.outAt>35000){const n=repeat+1;show(c);repeat=n}
 }
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
 next.onclick=()=>{if(!cue)return;done.add(cue.key);
  // Высокий штаб: сообщения о прежних уровнях уже не нужны.
  if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,15,20,25,30])if(l<=+cue.key.slice(1))done.add('u'+l);
  if(cue.story&&!game.page())calmAt=performance.now()+60000;
- const last=cue.key==='bye';if(last)tour=0;store();drop();tick()};
-veils.forEach(v=>v.onclick=()=>{card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')});
+ const last=cue.key==='bye';if(last)tour=0;store();drop();pending='';tick()};
+// Нажал мимо — командир не держит: рассказ закрывается, у задания остаётся только рамка.
+veils.forEach(v=>v.onclick=()=>{if(!cue||performance.now()-seenAt<700)return;if(cue.next&&!cue.story){card.classList.remove('nudge');void card.offsetWidth;card.classList.add('nudge')}else{hush();retire()}});
 skip.onclick=()=>{
  if(cue?.story){done.add('mute');store();return drop()}
  if(tour){tour=0;for(const k of ['call','hello','goods','hire3','hq2','map2','map3','map4','bye'])done.add(k);store();return drop()}

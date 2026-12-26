@@ -1042,8 +1042,10 @@ try {
  const goods=await box.locator('p').textContent();
  await box.locator('.next').click();await page.waitForTimeout(1500);
  const ring=await box.locator('.ring').isVisible();
+ // Командир встаёт один раз: место таблички не скачет.
+ await page.waitForTimeout(600);const places=await page.evaluate(async()=>{const set=new Set();for(let i=0;i<14;i++){const b=document.querySelector('#lesson section').getBoundingClientRect();set.add(Math.round(b.left)+','+Math.round(b.top));await new Promise(r=>setTimeout(r,90))}return set.size});
  await box.locator('.skip').click();await page.waitForTimeout(1500);
- report.checks.push({name:'training: greeting, spotlight, skip',ok:hello!==goods&&ring&&await box.isHidden(),hello,goods,ring});
+ report.checks.push({name:'training: greeting, spotlight, skip',ok:hello!==goods&&ring&&places<=1&&await box.isHidden(),hello,goods,ring,places});
  await page.evaluate(()=>{delete sessionStorage.lesson});
 }
 } catch(e){report.checks.push({name:'v2 live',ok:false,error:String(e).slice(0,350)})}

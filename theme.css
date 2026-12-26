@@ -148,7 +148,17 @@ body:has(#ops):not(.editing) #ctrl #build{border:8px solid transparent;border-ra
 /* Обучение */
 #lesson{position:fixed;inset:0;z-index:60;pointer-events:none;font:15px/1.4 system-ui;color:#f1ece0}
 #lesson[hidden],#lesson [hidden]{display:none!important}
-#lesson.dark{background:#05090cb8}
+#lesson{transition:background-color .25s}
+#lesson.dark{background-color:#05090cb8}
+#lesson.leave{opacity:0;transition:opacity .2s;pointer-events:none}
+#lesson.leave *{pointer-events:none!important}
+#lesson :is(section,.hero){transition:top .3s ease,left .3s ease,opacity .25s,transform .3s}
+#lesson .ring{transition:box-shadow .3s}
+#lesson.snap :is(section,.hero){transition:none}
+/* Командир ушёл: осталась только рамка у кнопки. */
+#lesson.free :is(section,.hero){opacity:0;transform:translateY(28px);pointer-events:none!important}
+#lesson.free :is(section,.hero) *{pointer-events:none!important}
+#lesson.free .ring{box-shadow:0 0 0 200vmax #05090c00,0 0 0 3px #ffd166,0 0 22px 6px #ffb52e99;animation:none}
 #lesson .veil{position:absolute;pointer-events:auto}
 #lesson .ring{position:absolute;border-radius:12px;box-shadow:0 0 0 200vmax #05090cb8,0 0 0 3px #ffd166,0 0 22px 6px #ffb52e99;animation:beat 1.3s ease-in-out infinite}
 #lesson .finger{position:absolute;left:0;top:0;width:40px;height:50px;overflow:visible}
