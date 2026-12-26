@@ -39,6 +39,15 @@ export function createRegion(c,tier,seed){
  });
  return r;
 }
+// Охрана точки под уровень штаба того, кто пришёл: внутри яруса она растёт плавно, а не прыжком.
+// В хранилище лежит полная сила. Отряды, вышедшие до этого правила, уровня не несут и бьются с полной.
+export function guardFor(c,tier,guard,l){
+ const start=c.guardStart?.[tier-1];if(!guard||!start||!Number.isFinite(l))return guard;
+ const lo=(c.tiers[tier-2]||0)+1,k=Math.max(0,Math.min(1,(l-lo)/(c.tiers[tier-1]-lo)));
+ return Object.fromEntries(Object.entries(guard).map(([id,n])=>[id,n>0?Math.max(1,Math.round(n*(start[id]??1)**(1-k))):0]));
+}
+// Потери такой охраны переносим на полную той же долей.
+export const guardLeft=(full,shown,left)=>Object.fromEntries(Object.entries(full).map(([id,n])=>[id,left[id]>0?Math.max(1,Math.round(n*left[id]/shown[id])):0]).filter(([,n])=>n>0));
 export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
  const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
  function ensure(s){
@@ -229,7 +238,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   // Щит сгорает, только если точка занята уже при отправке. Встретились в пути — щит цел.
   if(p.busy){s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,l:s.sites.hq.l,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};

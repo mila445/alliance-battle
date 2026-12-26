@@ -1,5 +1,6 @@
 // One separately addressed SQLite Durable Object per world. No RPC inside a transaction.
 import {CONFIG,siteBattle,siteClash} from '../domain/engine.mjs';
+import {guardFor,guardLeft} from '../domain/region.mjs';
 const c=CONFIG.map;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const random=n=>Math.floor(Math.random()*n);
@@ -141,15 +142,15 @@ export function regional(storage,d,t){
     outcome(lose.q,lose.m,at,{kind:'duel',...rl,loot:0,start:at,finish:at+lose.m.eta*1000,left:0},{opponent:cw?.name,photo:cw?.photo,killed:rw.losses});
     best={q:win.q,m:{...win.m,army:rw.army}};
    }
-   const def=info.guard&&{army:info.guard,tech:{},start:at,duration:best.m.duration,eta:0};
+   const watch=guardFor(c,info.tier,info.guard,best.m.l),def=info.guard&&{army:watch,tech:{},start:at,duration:best.m.duration,eta:0};
    const {attack,defense,left,remaining}=siteBattle(info,best.m,def,at);
    if(attack.win){
-    outcome(best.q,best.m,at,{kind:'duel',...attack},{left,...(def?{opponent:info.owner||'Рубеж',guard:true,killed:info.guard}:{})});
+    outcome(best.q,best.m,at,{kind:'duel',...attack},{left,...(def?{opponent:info.owner||'Рубеж',guard:true,killed:watch}:{})});
     occupy(p,best.q,info,attack,left,remaining);
    }else{
     // Охрана понесла потери по-настоящему: следующему отряду будет легче.
     const guard=Object.fromEntries(Object.entries(defense.army).filter(([,n])=>n>0));
-    sql.exec('UPDATE sites SET data=?,rev=rev+1 WHERE id=?',JSON.stringify({total:info.total,left:info.left,guard,owner:info.owner}),p.id);
+    sql.exec('UPDATE sites SET data=?,rev=rev+1 WHERE id=?',JSON.stringify({total:info.total,left:info.left,guard:guardLeft(info.guard,watch,guard),owner:info.owner}),p.id);
     const D=siteBattle(info,best.m,{...def,army:guard},at).attack.power.split(' / ')[1];
     outcome(best.q,best.m,at,{kind:'duel',...attack},{left:0,opponent:info.owner||'Рубеж',guard:true,killed:defense.losses,scouted:{army:guard,rev:p.rev+1,defense:+D}});
    }
@@ -320,7 +321,7 @@ export function regional(storage,d,t){
    .map(({id,x,y,type,tier,rev,data,occupant,occupantPhoto,occupantVip,owner,due,squad})=>{
     const info=JSON.parse(data),post=squad&&JSON.parse(squad);
     const contestable=!!(post?.garrison&&owner!==pid);
-    return {id,x,y,type,tier,rev,...info,...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,...(post?.garrison&&owner!==pid?{crew:post.tech||{}}:{}),occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,occupantVip:post&&occupantVip||undefined,busy:!!owner,contestable,due};
+    return {id,x,y,type,tier,rev,...info,guard:guardFor(c,tier,info.guard,d.l),...(post&&owner!==pid?{owner}:{}),garrison:post?.garrison||null,...(post?.garrison&&owner!==pid?{crew:post.tech||{}}:{}),occupant:post?occupant:null,occupantPhoto:post&&occupantPhoto||undefined,occupantVip:post&&occupantVip||undefined,busy:!!owner,contestable,due};
    });
   // Чужие машины на дорогах к точкам: кто, откуда, куда и когда. Состав отряда не показываем.
   const movers=rows(`SELECT tr.owner,tr.uid,tr.arrival,tr.departure,tr.home,json_extract(tr.data,'$.start') AS start,json_extract(tr.data,'$.recalled') AS turned,json_extract(tr.data,'$.at.x') AS ax,json_extract(tr.data,'$.at.y') AS ay,s.x,s.y,b.x AS bx,b.y AS by,b.name

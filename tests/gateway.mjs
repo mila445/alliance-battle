@@ -580,5 +580,18 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  // 7. Никто не застревает: все отряды дома, войск не прибавилось.
  now+=20*3600000;for(const g of N){await state(g,0);assert.equal(player(g).get('base2').marches.filter(m=>!m.enemy).length,0);assert(player(g).get('base2').army.rifle<=5000)}
  assert.equal(read('SELECT * FROM arrivals').length,0);
+ // Лесенка: одна и та же точка второго яруса для штаба 11 слабее, чем для штаба 20. Потери переходят на полную охрану.
+ {const G={rifle:400,shield:200,'10465':20},two=row(free.id);reset();read('UPDATE sites SET tier=2 WHERE id=?',free.id);lay(G);
+  const hq=(g,l)=>edit(g,s=>{s.sites.hq.l=l;s.army={rifle:5000,drone5:20}});hq(A,11);hq(B,20);hq(C,15);
+  const eye=async(g)=>{edit(g,s=>{s.seen={[free.id]:{rev:row(free.id).rev}}});const p=(await state(g)).state.map.points.find(p=>p.id===free.id);return p};
+  const a=await eye(A),b=await eye(B),c=await eye(C);assert.deepEqual(b.guard,G);assert.deepEqual(a.guard,{rifle:120,shield:60,'10465':2});assert(a.defense<c.defense&&c.defense<b.defense);
+  // Штаб 11 с тем же отрядом побеждает, штаб 20 — нет; проигравший видит свою охрану, а в хранилище остаётся доля полной.
+  assert((await go(B,{rifle:400})).ok);due(B,now+5000);now+=5001;await state(B);assert.equal(log(B).at(-1).win,false);
+  const worn=JSON.parse(row(free.id).data).guard;assert(worn.rifle<400&&worn.rifle>0);
+  lay(G);assert((await go(A,{rifle:400})).ok);due(A,now+5000);now+=5001;await state(A);const r=log(A).at(-1);assert.equal(r.win,true);assert.deepEqual(r.killed,{rifle:120,shield:60,'10465':2});
+  // Проиграл на слабой охране — следующему достаётся та же доля.
+  reset();hq(A,11);hq(B,20);lay(G);assert((await go(A,{rifle:200})).ok);due(A,now+5000);now+=5001;await state(A);assert.equal(log(A).at(-1).win,false);
+  const left=JSON.parse(row(free.id).data).guard;assert(left.rifle<400&&left.rifle>200);const again=await eye(A);assert(Math.abs(again.guard.rifle/120-left.rifle/400)<.02);
+  read('UPDATE sites SET tier=1 WHERE id=?',free.id);for(const g of N)edit(g,s=>{s.sites.hq.l=1})}
  CONFIG.map.secPerCoord=per;console.log('OK: clashes, takeovers, allies, worn guard, empty sites');
 }

@@ -130,6 +130,8 @@ export const CONFIG={
   haul:[15,8,8],
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
   guardChance:1,variance:[.1,.4,.4],meet:60000,guardAttack:.5,loss:.5,
+  // С какой доли полной охраны ярус начинается: штаб 11 и 21. К штабу 20 и 30 охрана растёт до полной.
+  guardStart:[null,{rifle:.3,shield:.3,'10465':.1},{rifle:.32,shield:.32,'10473':.15}],
   guards:[{rifle:40,shield:20},{rifle:400,shield:200,'10465':20},{rifle:1500,shield:800,'10473':80}]
  },
  scout:{radar:20,reveal:[1,2,4],loss:.2},
