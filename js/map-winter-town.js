@@ -242,6 +242,8 @@ export function northTown(world,zone){
     for(const [X,Z] of q?LODGES:LODGES.filter((_,i)=>i%2===0))s(X,2,Z,5.6,WARM,1);if(q)for(const [X,Z] of K.heads){s(X,.6,Z,4.6,WARM,.9);s(X,HEAD*.8,Z,2.1,AMBER,1)}for(const [X,Z] of q?STALLS:[])s(X,1.6,Z,3.4,LAMP,1);
    }
   },
-  dispose(){g.removeFromParent();shade?.geometry.dispose();shade?.material.dispose();for(const c of crews)c.dispose();for(const m of [flat,shine,cobble,neon,plate,figure,hide,fog,sparkle.material,reins.material])m.dispose();stones.dispose();plate.map.dispose();sg.dispose();herdGeo.dispose();boxGeo.dispose();letterGeo.dispose()}
+  dispose(){g.removeFromParent();
+   // Всё, что не лежит в заготовке kit, живёт только до выхода с карты.
+   const keep=new Set(K.all);g.traverse(m=>{if(m.isInstancedMesh)m.dispose();if(m.geometry&&!keep.has(m.geometry))m.geometry.dispose()});shade?.geometry.dispose();shade?.material.dispose();for(const c of crews)c.dispose();for(const m of [flat,shine,cobble,neon,plate,figure,hide,fog,sparkle.material,reins.material])m.dispose();stones.dispose();plate.map.dispose();sg.dispose();herdGeo.dispose();boxGeo.dispose();letterGeo.dispose()}
  };
 }

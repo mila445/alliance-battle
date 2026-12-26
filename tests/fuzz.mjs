@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {registerHooks} from 'node:module';
 registerHooks({resolve(id,ctx,next){if(id==='cloudflare:workers')return {shortCircuit:true,url:'data:text/javascript,export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}'};return next(id,ctx)}});
 const R=new URL('../',import.meta.url).href;
-const {CONFIG,view,settle}=await import(R+'domain/engine.mjs');CONFIG.LAUNCH=false;CONFIG.SHOWCASE=false;
+const {CONFIG,view,settle}=await import(R+'domain/engine.mjs');CONFIG.LAUNCH=false;CONFIG.SHOWCASE=false;CONFIG.xmas.at=Date.UTC(2026,11,25,12);
 const {default:worker,Player}=await import(R+'server/worker.js');
 export let seed=+(process.env.SEED||1);const rnd=()=>{seed=(seed*48271)%2147483647;return seed/2147483647};
 Math.random=rnd;const pick=a=>a[Math.floor(rnd()*a.length)],int=n=>Math.floor(rnd()*n);
@@ -46,8 +46,10 @@ let doneOps={},okOps={};
 // Бойцы не появляются из воздуха: общее число растёт только от найма и наград.
 const ids=['rifle','shield','mg','night','10459','10465','10743','10446','cmdtank','cmdghost','drone1','drone2'];
 const sums=new Map(),count=s=>Object.fromEntries(ids.map(id=>[id,total(s,id)+s.jobs.reduce((n,j)=>n+(j.op==='hire'&&j.id===id?j.n:0),0)]));
-function grow(g,where){const s=st(g);if(!s)return;const c=count(s),o=sums.get(g);if(o&&!['open','spin','login','hire','pick','invite'].some(x=>where.includes(x)))for(const id of ids)if(c[id]>o[id])note('БОЙЦЫ ИЗ ВОЗДУХА',g+' '+where+' '+id+' '+o[id]+'→'+c[id]);sums.set(g,c)}
-let par='';
+function grow(g,where){const s=st(g);if(!s)return;const c=count(s),o=sums.get(g);if(o&&!['open','spin','login','hire','pick','invite','xmas'].some(x=>where.includes(x)))for(const id of ids)if(c[id]>o[id])note('БОЙЦЫ ИЗ ВОЗДУХА',g+' '+where+' '+id+' '+o[id]+'→'+c[id]);sums.set(g,c)}
+let par='',snow=false;
+// Владелец включает и выключает зиму кнопкой прямо во время игры.
+async function weather(on){snow=on;const reg=[...objects.keys()].find(k=>k.startsWith('registry:'));await objects.get(reg).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',snow:on})}))}
 async function step(g){
  const s=st(g);const others=gs.filter(x=>x!==g),t=st(pick(others));
  const army=()=>{const o={};for(const [k,n] of Object.entries(s?.army||{}))if(n>0&&rnd()<.6)o[k]=1+int(n);return o};
@@ -65,11 +67,14 @@ async function step(g){
   spin:()=>({n:1+int(10)}),spins:()=>({n:pick([1,3,10,2,undefined])}),pick:()=>({id:pick(['cmdtank','cmdghost','cmdnuke','cmdstealth'])}),buy:()=>({id:pick(['relocate','shield:600','any:60','march:3600','steel','fuel','spin','tokens','builder']),size:int(4)}),
   shield:()=>({id:pick(['shield:600','shield:3600'])}),turret:()=>({slot:int(5)-0}),fence:()=>({count:1+int(4)}),unqueue:()=>({uid:s?.queue?.[0]?.uid??1}),study:()=>({k:'research',id:pick(['economy:food:0','troops:damage:0','troops:armor:0','vehicles:damage:0'])}),
   relocate:()=>({x:int(200),y:int(200)}),create:()=>({name:'Clan '+int(6)}),join:()=>({key:clans[int(clans.length)]||'x'}),squad:()=>({act:pick(['leave','say','chat','kick','lead','erase']),text:'<b>hi',target:t?.pid,seq:int(20)}),friend:()=>({target:t?.pid||'x',answer:pick(['ask','ask','ask','yes','yes','no','break'])}),
-  help:()=>({target:t?.pid||'x',uid:t?.jobs?.[0]?.uid??1}),helpAll:()=>({}),visit:()=>({target:t?.pid||'x'}),rank:()=>({}),alliances:()=>({}),profile:()=>({name:pick(['Вася','<img>','A','Nick_'+int(9)])}),notify:()=>({enabled:rnd()<.7}),mute:()=>({id:'build',enabled:rnd()<.5}),coach:()=>({seen:int(12)}),forget:()=>({}),invite:()=>({}),window:()=>({center:{x:int(300)-50,y:int(300)-50}}),
+  help:()=>({target:t?.pid||'x',uid:t?.jobs?.[0]?.uid??1}),helpAll:()=>({}),visit:()=>({target:t?.pid||'x'}),rank:()=>({}),alliances:()=>({}),profile:()=>({name:pick(['Вася','<img>','A','Nick_'+int(9)])}),notify:()=>({enabled:rnd()<.7}),mute:()=>({id:'build',enabled:rnd()<.5}),coach:()=>({seen:int(12)}),forget:()=>({}),invite:()=>({}),xmas:()=>({}),xtree:()=>({}),window:()=>({center:{x:int(300)-50,y:int(300)-50}}),
  };
  const op=rnd()<.35?pick(['march','march','raid','aid','aid','recall','friend','state']):pick(Object.keys(acts));let v=acts[op]();
  if(rnd()<(+process.env.EVIL||.15)){const k=pick(Object.keys(v).concat(['id','n','uid','army','center','k','base','target','at','count','size','slot','choice','index','x','key','lang','body','arrival']));v={...v,[k]:pick(bad)}}
- const r=await ask(g,op,v);doneOps[op]=(doneOps[op]||0)+1;if(r.ok)okOps[op]=(okOps[op]||0)+1;
+ const cold=!snow&&!st(g)?.snow,r=await ask(g,op,v);doneOps[op]=(doneOps[op]||0)+1;if(r.ok)okOps[op]=(okOps[op]||0)+1;
+ // Пока зима выключена, игроку не приходит ничего зимнего и подарки закрыты.
+ if(r.state&&cold&&!r.state.winter&&/"(north|xtree|xmas)"/.test(JSON.stringify(r.state)))note('ЗИМА ПРОСОЧИЛАСЬ',op);
+ if(r.ok&&cold&&['xmas','xtree'].includes(op))note('ПОДАРОК БЕЗ ЗИМЫ',g);
  if(r.state?.map?.points)points.set(g,r.state.map.points);
  if(r.state?.alliances)clans=r.state.alliances.map(a=>a.id);
  if(r.state){const txt=JSON.stringify(r.state);if(/"(tg|g):[a-z0-9]{6,}/.test(txt))note('УТЕЧКА ключа',op+' '+txt.match(/.{60}"(tg|g):[a-z0-9]{6,}.{20}/)?.[0]);if(/NaN|null,"y"/.test(txt))note('NaN в ответе',op)}
@@ -85,6 +90,7 @@ for(const [i,g] of gs.entries()){const x=objects.get('g:'+g).ctx.storage,s=x.db.
 {const reg=[...objects.keys()].find(k=>k.startsWith('registry:'));await objects.get(reg).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',on:true,sale:true})}))}
 for(let i=0;i<STEPS;i++){
  lossy=+(process.env.LOSSY||0);
+ if(i%700===350)await weather(!snow);
  now+=pick([50,200,300,1000,5000,60000,600000,rnd()<.1?7200000:3000]);
  if(rnd()<.25){const g=pick(gs);await Promise.all([step(g),step(g),step(pick(gs))])}else await step(pick(gs));
  for(const g of gs){if(recent.has(g)||rnd()<.02){grow(g,(recent.get(g)||['простой']).join('+'));recent.delete(g)}}

@@ -45,7 +45,7 @@ jobs:
           done
 
       - name: Quick checks
-        run: node tests/device.mjs && node tests/views.mjs && node tests/winter-leak.mjs
+        run: node tests/device.mjs && node tests/views.mjs && node tests/winter-leak.mjs && node tests/shaders.mjs
 
       - name: Prepare fixed map baseline for identical gestures
         run: |

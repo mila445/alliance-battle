@@ -1,4 +1,5 @@
 // Новогодний салют над зданием, когда вырос его уровень. Весь полёт считает видеокарта: частицы заданы один раз при запуске.
+import {steady} from './steady.js';
 import {THREE as T,scene,renderer,updaters} from './core.js';
 import {BUILDINGS as sites} from './labels.js';
 const {random,sin,cos,PI,sqrt,exp}=Math,rnd=(a,b)=>a+random()*(b-a);
@@ -6,7 +7,7 @@ const COLORS=[[1,.22,.2],[1,.72,.16],[.2,.9,.42],[.25,.62,1],[1,.35,.8],[1,.93,.
 const SIZE={low:[4,40,1],medium:[6,60,2],high:[7,84,3]};
 const uniforms={time:{value:0},high:{value:1},ratio:{value:1}};
 const material=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
- vertexShader:`attribute vec3 speed,tint;attribute vec4 life;uniform float time,high,ratio;varying vec4 c;
+ vertexShader:steady(`attribute vec3 speed,tint;attribute vec4 life;uniform float time,high,ratio;varying vec4 c;
  void main(){
   float t=time-life.x,f=t/life.y,drag=life.z;
   if(t<0.||f>1.){gl_Position=vec4(9.,9.,9.,1.);gl_PointSize=0.;return;}
@@ -17,7 +18,7 @@ const material=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite
   // В конце искры мерцают.
   float spark=f>.55?.55+.45*sin(time*38.+life.x*977.+position.x*50.):1.;
   c=vec4(mix(vec3(1.),tint,smoothstep(0.,.16,f)),(1.-f*f*f)*spark);
- }`,
+ }`),
  fragmentShader:`varying vec4 c;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float body=1.-smoothstep(.3,.5,d),halo=(1.-d)*(1.-d);
   gl_FragColor=vec4((mix(c.rgb,vec3(1.),.55*(1.-smoothstep(0.,.3,d)))*body+c.rgb*halo*.6*(1.-body))*c.a,(body+halo*.25*(1.-body))*c.a);}`});
 let shows=[],queue=[],lights=[];

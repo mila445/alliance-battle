@@ -1,4 +1,5 @@
 // One instanced draw per moving part, independent of the number of marches.
+import {steady} from './steady.js';
 import {THREE as T,renderer} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {winter} from './winter.js';
@@ -198,7 +199,7 @@ export function mapUnits(world){
    transformed.y+=abs(swing)*leg*.088;
    if(abs(position.x)>.15&&position.y>.37&&position.y<.71)
      transformed.z-=swing*.058;
-  `);
+  `);shader.vertexShader=steady(shader.vertexShader);
  };
  const tint=new T.Color(),size=new T.Vector2();
  // Гирлянды на машинах и разведчике: те же лампочки, что на домах, — светят и поверх ночного затемнения.

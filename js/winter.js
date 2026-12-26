@@ -1,5 +1,6 @@
 // Зимний режим. Сервер присылает признак (view.winter): у владельца он включён всегда, у всех — кнопкой в боте.
 // Признак нужен до сборки сцены, поэтому помним его с прошлого входа; сменился — экран загрузки перезапускается один раз.
+import {steady} from './steady.js';
 import * as T from 'three';
 
 const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),asked=new URLSearchParams(location.search).get('winter');
@@ -35,7 +36,7 @@ export function frost(cheap){
  if(!winter||frost.done)return;frost.done=true;
  if(cheap)NOISE=NOISE.replace(/float wSoft[^\n]*/,'float wSoft(vec2 p){return .62;}');
  // Материалы со светом: одна вставка в общий кусок шейдера закрывает снегом дома, технику, бойцов и стены.
- T.ShaderChunk.normal_pars_fragment+=NOISE;
+ T.ShaderChunk.normal_pars_fragment+=steady(NOISE);
  T.ShaderChunk.normal_fragment_maps+=`
  #ifndef NO_FROST
  {
@@ -65,8 +66,8 @@ export function snowfall(world,count=420){
  const r=rng(77),seed=new Float32Array(count*3).map(()=>r()),time={value:0},g=new T.BufferGeometry();
  g.setAttribute('position',new T.BufferAttribute(seed,3));
  const m=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{time,px:{value:1}},
-  vertexShader:`uniform float time,px;varying float a;void main(){float z=position.z;float y=fract(position.y-time*(.035+.075*z));float x=fract(position.x+.02*sin(time*(.4+z)+position.y*40.)+time*.012*(z+.3)+y*.07);
-   gl_Position=vec4(x*2.1-1.05,y*2.1-1.05,0.,1.);gl_PointSize=px*(1.6+5.4*z*z*z);a=.35+.5*z;}`,
+  vertexShader:steady(`uniform float time,px;varying float a;void main(){float z=position.z;float y=fract(position.y-time*(.035+.075*z));float x=fract(position.x+.02*sin(time*(.4+z)+position.y*40.)+time*.012*(z+.3)+y*.07);
+   gl_Position=vec4(x*2.1-1.05,y*2.1-1.05,0.,1.);gl_PointSize=px*(1.6+5.4*z*z*z);a=.35+.5*z;}`),
   fragmentShader:`varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(.97,.985,1.,a*smoothstep(.5,.12,d));}`});
  const p=new T.Points(g,m);p.name='snowfall';p.frustumCulled=false;p.renderOrder=999;p.raycast=()=>{};
  p.onBeforeRender=gl=>{time.value=performance.now()/1000%3600;m.uniforms.px.value=gl.getPixelRatio();g.setDrawRange(0,Math.round(count*plan().flakes))};

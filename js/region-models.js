@@ -1,3 +1,4 @@
+import {steady} from './steady.js';
 import {grassland,sandPixels} from './desert-layout.js';
 // Единица сцены соответствует одной координате региона.
 import {THREE as T} from './core.js';
@@ -12,7 +13,7 @@ const breeze={value:0},leaves=paint.clone();
 leaves.onBeforeCompile=shader=>{
  shader.uniforms.breeze=breeze;
  shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-  '#include <begin_vertex>\n transformed.y+=.18*sin(breeze+instanceMatrix[3].x)*position.x;');
+  '#include <begin_vertex>\n transformed.y+=.18*sin(breeze+instanceMatrix[3].x)*position.x;');shader.vertexShader=steady(shader.vertexShader);
 };
 const shine=new T.MeshBasicMaterial(),blink=new T.MeshBasicMaterial();
 const shadow=new T.MeshBasicMaterial({color:0x532e1c,transparent:true,opacity:.27,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});

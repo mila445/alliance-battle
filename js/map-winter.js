@@ -1,4 +1,5 @@
 // Праздник на общей карте: городок Санты, фонари у троп, эльфы на коньках и метель. Файл грузится только при включённой зиме.
+import {steady} from './steady.js';
 import {THREE as T} from './core.js';
 import {plan} from './winter.js';
 import {POSTS} from './map-tree.js';
@@ -17,14 +18,14 @@ function blizzard(world){
  const u={time:{value:0},k:{value:0},aspect:{value:.5},tone:{value:1}};
  const flakes=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:u,
   // Снежинки вытянуты по ветру: порывы то сильнее, то слабее.
-  vertexShader:`attribute vec2 side;uniform float time,k,aspect;varying vec2 p;varying float a;void main(){float z=position.z,sp=.55+.95*z;
+  vertexShader:steady(`attribute vec2 side;uniform float time,k,aspect;varying vec2 p;varying float a;void main(){float z=position.z,sp=.55+.95*z;
    vec2 q=vec2(fract(position.x+time*sp*.62),fract(position.y-time*sp*.3+.03*sin(time*1.7+position.x*30.)));p=side;
    vec2 dir=normalize(vec2(.9*aspect,-.42+.1*sin(time*.9+z*5.))),n=vec2(-dir.y,dir.x);float L=(.012+.034*z)*(.6+.6*k),W=.0016+.0042*z*z;
-   vec2 c=(q*2.3-1.15)*vec2(aspect,1.)+dir*side.x*L+n*side.y*W;a=(.25+.6*z)*step(fract(position.x*7.+position.y*13.),k);gl_Position=vec4(c.x/aspect,c.y,0.,1.);}`,
+   vec2 c=(q*2.3-1.15)*vec2(aspect,1.)+dir*side.x*L+n*side.y*W;a=(.25+.6*z)*step(fract(position.x*7.+position.y*13.),k);gl_Position=vec4(c.x/aspect,c.y,0.,1.);}`),
   fragmentShader:'uniform float tone;varying vec2 p;varying float a;void main(){float d=(1.-p.x*p.x)*(1.-p.y*p.y);gl_FragColor=vec4(vec3(.97,.985,1.)*tone,a*d);}'}));
  // Белая пелена с бегущими волнами снега.
  const haze=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:u,vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`uniform float time,k,aspect,tone;varying vec2 p;float w(vec2 q){return .5+.5*sin(q.x+1.6*sin(q.y*1.3+time*.7));}void main(){vec2 q=vec2(p.x*aspect,p.y);float n=w(vec2(q.x*3.-time*3.4+q.y*2.,q.y*4.))*.6+w(vec2(q.x*7.-time*6.1+q.y*5.,q.y*9.+2.))*.4;gl_FragColor=vec4(vec3(.93,.96,1.)*tone,k*(.13+.24*n*n));}`}));
+  fragmentShader:steady(`uniform float time,k,aspect,tone;varying vec2 p;float w(vec2 q){return .5+.5*sin(q.x+1.6*sin(q.y*1.3+time*.7));}void main(){vec2 q=vec2(p.x*aspect,p.y);float n=w(vec2(q.x*3.-time*3.4+q.y*2.,q.y*4.))*.6+w(vec2(q.x*7.-time*6.1+q.y*5.,q.y*9.+2.))*.4;gl_FragColor=vec4(vec3(.93,.96,1.)*tone,k*(.13+.24*n*n));}`)}));
  haze.renderOrder=1005;flakes.renderOrder=1006;for(const m of [haze,flakes]){m.name='blizzard';m.frustumCulled=false;m.raycast=()=>{};m.visible=false;world.add(m)}
  return {
   draw(t,aspect,night){

@@ -1,4 +1,5 @@
 // Детали зимних построек и олень: чистые модели без сцены. Из них собраны городок у базы и городок Санты на карте.
+import {steady} from './steady.js';
 import {THREE as T} from './core.js';
 import {clay} from './clay.js';
 const {sin,cos,PI,abs,hypot,floor,min,max}=Math,tau=PI*2;
@@ -142,7 +143,7 @@ export function gallop(material,time,amp={value:1}){
   if(isLeg>.5)transformed.yz=spin(hip)*(transformed.yz-joint.xy)+joint.xy;
   if(position.y>1.3&&position.z>.45)transformed.y+=.045*sin(ph+2.2)*(position.z-.45);
   transformed.yz=spin(rearing)*(transformed.yz-vec2(1.,0.))+vec2(1.,0.);
-  transformed.y+=amp*(.16*max(0.,sin(ph+1.9))-.02);`);
+  transformed.y+=amp*(.16*max(0.,sin(ph+1.9))-.02);`);sh.vertexShader=steady(sh.vertexShader);
  };
  return material;
 }

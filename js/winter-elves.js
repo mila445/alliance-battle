@@ -1,4 +1,5 @@
 // Жители пряничного городка: ходят друг к другу в гости по дорожке, разбегаются от Санты и оленей. И дым из труб.
+import {steady} from './steady.js';
 import {THREE as T,scene,renderer,updaters} from './core.js';
 import {plan} from './winter.js';
 import {level,road,ROAD,rushing,blob} from './winter-life.js';
@@ -66,9 +67,9 @@ const PUFF=9,pos=[],age=[],v=new T.Vector3();
 for(let k=0;k<PUFF;k++)HOUSES.forEach((h,i)=>{v.set(-1.35,6,-.9).applyMatrix4(h.at);pos.push(v.x,v.y,v.z);age.push(k,i*.37)});
 const time={value:0},high={value:1},some={value:PUFF},g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('age',new T.Float32BufferAttribute(age,2));
 const smoke=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time,high,some},
- vertexShader:`attribute vec2 age;uniform float time,high,some;varying float a;void main(){float f=fract(time*.105+age.x/some+age.y);
+ vertexShader:steady(`attribute vec2 age;uniform float time,high,some;varying float a;void main(){float f=fract(time*.105+age.x/some+age.y);
   vec3 p=position+vec3(.35*sin(time*.6+age.y*9.+f*4.)+2.4*f*f,4.6*f,.3*cos(time*.5+age.y*7.+f*3.)+.9*f*f);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=projectionMatrix[1][1]*high*.5/gl_Position.w*(1.15+3.3*f);a=min(1.,f*9.)*(1.-f)*1.05;}`,
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=projectionMatrix[1][1]*high*.5/gl_Position.w*(1.15+3.3*f);a=min(1.,f*9.)*(1.-f)*1.05;}`),
  fragmentShader:'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float s=(1.-d*d);vec3 c=mix(vec3(.5,.54,.62),vec3(.84,.87,.93),clamp(1.1-gl_PointCoord.y*1.1,0.,1.));gl_FragColor=vec4(c,a*s*s);}'}));
 smoke.name='chimneySmoke';smoke.frustumCulled=false;smoke.raycast=()=>{};smoke.renderOrder=4;scene.add(smoke);
 const size=new T.Vector2();

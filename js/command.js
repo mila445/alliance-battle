@@ -978,7 +978,8 @@ root.addEventListener('click',async e=>{
   if(region&&op==='chooseMove')return;
   if(region&&!at){region.close();region=null;status(false);return}
   if(region)return region.focus(at);
-  loadingMap=true;
+  // Лента строительства на карте не нужна: раньше она пряталась и всплывала сама после возврата.
+  closeStrip();loadingMap=true;
   try{
    const {openRegion}=await import('./worldmap.js');
    region=openRegion(root,s,at||s.map.me,regionName,p=>p.north?treeGift():p.id?region.menu(p,baseMenu(p)):go('region:land:'+p.x+':'+p.y),clock,

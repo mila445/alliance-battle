@@ -1,3 +1,4 @@
+import {steady} from './steady.js';
 import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
@@ -241,7 +242,7 @@ export function desert(world){
     }else if(action.x==2.){
      transformed.x+=.073*sin(desertTime*1.26+action.z)*smoothstep(action.y-.31,action.y+.48,position.y);
      transformed.z+=.041*cos(desertTime+action.z+position.x);
-    }`);
+    }`);shader.vertexShader=steady(shader.vertexShader);
  };
  const chunks=new Map(),meshes=new Map(),matrix=new T.Matrix4();
  function batch(kind,detail,count){

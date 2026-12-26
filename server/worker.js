@@ -514,6 +514,8 @@ export class Player extends Legacy {
     if(wantMap){await refreshRegion(this.env,s,body,id,flagPhoto);s.mapAt=now;s.mapKey=mapKey}
     if(op==='window'){
       const map=view(s).map;
+      // Город Санты — зимний: пока зима выключена, его места игрок не получает.
+      if(map&&!s.snow&&id!=='tg:'+this.env.ADMIN_TELEGRAM_ID)delete map.north;
       await db.put(slot,compact(s));return reply({ok:true,state:{map}});
     }
     const trip=s.marches.find(m=>!m.enemy&&m.uid===body.uid);

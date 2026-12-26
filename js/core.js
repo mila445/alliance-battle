@@ -28,6 +28,8 @@ export const modes=['auto','low','medium','high'];
 export let quality='auto';
 try{const q=localStorage.getItem('ab_gfx');if(staging&&modes.includes(q))quality=q}catch{}
 const real=q=>q==='auto'?autoLevel():q,low=q=>staging&&real(q)==='low';
+// Координаты вершин — всегда в нулевой ячейке. Если туда попадает поэкземплярный массив, часть видеочипов рисует модель растянутой.
+Object.defineProperty(THREE.Material.prototype,'index0AttributeName',{get:()=>'position',set(){},configurable:true});
 export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
 // Размер экрана берём у самой картинки: её растягивает CSS. Айфон при раскрытии окна Telegram присылает
 // resize раньше, чем меняет innerHeight, и низ базы оставался чёрным.
@@ -49,6 +51,18 @@ export function setGraphics(q,save=true){
  scene.userData.lowPower=reduced;
  // Анимации окон и кнопок идут за тем же переключателем, правила — в конце command.css.
  document.documentElement.dataset.fx=reduced?'low':middle?'medium':'high';
+}
+// Телефон может отобрать видеочип у свёрнутой игры. three.js всё вернёт сам, когда браузер отдаст его обратно;
+// если не отдал за четыре секунды на открытом экране — загружаем игру заново, но не чаще раза в минуту.
+{
+ let lost=0;const stage=renderer.domElement,again=()=>{
+  if(!lost||document.hidden||performance.now()-lost<3900)return;
+  try{if(+sessionStorage.getItem('ab_gpu')>Date.now()-60000)return;sessionStorage.setItem('ab_gpu',Date.now())}catch{return}
+  location.reload();
+ };
+ stage.addEventListener('webglcontextlost',()=>{lost=performance.now();setTimeout(again,4000)});
+ stage.addEventListener('webglcontextrestored',()=>{lost=0;renderer.shadowMap.needsUpdate=true;dispatchEvent(new Event('ab-gpu'))});
+ document.addEventListener('visibilitychange',()=>{if(lost&&!document.hidden){lost=performance.now();setTimeout(again,4000)}});
 }
 setGraphics(quality,false);
 frost(low(quality));

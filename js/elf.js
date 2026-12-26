@@ -1,4 +1,5 @@
 // Эльф: одна фигурка для базы и для катков на карте. Шаг и взмах рук считает видеокарта.
+import {steady} from './steady.js';
 import {THREE as T} from './core.js';
 import {bare} from './winter.js';
 import {clay} from './clay.js';
@@ -50,7 +51,7 @@ export function elfMaterial(){
   .replace('#include <begin_vertex>',`#include <begin_vertex>
   transformed.yz=bendBy(-(swing+lift))*(transformed.yz-joint.xy)+joint.xy;
   transformed.yz=bendBy(gait.w)*transformed.yz;
-  transformed.y+=.06*abs(cos(gait.x))*min(1.,gait.y);`);
+  transformed.y+=.06*abs(cos(gait.x))*min(1.,gait.y);`);sh.vertexShader=steady(sh.vertexShader);
  };
  return m;
 }
@@ -60,7 +61,7 @@ export class Crew{
   this.mesh=new T.InstancedMesh(geo,material,max);Object.assign(this.mesh,{frustumCulled:false,count:0,visible:false,name:'elves'});this.mesh.raycast=()=>{};this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);world.add(this.mesh);this.n=0;this.max=max;
  }
  begin(){this.n=0}
- add(matrix,phase,stride,wave=0,lean=0){if(this.n>=this.max)return;this.mesh.setMatrixAt(this.n,matrix);this.gait.setXYZW(this.n++,phase%6283.18,stride,wave,lean)}
+ add(matrix,phase,stride,wave=0,lean=0){if(this.n>=this.max)return;this.mesh.setMatrixAt(this.n,matrix);this.gait.setXYZW(this.n++,phase%62.831853,stride,wave,lean)}
  end(){this.mesh.count=this.n;this.mesh.visible=this.n>0;if(this.n)this.mesh.instanceMatrix.needsUpdate=this.gait.needsUpdate=true}
  dispose(){this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.dispose()}
 }

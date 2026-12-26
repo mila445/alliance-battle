@@ -34,10 +34,11 @@ function crowd(geo,list,size,extra=0){
  for(const p of list){o.position.set(p.x,level(p.x,p.z)-.06,p.z);o.rotation.set(0,p.a,0);o.scale.setScalar(size(p));o.updateMatrix();p.at=o.matrix.clone();heap[p.side+4*extra].push([geo,p.at])}
 }
 function pour(list,name){
- const total=list.reduce((a,[g])=>a+g.attributes.position.count,0),P=new Float32Array(total*3),N=new Int8Array(total*3),C=new Uint8Array(total*3),v=new T.Vector3(),nm=new T.Matrix3();let at=0;
+ const total=list.reduce((a,[g])=>a+g.attributes.position.count,0),P=new Float32Array(total*3),N=new Int8Array(total*4),C=new Uint8Array(total*4),v=new T.Vector3(),nm=new T.Matrix3();let at=0,q=0;
+ // По четыре байта на вершину: три байта подряд часть видеочипов читает со сдвигом, и модель тянет.
  for(const [g,m] of list){const {position,normal,color}=g.attributes;nm.getNormalMatrix(m);
-  for(let i=0;i<position.count;i++,at+=3){v.fromBufferAttribute(position,i).applyMatrix4(m).toArray(P,at);v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize();N[at]=v.x*127;N[at+1]=v.y*127;N[at+2]=v.z*127;C[at]=min(255,color.getX(i)*255);C[at+1]=min(255,color.getY(i)*255);C[at+2]=min(255,color.getZ(i)*255)}}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3,true));g.setAttribute('color',new T.BufferAttribute(C,3,true));g.computeBoundingSphere();
+  for(let i=0;i<position.count;i++,at+=3,q+=4){v.fromBufferAttribute(position,i).applyMatrix4(m).toArray(P,at);v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize();N[q]=v.x*127;N[q+1]=v.y*127;N[q+2]=v.z*127;C[q]=min(255,color.getX(i)*255);C[q+1]=min(255,color.getY(i)*255);C[q+2]=min(255,color.getZ(i)*255);C[q+3]=255}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,4,true));g.setAttribute('color',new T.BufferAttribute(C,4,true));g.computeBoundingSphere();
  const m=new T.Mesh(g,skin);m.name=name;m.matrixAutoUpdate=false;m.raycast=()=>{};town.add(m);return m;
 }
 const BIG=1.2;

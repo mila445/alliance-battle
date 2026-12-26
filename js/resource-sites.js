@@ -1,3 +1,4 @@
+import {steady} from './steady.js';
 import {frostVertex,frostFragment} from './winter.js';
 import {THREE as T} from './core.js';
 import {modelKit} from './model-kit.js';
@@ -464,7 +465,7 @@ export function drive(t){
  const dx=.1-1.28*cos(b)-x,dy=2.35-1.28*sin(b)-y;
  return [a,b,Math.atan2(-dx,dy),1.6*b];
 }
-const vertexShader=frostVertex(`
+const vertexShader=steady(frostVertex(`
  attribute vec4 action;
  uniform float seconds;
  uniform vec4 motion;
@@ -499,8 +500,8 @@ const vertexShader=frostVertex(`
    if(id==12.)p.y+=lift;
   }
   gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
- }`);
-const fragmentShader=frostFragment(`
+ }`));
+const fragmentShader=steady(frostFragment(`
  varying vec3 tint;
  varying vec3 uvCode;
  uniform float seconds;
@@ -517,7 +518,7 @@ const fragmentShader=frostFragment(`
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
- }`,'!(uvCode.z>4.5&&uvCode.z<6.5)');
+ }`,'!(uvCode.z>4.5&&uvCode.z<6.5)'));
 function surface(type,name,photo,mine){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
  const g=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);

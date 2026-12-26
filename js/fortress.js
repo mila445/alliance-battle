@@ -1,3 +1,4 @@
+import {steady} from './steady.js';
 import {frostVertex,frostFragment} from './winter.js';
 import {modelKit} from './model-kit.js';
 // Map fortress. Build indexed, vertex-coloured geometry directly, without
@@ -320,7 +321,7 @@ function geometry(rank,detail){
 
 // One colour pass per visible rank/detail pair. Owner colours travel with
 // the instance, so the same geometry serves both friendly and enemy bases.
-const vertexShader=frostVertex(`
+const vertexShader=steady(frostVertex(`
  attribute vec4 action;
  uniform float seconds,period;
  varying vec3 tint;
@@ -344,8 +345,8 @@ const vertexShader=frostVertex(`
   }
   if(code==6.)tint=instanceColor;
   gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
- }`);
-const fragmentShader=frostFragment(`
+ }`));
+const fragmentShader=steady(frostFragment(`
  uniform sampler2D badge;
  varying vec3 tint;
  varying vec2 flagUV;
@@ -358,7 +359,7 @@ const fragmentShader=frostFragment(`
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
- }`,'flagUV.x<0.');
+ }`,'flagUV.x<0.'));
 function emblem(path){
  const c=document.createElement('canvas');c.width=192;c.height=128;
  const ctx=c.getContext('2d');ctx.fillStyle='white';

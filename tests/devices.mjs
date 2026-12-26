@@ -21,7 +21,7 @@ const server=http.createServer(async(q,r)=>{
 await new Promise(r=>server.listen(+process.env.PORT||8080,r));const HOME='http://localhost:'+(+process.env.PORT||8080)+'/?base=2'+(process.env.SHIM?'&shim=1':'')+(process.env.WINTER?'&winter=1':'');
 // Колесо включает только владелец, на стенде включаем его сами вместе с продажей.
 await fetch('http://localhost:'+(+process.env.PORT||8080)+'/v2',{method:'POST',body:JSON.stringify({guest:'devwarmup01x',op:'state'})});
-{const hub=[...stores.keys()].find(k=>k.startsWith('registry:'));if(!hub)throw Error('нет общего хранилища');await stores.get(hub).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',on:true,sale:true,lucky:true})}))}
+{const hub=[...stores.keys()].find(k=>k.startsWith('registry:'));if(!hub)throw Error('нет общего хранилища');await stores.get(hub).fetch(new Request('https://x/world',{method:'POST',body:JSON.stringify({op:'wheel',act:'set',on:true,sale:true,lucky:true,...(process.env.WINTER?{snow:true}:{})})}))}
 // База с постройками, войсками, походами и отчётами всех видов.
 const spots={barracks:[2.5,.5],voenkomat:[-2.5,4.5],bunker:[.5,-3.5],warehouse:[-2.5,2.5],clan:[-.5,-2.5],research:[1.5,-2.5],intel:[2.5,-1.5],factory:[-2.5,.5],hangar:[2.5,2.5],hospital:[-2.5,-1.5],'pump:0':[-.5,2.5],tank:[1.5,4.5],'kitchen:0':[4.5,.5],'wind:0':[-4.5,2.5]};
 async function rich(guest){
@@ -79,11 +79,13 @@ for(const [index,[device,D]] of chosen.entries()){
  const context=await browser.newContext({viewport:{width:D.w,height:D.h},deviceScaleFactor:D.d,...(engine!=='firefox'&&!D.mouse?{isMobile:true,hasTouch:true}:{}),locale:lang});
  const page=await context.newPage();page.setDefaultTimeout(60000);
  page.on('pageerror',e=>errors.push('сбой: '+String(e.message||e).slice(0,160)));page.on('console',m=>{if(m.type()==='error'&&!/favicon|ERR_|status of 4|NetworkError|Cross-Origin|downloadable font/.test(m.text()))errors.push('ошибка: '+m.text().slice(0,160))});
- await page.addInitScript(([g,l,i])=>{const real=window.fetch;window.fetch=(u,o)=>real.call(window,/workers\.dev\/v2/.test(String(u))?'/v2':u,o);try{localStorage.setItem('ab_guest',g);localStorage.setItem('ab_lesson','off');localStorage.setItem('ab_language',l);localStorage.setItem('ab_gfx','low')}catch{}
-  const s=()=>{const r=document.documentElement;if(!r)return setTimeout(s,0);r.style.setProperty('--tg-safe-area-inset-top',i.top+'px');r.style.setProperty('--tg-content-safe-area-inset-top',i.content+'px');r.style.setProperty('--tg-safe-area-inset-bottom',i.bottom+'px')};s()},[guest,lang,I]);
+ await page.addInitScript(([g,l,i])=>{const real=window.fetch;window.fetch=(u,o)=>real.call(window,/workers\.dev\/v2/.test(String(u))?'/v2':u,o);try{localStorage.setItem('ab_guest',g);localStorage.setItem('ab_lesson','off');localStorage.setItem('ab_language',l);localStorage.setItem('ab_gfx',i.gfx)}catch{}
+  const s=()=>{const r=document.documentElement;if(!r)return setTimeout(s,0);r.style.setProperty('--tg-safe-area-inset-top',i.top+'px');r.style.setProperty('--tg-content-safe-area-inset-top',i.content+'px');r.style.setProperty('--tg-safe-area-inset-bottom',i.bottom+'px')};s()},[guest,lang,{...I,gfx:process.env.GFX||'low'}]);
  const shot=n=>page.screenshot({path:path.join(OUT,tag+'__'+device+'__'+n+'.jpg'),type:'jpeg',quality:62}).catch(()=>{});
- const cmd=async(c,wait=260)=>{await page.evaluate(c=>{const e=document.createElement('button');e.dataset.c=c;document.querySelector('#ops').append(e);e.click();e.remove()},c);await page.waitForTimeout(wait)};
- const look=async(n,scope='#sheet',picture=true)=>{const l=await page.evaluate(audit,scope).catch(e=>['проверка упала '+String(e).slice(0,80)]);for(const x of l)add(n+' · '+x,device+'/'+lang);if(picture)await shot(n)};
+ // Плакат «Час удачи» выходит сам, через несколько секунд после входа. Снимаем его один раз и закрываем, иначе он прячет всё остальное.
+ let lucky=false;const tidy=async()=>{if(!await page.evaluate(()=>!!document.querySelector('.lhOk')))return;await page.waitForTimeout(900);if(!lucky){lucky=true;for(const x of await page.evaluate(audit,'#ops').catch(()=>[]))if(!/друг на друге/.test(x))add('час-удачи · '+x,device+'/'+lang);await shot('час-удачи')}await page.evaluate(()=>document.querySelector('.lhOk')?.click());await page.waitForTimeout(500)};
+ const cmd=async(c,wait=260)=>{await tidy();await page.evaluate(c=>{const e=document.createElement('button');e.dataset.c=c;document.querySelector('#ops').append(e);e.click();e.remove()},c);await page.waitForTimeout(wait)};
+ const look=async(n,scope='#sheet',picture=true)=>{await tidy();const l=await page.evaluate(audit,scope).catch(e=>['проверка упала '+String(e).slice(0,80)]);for(const x of l)add(n+' · '+x,device+'/'+lang);if(picture)await shot(n)};
  let poster=false;
  const boot=async()=>{const t=Date.now();await page.goto(HOME);await page.waitForSelector('#boot',{state:'detached',timeout:210000}).catch(async e=>{const m=await page.evaluate(()=>[document.querySelector('#boot p')?.textContent,document.querySelector('#boot em')?.textContent,window.importShim?'shim':'',!!document.querySelector('#ops')].join(' | ')).catch(()=>'?');throw Error('загрузка: '+m+' '+e.message)});console.log('  загрузка',Math.round((Date.now()-t)/1000)+' с');await page.waitForTimeout(1200);if(await page.$('#grand')){poster=true;await page.evaluate(()=>document.querySelectorAll('dialog').forEach(d=>d.remove()));await page.waitForTimeout(700);await look(await page.$('#grand.luckyHour')?'час-удачи':'плакат-рулетки','#grand')}await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()))};
  try{
@@ -101,13 +103,14 @@ for(const [index,[device,D]] of chosen.entries()){
    }
   }
   await cmd('go intel');await cmd('tab marches');for(const i of [0,1,2]){await page.evaluate(i=>document.querySelectorAll('.storyLine')[i]?.click(),i);await page.waitForTimeout(700);await page.evaluate(()=>document.querySelector('.story.open')?.scrollIntoView({block:'start'}));await look('отчёт-'+i)}
-  await cmd('close');await cmd('go hammer',600);await look('стройка','#ops');await cmd('go walls',500);await look('стены','#ops');await cmd('stripClose');await cmd('close');
+  await cmd('close');await cmd('go hammer',600);await look('стройка','#ops');await cmd('go walls',500);await look('стены','#ops');await cmd('close');
   await cmd('map',3500);await page.evaluate(()=>document.querySelectorAll('dialog,#grand').forEach(d=>d.remove()));await look('карта','#ops');
+  if(process.env.WINTER){if(!await page.evaluate(()=>!!document.querySelector('#mapSanta')))add('нет кнопки «Найти Санту»',device+'/'+lang);else{await page.evaluate(()=>document.querySelector('#mapSanta').click());await page.waitForTimeout(4500);await look('город-трон','#ops');await page.waitForTimeout(9000);await look('город-полёт','#ops');await page.evaluate(()=>document.querySelector('#mapHome')?.click());await page.waitForTimeout(3000)}}
   const point=await page.evaluate(()=>document.querySelector('#atlas')?.dataset.center);
   const id=JSON.parse(JSON.stringify((await (async()=>{const s=await stores.get('g:'+guest).ctx.storage.get('base2');const r=await stores.get('region:base2').ctx.storage.sql.exec('SELECT id FROM sites WHERE tier=2 LIMIT 1').toArray();return r[0]?.id})())||null));
   await cmd('go places',600);await look('точки');
   if(id)for(const w of ['region:'+id,'region:attack:'+id,'region:scan:'+id]){await cmd('go '+w,500);await look('точка-'+(w.split(':')[1].length>8?'обзор':w.split(':')[1]))}
-  await cmd('close');await cmd('map',800);await page.evaluate(()=>{const b=document.querySelector('[data-c^="grand"]');});
+  await cmd('close');await cmd('map',800);if(process.env.WINTER){await page.waitForTimeout(1500);await look('снова-база','#ops')}await page.evaluate(()=>{const b=document.querySelector('[data-c^="grand"]');});
  }catch(e){failed++;add('НЕ ДОШЛО: '+String(e.message||e).split('\n')[0].slice(0,200),device+'/'+lang);await shot('сбой')}
  for(const e of new Set(errors))add(e,device+'/'+lang);
  console.log(device,lang,Math.round((Date.now()-began)/1000)+' с');await context.close();

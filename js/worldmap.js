@@ -91,9 +91,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    pole=document.createElement('button');pole.id='mapSanta';pole.innerHTML='<b aria-hidden="true"></b><s aria-hidden="true"></s><span>'+tr('Найти Санту')+'</span><u aria-hidden="true"></u>';
    pole.onclick=()=>{
     const n=data.map.north;if(!n)return;showMenu(null);const wide=Math.min(138,Math.max(64,46/(w/h)));
-    fly({x:n.x+1.5,y:n.y+17},Math.min(wide,Math.max(38,19/(w/h))),900);
+    // На лежачем экране верх закрыт шапкой: смотрим дальше и выше.
+    const side=w>h;fly({x:n.x+1.5,y:n.y+(side?8:17)},side?60:Math.min(wide,Math.max(38,19/(w/h))),900);
     // Сначала трон и сани вблизи, на взлёте камера отъезжает на весь город. Тронул экран — камеру больше не ведём.
-    let tries=0;const mark=touched,wait=setInterval(()=>{if(++tries>80||shut)return clearInterval(wait);if(!fair)return;clearInterval(wait);fair.show();chase={mark,wide,n}},50);
+    let tries=0;const mark=touched,wait=setInterval(()=>{if(++tries>80||shut)return clearInterval(wait);if(touched!==mark)return clearInterval(wait);if(!fair)return;clearInterval(wait);fair.show();chase={mark,wide,n}},50);
    };root.append(pole);
   }
   pole.classList.toggle('gift',!!data.xtree&&!data.xtree.taken);seatPole();
@@ -511,6 +512,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const fingers=new Map();
  const limit=v=>clamp(v,size);
  function fly(p,scale=zoom,ms=C.flightMs){
+  // Любой другой перелёт (к базе, к точке) отпускает камеру от саней.
+  chase=null;touched++;
   vx=vz=0;pivot=null;
   flight={start:performance.now(),x,z,toX:limit(p.x),toZ:limit(p.y),span,toSpan:scale,ms};
  }
@@ -520,8 +523,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const ride=chase&&!flight&&fair?.ride?.();
   if(chase&&(touched!==chase.mark||ride?.over))chase=null;
   else if(ride?.fly){
-   const e=1-Math.exp(-Math.min(.1,sec)*2.1),mid=Math.sin(Math.PI*clamp((ride.u-.2)/.6,1))**2*(ride.u>.2&&ride.u<.8?1:0),near=Math.max(40,24/(w/h)),far=Math.min(chase.wide,near*1.7),k=1-.35*mid,home={x:chase.n.x+1.5,z:chase.n.y+15};
-   const aim=ride.u>.93?home:{x:ride.x*k+chase.n.x*(1-k),z:(ride.z-ride.y*.9)*k+(chase.n.y-4)*(1-k)};
+   const e=1-Math.exp(-Math.min(.1,sec)*2.1),mid=Math.sin(Math.PI*clamp((ride.u-.2)/.6,1))**2*(ride.u>.2&&ride.u<.8?1:0),side=w>h,near=side?62:Math.max(40,24/(w/h)),far=Math.min(chase.wide,near*1.7),k=1-.35*mid,home={x:chase.n.x+1.5,z:chase.n.y+(side?7:15)};
+   const aim=ride.u>.93?home:{x:ride.x*k+chase.n.x*(1-k),z:(ride.z-ride.y*.9-(side?9:0))*k+(chase.n.y-4)*(1-k)};
    x+=(limit(aim.x)-x)*e;z+=(limit(aim.z)-z)*e;zoom=span=span+(near+(far-near)*mid-span)*e;vx=vz=0;
   }
   if(flight){

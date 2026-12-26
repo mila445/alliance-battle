@@ -1,3 +1,4 @@
+import {steady} from './steady.js';
 import {THREE as T} from './core.js';
 
 // Project a hex lattice onto the cap with a smooth radial warp.
@@ -34,7 +35,7 @@ export function shields(scene){
     v=position;n=normalMatrix*normal;
     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
    }`,
-   fragmentShader:`varying vec3 v,n;uniform float seconds,level;void main(){`+body+`}`});
+   fragmentShader:steady(`varying vec3 v,n;uniform float seconds,level;void main(){`+body+`}`)});
   return {geometry,material};
  });
  let count=0,capacity=0;

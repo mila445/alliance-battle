@@ -1,4 +1,5 @@
 // Гирлянды: сами находят края крыш по модели здания и провисают вдоль них. Лампочки — одна пачка точек, провод — линии.
+import {steady} from './steady.js';
 import * as T from 'three';
 import {dark} from './winter-night.js';
 const {min,max,abs,hypot,floor,ceil,round,sin}=Math;
@@ -95,7 +96,7 @@ export function string(strands,{step=.36,sag=.13,deep=.34,tone=t=>t?GOLD:PARTY}=
 // place — место здания на карте (x,y,z,размер); на базе всё уже в мировых координатах.
 export function lampMaterial(shared,placed){
  return new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{lit:{value:1},...shared},
-  vertexShader:`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least,night,lit;varying vec3 c;varying float glow;
+  vertexShader:steady(`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least,night,lit;varying vec3 c;varying float glow;
   void main(){
    vec3 p=${placed?'position*place.w+place.xyz':'position'};float s=${placed?'place.w':'1.'};
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -108,7 +109,7 @@ export function lampMaterial(shared,placed){
    // Издалека лампочки сливались бы в полосу: оставляем каждую вторую.
    if((unit*.36<least*.42||dense<.75)&&odd>.5)gl_Position=vec4(9.,9.,9.,1.);
    gl_Position.z-=.0012*gl_Position.w;
-  }`,
+  }`),
   fragmentShader:`uniform float night,lit;varying vec3 c;varying float glow;void main(){
    float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;
    float body=1.-smoothstep(.34-.1*night,.46-.1*night,d),hot=1.-smoothstep(.0,.3,d),halo=(1.-d)*(1.-d)*glow;
