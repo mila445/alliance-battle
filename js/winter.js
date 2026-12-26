@@ -28,7 +28,7 @@ export const frostVertex=vs=>winter?vs.replace('void main(){','varying vec3 wP;\
 const FACE='vec3 wN=normalize(cross(dFdx(wP),dFdy(wP)));if(wN.y<0.)wN=-wN;';
 export const frostFragment=(fs,skip='true')=>winter?NOISE+'varying vec3 wP;\n'+fs.replace(/gl_FragColor=vec4\((\w+),1\.\);/,(_,c)=>`if(${skip}){${FACE}float wS=wCover(wN,wP);${c}=mix(${c},vec3(.86,.93,1.)*(.86+.16*wSoft(wP.xz*2.)),wS*.9);${c}*=mix(vec3(1.),vec3(.88,.95,1.1),.6);}gl_FragColor=vec4(${c},1.);`):fs;
 // Сколько зимы рисовать на каждом уровне графики: доля леса и снежинок, стада, олени в стаде и в упряжке, пыль из-под саней.
-const PLANS={low:{woods:.4,flakes:.3,herds:0,herd:0,run:3,team:2,dust:0},medium:{woods:.7,flakes:.65,herds:2,herd:3,run:4,team:4,dust:0},high:{woods:1,flakes:1,herds:4,herd:4,run:5,team:6,dust:1}};
+const PLANS={low:{woods:.4,flakes:.3,herds:0,herd:0,run:3,team:2,dust:0,bulbs:.5,wires:0},medium:{woods:.7,flakes:.65,herds:2,herd:3,run:4,team:4,dust:0,bulbs:1,wires:1},high:{woods:1,flakes:1,herds:4,herd:4,run:5,team:6,dust:1,bulbs:1,wires:1}};
 export const plan=()=>PLANS[document.documentElement.dataset.fx]||PLANS.high;
 // На экономной графике узор снега считается без синусов: видеочипу вчетверо меньше работы.
 export function frost(cheap){

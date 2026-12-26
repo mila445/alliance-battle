@@ -607,6 +607,7 @@ export function resourceSites(scene){
  function clean(m){m.uniforms.atlas.value.dispose();m.dispose()}
  return {
   show,
+  form(type,detail){const id=type+detail;if(!shapes.has(id))shapes.set(id,build(type,detail));return shapes.get(id)},
   prepare(detail){
    const tasks=[];
    for(let d=1;d<=detail;d++)for(const type of siteTypes)if(!shapes.has(type+d))tasks.push([type,d]);

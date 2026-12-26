@@ -407,6 +407,7 @@ export function fortresses(world){
   m.setColorAt(m.count++,color);
  }
  return {
+  form:(rank,detail)=>geometry(rank,detail),
   begin(t){seconds.value=t;for(const m of batches.values())m.count=0},
   show,
   end(){

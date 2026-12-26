@@ -11,7 +11,9 @@ import {landscape,visibleGround,warm,models,lights,remove} from './region-models
 import {tr} from './i18n.js';
 import {plate,stamp} from './map-face.js';
 import {vipGlow,vipShine} from './vip-mark.js';
-import {winter,snowfall} from './winter.js';
+import {winter,snowfall,plan} from './winter.js';
+import {mapGarlands} from './garland.js';
+import {festive} from './map-festive.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
@@ -48,7 +50,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
- const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world);
+ const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null;
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -212,7 +214,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
-  forts.begin(t);sites.begin(t);domes.begin(t,low?0:high?2:1);const serverNow=clock();
+  forts.begin(t);sites.begin(t);domes.begin(t,low?0:high?2:1);festoon?.begin(t,h*ratio,ratio);const serverNow=clock();
   const cs=Math.cos(yaw),sn=Math.sin(yaw);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
@@ -225,6 +227,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const distance=Math.hypot(dx,dz);
      const close=span<C.fortFull&&distance<C.fortRadius;
      const detail=low?0:high&&close?2:span<C.fortMedium&&distance<C.fortRadius*1.55?1:0;
+     if(festoon)festive(festoon,forts,sites,o.p,rank(o.p),o.p.x,o.y,o.p.y,scale);
      if(!o.p.l)sites.show(o.p,o.p.x,o.y,o.p.y,scale,detail,data.map.me.name||data.name,high);
      else {
       forts.show(o.p,o.p.x,o.y,o.p.y,scale,detail,motifs[o.p.emblem],high);
@@ -237,7 +240,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    }
   }
   scenery.draw(x,z,span*w/h,span,yaw,high?2:low?0:1,objects,t,modelRev,size);
-  forts.end();sites.end();domes.end();
+  forts.end();sites.end();domes.end();festoon?.end(span);
   lights(t);
  }
  function project(p,y=0){
@@ -613,7 +616,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 
