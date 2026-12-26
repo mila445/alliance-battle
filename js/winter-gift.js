@@ -127,8 +127,8 @@ function unwrap(el){
 export function treeGift(){
  const x=state()?.xtree;if(!x||document.querySelector('#grand'))return;kit.sound('confirmation');
  const pic='<div class="rays"></div><div class="toy"><i></i></div>';
- if(x.taken){const el=sheet('<small>'+tr('Городок Санты')+'</small>'+TITLE(tr('Хо-хо-хо!'))+pic+'<p>'+tr('Приходи завтра')+'</p><em class="note big">'+tr('Сегодняшний подарок с ёлки ты уже забрал. Завтра будет новый.')+'</em>'+gold(tr('Хорошо'),false),'tree');el.querySelector('.gold').onclick=e=>{e.stopPropagation();el.quit()};return}
- const el=sheet('<small>'+tr('Городок Санты')+'</small>'+TITLE(tr('Подарок с ёлки'))+pic+'<p>'+tr('Раз в день')+'</p><em class="note big">'+tr('Сними шарик: внутри топливо, энергия или еда.')+'</em>'+gold(tr('Снять шарик')),'tree');
+ if(x.taken){const el=sheet('<small>'+tr('Город Санты')+'</small>'+TITLE(tr('Хо-хо-хо!'))+pic+'<p>'+tr('Приходи завтра')+'</p><em class="note big">'+tr('Сегодняшний подарок с ёлки ты уже забрал. Завтра будет новый.')+'</em>'+gold(tr('Хорошо'),false),'tree');el.querySelector('.gold').onclick=e=>{e.stopPropagation();el.quit()};return}
+ const el=sheet('<small>'+tr('Город Санты')+'</small>'+TITLE(tr('Подарок с ёлки'))+pic+'<p>'+tr('Раз в день')+'</p><em class="note big">'+tr('Сними шарик: внутри топливо, энергия или еда.')+'</em>'+gold(tr('Снять шарик')),'tree');
  const take=async e=>{
   e.stopPropagation();const b=el.querySelector('.gold');if(b.disabled)return;b.disabled=true;if(!await kit.send({op:'xtree'}))return el.quit();
   const g=state().xtree;el.classList.add('burst');kit.sound('win');kit.pulse?.('medium');b.remove();confetti(el,40);
@@ -191,16 +191,18 @@ const css=document.createElement('style');css.textContent=`
 @keyframes xsink{to{opacity:0;transform:translateY(calc(var(--u)*7)) scale(.72)}}
 @keyframes xpop{from{opacity:0;transform:translateY(calc(var(--u)*9)) scale(.2)}}
 @keyframes xconf{0%{opacity:0;transform:none}8%{opacity:1}55%{opacity:1}100%{opacity:0;transform:translate(calc(var(--x)*var(--u)),calc(var(--y)*var(--u) + var(--u)*46)) rotate(var(--r))}}
-#ops #mapSanta{position:fixed;z-index:6;left:50%;bottom:calc(max(16px,var(--inset-bottom)) + 9px);width:max-content;max-width:calc(100vw - 156px);height:52px;min-height:0;margin:0;padding:0 18px 0 8px;display:flex;align-items:center;gap:6px;transform:translateX(-50%);border:3px solid #ffd976;border-image:none;border-radius:26px;clip-path:none;background:repeating-linear-gradient(120deg,#c4202b 0 16px,#a9141f 16px 32px);box-shadow:0 0 0 2px #5b0a10,0 4px 12px #000a,inset 0 2px 0 #ff8a80aa;color:#fff3cf;font:800 17px/1.05 system-ui;text-shadow:0 2px 2px #4a0007;text-align:left}
+#ops #mapSanta{position:fixed;z-index:6;min-height:0;margin:0;padding:0 7% 0 29%;display:grid;place-items:center;border:0;border-image:none;border-radius:0;clip-path:none;background:url("img/winter/btn-plate.webp") center/100% 100% no-repeat;box-shadow:none;filter:drop-shadow(0 3px 5px #0009);color:#fff3d6;font-weight:900;font-family:system-ui;line-height:1;letter-spacing:0;white-space:nowrap;text-align:center}
 #ops #mapSanta::before,#ops #mapSanta::after{display:none}
-#ops #mapSanta svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 2px 2px #0007);transform-origin:50% 80%;animation:xhat 3s ease-in-out infinite}
-#ops #mapSanta:active{transform:translateX(-50%) scale(.96)}
-#ops #mapSanta em{position:absolute;left:16px;right:16px;top:-5px;display:flex;justify-content:space-between;pointer-events:none}
-#ops #mapSanta em i{width:7px;height:7px;border-radius:50%;background:hsl(calc(var(--n)*87),95%,58%);box-shadow:0 0 7px 1px hsl(calc(var(--n)*87),95%,58%);animation:xblink 1.800s ease-in-out calc(var(--n)*-.4s) infinite}
+#ops #mapSanta span{position:relative;text-shadow:0 1px 0 #d9a24a,0 2px 3px #3a0004,0 0 6px #3a0004}
+#ops #mapSanta b{position:absolute;left:4.5%;top:7%;width:23%;aspect-ratio:200/165;background:url("img/winter/btn-hat.webp") center/contain no-repeat;transform-origin:45% 92%;animation:xhat 3.2s ease-in-out infinite;z-index:1}
+#ops #mapSanta s{position:absolute;inset:9% 3%;overflow:hidden;clip-path:polygon(7% 0,93% 0,100% 28%,100% 72%,93% 100%,7% 100%,0 72%,0 28%)}
+#ops #mapSanta s::after{content:'';position:absolute;top:-20%;bottom:-20%;left:0;width:22%;background:linear-gradient(90deg,#fff0,#fff9 50%,#fff0);transform:translateX(-160%) skewX(-28deg);animation:xglare 4.2s ease-in-out infinite}
+#ops #mapSanta:active{transform:scale(.96)}
 #ops #mapSanta u{display:none}
-#ops #mapSanta.gift u{display:block;position:absolute;right:-7px;top:-11px;width:25px;height:25px;border-radius:50%;border:2px solid #fff;background:#1f9a4c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M4 11h7v9H5a1 1 0 0 1-1-1zm9 0h7v8a1 1 0 0 1-1 1h-6zM3 7h8v3H3zm10 0h8v3h-8zM12 6C9 6 7 5 7.500 3.500s3.500-.5 4.500 1.500c1-2 4-3 4.500-1.500S15 6 12 6z'/%3E%3C/svg%3E") center/17px no-repeat;box-shadow:0 0 10px #35ff8a}
+#ops #mapSanta.gift u{display:block;position:absolute;right:-2%;top:-24%;width:20%;aspect-ratio:1;background:url("img/winter/btn-gift.webp") center/contain no-repeat;filter:drop-shadow(0 0 5px #35ff8a);animation:xhop 2.4s ease-in-out infinite}
+@keyframes xglare{0%,45%{transform:translateX(-160%) skewX(-28deg)}85%,100%{transform:translateX(560%) skewX(-28deg)}}@keyframes xhop{0%,60%,100%{transform:none}70%{transform:translateY(-14%) scale(1.1)}80%{transform:none}88%{transform:translateY(-6%)}}
 .regionMode:has(#ops #sheet.open) #ops #mapSanta,.worldOverview #ops #mapSanta,.regionMode:has(#ops #baseMenu:not([hidden])) #ops #mapSanta{visibility:hidden}
-@keyframes xhat{0%,70%,100%{transform:none}78%{transform:rotate(-9deg)}88%{transform:rotate(8deg)}}
+@keyframes xhat{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
 [data-fx=low] #ops #grand.xcard .lt{animation:none}
 @media(prefers-reduced-motion:reduce){#ops #grand.xcard .fl,#ops #grand.xcard .lt,#ops #grand.xcard .rays,#ops #grand.xcard .gift,#ops #grand.xcard .toy{animation:none}}`;document.head.append(css);
 // «Хо-хо-хо» при первом входе после включения зимы — один раз. Телефон разрешает звук только после касания, поэтому ждём его.

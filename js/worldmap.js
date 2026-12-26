@@ -72,7 +72,9 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  let data=state,objects=[],labels=[],mini,frame,last=-100;
  const terrain=radarLand(),miniCanvas=document.createElement('canvas');
  let miniKey='',miniDirty=true,modelRev=0,dt=16;
- let size=data.map.size,requested=-Infinity;
+ // Город Санты может стоять за краем: земля и камера зимой достают до него, границы карты на сервере прежние.
+ const extent=m=>winter&&m.north?Math.max(m.size,m.north.x+m.north.r+8,m.north.y+m.north.r+8):m.size;
+ let size=extent(data.map),requested=-Infinity;
  let hide;
  let menuAt=null;
  // Верхняя панель опускается под кнопки Telegram, мини-карта и подписи — вместе с ней.
@@ -82,14 +84,24 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const back=document.createElement('button');back.id='mapHome';back.setAttribute('aria-label',tr('К моей базе'));back.innerHTML='<i></i>'+art('hq');back.onclick=()=>{showMenu(null);fly(data.map.me,Math.min(zoom,59))};root.append(back);
  const listing=document.createElement('button');listing.id='mapPlaces';listing.dataset.c='go places';listing.setAttribute('aria-label',tr('Точки рядом'));listing.innerHTML=art('tasks');root.append(listing);
  // Кнопка к городку Санты: только при включённой зиме. Огонёк с подарком горит, пока сегодняшний подарок с ёлки не забран.
- let pole=null;
+ let pole=null,touched=0,chase=null;
  function guide(){
   const n=winter&&data.map.north;if(!n){pole?.remove();pole=null;return}
   if(!pole){
-   pole=document.createElement('button');pole.id='mapSanta';pole.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 33C7 17 17 7 27 7c9 0 15 7 16 18l-5 3c-2-6-5-9-8-9 4 4 6 9 6 14z" fill="#d81f2a"/><path d="M27 7c9 0 15 7 16 18l-5 3c-2-6-5-9-8-9-1-4-2-8-3-12z" fill="#a3121c"/><rect x="4" y="31" width="35" height="10" rx="5" fill="#fff"/><path d="M6 38c8 4 24 4 31 0" fill="none" stroke="#cfdff0" stroke-width="2"/><circle cx="42" cy="29" r="5" fill="#fff"/></svg><span>'+tr('Найти Санту')+'</span><em aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'</em><u aria-hidden="true"></u>';
-   pole.onclick=()=>{const n=data.map.north;if(!n)return;showMenu(null);fly({x:n.x,y:n.y-1.5},Math.max(40,Math.min(52,n.r*2.4/Math.min(1,w/h*1.9))))};root.append(pole);
+   pole=document.createElement('button');pole.id='mapSanta';pole.innerHTML='<b aria-hidden="true"></b><s aria-hidden="true"></s><span>'+tr('Найти Санту')+'</span><u aria-hidden="true"></u>';
+   pole.onclick=()=>{
+    const n=data.map.north;if(!n)return;showMenu(null);const wide=Math.min(138,Math.max(64,46/(w/h)));
+    fly({x:n.x+1.5,y:n.y+17},Math.min(wide,Math.max(38,19/(w/h))),900);
+    // Сначала трон и сани вблизи, на взлёте камера отъезжает на весь город. Тронул экран — камеру больше не ведём.
+    let tries=0;const mark=touched,wait=setInterval(()=>{if(++tries>80||shut)return clearInterval(wait);if(!fair)return;clearInterval(wait);fair.show();chase={mark,wide,n}},50);
+   };root.append(pole);
   }
-  pole.classList.toggle('gift',!!data.xtree&&!data.xtree.taken);
+  pole.classList.toggle('gift',!!data.xtree&&!data.xtree.taken);seatPole();
+ }
+ // Место кнопки: слева от мини-карты, а на узком экране — под ней, справа.
+ function seatPole(){
+  if(!pole||!w)return;const side=Math.min(120,Math.round(w*.27)),top=C.miniTop+inset,free=w-side-10-114,beside=free>=132,width=beside?Math.min(176,free-8):Math.min(148,side+56),key=w+' '+inset;if(pole.dataset.at===key)return;pole.dataset.at=key;
+  Object.assign(pole.style,{width:width+'px',height:width*.2853+'px',left:(beside?w-side-14-width:w-10-width)+'px',top:(beside?top+(side>100?8:4):top+side+32)+'px',fontSize:width*.112+'px'});
  }
  const menu=document.createElement('div');menu.id='baseMenu';menu.hidden=true;root.append(menu);
  let x=target.x,z=target.y,yaw=.22,span=target===data.map.me?59:31,w=0,h=0;
@@ -180,7 +192,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const keyFor=p=>[scaleMode,p.id,p.type,p.l,p.tier,p.emblem,!!p.occupant,!!p.guarded||!!p.guard,!!p.occupied,!!p.mine].join('/');
  function update(s){
   data=s;
-  if(size!==s.map.size){size=s.map.size;height=landscape(world,size)}
+  if(size!==extent(s.map)){size=extent(s.map);height=landscape(world,size)}
   const rows=[{...s.map.me,emblem:s.clan?.emblem,mine:true,id:'me'},...s.map.points,...s.map.bases];
   const wanted=new Set();
   let changed=false;
@@ -312,6 +324,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    if(ty>82&&tx>=0&&tx<=w)tags.push(['◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),tx,ty,ink]);
   }
   labels=[];
+  seatPole();
   const side=mini=Math.min(120,Math.round(w*.27)),left=w-side-10,top=C.miniTop+inset;
   const busy=[],footprints=[];
   for(const p of objects){
@@ -497,14 +510,22 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  }
  const fingers=new Map();
  const limit=v=>clamp(v,size);
- function fly(p,scale=zoom){
+ function fly(p,scale=zoom,ms=C.flightMs){
   vx=vz=0;pivot=null;
-  flight={start:performance.now(),x,z,toX:limit(p.x),toZ:limit(p.y),span,toSpan:scale};
+  flight={start:performance.now(),x,z,toX:limit(p.x),toZ:limit(p.y),span,toSpan:scale,ms};
  }
  function move(ms){
   const sec=dt/1000;
+  // Камера летит за санями: после разбега плавно догоняет их, в середине круга показывает весь город, в конце возвращается к трону.
+  const ride=chase&&!flight&&fair?.ride?.();
+  if(chase&&(touched!==chase.mark||ride?.over))chase=null;
+  else if(ride?.fly){
+   const e=1-Math.exp(-Math.min(.1,sec)*2.1),mid=Math.sin(Math.PI*clamp((ride.u-.2)/.6,1))**2*(ride.u>.2&&ride.u<.8?1:0),near=Math.max(40,24/(w/h)),far=Math.min(chase.wide,near*1.7),k=1-.35*mid,home={x:chase.n.x+1.5,z:chase.n.y+15};
+   const aim=ride.u>.93?home:{x:ride.x*k+chase.n.x*(1-k),z:(ride.z-ride.y*.9)*k+(chase.n.y-4)*(1-k)};
+   x+=(limit(aim.x)-x)*e;z+=(limit(aim.z)-z)*e;zoom=span=span+(near+(far-near)*mid-span)*e;vx=vz=0;
+  }
   if(flight){
-   const f=clamp((ms-flight.start)/C.flightMs,1),u=1-(1-f)**3;
+   const f=clamp((ms-flight.start)/flight.ms,1),u=1-(1-f)**3;
    x=flight.x+u*(flight.toX-flight.x);z=flight.z+u*(flight.toZ-flight.z);
    zoom=span=flight.span+u*(flight.toSpan-flight.span);
    if(f===1)flight=null;
@@ -526,7 +547,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   if(!at||!loadWindow||ms-requested<C.requestMs)return;
   const lead=data.map.window*.16;
   const predict=(v,s)=>limit(v+Math.max(-lead,Math.min(lead,s*C.lookAhead)));
-  const a=flight?flight.toX:predict(x,vx),b=flight?flight.toZ:predict(z,vz);
+  const own=v=>Math.min(data.map.size,v),a=own(chase?chase.n.x:flight?flight.toX:predict(x,vx)),b=own(chase?chase.n.y:flight?flight.toZ:predict(z,vz));
   if(Math.max(Math.abs(a-at.x),Math.abs(b-at.y))>data.map.window*.2){
    requested=ms;loadWindow({x:Math.round(a),y:Math.round(b)});
   }
@@ -547,7 +568,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   world.fog.near=160+.18*span;world.fog.far=160+.58*span;
   // Тени перерисовываются, только когда камера стоит (или ушла далеко): во время свайпа и зума
   // лишний проход теней давал рывки на высокой графике.
-  const moving=fingers.size||flight||Math.abs(vx)+Math.abs(vz)>.3,travel=Math.hypot(x-sun.target.position.x,z-sun.target.position.z);
+  const moving=fingers.size||flight||chase||Math.abs(vx)+Math.abs(vz)>.3,travel=Math.hypot(x-sun.target.position.x,z-sun.target.position.z);
   if(high&&(moving?travel>C.shadowTravel*2.5&&ms-shadowTime>=C.shadowMs*4:ms-shadowTime>=C.shadowMs)){
    // Reuse the same world-space depth map between updates, even while panning.
    sun.target.position.set(x,0,z);sun.position.set(x-43,65,z+24);
@@ -572,7 +593,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   };
   x=soften(x,u);z=soften(z,v);
  }
- canvas.onpointerdown=e=>{
+ canvas.onpointerdown=e=>{touched++;
   if(menuAt){showMenu(null);tap=null;return}
   if(root.querySelector('#sheet.open, nav.expanded'))return;
   flight=pivot=null;vx=vz=0;dragAt=performance.now();
@@ -619,7 +640,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    select({x:Math.round(clamp(x+dx,size)),y:Math.round(clamp(z+dz,size))});
   }
  };
- canvas.onwheel=e=>{e.preventDefault();if(menuAt||root.querySelector('#sheet.open, nav.expanded'))return;flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
+ canvas.onwheel=e=>{e.preventDefault();touched++;if(menuAt||root.querySelector('#sheet.open, nav.expanded'))return;flight=null;pivot=[e.clientX-w/2,e.clientY-h/2];zoom=Math.max(14,Math.min(142,zoom*Math.exp(e.deltaY*.001)))};
  graphics();
  // Prime the colour attributes and the cloth shader before the first pan.
  forts.begin(0);forts.show(data.map.me,0,0,0,1,0);forts.end();

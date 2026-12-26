@@ -160,24 +160,21 @@ export function regional(storage,d,t){
   }
   sql.exec('INSERT OR IGNORE INTO land VALUES(1,?)',c.size);
   let size=first('SELECT size FROM land').size;
-  // Городок Санты: участок у центра карты, где никто не живёт. Место выбирается один раз, чужие базы и точки не двигаем,
-  // а новые туда больше не ставим. Игроки видят его только при включённой зиме.
-  let north=first('SELECT x,y,r FROM north WHERE id=1');
+  // Город Санты: круг, где никто не живёт. Есть большое пустое место внутри карты — берём ближайшее к центру,
+  // нет — город встаёт за восточным краем. Границы карты, чужие базы и точки при этом не меняются. Место выбирается один раз.
+  let north=first('SELECT x,y,r FROM north WHERE id=2');
   if(!north){
-   const all=[...rows('SELECT x,y FROM bases'),...rows('SELECT x,y FROM sites')],R=c.north.r,mid=size/2;let best=1e9;
-   for(let x=R+3;x<=size-R-3;x+=2)for(let y=R+3;y<=size-R-3;y+=2){
-    const far=distance({x,y},{x:mid,y:mid});if(far>=best)continue;
-    let gap=1e9;for(const q of all){const g=distance(q,{x,y});if(g<gap){gap=g;if(gap<c.north.least+c.north.margin)break}}
-    if(gap<c.north.least+c.north.margin)continue;
-    const r=Math.min(R,Math.floor(gap-c.north.margin)),score=far+(R-r)*9;if(score<best){best=score;north={x,y,r}}
+   const all=[...rows('SELECT x,y FROM bases'),...rows('SELECT x,y FROM sites')],R=c.north.r,near=R+c.north.margin,mid=size/2;let best=1e9;
+   for(let x=R+3;x<=size-R-3;x+=3)for(let y=R+3;y<=size-R-3;y+=3){
+    const far=distance({x,y},{x:mid,y:mid});if(far>=best||all.some(q=>Math.abs(q.x-x)<near&&Math.abs(q.y-y)<near&&distance(q,{x,y})<near))continue;
+    best=far;north={x,y,r:R};
    }
-   // Свободного места нет вовсе — карта прирастает новой землёй, и городок встаёт там.
-   if(!north){const y=Math.round(size/2),x=size+R+6;size+=c.growth;sql.exec('UPDATE land SET size=? WHERE id=1',size);north={x,y,r:R}}
-   sql.exec('INSERT INTO north VALUES(1,?,?,?)',north.x,north.y,north.r);
+   north||={x:size+R+8,y:Math.round(mid),r:R};
+   sql.exec('INSERT INTO north VALUES(2,?,?,?)',north.x,north.y,north.r);
   }
   function free(p,base,ignore){
    const {x,y}=p;
-   if(north&&distance(p,north)<north.r+c.north.margin)return false;
+   if(distance(p,north)<north.r+c.north.margin)return false;
    if(!Number.isInteger(x)||!Number.isInteger(y)||Math.min(x,y)<0||Math.max(x,y)>size)return false;
    const n=c.near,r=Math.max(n,c.siteGap),box=[x-r,x+r,y-r,y+r];
    const around=rows('SELECT x,y FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box);
@@ -199,7 +196,9 @@ export function regional(storage,d,t){
     if(free(p,base))return p;
    }
    const old=size;size+=c.growth;sql.exec('UPDATE land SET size=? WHERE id=1',size);
-   return {x:old+c.siteGap,y:random(size+1)};
+   // Новая земля начинается у старого края: город Санты, если он там стоит, обходим.
+   let at;for(let i=0;i<60;i++){at={x:old+c.siteGap,y:random(size+1)};if(distance(at,north)>=north.r+c.north.margin)break}
+   return at;
   }
   function add(level,type,prior){
    const {x,y}=locate(level,false,prior),total=c.yields[level-1][type];
@@ -329,6 +328,6 @@ export function regional(storage,d,t){
    .map(m=>{const back=m.arrival<=t;return {pid:m.owner,uid:m.uid,name:m.name,back,at:back&&m.turned&&m.ax!=null?{x:m.ax,y:m.ay}:{x:m.x,y:m.y},home:{x:m.bx,y:m.by},start:back?m.departure:m.start??m.arrival-60000,end:back?m.home:m.arrival}});
   const groups=c.groups.filter(g=>Math.abs(x-g.x)<=half+g.radius&&Math.abs(y-g.y)<=half+g.radius&&/^https:\/\/t\.me\/[\w+_-]+$/.test(g.link));
   const incoming=rows('SELECT attacker,uid,arrival,name,data FROM raids WHERE target=? AND arrival>?',pid,t-120000).map(r=>({...r,data:JSON.parse(r.data)}));
-  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,movers,...(north?{north}:{}),pending:[],moved:at.moved||0,incoming};
+  return {shared:true,size,center:{x,y},window:c.window,groups,me:{x:at.x,y:at.y,tier:level},bases,points,movers,north,pending:[],moved:at.moved||0,incoming};
  });
 }

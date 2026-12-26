@@ -3,7 +3,7 @@ import {THREE as T} from './core.js';
 import {plan} from './winter.js';
 import {POSTS} from './map-tree.js';
 import {elf,elfMaterial,Crew} from './elf.js';
-import {northTown} from './map-winter-town.js';
+import {northTown,level} from './map-winter-town.js';
 import {AMBER,LAMP,WARM} from './winter-night.js';
 const {sin,cos,PI,atan2,min,max}=Math;
 // ---------- метель: налетает раз в двенадцать минут на две с половиной минуты, одинаково у всех ----------
@@ -35,14 +35,17 @@ function blizzard(world){
  };
 }
 export function holiday(world){
- const material=elfMaterial(),crews=[[0x2f9a4f,0xd8232a],[0xc92a35,0x2f9a4f]].map(c=>new Crew(world,elf(...c,true),material,12)),helpers=[[0x2f9a4f,0xd8232a],[0xc92a35,0x2f9a4f]].map(c=>new Crew(world,elf(...c),material,10)),o=new T.Object3D(),wind=blizzard(world);
+ const material=elfMaterial(),crews=[[0x2f9a4f,0xd8232a],[0xc92a35,0x2f9a4f]].map(c=>new Crew(world,elf(...c,true),material,12)),o=new T.Object3D(),wind=blizzard(world);
  let town=null;
  return {
+  // Кнопка «Найти Санту»: он встаёт с трона, идёт к саням и взлетает.
+  show:()=>town?.show(),
+  ride:()=>town?.ride(),
   hit:(a,b,project)=>!!town?.hit(a,b,project),
   draw(t,span,x,z,aspect,zone,scenery,festoon,night){
    const k=night?.level||0;
-   for(const c of [...crews,...helpers])c.begin();
-   if(zone&&(!town||town.zone.x!==zone.x||town.zone.y!==zone.y)){town?.dispose();town=northTown(world,zone,helpers)}
+   for(const c of crews)c.begin();
+   if(zone&&(!town||town.quality!==level()||town.zone.x!==zone.x||town.zone.y!==zone.y)){town?.dispose();town=northTown(world,zone)}
    town?.draw(t,span,x,z,festoon,night);
    if(k>.02){
     for(const q of scenery.seen('lantern')){night.spot(q.x,.5,q.z,5.4,WARM,k);night.spot(q.x,.6,q.z,3,LAMP,.7*k);night.spot(q.x,2.1,q.z,1.1,AMBER,k)}
@@ -59,9 +62,9 @@ export function holiday(world){
      crews[i%2].add(o.matrix,t*(spin?1:4.2)+i*2,spin?.12:.75,spin?.8:0,spin?0:.2);
     }
    }
-   for(const c of [...crews,...helpers])c.end();
+   for(const c of crews)c.end();
    wind.draw(t,aspect,k);
   },
-  dispose(){town?.dispose();wind.dispose();for(const c of [...crews,...helpers])c.dispose();material.dispose()}
+  dispose(){town?.dispose();wind.dispose();for(const c of crews)c.dispose();material.dispose()}
  };
 }

@@ -125,3 +125,47 @@ export function sitter(k,free=0){
  k.tube(fur,[[0,1.98,-.37,.225,.225],[0,2.05,-.38,.22,.22]],14);
  k.tube(red,[[0,2.02,-.38,.205],[0,2.2,-.42,.16],[.04,2.34,-.56,.1],[.08,2.32,-.74,.05]],10);k.ball(fur,.09,2.29,-.79,.075,.075,.075,0,0,0,9);
 }
+// amp — размах: 0 стоят, 1 скачут.
+export function gallop(material,time,amp={value:1}){
+ material.onBeforeCompile=sh=>{
+  sh.uniforms.runT=time;sh.uniforms.amp=amp;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+  attribute vec4 joint;attribute float beat;uniform float runT,amp;
+  mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}`)
+  .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+  float ph=runT*9.5+beat;float isLeg=step(5.,joint.w);float lp=ph+joint.w-10.;
+  float hip=amp*isLeg*(.12+.72*sin(lp)),knee=amp*isLeg*step(position.y,joint.z)*(.25+.95*max(0.,sin(lp+1.35)));float rearing=amp*.085*sin(ph+.6);
+  if(joint.y>0.)knee*=1.15;
+  objectNormal.yz=spin(rearing)*(spin(hip)*(spin(-knee)*objectNormal.yz));`)
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+  transformed.yz=spin(-knee)*(transformed.yz-vec2(joint.z,joint.y))+vec2(joint.z,joint.y);
+  if(isLeg>.5)transformed.yz=spin(hip)*(transformed.yz-joint.xy)+joint.xy;
+  if(position.y>1.3&&position.z>.45)transformed.y+=.045*sin(ph+2.2)*(position.z-.45);
+  transformed.yz=spin(rearing)*(transformed.yz-vec2(1.,0.))+vec2(1.,0.);
+  transformed.y+=amp*(.16*max(0.,sin(ph+1.9))-.02);`);
+ };
+ return material;
+}
+// ---------- сани, Санта и мешок ----------
+export function sleigh(rider=true){
+ const k=clay(),red=0xb81c22,deep=0x7d1016,gold=0xe8b545,wood=0x5b3a22,fur=0xf7f4ee,skin=0xe8b08d;
+ // Борт: силуэт с высокой спинкой и завитком спереди.
+ const S=new T.Shape();S.moveTo(-1.15,.42);S.lineTo(.95,.42);S.quadraticCurveTo(1.42,.5,1.5,.98);S.quadraticCurveTo(1.5,1.24,1.28,1.2);S.quadraticCurveTo(1.12,.86,.72,.84);S.lineTo(-.25,.84);S.quadraticCurveTo(-.72,.92,-.86,1.42);S.quadraticCurveTo(-.98,1.74,-1.3,1.66);S.quadraticCurveTo(-1.46,1,-1.15,.42);
+ const turn=(x,s)=>new T.Matrix4().makeRotationY(-PI/2).setPosition(x,0,0);
+ for(const s of [-1,1])k.put(new T.ExtrudeGeometry(S,{depth:.07,bevelEnabled:true,bevelThickness:.025,bevelSize:.025,bevelSegments:2,curveSegments:10}),red,turn(s*.62+.035));
+ k.box(deep,0,.46,-.1,1.24,.1,2.1);k.box(red,0,.7,1.12,1.22,.52,.09,-.35);k.box(red,0,1.05,-1.12,1.22,1.12,.1,.16);k.box(deep,0,.72,-.62,1.16,.46,.7);k.ball(0x9c1a20,0,.98,-.6,.56,.13,.36);
+ for(const s of [-1,1]){
+  // Золотой кант и полозья с завитком.
+  k.tube(gold,[[s*.67,1.68,-1.28,.035],[s*.67,1.44,-.86,.035],[s*.67,.96,-.6,.035],[s*.67,.86,-.2,.035],[s*.67,.86,.7,.035],[s*.67,.94,1.08,.035],[s*.67,1.22,1.3,.035]],6);
+  k.tube(gold,[[s*.6,.07,-1.55,.04],[s*.6,.06,-.6,.045],[s*.6,.06,.7,.045],[s*.6,.12,1.45,.045],[s*.6,.42,1.92,.04],[s*.6,.78,1.86,.035],[s*.6,.82,1.62,.03],[s*.6,.66,1.6,.015]],7);
+  for(const z of [-1,-.1,.8])k.tube(wood,[[s*.6,.08,z,.035],[s*.6,.45,z,.035]],5);
+  k.ball(gold,s*.685,.66,.35,.03,.11,.11,0,0,0,8);k.ball(gold,s*.685,.66,-.35,.03,.11,.11,0,0,0,8);
+ }
+ if(rider)sitter(k);
+ // Мешок и подарки.
+ k.ball(0x8a5f34,0,1.42,-1.05,.55,.56,.4,.1,0,0,12);k.tube(0x8a5f34,[[0,1.85,-1.05,.2],[0,2,-1.08,.12],[0,2.12,-1.1,.22]],10);k.tube(gold,[[0,1.96,-1.07,.15],[0,2.01,-1.08,.15]],10);
+ for(const [c,r,x,y,z,s,a] of [[0x2f8f5b,gold,-.36,1.92,-.94,.3,.3],[0x2f6fc4,fur,.36,1.86,-1,.32,-.4],[0xd8a12c,red,.02,.62,.72,.32,.5],[0x6f3fa8,gold,-.34,.6,.8,.24,-.2]]){k.box(c,x,y,z,s,s,s,0,a);k.box(r,x,y,z,s*1.03,s*1.03,s*.2,0,a);k.box(r,x,y,z,s*.2,s*1.03,s*1.03,0,a);k.ball(r,x,y+s*.56,z,s*.2,s*.1,s*.2,0,0,0,6)}
+ // Фонари.
+ for(const s of [-1,1]){k.tube(0x2a2420,[[s*.67,.98,1.2,.02],[s*.7,1.42,1.36,.02]],5);k.ball(0xffd877,s*.7,1.36,1.42,.075,.1,.075,0,0,0,8)}
+ return k.done();
+}
