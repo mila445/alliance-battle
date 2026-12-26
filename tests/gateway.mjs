@@ -16,7 +16,7 @@ const env={PLAYER:{idFromName:x=>x,get(id){
   const db=new Map(),sqlite=new DatabaseSync(':memory:');
   const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},getAlarm(){return this.due??null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
    sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
-  objects.set(id,new Player({storage,blockConcurrencyWhile:f=>f()},env));
+  objects.set(id,new Player({storage,waitUntil:p=>{p?.catch?.(()=>{})},blockConcurrencyWhile:f=>f()},env));
  }
  const p=objects.get(id);
  return {async fetch(url,opts){

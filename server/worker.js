@@ -13,8 +13,14 @@ import {drop,repay} from './boxes.mjs';
 const slot=C.LAUNCH?'live1':C.SHOWCASE?'show2':'base2';
 const reply=(v,status=200)=>Response.json(v,{status,headers:CORS});
 const fail=(error,status=400)=>reply({ok:false,error},status);
-const call=(env,id,path,data)=>env.PLAYER.get(env.PLAYER.idFromName(id))
- .fetch('https://internal/'+path,{method:'POST',body:JSON.stringify(data)});
+const call=(env,id,path,data)=>{
+ const ask=env.PLAYER.get(env.PLAYER.idFromName(id)).fetch('https://internal/'+path,{method:'POST',body:JSON.stringify(data)});
+ if(!/^(tg|g):/.test(id))return ask;
+ // Два игрока могут одновременно обратиться друг к другу, и каждый заперт до ответа другого. Не ждём вечно:
+ // это обычный сбой связи, все такие запросы повторяются без двойной выдачи.
+ let timer;ask.catch(()=>{});
+ return Promise.race([ask,new Promise((_,no)=>{timer=setTimeout(()=>no(Error('network')),C.peerMs)})]).finally(()=>clearTimeout(timer));
+};
 const world=async(env,data)=>(await call(env,'registry:'+slot,'world',data)).json();
 
 // A separate object identity, never the Durable Object of an individual player.
@@ -584,12 +590,13 @@ export class Player extends Legacy {
       const r=await world(this.env,{op,pid:s.pid,target:body.target,answer:body.answer});
       if(r.error)return fail(r.error);
       s.listAt=0;
-      if(r.notify)try{await call(this.env,r.notify,'note',{kind:r.kind,map:true})}catch{/* увидит при следующем входе */}
+      // Не ждём ответа: он может прямо сейчас писать нам. Не дойдёт — увидит при следующем входе.
+      if(r.notify)this.ctx.waitUntil(call(this.env,r.notify,'note',{kind:r.kind,map:true}).catch(()=>{}));
     }else if(op==='squad'){
       const r=await world(this.env,{op,pid:s.pid,act:body.act,target:body.target,text:body.text,after:body.after,seq:body.seq});
       if(r.error)return fail(r.error);
       if(r.left)s.clan=null;
-      if(r.notify)try{await call(this.env,r.notify,'note',{})}catch{}
+      if(r.notify)this.ctx.waitUntil(call(this.env,r.notify,'note',{}).catch(()=>{}));
       squad=r;if(!['say','chat'].includes(body.act))s.listAt=0;
     }else if(op==='aid'){
       if(!shared||typeof body.base!=='string')return fail('locked');
@@ -683,7 +690,7 @@ export class Player extends Legacy {
       delete kept.wheel;delete state.wheel;state.wheel=view(s).wheel;state.dailyGifts=view(s).dailyGifts;
       s.social=kept;s.listAt=now;s.listKey=listKey;
       await db.put(slot,compact(s));
-      if(invited)try{await call(this.env,invited,'note',{kind:'invite'})}catch{/* увидит при следующем входе */}
+      if(invited)this.ctx.waitUntil(call(this.env,invited,'note',{kind:'invite'}).catch(()=>{}));
     }catch{state.socialOffline=true}
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});

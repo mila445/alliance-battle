@@ -113,6 +113,7 @@ export const CONFIG={
  schema:2,max:30,rps:5,perMinute:150,
  start,goods,prod,kinds,cycle,branches,sources,
  // Пачки ресурсов: доля текущей вместимости склада, цена в жетонах растёт со штабом (×2 с 10, ×4 с 20).
+ peerMs:6000,
  resourcePacks:{share:[.2,.45,.85],price:[40,80,140],tiers:[[10,2],[20,4]]},collectDelay:60,builderDays:2,shieldIntro:320,
  // Награды сталью временно до карты.
  steel:{hq:10,daily:50,goal:200,packs:[[500,500],[2000,1800],[10000,8000]]},
