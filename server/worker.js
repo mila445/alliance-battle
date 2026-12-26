@@ -537,6 +537,8 @@ export class Player extends Legacy {
     let link,squad,thanks;
     // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
+    // Подарок есть только пока включена зима (у владельца она всегда).
+    if(op==='xmas'&&!boss&&!(await db.get(slot))?.snow)return fail('locked');
     if(['spin','spins'].includes(op)){
       const w=await world(this.env,{op:'wheel',act:'get'});
       s.wheelOn=w.on;s.wheelSale=w.sale;s.wheelLucky=w.lucky;

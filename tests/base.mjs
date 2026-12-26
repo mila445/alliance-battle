@@ -612,3 +612,12 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  for(const [,id] of CONFIG.invite.steps)assert(view(s).roster.some(u=>u.id===id));
  console.log('OK: invites');
 }
+{ // Новогодний подарок: со штаба пятого уровня, не раньше 1 января, один раз; отряд без места уходит в рюкзак.
+ const X=CONFIG.xmas,t=X.at-86400000,s=migrate(null,t,false);settle(s,t);const open=t=>act(s,{op:'xmas'},t);
+ assert.equal(view(s).xmas,null);assert.throws(()=>open(X.at),/locked/);
+ s.sites.hq.l=5;assert.throws(()=>open(X.at-1),/early/);assert.equal(view(s).xmas.taken,false);
+ const tokens=s.tokens,steel=s.res.steel;open(X.at);
+ assert.equal(s.tokens,tokens+100);assert(s.res.steel>=steel+500);assert.equal((s.army.night||0)+(s.bag['squad:night']||0),25);
+ assert.equal(view(s).xmas.taken,true);assert.throws(()=>open(X.at+5),/claimed/);assert.throws(()=>open(X.at+9e9),/claimed/);
+ console.log('OK: xmas gift '+JSON.stringify(s.bag));
+}

@@ -105,6 +105,8 @@ export const CONFIG={
  // Новость на экране «Новости»; перевод лежит в js/i18n.js. Сообщение владельца /news показывается вместо неё.
  NEWS:'Внимание, бойцы! Теперь можно звать друзей и получать подарки. Друг дорос до штаба 6 — тебе 10 жетонов. А за 25, 50, 75 и 100 друзей — лучшие войска.',
  // Приглашения: за каждого друга, доросшего до hq, each жетонов, не больше max друзей; steps — [друзей, боец, сколько].
+ // Новогодний подарок на базе: стоит у всех со штабом hq, открывается 1 января по Киеву, один раз.
+ xmas:{hq:5,at:Date.UTC(2026,11,31,22),year:2027,tokens:100,steel:500,goods:5000,squad:['night',25]},
  invite:{hq:6,each:10,max:100,steps:[[25,'night',100],[50,'10743',10],[75,'10474',10],[100,'10764',5]]},
  schema:2,max:30,rps:5,perMinute:150,
  start,goods,prod,kinds,cycle,branches,sources,
@@ -816,6 +818,12 @@ export function act(s,a,t){
   if(squad&&!enlist(s,squad.id,squad.n))count(s.bag,'squad:'+squad.id,squad.n);
   return;
  }
+ if(op==='xmas'){
+  const X=C.xmas;check(s.sites.hq.l>=X.hq,'locked');check(t>=X.at,'early');check(s.xmas?.year!==X.year,'claimed');
+  const [id,n]=X.squad,kept=!enlist(s,id,n);if(kept)count(s.bag,'squad:'+id,n);
+  // Припасы кладём в рюкзак: на складе они могли бы не поместиться и пропасть.
+  s.tokens+=X.tokens;s.res.steel+=X.steel;gift(s,stock(X.goods));s.xmas={year:X.year,t,kept};return;
+ }
  if(op==='spin'){spin(s,n);return}
  if(op==='pick'){pick(s,id);return}
  if(op==='spins'){const k=n??10,price=positive(k)&&C.wheel.packs[k];check(price);spend(s,price);count(s.bag,'spin',k);return}
@@ -1054,7 +1062,7 @@ export function view(s){
   });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ return {...m,now:s.t,xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(s,u),rate=C.healTokens[u.id];

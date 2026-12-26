@@ -87,6 +87,12 @@ export function sync(s,submit){
  rebuild();rebuildBatches(sites);
 }
 const size=k=>k==='hq'?2:1;
+// Свободные клетки участка: на одной из них зимой стоит подарок.
+export function freeCells(){
+ if(!state)return null;const r=state.radius,list=[];
+ for(let x=-r+.5;x<r;x++)for(let z=-r+.5;z<r;z++)if(free('?',x,z))list.push([x,z]);
+ return list;
+}
 function free(k,x,z){
  const w=size(k);
  if(Math.max(Math.abs(x),Math.abs(z))+w/2>state.radius)return false;

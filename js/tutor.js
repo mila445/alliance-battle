@@ -105,6 +105,8 @@ const lines=()=>({
  u15:tr('Штаб пятнадцатого уровня! Открылись новые места: качалка, ветряк, кухня, военкомат и казарма. Займи их сразу, добыча вырастет.'),
  u25:tr('Штаб двадцать пятого уровня, ты среди сильнейших. Открылись второй ангар, второй аэродром и последние места под добычу.'),
  u30:tr('Тридцатый уровень. Выше некуда, командир! Теперь держи базу, веди альянс и борись за первое место.'),
+ xmas1:tr('Хо-хо-хо! С наступающим Новым годом, боец! Я тут подарочек тебе оставил. Но открыть его ты сможешь только первого января. Удачи тебе!'),
+ xmas2:tr('С Новым годом, боец! Дождался! Открывай подарок: тут жетоны, сталь, припасы и отряд ночного спецназа. Пусть в новом году победа всегда будет за тобой!'),
  bye:tr('Дальше сам, командир. Не знаешь, что делать, — открой «Задания», там всегда есть дело. Удачи!')
 });
 const info=(key,target)=>({key,target,next:true});
@@ -196,6 +198,9 @@ function later(s){
  if(!k)return null;
  return {...info(k,k==='hurt'?site('hospital'):/^u/.test(k)?el('#build'):null),story:true,look:k==='hurt'?'hospital':undefined};
 }
+// Разовая речь по делу (подарок на базе): вышел, сказал, дальше выполняется then.
+let extra=null;
+export function speech(key,then){extra={...info(key),story:true,solo:true,then};if(cue){hush();drop()}tick()}
 function choose(){
  const s=game.state();
  if(!s||game.busy()||document.querySelector('#boot,#ops dialog[open]'))return null;
@@ -251,7 +256,7 @@ function fill(){
  const c=cue;box.className=c.quiet?'quiet':'';box.hidden=false;
  box.querySelector('b').textContent=tr('Майор Грач');
  box.querySelector('p').textContent=lines()[c.key];
- next.textContent=tr(c.key==='bye'?'Есть!':c.story?'Понятно':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr(c.story?'Больше не подсказывать':'Пропустить обучение');skip.hidden=!!c.quiet||c.key==='bye';
+ next.textContent=tr(c.key==='bye'?'Есть!':c.story?'Понятно':c.key==='call'?'Ответить':'Дальше');next.hidden=!c.next;skip.textContent=tr(c.story?'Больше не подсказывать':'Пропустить обучение');skip.hidden=!!c.quiet||c.solo||c.key==='bye';
  // Высоту таблички меряем в обоих видах заранее: с большим Грачом и с маленьким портретом.
  box.classList.add('stage');c.tall=card.offsetHeight;box.classList.remove('stage');c.low=card.offsetHeight;
  card.style.animation='none';void card.offsetWidth;card.style.animation='';
@@ -345,7 +350,7 @@ function tick(){
  if(!game.page()&&!game.region())led='';
  // О здании, куда привёл сам, второй раз подряд не рассказываем.
  if(game.page()!==taught)taught='';
- let c=off?null:choose();if(c?.free)c=null;
+ let c=extra||(off||document.querySelector('#grand.xcard')?null:choose());if(c?.free)c=null;
  if(cue&&c?.key!==cue.key){
   // Окно перерисовывается: шаг меняем, только когда новый продержался два такта.
   const to=c?.key||'-';if(pending!==to){pending=to;return}
@@ -366,7 +371,9 @@ function tick(){
  else if(repeat<2&&idle()>35000&&performance.now()-cue.outAt>35000){const n=repeat+1;show(c);repeat=n}
 }
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
-next.onclick=()=>{if(!cue)return;done.add(cue.key);
+next.onclick=()=>{if(!cue)return;
+ if(cue.solo){const f=cue.then;extra=null;drop();pending='';f?.();return}
+ done.add(cue.key);
  // Высокий штаб: сообщения о прежних уровнях уже не нужны.
  if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,15,20,25,30])if(l<=+cue.key.slice(1))done.add('u'+l);
  if(cue.story&&!game.page())calmAt=performance.now()+60000;
