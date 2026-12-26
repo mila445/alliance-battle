@@ -27,7 +27,7 @@ export function launch(b,t){
  const add=(x,y,z,vx,vy,vz,born,long,drag,size,c)=>{pos.push(x,y,z);speed.push(vx,vy,vz);life.push(born,long,drag,size);tint.push(...c)};
  for(let i=0;i<shells;i++){
   const start=t+.15+i*(3.1/shells)+rnd(0,.15),rise=rnd(.62,.85),a=rnd(0,2*PI),far=rnd(.6,big?4.2:2.9),x=b.x+far*cos(a),z=b.z+far*sin(a),y0=big?4:1.8,y=y0+rnd(4.2,7.2);
-  const c=COLORS[(i+(b.x|0)+9)%COLORS.length],second=COLORS[(i+3)%COLORS.length],ring=i%3===2;
+  const c=COLORS[(i+Math.abs(b.x|0))%COLORS.length],second=COLORS[(i+3)%COLORS.length],ring=i%3===2;
   // Ракета и её огненный хвост.
   for(let k=0;k<12;k++){const u=k/12;add(b.x+(x-b.x)*u,y0+(y-y0)*(1-(1-u)**1.7),b.z+(z-b.z)*u,rnd(-.2,.2),-.5,rnd(-.2,.2),start+rise*u,.45,.5,.34,[1,.74,.3])}
   const born=start+rise,power=rnd(7.5,10)*(big?1.35:1);
