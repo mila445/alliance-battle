@@ -124,7 +124,7 @@ export const CONFIG={
  map:{
   reveal:1,demoNeighbors:false,window:60,growth:50,baseGap:8,near:12,dailyTokens:300,movePrice:10,moveDays:7,groups:[],
   size:200,secPerCoord:120,longest:43200,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
-  centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
+  centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,tierGap:22,siteBase:10,approx:10,equalBand:.1,
   north:{r:30,margin:4},
   perResource:4,perToken:6.5,
   // Второй и третий ярус: пока игроков мало, точек всё равно не меньше этого, а дальше одна на троих.

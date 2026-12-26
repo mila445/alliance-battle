@@ -176,18 +176,19 @@ export function regional(storage,d,t){
    north||={x:size+R+8,y:Math.round(mid),r:R};
    sql.exec('INSERT INTO north VALUES(2,?,?,?)',north.x,north.y,north.r);
   }
-  function free(p,base,ignore,gap=c.siteGap){
+  // apart — отступ до точек другого яруса: игроки разных штабов не должны принимать соседние точки за одну.
+  function free(p,base,ignore,gap=c.siteGap,level=0,apart=gap){
    const {x,y}=p;
    if(distance(p,north)<north.r+c.north.margin)return false;
    if(!Number.isInteger(x)||!Number.isInteger(y)||Math.min(x,y)<0||Math.max(x,y)>size)return false;
-   const n=c.near,r=Math.max(n,c.siteGap),box=[x-r,x+r,y-r,y+r];
+   const n=c.near,r=Math.max(n,c.siteGap,apart),box=[x-r,x+r,y-r,y+r];
    const around=rows('SELECT x,y FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box);
    if(around.some(q=>distance(q,p)<(base?c.baseGap:c.siteBase)))return false;
    if(base){
     const close=around.filter(q=>distance(q,p)<n);
     if(close.length>2||close.some(q=>first('SELECT count(*) n FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND (x-?)*(x-?)+(y-?)*(y-?) < ?',q.x-n,q.x+n,q.y-n,q.y+n,q.x,q.x,q.y,q.y,n*n).n>=3))return false;
    }
-   return !rows('SELECT id,x,y FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>q.id!==ignore&&distance(q,p)<(base?c.siteBase:gap));
+   return !rows('SELECT id,x,y,tier FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>q.id!==ignore&&distance(q,p)<(base?c.siteBase:level&&q.tier!==level?apart:gap));
   }
   function locate(level,base,previous){
    const [x,y]=c.centers[level-1];
@@ -197,7 +198,7 @@ export function regional(storage,d,t){
    // Вплотную, потом шире, потом у следующей базы: только если всюду тесно — общий поиск ниже.
    for(const b of (lean||[]).slice(0,4))for(let i=0;i<240;i++){
     const r=i<80?24:i<120?34:i<180?46:56,p={x:b.x+random(2*r+1)-r,y:b.y+random(2*r+1)-r};
-    if(distance(b,p)<=r&&!(previous&&distance(previous,p)<c.gap)&&free(p,false,undefined,i<80?c.siteGap:12))return p;
+    if(distance(b,p)<=r&&!(previous&&distance(previous,p)<c.gap)&&free(p,false,undefined,i<80?c.siteGap:12,level,i<200?c.tierGap:c.siteGap))return p;
    }
    const neighbor=lean?.[0]||first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
    for(let i=0;i<256;i++){
@@ -205,11 +206,11 @@ export function regional(storage,d,t){
     const a=i<60?neighbor:i<120?{x,y}:null;
     const p=a?{x:a.x+random(2*radius+1)-radius,y:a.y+random(2*radius+1)-radius}:{x:random(size+1),y:random(size+1)};
     if(a&&distance(a,p)>radius||previous&&distance(previous,p)<c.gap)continue;
-    if(free(p,base))return p;
+    if(base?free(p,true):free(p,false,undefined,c.siteGap,level,i<200?c.tierGap:c.siteGap))return p;
    }
    const old=size;size+=c.growth;sql.exec('UPDATE land SET size=? WHERE id=1',size);
    // Новая земля начинается у старого края: город Санты, если он там стоит, обходим.
-   let at;for(let i=0;i<60;i++){at={x:old+c.siteGap,y:random(size+1)};if(distance(at,north)>=north.r+c.north.margin)break}
+   let at;for(let i=0;i<60;i++){at={x:old+c.siteGap+random(c.growth-c.siteGap),y:random(size+1)};if(free(at,base,undefined,c.siteGap,base?0:level,c.tierGap))break}
    return at;
   }
   function add(level,type,prior){
@@ -224,9 +225,9 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
    sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1','b1','b2') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1','b1','b2','b3') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 3")){
    if(row.data){
-    const at=free(row,false,row.id)?row:locate(row.tier,false,row);
+    const at=free(row,false,row.id,12,row.tier,c.tierGap)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);
     if(!info.guard&&info.left===info.total){info.guard=c.guards[row.tier-1];info.owner='Рубеж-'+(10+random(90))}
     sql.exec('UPDATE sites SET x=?,y=?,data=?,rev=rev+1 WHERE id=?',at.x,at.y,JSON.stringify(info),row.id);
@@ -264,6 +265,11 @@ export function regional(storage,d,t){
      if(!homes.some(b=>distance(b,p)<=46)){sql.exec('DELETE FROM sites WHERE id=?',p.id);sql.exec('DELETE FROM refills WHERE id=?',p.id)}
     balance(level);
    }
+  }
+  // Точки старших ярусов, вставшие рядом с точками другого яруса, — в очередь на переезд. Занятые переедут, когда освободятся.
+  if(!first("SELECT id FROM spacing WHERE id='b3'")){
+   sql.exec("INSERT INTO spacing VALUES('b3')");const all=rows('SELECT id,x,y,tier FROM sites');
+   for(const p of all)if(p.tier>1&&all.some(q=>q.tier!==p.tier&&(q.tier<p.tier)&&distance(p,q)<c.tierGap))sql.exec('INSERT OR IGNORE INTO spacing VALUES(?)',p.id);
   }
   // Точки, начатые до этого правила, тоже должны наполняться.
   if(!first("SELECT id FROM spacing WHERE id='r2'")){

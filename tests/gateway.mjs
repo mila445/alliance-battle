@@ -614,6 +614,15 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
    read("DELETE FROM spacing WHERE id='b2'");await state(D);const after=read('SELECT * FROM sites WHERE tier=2');assert.equal(after.length,18);assert(after.some(p=>p.id===kept.id&&p.x===kept.x));assert(after.filter(p=>p.x>=900).length===0);read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',kept.id)}
   await state(D);assert.equal(read("SELECT * FROM spacing WHERE id='b1'").length,1);
   for(const p of read('SELECT * FROM sites')){for(const q of read('SELECT * FROM sites'))if(p.id!==q.id)assert(Math.hypot(p.x-q.x,p.y-q.y)>=12)}
+  // Точки разных ярусов не стоят рядом: старые свободные переезжают сами, занятая — когда освободится. Запас и охрана те же.
+  {const all=()=>read('SELECT * FROM sites'),cross=p=>Math.min(...all().filter(q=>q.tier!==p.tier).map(q=>Math.hypot(p.x-q.x,p.y-q.y)));
+   for(const p of all())assert(cross(p)>=15,'ярусы врозь');
+   const [free2,held]=read('SELECT * FROM sites WHERE tier=2 AND owner IS NULL AND respawn IS NULL'),[one,two]=read('SELECT * FROM sites WHERE tier=1 AND respawn IS NULL');
+   read('UPDATE sites SET x=?,y=? WHERE id=?',one.x+1,one.y,free2.id);read('UPDATE sites SET x=?,y=?,owner=?,due=?,after=? WHERE id=?',two.x+1,two.y,'чужой',now+9e9,held.data,held.id);
+   read("DELETE FROM spacing WHERE id='b3'");await state(D);await state(D);const at=q=>all().find(p=>p.id===q.id);
+   assert(cross(at(free2))>=15);assert.equal(at(free2).data,free2.data);assert.equal(at(held).x,two.x+1);assert.deepEqual([at(one).x,at(one).y],[one.x,one.y]);
+   read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',held.id);await state(D);assert(cross(at(held))>=15);
+   if(process.env.GAP)console.log('GAP',Math.min(...read('SELECT * FROM sites WHERE tier=2').map(cross)).toFixed(1))}
   edit(D,s=>{s.sites.hq.l=1});await state(D);assert.deepEqual(Object.keys(count(1)).sort(),Object.keys(was).sort())}
  { // Причина количества видна: полный отряд, пустая точка, ранний отзыв.
   const trip0=async(left,army,early)=>{reset();lay(null,left);assert((await go(A,army)).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches[0];assert.equal(m.kind,'camp');
