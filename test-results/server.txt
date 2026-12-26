@@ -1,8 +1,4 @@
-commit: b18b4dfb6a0b3ef3d3dc06098dbbb35281051bb9
-maintenance: enabled
-api self-check: 401
-v2 self-check: 401
-maintenance: disabled
-phase: complete
+commit: 4316a064403852e126adc5cb45a61ee3ff7e0a14
+phase: prepare
 GET: 200
-outcome: success
+outcome: failure
