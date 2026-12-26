@@ -608,10 +608,20 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const count=t=>Object.fromEntries(read('SELECT type,count(*) n FROM sites WHERE tier=? GROUP BY type',t).map(r=>[r.type,r.n])),was=count(1);
   read("DELETE FROM spacing WHERE id='b1'");reset();edit(D,s=>{s.sites.hq.l=11});await state(D);
   assert.deepEqual(count(2),{steel:4,food:4,energy:4,fuel:4,tokens:2});const home=read('SELECT * FROM bases WHERE id=?',id(D))[0];
-  assert(read('SELECT * FROM sites WHERE tier=2').filter(p=>Math.hypot(p.x-home.x,p.y-home.y)<=34).length>=2,'рядом есть точки');
+  const near=()=>read('SELECT * FROM sites WHERE tier=2').filter(p=>Math.hypot(p.x-home.x,p.y-home.y)<=60).length;assert(near()>=2,'рядом есть точки');
+  // Далёкие свободные точки переезжают к игрокам, занятая остаётся.
+  {const list=read('SELECT * FROM sites WHERE tier=2'),kept=list[0];read('UPDATE sites SET owner=?,due=?,after=? WHERE id=?','чужой',now+9e9,kept.data,kept.id);list.slice(1).forEach((p,i)=>read('UPDATE sites SET x=?,y=? WHERE id=?',900+i*20,900,p.id));
+   read("DELETE FROM spacing WHERE id='b2'");await state(D);const after=read('SELECT * FROM sites WHERE tier=2');assert.equal(after.length,18);assert(after.some(p=>p.id===kept.id&&p.x===kept.x));assert(after.filter(p=>p.x>=900).length===0);read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',kept.id)}
   await state(D);assert.equal(read("SELECT * FROM spacing WHERE id='b1'").length,1);
   for(const p of read('SELECT * FROM sites')){for(const q of read('SELECT * FROM sites'))if(p.id!==q.id)assert(Math.hypot(p.x-q.x,p.y-q.y)>=12)}
   edit(D,s=>{s.sites.hq.l=1});await state(D);assert.deepEqual(Object.keys(count(1)).sort(),Object.keys(was).sort())}
+ { // Причина количества видна: полный отряд, пустая точка, ранний отзыв.
+  const trip0=async(left,army,early)=>{reset();lay(null,left);assert((await go(A,army)).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches[0];assert.equal(m.kind,'camp');
+   if(early){now+=60000;assert((await request(A,'recall',{uid:m.uid},'/v2',1001)).ok)}else{now=m.end+1000;await state(A)}
+   const back=player(A).get('base2').marches[0];now=back.end+1000;await state(A);const r=log(A).at(-1);assert.equal(r.delivered,back.loot);return [r.note,r.delivered]};
+  assert.deepEqual(await trip0(3000000,{rifle:10}),['Отряд загружен полностью',2700]);
+  assert.deepEqual(await trip0(900,{rifle:1000}),['Забрали всё, что оставалось на точке',900]);
+  assert.equal((await trip0(3000000,{rifle:4000},true))[0],'Отозван раньше, чем загрузился');}
  { // Карточка войск владельца: видит отряд, который помнит карта, но потеряла база.
   const {troopCard}=await import('../server/telegram.mjs');reset();lay(null);assert((await go(A,{rifle:70})).ok);
   const read0=()=>objects.get('g:'+A).fetch(new Request('https://x/troops',{method:'POST',body:'{}'})).then(r=>r.json());

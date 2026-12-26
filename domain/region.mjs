@@ -81,7 +81,9 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
  function back(s,m,t){
   if(m.kind==='camp'){
    const p=point(s,m);
-   m.loot=amount(s,m,t).gathered;p.left-=m.loot;
+   const {max,gathered}=amount(s,m,t),had=p.left;m.loot=gathered;p.left-=gathered;
+   // Почему столько: игрок должен видеть причину, а не гадать, куда делась добыча.
+   m.why=gathered<max?'Отозван раньше, чем загрузился':gathered>=had?'Забрали всё, что оставалось на точке':'Отряд загружен полностью';
    if(p.left<=p.total*c.depleted){
     s.map.points.splice(s.map.points.indexOf(p),1);
     if(!s.map.shared)s.map.pending.push({tier:p.tier,type:p.type,...xy(p),end:t+c.respawn*1000});
@@ -139,7 +141,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
    store(s,k,delivered);
   }
   s.marches.splice(s.marches.indexOf(m),1);
-  report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered});
+  report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered,...(m.loot>delivered?{note:'Дневной лимит жетонов с карты'}:m.why?{note:m.why}:{})});
  }
  // Бой на общей точке считает мир: доехавший отряд ждёт его ответа. Ответа нет 10 минут — возвращается сам.
  const waits=(s,m)=>m.kind==='attack'&&m.challenge&&!!s.map?.shared;
@@ -168,7 +170,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
    const p=point(s,trip);
    if(m.win&&p)Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
    Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish,...(m.full?{full:m.full}:{}),...(m.quiet?{recalled:true}:{})});
-   if(!m.win)trip.loot=m.loot;
+   if(!m.win){trip.loot=m.loot;trip.why=m.loot>0?'Точку отбили, увезли сколько успели':m.quiet?null:'Бой проигран'}
    // Никто не выжил: домой ехать некому.
    if(!m.win&&!Object.values(trip.army).some(n=>n>0))s.marches.splice(s.marches.indexOf(trip),1);
   }

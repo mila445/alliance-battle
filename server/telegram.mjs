@@ -149,9 +149,9 @@ export function troopCard(card,w){
  const at=t=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(t),kinds={attack:'едет на точку',camp:'стоит на точке',return:'едет домой',raid:'атакует базу',aid:'едет на помощь',guard:'стоит у друга',recon:'разведка'};
  const known=new Set(w.marches.map(m=>m.uid)),lost=(w.world?.trips||[]).filter(t=>!known.has(t.uid)&&t.home>w.now);
  return [card+' · штаб '+w.hq,'','Дома: '+armyLine(w.army),'В бункере: '+armyLine(w.safe),'Раненые: '+armyLine(w.wounded),'','Походы ('+w.marches.length+'):',
-  ...w.marches.map(m=>'• '+(kinds[m.kind]||m.kind)+(m.type?' '+m.type:'')+' до '+at(m.end)+(m.end<w.now?' (просрочен)':'')+': '+armyLine(m.army)+(m.loot!=null?' · везёт '+m.loot:'')),
+  ...w.marches.map(m=>'• '+(kinds[m.kind]||m.kind)+(m.type?' '+m.type:'')+' до '+at(m.end)+(m.end<w.now?' (просрочен)':'')+': '+armyLine(m.army)+(m.loot!=null?' · везёт '+m.loot+(m.why?' ('+m.why+')':''):'')),
   ...(w.pending?['⚠️ есть незаконченное действие']:[]),...(w.world?[]:['⚠️ карта не ответила']),...lost.map(t=>'⚠️ карта помнит отряд, а база нет: '+(t.type||'?')+', '+armyLine(t.army)+', домой '+at(t.home)),...(w.world?.unread?['Непрочитанных итогов боёв: '+w.world.unread]:[]),
-  '','Последние события:',...w.reports.map(r=>'• '+at(r.t)+' '+r.title+' · '+r.text+(r.losses&&Object.keys(r.losses).length?' · потери: '+armyLine(r.losses)+(r.saved?' (спасено '+r.saved+')':''):'')+(r.held?' · на его точку напали':''))].join('\n').slice(0,4000);
+  '','Последние события:',...w.reports.map(r=>'• '+at(r.t)+' '+r.title+' · '+r.text+(r.note?' · '+r.note:'')+(r.losses&&Object.keys(r.losses).length?' · потери: '+armyLine(r.losses)+(r.saved?' (спасено '+r.saved+')':''):'')+(r.held?' · на его точку напали':''))].join('\n').slice(0,4000);
 }
 // Поддержка: игрок отвечает на вопрос бота, владелец — на пересланное сообщение. Бот узнаёт обращение по номеру в тексте.
 const asked=new Map(),opened=new Map();

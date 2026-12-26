@@ -176,7 +176,7 @@ export function regional(storage,d,t){
    north||={x:size+R+8,y:Math.round(mid),r:R};
    sql.exec('INSERT INTO north VALUES(2,?,?,?)',north.x,north.y,north.r);
   }
-  function free(p,base,ignore){
+  function free(p,base,ignore,gap=c.siteGap){
    const {x,y}=p;
    if(distance(p,north)<north.r+c.north.margin)return false;
    if(!Number.isInteger(x)||!Number.isInteger(y)||Math.min(x,y)<0||Math.max(x,y)>size)return false;
@@ -187,14 +187,19 @@ export function regional(storage,d,t){
     const close=around.filter(q=>distance(q,p)<n);
     if(close.length>2||close.some(q=>first('SELECT count(*) n FROM bases WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND (x-?)*(x-?)+(y-?)*(y-?) < ?',q.x-n,q.x+n,q.y-n,q.y+n,q.x,q.x,q.y,q.y,n*n).n>=3))return false;
    }
-   return !rows('SELECT id,x,y FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>q.id!==ignore&&distance(q,p)<(base?c.siteBase:c.siteGap));
+   return !rows('SELECT id,x,y FROM sites WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?',...box).some(q=>q.id!==ignore&&distance(q,p)<(base?c.siteBase:gap));
   }
   function locate(level,base,previous){
    const [x,y]=c.centers[level-1];
    // Точки старших ярусов ставим там, где у игроков их меньше всего вокруг: смотрим дюжину случайных баз.
    const lean=!base&&c.few?.[level-1]&&rows('SELECT x,y FROM bases WHERE tier=? ORDER BY random() LIMIT 12',level)
-    .map(b=>({...b,n:first('SELECT count(*) n FROM sites WHERE tier=? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',level,b.x-30,b.x+30,b.y-30,b.y+30).n})).sort((a,b)=>a.n-b.n)[0];
-   const neighbor=lean||first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
+    .map(b=>({...b,n:first('SELECT count(*) n FROM sites WHERE tier=? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',level,b.x-30,b.x+30,b.y-30,b.y+30).n})).sort((a,b)=>a.n-b.n);
+   // Вплотную, потом шире, потом у следующей базы: только если всюду тесно — общий поиск ниже.
+   for(const b of (lean||[]).slice(0,4))for(let i=0;i<240;i++){
+    const r=i<80?24:i<120?34:i<180?46:56,p={x:b.x+random(2*r+1)-r,y:b.y+random(2*r+1)-r};
+    if(distance(b,p)<=r&&!(previous&&distance(previous,p)<c.gap)&&free(p,false,undefined,i<80?c.siteGap:12))return p;
+   }
+   const neighbor=lean?.[0]||first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
    for(let i=0;i<256;i++){
     const radius=base?c.baseRadius[1]:i<30?24:i<45?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
     const a=i<60?neighbor:i<120?{x,y}:null;
@@ -219,7 +224,7 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
    sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1','b1') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1','b1','b2') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
    if(row.data){
     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);
@@ -250,6 +255,16 @@ export function regional(storage,d,t){
   }
   // Точек старшим ярусам стало больше: добавляем их один раз, не дожидаясь нового игрока.
   if(!first("SELECT id FROM spacing WHERE id='b1'")){sql.exec("INSERT INTO spacing VALUES('b1')");balance(2);balance(3)}
+  // Первые из них вставали где попало. Свободные, к которым никто не едет и рядом с которыми никого из яруса нет, переносим к игрокам.
+  if(!first("SELECT id FROM spacing WHERE id='b2'")){
+   sql.exec("INSERT INTO spacing VALUES('b2')");
+   for(const level of [2,3]){
+    const homes=rows('SELECT x,y FROM bases WHERE tier=?',level);if(!homes.length)continue;
+    for(const p of rows('SELECT id,x,y FROM sites WHERE tier=? AND owner IS NULL AND respawn IS NULL AND id NOT IN (SELECT site FROM arrivals)',level))
+     if(!homes.some(b=>distance(b,p)<=46)){sql.exec('DELETE FROM sites WHERE id=?',p.id);sql.exec('DELETE FROM refills WHERE id=?',p.id)}
+    balance(level);
+   }
+  }
   // Точки, начатые до этого правила, тоже должны наполняться.
   if(!first("SELECT id FROM spacing WHERE id='r2'")){
    sql.exec("INSERT OR IGNORE INTO refills SELECT id,? FROM sites WHERE owner IS NULL AND respawn IS NULL AND json_extract(data,'$.left')<json_extract(data,'$.total')",t+c.refill.ms);

@@ -83,7 +83,7 @@ export function tripCard(s,m,kit){
  const got=back&&m.raidLoot&&sum(m.raidLoot)?m.raidLoot:back&&m.loot&&type?{[type]:m.loot}:null;
  const men=m.army&&Object.keys(m.army).length?squad(s,m.army,kit):'<p class="hush">'+(m.approx!=null?tr('Примерно')+' '+fmt(m.approx):tr('Состав скрыт'))+'</p>';
  return '<article class="trip'+(m.enemy?' foe':'')+(back?' home':'')+(stay?' stay':'')+'"><div class="tripTop"><b>'+title+'</b>'+(wait?'<em>'+tr('Бой начинается')+'</em>':'<time data-end="'+Number(m.end)+'"></time>')+'</div><div class="tripRoad">'+left+road+right+'</div>'+load+
-  (got?'<p class="tripGot">'+tr('Везёт')+' '+kit.entries(got)+'</p>':'')+men+'<div class="tripActs">'+extra(m)+'</div></article>';
+  (got?'<p class="tripGot">'+tr('Везёт')+' '+kit.entries(got)+(m.why?'<small> · '+tr(m.why)+'</small>':'')+'</p>':'')+men+'<div class="tripActs">'+extra(m)+'</div></article>';
 }
 // ---------- Отчёты ----------
 const when=t=>new Date(t).toLocaleString(lang,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});

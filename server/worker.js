@@ -241,8 +241,8 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
       const world=await regionCall(this.env,{op:'trips',pid:s.pid}).catch(()=>null);
       return reply({ok:true,now:Date.now(),hq:s.sites.hq.l,pending:!!s.pendingWorld,army:s.army,safe:s.safe?.army||{},wounded:s.wounded||{},have:wealth(s),hidden:s.safe?.res||{},bag:s.bag||{},spent:s.spent||0,mapTokens:s.mapTokens?.amount||0,purse:(s.purse||[]).slice(-60),
-        marches:s.marches.filter(m=>!m.enemy).map(({uid,kind,type,army,start,end,loot,recalled})=>({uid,kind,type,army,start,end,loot,recalled})),
-        reports:s.reports.slice(-12).map(({t,title,text,losses,saved,delivered,held,defense,foe})=>({t,title,text,losses,saved,delivered,held,defense,foe:foe?.name})),world});
+        marches:s.marches.filter(m=>!m.enemy).map(({uid,kind,type,army,start,end,loot,recalled,why})=>({uid,kind,type,army,start,end,loot,recalled,why})),
+        reports:s.reports.slice(-12).map(({t,title,text,losses,saved,delivered,held,defense,foe,note})=>({t,title,text,note,losses,saved,delivered,held,defense,foe:foe?.name})),world});
     }
     if(path==='/gift')return this.ctx.blockConcurrencyWhile(async()=>{
       let s=await this.ctx.storage.get(slot);if(!s)return fail('unavailable');
