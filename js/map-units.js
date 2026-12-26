@@ -1,5 +1,5 @@
 // One instanced draw per moving part, independent of the number of marches.
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {THREE as T,renderer} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {winter} from './winter.js';
@@ -234,7 +234,7 @@ export function mapUnits(world){
   body.position.set(x,y,z);body.rotation.set(0,dir,0);body.scale.setScalar(scale);body.updateMatrix();
  }
  function update(list,posts,roster,t,mode,x,z,range){
-  stride.value=t*11;particles=0;lit=0;for(const m of pools.values())m.count=0;
+  stride.value=wrap(t*11);particles=0;lit=0;for(const m of pools.values())m.count=0;
   const low=mode==='low',high=mode==='high',mat=high?matte:flat;
   for(const p of posts){
    if(!p.strength||Math.hypot(p.x-x,p.y-z)>range)continue;

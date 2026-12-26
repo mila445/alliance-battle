@@ -1,4 +1,4 @@
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {frostVertex,frostFragment} from './winter.js';
 import {THREE as T} from './core.js';
 import {modelKit} from './model-kit.js';
@@ -463,7 +463,7 @@ export function drive(t){
  const a=t*1.87,x=-1.18+.34*cos(a),y=.97+.34*sin(a),d=Math.hypot(x-.1,y-2.35);
  const b=Math.atan2(y-2.35,x-.1)-Math.acos((d*d+1.28**2-1.38**2)/(2*d*1.28))+PI;
  const dx=.1-1.28*cos(b)-x,dy=2.35-1.28*sin(b)-y;
- return [a,b,Math.atan2(-dx,dy),1.6*b];
+ return [a%(2*PI),b,Math.atan2(-dx,dy),1.6*b];
 }
 const vertexShader=steady(frostVertex(`
  attribute vec4 action;
@@ -625,7 +625,7 @@ export function resourceSites(scene){
    if(tasks.length)ticket=requestAnimationFrame(next);
   },
   begin(t){
-   time.value=t;motion.value.fromArray(drive(t));
+   time.value=wrap(t);motion.value.fromArray(drive(t));
    for(const m of batches.values())m.count=0;
    if(smoke)smoke.count=0;
   },

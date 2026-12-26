@@ -1,4 +1,4 @@
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {frostVertex,frostFragment} from './winter.js';
 import {modelKit} from './model-kit.js';
 // Map fortress. Build indexed, vertex-coloured geometry directly, without
@@ -409,7 +409,7 @@ export function fortresses(world){
  }
  return {
   form:(rank,detail)=>geometry(rank,detail),
-  begin(t){seconds.value=t;for(const m of batches.values())m.count=0},
+  begin(t){seconds.value=wrap(t);for(const m of batches.values())m.count=0},
   show,
   end(){
    for(const m of batches.values()){

@@ -1,4 +1,4 @@
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {grassland,sandPixels} from './desert-layout.js';
 // Единица сцены соответствует одной координате региона.
 import {THREE as T} from './core.js';
@@ -383,7 +383,7 @@ export function decorate(group,x,z,h,objects,simple,high=false){
  finish();
  if(high)for(const m of group.children)m.castShadow=true;
 }
-export function lights(t){breeze.value=t*1.85;blink.color.setScalar(.79+.20*sin(t*2*PI/C.lightSeconds))}
+export function lights(t){breeze.value=wrap(t*1.85);blink.color.setScalar(.79+.20*sin(t*2*PI/C.lightSeconds))}
 let primed=false;
 export function warm(renderer,world,camera){
  if(primed)return;

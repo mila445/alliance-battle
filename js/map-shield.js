@@ -1,4 +1,4 @@
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {THREE as T} from './core.js';
 
 // Project a hex lattice onto the cap with a smooth radial warp.
@@ -48,7 +48,7 @@ export function shields(scene){
   }
  }
  return {
-  begin(t,q){count=0;time.value=t;quality.value=q},
+  begin(t,q){count=0;time.value=wrap(t);quality.value=q},
   show(x,y,z,scale){
    if(count===capacity)grow();
    const r=3.94*scale;

@@ -1,4 +1,4 @@
-import {steady} from './steady.js';
+import {steady,wrap} from './steady.js';
 import {THREE as T} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {modelKit} from './model-kit.js';
@@ -260,7 +260,7 @@ export function desert(world){
  }
  let lastKey='',lastObjects=null,shown=new Map(),crowd=[];
  function draw(x,z,width,span,yaw,detail,objects,t,revision,size,zone=null){
-  time.value=t;
+  time.value=wrap(t);
   const halfX=width/2,halfZ=span/(2*.78),cs=cos(yaw),sn=sin(yaw);
   const edge=C.chunk,extentX=halfX*Math.abs(cs)+halfZ*Math.abs(sn)+9,extentZ=halfZ*Math.abs(cs)+halfX*Math.abs(sn)+9;
   // Reuse visibility lists between sub-cell gestures. The overscan covers
