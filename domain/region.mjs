@@ -48,7 +48,7 @@ export function guardFor(c,tier,guard,l){
 }
 // Потери такой охраны переносим на полную той же долей.
 export const guardLeft=(full,shown,left)=>Object.fromEntries(Object.entries(full).map(([id,n])=>[id,left[id]>0?Math.max(1,Math.round(n*left[id]/shown[id])):0]).filter(([,n])=>n>0));
-export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
+export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,toll}){
  const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
  function ensure(s){
   const level=tier(s);
@@ -169,6 +169,8 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
    if(m.win&&p)Object.assign(p,{guard:null,owner:null,left:m.left,garrison:null});
    Object.assign(trip,{kind:m.win?'camp':'return',challenge:false,start:m.start,end:m.finish,...(m.full?{full:m.full}:{}),...(m.quiet?{recalled:true}:{})});
    if(!m.win)trip.loot=m.loot;
+   // Никто не выжил: домой ехать некому.
+   if(!m.win&&!Object.values(trip.army).some(n=>n>0))s.marches.splice(s.marches.indexOf(trip),1);
   }
   else if(m.kind==='recon'){
    const {report,army,seen}=m.brief;
@@ -277,14 +279,15 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   const power=(m,i)=>stat({tech:m.tech||{}},m.army,i);
   const A=power(att,0),D=def?power(def,1)+c.guardAttack*power(def,0):0;
   const win=!def||A>D;
-  const cargo=m=>site.type==='tokens'?Infinity:Math.floor(power(m,2)*haul(site));
+  const cargo=m=>!Object.values(m.army).some(n=>n>0)?0:site.type==='tokens'?Infinity:Math.floor(power(m,2)*haul(site));
   const result=(m,victory,rate)=>{
    const army={},losses={};
    for(const [k,n] of Object.entries(m.army)){
     const lost=fallen(k,n,rate);
     if(lost)losses[k]=lost;
-    army[k]=n-lost;
    }
+   if(!victory)toll(m.army,losses);
+   for(const [k,n] of Object.entries(m.army))army[k]=n-(losses[k]||0);
    const start=victory&&m===def?m.start:t;
    return {army,losses,win:victory,start,full:m.duration,finish:victory?start+m.duration:t+m.eta*1000,
     power:Math.round(A)+' / '+Math.round(D),loot:0};
@@ -306,7 +309,9 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen}){
   const A=power(a),B=power(b),first=A>=B;
   const side=(m,win,mine,other)=>{
    const army={},losses={};
-   for(const [k,n] of Object.entries(m.army)){const lost=fallen(k,n,win?c.loss*other/(mine||1):c.loss);if(lost)losses[k]=lost;army[k]=n-lost}
+   for(const [k,n] of Object.entries(m.army)){const lost=fallen(k,n,win?c.loss*other/(mine||1):c.loss);if(lost)losses[k]=lost}
+   if(!win)toll(m.army,losses);
+   for(const [k,n] of Object.entries(m.army))army[k]=n-(losses[k]||0);
    return {army,losses,win,power:Math.round(mine)+' / '+Math.round(other)};
   };
   return [side(a,first,A,B),side(b,!first,B,A)];

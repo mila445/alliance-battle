@@ -100,7 +100,7 @@ export function regional(storage,d,t){
    const event={uid:q.uid,site:q.site,end:at,...r,...extra};delete event.army;
    sql.exec('INSERT INTO outcomes(owner,data) VALUES(?,?)',q.owner,JSON.stringify(event));
    if(event.kind==='clash')return;
-   const start=r.win?r.finish:at,home=r.win?r.finish+m.eta*1000:r.finish;
+   const start=r.win?r.finish:at,home=r.win?r.finish+m.eta*1000:r.army&&!Object.values(r.army).some(n=>n>0)?at:r.finish;
    sql.exec('UPDATE trips SET arrival=?,departure=?,home=?,data=? WHERE owner=? AND uid=?',r.win?Math.min(q.arrival,at):q.arrival,start,home,JSON.stringify({...m,garrison:r.win?r.army:null}),q.owner,q.uid);
    sql.exec('DELETE FROM arrivals WHERE owner=? AND uid=?',q.owner,q.uid);
   }
@@ -191,7 +191,10 @@ export function regional(storage,d,t){
   }
   function locate(level,base,previous){
    const [x,y]=c.centers[level-1];
-   const neighbor=first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
+   // Точки старших ярусов ставим там, где у игроков их меньше всего вокруг: смотрим дюжину случайных баз.
+   const lean=!base&&c.few?.[level-1]&&rows('SELECT x,y FROM bases WHERE tier=? ORDER BY random() LIMIT 12',level)
+    .map(b=>({...b,n:first('SELECT count(*) n FROM sites WHERE tier=? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',level,b.x-30,b.x+30,b.y-30,b.y+30).n})).sort((a,b)=>a.n-b.n)[0];
+   const neighbor=lean||first('SELECT x,y FROM bases WHERE tier=? ORDER BY rowid DESC LIMIT 1',level)||{x,y};
    for(let i=0;i<256;i++){
     const radius=base?c.baseRadius[1]:i<30?24:i<45?Math.min(c.window/2,c.pointRadius[1]):c.pointRadius[1];
     const a=i<60?neighbor:i<120?{x,y}:null;
@@ -216,7 +219,7 @@ export function regional(storage,d,t){
    sql.exec('INSERT OR IGNORE INTO spacing SELECT id FROM sites');
    sql.exec("INSERT INTO spacing VALUES('v3')");
   }
-  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
+  for(const row of rows("SELECT q.id,s.x,s.y,s.tier,s.data FROM spacing q LEFT JOIN sites s ON s.id=q.id WHERE q.id NOT IN ('v2','v3','r2','a1','g1','b1') AND s.owner IS NULL AND s.id NOT IN (SELECT site FROM arrivals) LIMIT 8")){
    if(row.data){
     const at=free(row,false,row.id)?row:locate(row.tier,false,row);
     const info=JSON.parse(row.data);
@@ -228,7 +231,8 @@ export function regional(storage,d,t){
   function balance(level){
    const n=first('SELECT count(*) n FROM bases WHERE tier=?',level).n;
    for(const type of Object.keys(c.yields[level-1])){
-    const target=n?Math.max(1,Math.round(n/(type==='tokens'?c.perToken:c.perResource))):0;
+    const few=c.few?.[level-1],token=type==='tokens';
+    const target=n?Math.max(few?few[token?'tokens':'res']:1,Math.round(n/(token?c.perToken:few?.per||c.perResource))):0;
     const count=first('SELECT count(*) n FROM sites WHERE tier=? AND type=?',level,type).n;
     for(let i=count;i<target;i++)add(level,type);
     if(count>target)sql.exec('DELETE FROM sites WHERE id IN (SELECT id FROM sites WHERE tier=? AND type=? AND owner IS NULL AND id NOT IN (SELECT site FROM arrivals) ORDER BY json_extract(data,\'$.guard\') IS NULL,rowid DESC LIMIT ?)',level,type,count-target);
@@ -244,6 +248,8 @@ export function regional(storage,d,t){
     sql.exec('UPDATE sites SET data=?,rev=rev+1 WHERE id=?',JSON.stringify({...JSON.parse(row.data),guard:Object.fromEntries(Object.entries(c.guards[0]).map(([k,v])=>[k,Math.round(v*(1+c.variance[0]*(2*Math.random()-1)))]))}),row.id);
    sql.exec("INSERT INTO spacing VALUES('g1')");
   }
+  // Точек старшим ярусам стало больше: добавляем их один раз, не дожидаясь нового игрока.
+  if(!first("SELECT id FROM spacing WHERE id='b1'")){sql.exec("INSERT INTO spacing VALUES('b1')");balance(2);balance(3)}
   // Точки, начатые до этого правила, тоже должны наполняться.
   if(!first("SELECT id FROM spacing WHERE id='r2'")){
    sql.exec("INSERT OR IGNORE INTO refills SELECT id,? FROM sites WHERE owner IS NULL AND respawn IS NULL AND json_extract(data,'$.left')<json_extract(data,'$.total')",t+c.refill.ms);

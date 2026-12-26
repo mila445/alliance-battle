@@ -126,7 +126,10 @@ export const CONFIG={
   size:200,secPerCoord:120,longest:43200,demoMarch:40,demoHold:120,npc:26,tiers:[10,20,30],
   centers:[[50,60],[140,70],[100,150]],baseRadius:[6,32],pointRadius:[8,48],gap:9,siteGap:15,siteBase:10,approx:10,equalBand:.1,
   north:{r:30,margin:4},
-  perResource:4,perToken:6.5,npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
+  perResource:4,perToken:6.5,
+  // Второй и третий ярус: пока игроков мало, точек всё равно не меньше этого, а дальше одна на троих.
+  few:[null,{res:4,tokens:2,per:3},{res:4,tokens:2,per:3}],
+  npcPower:100,neighbor:{res:5000,rifle:40,shield:20,factory:10,vehicle:3},
   hold:{res:10800,tokens:21600},loadMin:60,respawn:1800,depleted:.02,refill:{ms:43200000},
   haul:[15,8,8],
   yields:[[600,30000,100],[1000,300000,150],[1500,1500000,200]].map(([steel,res,tokens])=>({steel,food:res,energy:res,fuel:res,tokens})),
@@ -698,7 +701,7 @@ function tasks(s){
  }
  return steps;
 }
-const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),bonus,metrics,battleLosses,check,scout});
+const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),toll:(...a)=>toll(...a),bonus,metrics,battleLosses,check,scout});
 export const siteBattle=world.battle;
 export const siteClash=world.clash;
 export const projectTrip=(s,m)=>world.project(s,m);
@@ -983,6 +986,12 @@ export function resistance(s){
  return (base+guests)*(1+Math.min(C.fence.cap,(s.fence||[]).length*C.fence.bonus));
 }
 // Потери вниз до целого, у командиров — шанс на каждого. seed нужен там, где бой просчитывают заранее и потом повторяют.
+// Проиграл — без потерь не уходят: половина от одного бойца округлялась до нуля, и одиночек слали без риска.
+// Командир гибнет только по своему редкому правилу.
+function toll(army,losses){
+ if(!Object.keys(losses).length){const id=entry(army).filter(([id,n])=>n>0&&!byId[id]?.commander).sort((a,b)=>b[1]-a[1])[0]?.[0];if(id)losses[id]=1}
+ return losses;
+}
 function fallen(id,n,f,seed){
  if(!byId[id]?.commander)return floor(n*f);
  let x=floor((seed??Math.random())*4294967296)^[...id].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0)|0,7),dead=0;
@@ -1004,7 +1013,7 @@ export function defend(s,raid,t){
   const win=A>D,R=C.raid;
   const own=win?Math.min(R.loss,R.loss*D/(A||1)):R.loss,theirs=win?R.loss:Math.min(R.loss,R.loss*A/(D||1));
   const cut=(army,f)=>Object.fromEntries(entry(army).map(([id,n])=>[id,fallen(id,n,f)]).filter(([,n])=>n>0));
-  const attackerLosses=cut(raid.army,own),defenderLosses=cut(s.army,theirs);
+  const attackerLosses=win?cut(raid.army,own):toll(raid.army,cut(raid.army,own)),defenderLosses=cut(s.army,theirs);
   const saved=Object.keys(defenderLosses).length?battleLosses(s,defenderLosses):0;
   for(const g of s.aid||[])for(const [id,n] of entry(cut(g.army,theirs)))g.army[id]-=n;
   const survivors=Object.fromEntries(entry(raid.army).map(([id,n])=>[id,n-(attackerLosses[id]||0)]).filter(([,n])=>n>0));

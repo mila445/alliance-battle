@@ -599,6 +599,19 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   reset();hq(A,11);hq(B,20);lay(G);assert((await go(A,{rifle:200})).ok);due(A,now+5000);now+=5001;await state(A);assert.equal(log(A).at(-1).win,false);
   const left=JSON.parse(row(free.id).data).guard;assert(left.rifle<400&&left.rifle>200);const again=await eye(A);assert(Math.abs(again.guard.rifle/120-left.rifle/400)<.02);
   read('UPDATE sites SET tier=1 WHERE id=?',free.id);for(const g of N)edit(g,s=>{s.sites.hq.l=1})}
+ { // Одиночка: проиграл — погиб, пустой отряд домой не едет. Командир под это правило не попадает.
+  reset();lay({rifle:40,shield:20});assert((await go(A,{rifle:1})).ok);due(A,now+5000);now+=5001;await state(A);
+  assert.equal(log(A).at(-1).win,false);assert.deepEqual(log(A).at(-1).losses,{rifle:1});assert.equal(player(A).get('base2').marches.length,0);assert.equal(player(A).get('base2').army.rifle,4999);
+  now+=2000;await state(A);assert.equal(read('SELECT * FROM trips WHERE owner=?',id(A)).length,0);
+  reset();lay({rifle:4000,shield:2000});edit(A,s=>{s.army.cmdtank=1});assert((await go(A,{cmdtank:1})).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches;assert.equal(m.length+(log(A).at(-1).losses.cmdtank||0),1);
+  // Точки второго яруса: один игрок — уже восемнадцать, и ближайшие рядом с ним.
+  const count=t=>Object.fromEntries(read('SELECT type,count(*) n FROM sites WHERE tier=? GROUP BY type',t).map(r=>[r.type,r.n])),was=count(1);
+  read("DELETE FROM spacing WHERE id='b1'");reset();edit(D,s=>{s.sites.hq.l=11});await state(D);
+  assert.deepEqual(count(2),{steel:4,food:4,energy:4,fuel:4,tokens:2});const home=read('SELECT * FROM bases WHERE id=?',id(D))[0];
+  assert(read('SELECT * FROM sites WHERE tier=2').filter(p=>Math.hypot(p.x-home.x,p.y-home.y)<=34).length>=2,'рядом есть точки');
+  await state(D);assert.equal(read("SELECT * FROM spacing WHERE id='b1'").length,1);
+  for(const p of read('SELECT * FROM sites')){for(const q of read('SELECT * FROM sites'))if(p.id!==q.id)assert(Math.hypot(p.x-q.x,p.y-q.y)>=12)}
+  edit(D,s=>{s.sites.hq.l=1});await state(D);assert.deepEqual(Object.keys(count(1)).sort(),Object.keys(was).sort())}
  { // Карточка войск владельца: видит отряд, который помнит карта, но потеряла база.
   const {troopCard}=await import('../server/telegram.mjs');reset();lay(null);assert((await go(A,{rifle:70})).ok);
   const read0=()=>objects.get('g:'+A).fetch(new Request('https://x/troops',{method:'POST',body:'{}'})).then(r=>r.json());
