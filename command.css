@@ -1077,7 +1077,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .lhLive::before{content:"";width:8px;height:8px;border-radius:50%;background:#3dffae;box-shadow:0 0 10px #3dffae;animation:lhPulse 1.3s ease-in-out infinite}
 #ops .lhLive time{font-variant-numeric:tabular-nums;color:#fff;font-weight:750}
 #ops .lhText strong{margin-top:4px;font-size:clamp(84px,31vw,136px);line-height:.98;font-weight:900;letter-spacing:-.065em;padding:0 .07em;color:#8dffd0;background:linear-gradient(180deg,#fff 12%,#a9ffdc 48%,#26d795 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 34px #18e59a80);animation:lhPop .7s cubic-bezier(.2,1.5,.35,1) .16s both}
-#ops #grand.luckyHour h2{margin:2px 0 6px;font-size:clamp(25px,7.6vw,32px);line-height:1.1;font-weight:800;letter-spacing:-.025em;color:#fff;text-shadow:none;text-transform:none;animation:none}
+#ops #grand.luckyHour h2{margin:8px 0 6px;font-size:clamp(25px,7.6vw,32px);line-height:1.1;font-weight:800;letter-spacing:-.025em;color:#fff;text-shadow:none;text-transform:none;animation:none}
 #ops #grand.luckyHour p{margin:0 0 20px;max-width:300px;font-size:15px;line-height:1.4;color:#b8cbc8}
 #ops #grand.luckyHour button{border:0;border-image:none;min-width:0;width:100%;max-width:340px;margin:0;box-shadow:none;text-shadow:none;font-family:inherit}
 #ops #grand.luckyHour .lhGo{position:relative;overflow:hidden;min-height:56px;border-radius:18px;background:linear-gradient(180deg,#6dffc2,#1fcf8d);color:#03261a;font-size:18px;font-weight:800;box-shadow:0 12px 34px #16d28f59,inset 0 1px #ffffffa6}
