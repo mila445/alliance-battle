@@ -331,6 +331,8 @@ function retire(){
  if(c.next)return;
  c.out=true;c.outAt=performance.now();box.classList.add('free');veils.forEach(v=>v.hidden=true);box.classList.remove('dark');
 }
+// Нажал на стрелку — командир выходит и повторяет, там же и «Пропустить обучение».
+finger.addEventListener('click',()=>{if(cue?.out){const n=repeat;show(cue);repeat=n}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cue?.live)cue.cut=true});
 addEventListener('pointerdown',()=>{touched=performance.now()},{capture:true,passive:true});
 function tick(){

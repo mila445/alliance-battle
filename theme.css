@@ -154,6 +154,7 @@ body:has(#ops):not(.editing) #ctrl #build{border:8px solid transparent;border-ra
 #lesson.leave *{pointer-events:none!important}
 #lesson :is(section,.hero){transition:top .3s ease,left .3s ease,opacity .25s,transform .3s}
 #lesson .ring{transition:box-shadow .3s}
+#lesson.free .finger{pointer-events:auto;cursor:pointer}
 #lesson.snap :is(section,.hero){transition:none}
 /* Командир ушёл: осталась только рамка у кнопки. */
 #lesson.free :is(section,.hero){opacity:0;transform:translateY(28px);pointer-events:none!important}
