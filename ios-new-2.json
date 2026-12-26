@@ -1,0 +1,76 @@
+[
+ {
+  "k": "2-меню · кнопки друг на друге button.snowy / button.brass 18×16",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "2-меню · кнопки друг на друге button.snowy / button.brass 18×34",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "плакат рулетки не показан",
+  "n": 2,
+  "d": [
+   "iphone-max/uk",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "сбой: Spread syntax requires ...iterable not be null or undefined",
+  "n": 4,
+  "d": [
+   "iphone-max/uk",
+   "ipad/en",
+   "album-844/ru",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "стены · кнопки друг на друге button / button.brass 108×54",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "стены · кнопки друг на друге button / button.brass 39×54",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 104×10",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 108×54",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 39×54",
+  "n": 1,
+  "d": [
+   "iphone-max/uk"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 44×10",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ }
+]

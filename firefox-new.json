@@ -1,0 +1,82 @@
+[
+ {
+  "k": "2-меню · кнопки друг на друге button.snowy / button.lhGo 32×15",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "2-меню · кнопки друг на друге button.snowy / button.lhGo 32×24",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "2-меню · кнопки друг на друге button.snowy / button.lhOk 32×29",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "bunker-reserve · окно шире экрана на 4",
+  "n": 2,
+  "d": [
+   "android-360/ru",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "bunker-reserve-ниже · окно шире экрана на 4",
+  "n": 2,
+  "d": [
+   "android-360/ru",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "плакат рулетки не показан",
+  "n": 1,
+  "d": [
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "сбой: can't access property Symbol.iterator, c is undefined",
+  "n": 2,
+  "d": [
+   "android-360/ru",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "стены · кнопки друг на друге button / button.brass 112×13",
+  "n": 1,
+  "d": [
+   "android-360/ru"
+  ]
+ },
+ {
+  "k": "стены · кнопки друг на друге button / button.brass 21×13",
+  "n": 1,
+  "d": [
+   "android-360/ru"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 112×18",
+  "n": 1,
+  "d": [
+   "android-360/ru"
+  ]
+ },
+ {
+  "k": "стройка · кнопки друг на друге button / button.brass 21×18",
+  "n": 1,
+  "d": [
+   "android-360/ru"
+  ]
+ }
+]
