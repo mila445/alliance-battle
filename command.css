@@ -1047,7 +1047,7 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops :is(.price,.costs,.stat,.force-row,.chest,button,.trackTitle) svg{flex:none}
 #ops .next .costs>*{min-width:max-content}
 #ops .next .costs svg{width:20px;height:20px}
-#ops .qty input{min-width:0;box-sizing:border-box}
+#ops .qty input{min-width:0;margin:0;box-sizing:border-box}
 @media(max-width:350px){#ops .price.goods{column-gap:3px;padding:3px 4px}#ops .price.goods svg{width:25px;height:25px}#ops .price.goods b{font-size:12px}}
 #ops #sheet{overflow-x:hidden}
 @media(max-width:380px){#ops #sheet .switchTabs button{flex:1 1 auto}}
