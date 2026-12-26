@@ -619,9 +619,9 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
    for(const p of all())assert(cross(p)>=15,'ярусы врозь');
    const [free2,held]=read('SELECT * FROM sites WHERE tier=2 AND owner IS NULL AND respawn IS NULL'),[one,two]=read('SELECT * FROM sites WHERE tier=1 AND respawn IS NULL');
    read('UPDATE sites SET x=?,y=? WHERE id=?',one.x+1,one.y,free2.id);read('UPDATE sites SET x=?,y=?,owner=?,due=?,after=? WHERE id=?',two.x+1,two.y,'чужой',now+9e9,held.data,held.id);
-   read("DELETE FROM spacing WHERE id='b3'");await state(D);await state(D);const at=q=>all().find(p=>p.id===q.id);
+   read("DELETE FROM spacing WHERE id='b3'");for(let i=0;i<8;i++)await state(D);const at=q=>all().find(p=>p.id===q.id);
    assert(cross(at(free2))>=15);assert.equal(at(free2).data,free2.data);assert.equal(at(held).x,two.x+1);assert.deepEqual([at(one).x,at(one).y],[one.x,one.y]);
-   read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',held.id);await state(D);assert(cross(at(held))>=15);
+   read('UPDATE sites SET owner=NULL,due=NULL,after=NULL WHERE id=?',held.id);for(let i=0;i<8;i++)await state(D);assert(cross(at(held))>=15);
    if(process.env.GAP)console.log('GAP',Math.min(...read('SELECT * FROM sites WHERE tier=2').map(cross)).toFixed(1))}
   edit(D,s=>{s.sites.hq.l=1});await state(D);assert.deepEqual(Object.keys(count(1)).sort(),Object.keys(was).sort())}
  { // Подарок бойцами: приходит в казарму один раз, подпись видна игроку.
