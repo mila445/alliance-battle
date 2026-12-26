@@ -1,5 +1,6 @@
 // Гирлянды: сами находят края крыш по модели здания и провисают вдоль них. Лампочки — одна пачка точек, провод — линии.
 import * as T from 'three';
+import {dark} from './winter-night.js';
 const {min,max,abs,hypot,floor,ceil,round,sin}=Math;
 const N=60;
 // Вид на модель сверху: высота в каждой клетке.
@@ -94,7 +95,7 @@ export function string(strands,{step=.36,sag=.13,tone=t=>t?GOLD:PARTY}={}){
 // place — место здания на карте (x,y,z,размер); на базе всё уже в мировых координатах.
 export function lampMaterial(shared,placed){
  return new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:shared,
-  vertexShader:`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least;varying vec3 c;varying float glow;
+  vertexShader:`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least,night;varying vec3 c;varying float glow;
   void main(){
    vec3 p=${placed?'position*place.w+place.xyz':'position'};float s=${placed?'place.w':'1.'};
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -103,28 +104,28 @@ export function lampMaterial(shared,placed){
    float ph=turn*2.4${placed?'+place.x*1.7+place.z':''};
    glow=.72+.28*sin(time*1.9-turn*.55)+.1*sin(time*4.3+ph);
    c=tint;
-   gl_PointSize=(max(least,unit*bulb))*(.9+.16*glow);
+   gl_PointSize=(max(least,unit*bulb))*(.9+.16*glow)*(1.+.45*night);
    // Издалека лампочки сливались бы в полосу: оставляем каждую вторую.
    if((unit*.36<least*.42||dense<.75)&&odd>.5)gl_Position=vec4(9.,9.,9.,1.);
    gl_Position.z-=.0012*gl_Position.w;
   }`,
-  fragmentShader:`varying vec3 c;varying float glow;void main(){
+  fragmentShader:`uniform float night;varying vec3 c;varying float glow;void main(){
    float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;
-   float body=1.-smoothstep(.34,.46,d),hot=1.-smoothstep(.0,.3,d),halo=(1.-d)*(1.-d)*glow;
+   float body=1.-smoothstep(.34-.1*night,.46-.1*night,d),hot=1.-smoothstep(.0,.3,d),halo=(1.-d)*(1.-d)*glow;
    vec3 rgb=mix(c*(.72+.34*glow),vec3(1.,.98,.92),hot*.75*glow);
-   gl_FragColor=vec4(rgb*body+c*halo*.62*(1.-body),body+halo*.42*(1.-body));}`});
+   gl_FragColor=vec4(rgb*body+c*halo*(.62+.45*night)*(1.-body),body+halo*.42*(1.-night)*(1.-body));}`});
 }
 export const wireMaterial=placed=>placed?new T.ShaderMaterial({vertexShader:'attribute vec4 place;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position*place.w+place.xyz,1.);gl_Position.z-=.0006*gl_Position.w;}',fragmentShader:'void main(){gl_FragColor=vec4(.07,.2,.13,1.);}'}):new T.LineBasicMaterial({color:0x14301f});
 
 // Общая карта: одна пачка на каждый вид постройки, места зданий приходят каждый кадр.
 export function mapGarlands(world,plan){
- const kinds=new Map(),shared={time:{value:0},high:{value:1},dense:{value:1},bulb:{value:.42},least:{value:4}},lamps=lampMaterial(shared,true),cords=wireMaterial(true);
+ const kinds=new Map(),shared={time:{value:0},high:{value:1},dense:{value:1},bulb:{value:.42},least:{value:4},night:{value:0}},lamps=lampMaterial(shared,true),cords=wireMaterial(true);
  const attr=(g,k,a,n)=>g.setAttribute(k,new T.BufferAttribute(new Float32Array(a),n));
  function make(form,options){
   const s=string(form(),options),place=new T.InstancedBufferAttribute(new Float32Array(4*96),4).setUsage(T.DynamicDrawUsage);
   const g=new T.InstancedBufferGeometry(),w=new T.InstancedBufferGeometry();
   attr(g,'position',s.at,3);attr(g,'tint',s.tint,3);attr(g,'turn',s.turn,1);attr(w,'position',s.wire,3);g.setAttribute('place',place);w.setAttribute('place',place);
-  const points=new T.Points(g,lamps),lines=new T.LineSegments(w,cords);points.renderOrder=3;points.name='map-garland';
+  const points=new T.Points(g,lamps),lines=new T.LineSegments(w,cords);points.renderOrder=1002;points.name='map-garland';
   for(const m of [points,lines]){m.frustumCulled=false;m.raycast=()=>{};world.add(m)}
   return {points,lines,place,n:0};
  }
@@ -133,7 +134,7 @@ export function mapGarlands(world,plan){
    if(!kinds.has(key))kinds.set(key,make(form,options));
    const k=kinds.get(key);if(k.n<96)k.place.setXYZW(k.n++,x,y,z,scale);
   },
-  begin(t,high,ratio){shared.time.value=t%3600;shared.high.value=high;shared.least.value=4*ratio;shared.dense.value=plan().bulbs;for(const k of kinds.values())k.n=0},
+  begin(t,high,ratio){shared.time.value=t%3600;shared.night.value=dark();shared.high.value=high;shared.least.value=4*ratio;shared.dense.value=plan().bulbs;for(const k of kinds.values())k.n=0},
   end(span){for(const k of kinds.values()){const on=k.n>0;k.points.visible=on;k.lines.visible=on&&plan().wires&&span<60;k.points.geometry.instanceCount=k.lines.geometry.instanceCount=k.n;if(on)k.place.needsUpdate=true}},
   dispose(){for(const k of kinds.values()){k.points.removeFromParent();k.lines.removeFromParent();k.points.geometry.dispose();k.lines.geometry.dispose()}lamps.dispose();cords.dispose();kinds.clear()}
  };

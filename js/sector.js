@@ -45,22 +45,25 @@ function lockLand(s){
  if(opened){tip.textContent=tr('Открыта новая земля');dispatchEvent(new CustomEvent('land-opened'))}
 }
 // В гостях показываем чужую базу. Свои обновления в это время не перерисовывают сцену.
-let guest=null;
+let guest=null,foreign=false,was=false;
 export function visitBase(base){
- guest=null;
+ guest=null;foreign=!!base;
  if(base){const view={...base,plans:{},steps:[]};sync(view,()=>{});guest=base}
 }
 export function sync(s,submit){
  if(guest)return;
 
  syncTurrets(s);
- if(state)for(const p of Object.values(s.sites)){
+ // Чужая база и возвращение с неё — не улучшение.
+ const same=!foreign&&!was;was=foreign;
+ if(state&&same)for(const p of Object.values(s.sites)){
   if(state.sites[p.k]&&p.l>state.sites[p.k].l)bursts.set(p.k,0);
  }
  lockLand(s);
  state=s;send=submit;
  const layout=JSON.stringify(s.sites);if(lastLayout===layout)return;
  lastLayout=layout;
+ if(!foreign){scene.userData.own={pid:s.pid,sites:s.sites};dispatchEvent(new CustomEvent('own-levels',{detail:scene.userData.own}))}
  sites.length=0;
  for(const b of models)b.holder.visible=false;
  for(const p of Object.values(s.sites)){

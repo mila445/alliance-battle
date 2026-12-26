@@ -4,9 +4,10 @@ import {BUILDINGS as sites} from './labels.js';
 import {warehouseReady} from './warehouse.js';
 import {eaves,string,coil,lampMaterial,wireMaterial} from './garland.js';
 import {plan} from './winter.js';
-const shared={time:{value:0},high:{value:1},dense:{value:1},bulb:{value:.36},least:{value:3}};
+import {dark} from './winter-night.js';
+const shared={time:{value:0},high:{value:1},dense:{value:1},bulb:{value:.36},least:{value:3},night:{value:0}};
 const points=new T.Points(new T.BufferGeometry(),lampMaterial(shared,false)),wires=new T.LineSegments(new T.BufferGeometry(),wireMaterial(false));
-points.name='garlands';points.renderOrder=3;wires.name='garland-wires';
+points.name='garlands';points.renderOrder=1002;wires.name='garland-wires';
 for(const m of [points,wires]){m.frustumCulled=false;m.raycast=()=>{};m.visible=false;scene.add(m)}
 const known=new Map(),one=new T.Vector3(1,1,1),frame=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Matrix4(),v=new T.Vector3();
 const place=b=>frame.compose(b.holder.position,b.holder.quaternion,one);
@@ -71,6 +72,6 @@ updaters.push(t=>{
  for(const b of sites){const k=known.get(b.holder);if(!k?.data||!b.holder.visible)continue;key+=b.key+'|';if(!moved&&!k.where.equals(place(b)))moved=true}
  if(key!==shown||moved){shown=key;gather()}
  renderer.getDrawingBufferSize(size);
- shared.time.value=t%3600;shared.high.value=size.y;shared.least.value=(p.bulbs<1?4.6:3.5)*renderer.getPixelRatio();shared.dense.value=p.bulbs;
+ shared.time.value=t%3600;shared.night.value=dark();shared.high.value=size.y;shared.least.value=(p.bulbs<1?4.6:3.5)*renderer.getPixelRatio();shared.dense.value=p.bulbs;
  points.visible=!!shown;wires.visible=!!shown&&!!p.wires;
 });

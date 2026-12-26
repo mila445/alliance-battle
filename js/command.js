@@ -1365,4 +1365,4 @@ naming(k=>name(kind(k)));
 startTutor({state:()=>s,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
  skip:()=>send({op:'coach',skip:true}),tidy:()=>{if(!strip.hidden)closeStrip()},
  amount:(id,n)=>{const row=[...sheet.querySelectorAll('.qty')].find(r=>r.dataset.id===id);if(row){const need=Math.min(n,+row.firstChild.max||n);set(row,need)}}});
-if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-hud.js')}
+if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-hud.js')}

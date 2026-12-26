@@ -14,6 +14,7 @@ import {vipGlow,vipShine} from './vip-mark.js';
 import {winter,snowfall,plan} from './winter.js';
 import {mapGarlands} from './garland.js';
 import {festive} from './map-festive.js';
+import {nightfall,LAMP} from './winter-night.js';
 
 const colors={fuel:'#ff904d',food:'#95e46c',energy:'#ffe678',steel:'#c6dcf8',tokens:'#ffbf21'};
 const icons=new Map();
@@ -50,7 +51,7 @@ function release(o){
 export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,400);
  const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
- const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null;
+ const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null,night=winter?nightfall(world):null;
  const baseFilter=renderer.shadowMap.type;
  let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
@@ -214,7 +215,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   }
   jobs.sort((a,b)=>a.distance-b.distance);
   for(const job of jobs){if(performance.now()>=until)break;job.run()}
-  forts.begin(t);sites.begin(t);domes.begin(t,low?0:high?2:1);festoon?.begin(t,h*ratio,ratio);const serverNow=clock();
+  forts.begin(t);sites.begin(t);domes.begin(t,low?0:high?2:1);festoon?.begin(t,h*ratio,ratio);night?.begin();const serverNow=clock();
   const cs=Math.cos(yaw),sn=Math.sin(yaw);
   for(const o of nodes.values())if(o.group){
    o.alpha=clamp(o.alpha+(o.leaving?-1:1)*dt/C.fadeMs,1);
@@ -227,6 +228,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
      const distance=Math.hypot(dx,dz);
      const close=span<C.fortFull&&distance<C.fortRadius;
      const detail=low?0:high&&close?2:span<C.fortMedium&&distance<C.fortRadius*1.55?1:0;
+     if(night)night.house(o.p.x,o.y+1.2*scale,o.p.y,(o.p.l?6.6:4.6)*scale,o.p.x*7+o.p.y);
      if(festoon)festive(festoon,forts,sites,o.p,rank(o.p),o.p.x,o.y,o.p.y,scale);
      if(!o.p.l)sites.show(o.p,o.p.x,o.y,o.p.y,scale,detail,data.map.me.name||data.name,high);
      else {
@@ -541,7 +543,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   const [hx,hy]=project(data.map.me,1),away=hx<0||hx>w||hy<100+inset||hy>h;
   if(away!==back.classList.contains('on'))back.classList.toggle('on',away);
   if(away){const turn=Math.round(Math.atan2(hx-w+39,h-51-hy)*180/Math.PI);if(back.turn!==turn){back.turn=turn;back.firstChild.style.transform='rotate('+turn+'deg)'}}
-  build(ms/1000);marches(ms/1000);renderer.render(world,camera);
+  build(ms/1000);marches(ms/1000);if(night){for(const q of vehicles)night.spot(q.x,q.top+.6,q.y,3.2*q.scale,LAMP,.85*night.level);night.end()}renderer.render(world,camera);
   if(!low||ms-lastHUD>=48||menuAt||fingers.size||flight){overlay();lastHUD=ms}
  }
  let tap=null;
@@ -616,7 +618,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 
