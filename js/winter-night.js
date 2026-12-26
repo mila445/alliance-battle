@@ -4,7 +4,7 @@ import * as T from 'three';
 import {plan} from './winter.js';
 const {min,max,sin}=Math,smooth=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),asked=local?new URLSearchParams(location.search).get('night'):null;
-let forced=asked===null||asked==='fast'?null:+asked;
+let forced=1;
 export const force=v=>{forced=v};
 // 0 — день, 1 — ночь. Смеркается и светает по пять минут.
 export function dark(now=Date.now()){
