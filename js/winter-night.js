@@ -15,7 +15,7 @@ export function dark(now=Date.now()){
 // Белый день → розовый закат → синяя ночь.
 const NOON=new T.Color(1,1,1),DUSK=new T.Color(.93,.76,.7),DEEP=new T.Color(.21,.27,.5);
 const shade=(n,c)=>n<.5?c.copy(NOON).lerp(DUSK,smooth(0,.5,n)):c.copy(DUSK).lerp(DEEP,smooth(.5,1,n));
-const LIMIT=220;
+const LIMIT=340;
 export function nightfall(world){
  const tone=new T.Color();
  const veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,uniforms:{tone:{value:tone}},

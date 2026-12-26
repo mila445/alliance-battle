@@ -14,7 +14,7 @@ export function level(x,z){
 }
 
 // ---------- лепка: гладкие формы с цветом в вершинах, всё в одной сетке ----------
-function clay(){
+export function clay(){
  const P=[],N=[],C=[],J=[],c=new T.Color(),m=new T.Matrix4(),nm=new T.Matrix3(),v=new T.Vector3();
  let joint=[0,0,0,0];
  function put(geo,color,matrix){
@@ -98,7 +98,7 @@ function gallop(material){
 }
 const HERDS=4,HERD=4,RUN=5,TEAM=6,ALL=HERDS*HERD+RUN+TEAM;
 const body=deer(),beat=new Float32Array(ALL).map((_,i)=>i*2.399%tau);
-body.setAttribute('beat',new T.InstancedBufferAttribute(beat,1));
+const pulse=new T.InstancedBufferAttribute(beat.slice(),1);body.setAttribute('beat',pulse);
 const herd=new T.InstancedMesh(body,gallop(bare(new T.MeshLambertMaterial({vertexColors:true}))),ALL);
 herd.name='reindeer';herd.frustumCulled=false;herd.raycast=()=>{};life.add(herd);
 
@@ -178,6 +178,7 @@ function shadow(i,x,z,a,w,l){stand(x,z,a,1,.07);o.scale.set(w,1,l);o.updateMatri
 const prev=[],lead=new T.Matrix4();
 const SPEED=8.2,PAUSE=30,SIZE=1.5;let ride=-10*SPEED,run=0,last=0,puffAt=0,puffN=0;
 export const show=(r,h)=>{ride=r;run=h??((r-JOIN+LAP/2)%LAP+LAP)%LAP}; // для проверки: поставить сани и стадо в нужное место
+export const road=s=>along(lap,LAP,((s%LAP)+LAP)%LAP),ROAD=LAP;
 function along(c,L,s){const k=min(1,max(0,s/L));c.getPointAt(k,pt);c.getTangentAt(k,v);return [pt.x,pt.z,atan2(v.x,v.z)]}
 updaters.push(t=>{
  const dt=min(.1,max(0,t-last));last=t;if(scene.userData.region)return;
@@ -221,6 +222,10 @@ updaters.push(t=>{
  }else{for(let i=0;i<TEAM;i++){herd.setMatrixAt(n+i,none);shade.setMatrixAt(n+i,none)}shade.setMatrixAt(ALL,none)}
  dust.visible=!!p.dust&&puffs.some(f=>f.t<1);
  if(dust.visible){puffs.forEach((f,i)=>{f.t+=dt*1.1;const k=f.t<1?1-f.t:0;dustPos.setXYZ(i,f.x+f.vx*f.t*1.6,f.y+.1+2.4*f.h*f.t*(1-f.t)+.25*f.t,f.z+f.vz*f.t*1.6);dustCol.setXYZW(i,1,1,1,.85*k)});dustPos.needsUpdate=dustCol.needsUpdate=true}
+ // Спрятанных оленей видеочипу не отдаём: сдвигаем видимых в начало списка.
+ const M=herd.instanceMatrix.array;let seen=0;
+ for(let i=0;i<ALL;i++){if(!M[i*16+5])continue;if(seen!==i)M.copyWithin(seen*16,i*16,i*16+16);if(pulse.array[seen]!==beat[i]){pulse.array[seen]=beat[i];pulse.needsUpdate=true}seen++}
+ herd.count=seen;
  herd.instanceMatrix.needsUpdate=shade.instanceMatrix.needsUpdate=true;
 });
 

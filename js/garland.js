@@ -76,15 +76,15 @@ export const coil=(x,z,r0,r1,y0,y1,turns)=>({tier:0,taut:true,line:[...Array(tur
 const PARTY=['#ff2f2a','#ffb31f','#20d65c','#2f9bff','#ff4fc3'],GOLD=['#ffc64a','#ffe09a'];
 export const tones={party:PARTY,gold:GOLD};
 // Нити → лампочки (x,y,z, цвет, номер) и отрезки провода.
-export function string(strands,{step=.36,sag=.13,tone=t=>t?GOLD:PARTY}={}){
+export function string(strands,{step=.36,sag=.13,deep=.34,tone=t=>t?GOLD:PARTY}={}){
  const at=[],tint=[],turn=[],wire=[],c=new T.Color();let n=0;
  for(const {line,tier,closed,taut} of strands){
   const palette=tone(tier).map(k=>c.set(k).getHex(T.SRGBColorSpace)).map(k=>[(k>>16)/255,(k>>8&255)/255,(k&255)/255]);
   let rest=0;
   for(let i=0;i<line.length-(closed?0:1);i++){
-   const a=line[i],b=line[(i+1)%line.length],L=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),drop=taut?0:min(.34,sag*L);
+   const a=line[i],b=line[(i+1)%line.length],L=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),drop=taut?0:min(deep,sag*L);
    const p=f=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f-4*drop*f*(1-f),a[2]+(b[2]-a[2])*f];
-   const cut=taut?1:4;for(let k=0;k<cut;k++)wire.push(...p(k/cut),...p((k+1)/cut));
+   const cut=taut?1:L>5?14:4;for(let k=0;k<cut;k++)wire.push(...p(k/cut),...p((k+1)/cut));
    const count=taut?0:max(1,round(L/step));
    for(let k=0;k<count;k++){const q=p(k/count);at.push(q[0],q[1]-.05,q[2]);tint.push(...palette[n%palette.length]);turn.push(n++)}
    if(taut){for(;rest<L;rest+=step){const q=p(rest/L);at.push(...q);tint.push(...palette[n%palette.length]);turn.push(n++)}rest-=L}
@@ -94,8 +94,8 @@ export function string(strands,{step=.36,sag=.13,tone=t=>t?GOLD:PARTY}={}){
 }
 // place — место здания на карте (x,y,z,размер); на базе всё уже в мировых координатах.
 export function lampMaterial(shared,placed){
- return new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:shared,
-  vertexShader:`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least,night;varying vec3 c;varying float glow;
+ return new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{lit:{value:1},...shared},
+  vertexShader:`${placed?'attribute vec4 place;':''}attribute vec3 tint;attribute float turn;uniform float time,high,dense,bulb,least,night,lit;varying vec3 c;varying float glow;
   void main(){
    vec3 p=${placed?'position*place.w+place.xyz':'position'};float s=${placed?'place.w':'1.'};
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -109,10 +109,12 @@ export function lampMaterial(shared,placed){
    if((unit*.36<least*.42||dense<.75)&&odd>.5)gl_Position=vec4(9.,9.,9.,1.);
    gl_Position.z-=.0012*gl_Position.w;
   }`,
-  fragmentShader:`uniform float night;varying vec3 c;varying float glow;void main(){
+  fragmentShader:`uniform float night,lit;varying vec3 c;varying float glow;void main(){
    float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;
    float body=1.-smoothstep(.34-.1*night,.46-.1*night,d),hot=1.-smoothstep(.0,.3,d),halo=(1.-d)*(1.-d)*glow;
    vec3 rgb=mix(c*(.72+.34*glow),vec3(1.,.98,.92),hot*.75*glow);
+   // Погашенная лампочка — просто цветное стекло без сияния.
+   rgb=mix(c*.55+.08,rgb,lit);halo*=lit;
    gl_FragColor=vec4(rgb*body+c*halo*(.62+.45*night)*(1.-body),body+halo*.42*(1.-night)*(1.-body));}`});
 }
 export const wireMaterial=placed=>placed?new T.ShaderMaterial({vertexShader:'attribute vec4 place;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position*place.w+place.xyz,1.);gl_Position.z-=.0006*gl_Position.w;}',fragmentShader:'void main(){gl_FragColor=vec4(.07,.2,.13,1.);}'}):new T.LineBasicMaterial({color:0x14301f});

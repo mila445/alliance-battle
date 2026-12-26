@@ -3,6 +3,7 @@ import {THREE as T,scene} from './core.js';
 import {shape} from './desert.js';
 import {plan} from './winter.js';
 import {level,track,GROVE} from './winter-life.js';
+import {taken} from './winter-town.js';
 const yard=new T.Group();yard.name='winterYard';scene.add(yard);
 const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 const list={snowman:[],acacia:[],grass:[],shrub:[]};
@@ -15,7 +16,7 @@ for(const x of [-GROVE,GROVE])for(const z of [-GROVE,GROVE])for(const [dx,dz,k,q
 for(let i=0;i<230;i++){
  const a=rnd()*6.283,r=1+rnd()*rnd()*1.25,m=37/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),x=Math.cos(a)*m*r,z=Math.sin(a)*m*r,k=rnd(),A=rnd()*6.28,S=rnd();
  const kind=k<.46?'acacia':k<.53?'snowman':k<.8?'shrub':'grass';
- if(track(x,z)>(kind==='acacia'?1.2:.7))add(kind,x,z,kind==='acacia'?1.1+S*1.2:kind==='snowman'?1.3:1.5+S*1.6,A);
+ if(track(x,z)>(kind==='acacia'?1.2:.7)&&!taken(x,z,kind==='acacia'?1.6:.8))add(kind,x,z,kind==='acacia'?1.1+S*1.2:kind==='snowman'?1.3:1.5+S*1.6,A);
 }
 const o=new T.Object3D(),meshes=[];
 for(const [kind,items] of Object.entries(list)){

@@ -93,6 +93,8 @@ const sides=[
 const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:T.DoubleSide});
 let mines=0;
 sides.forEach((list,side)=>{
+ // Зимой вместо подбитой техники стоит пряничный городок (js/winter-town.js).
+ if(winter)return;
  const parts=[...list];
  // Зимой мины под снегом: по этой полосе бегают олени и едет Санта.
  if(!winter)
