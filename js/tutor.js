@@ -3,8 +3,9 @@
 import {tr,lang} from './i18n.js';
 import {say,hush,canSpeak,speaking,hasVoice,preload,tryAudio} from './sound.js';
 import {screenOf} from './sector.js';
+import {winter} from './winter.js';
 const box=document.createElement('div');box.id='lesson';box.hidden=true;
-box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><img class="hero" src="img/commander.webp" alt=""><section role="status"><img src="img/commander-face.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
+box.innerHTML='<i class="veil"></i><i class="veil"></i><i class="veil"></i><i class="veil"></i><div class="ring"></div><svg class="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M24 2L46 28H33V58H15V28H2Z"/></svg><img class="hero" src="img/'+(winter?'winter/':'')+'commander.webp" alt=""><section role="status"><img src="img/'+(winter?'winter/':'')+'commander-face.webp" alt=""><div><b></b><p></p></div><footer><button class="skip"></button><button class="next"></button></footer></section>';
 document.body.append(box);
 const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),finger=box.querySelector('.finger'),card=box.querySelector('section'),hero=box.querySelector('.hero');
 const next=box.querySelector('.next'),skip=box.querySelector('.skip');

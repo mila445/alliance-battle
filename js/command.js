@@ -17,6 +17,7 @@ import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} 
 import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
 import {keepTidy} from './tidy.js';
+if(winter)document.documentElement.classList.add('winter');
 const css=document.createElement('link');css.rel='stylesheet';css.href='command.css'+(globalThis.BUILD||'');
 const look=css.cloneNode();look.href='theme.css'+(globalThis.BUILD||'');document.head.append(css,look);
 const root=document.createElement('div');root.id='ops';
@@ -1365,4 +1366,4 @@ naming(k=>name(kind(k)));
 startTutor({state:()=>s,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
  skip:()=>send({op:'coach',skip:true}),tidy:()=>{if(!strip.hidden)closeStrip()},
  amount:(id,n)=>{const row=[...sheet.querySelectorAll('.qty')].find(r=>r.dataset.id===id);if(row){const need=Math.min(n,+row.firstChild.max||n);set(row,need)}}});
-if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-hud.js')}
+if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-elves.js');import('./winter-hud.js')}

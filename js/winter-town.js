@@ -11,19 +11,19 @@ const skin=bare(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const COOKIE=0xb0642c,BAKED=0x7d3f1a,ICING=0xfffaf2,CHOCO=0x4a2413,RED=0xd8232a,CANDY=[0xe8323c,0x35b95a,0xffc02e,0x3d8ff0,0xf06ab8,0xf47a2a];
 
 // ---------- места: сторона базы, вдоль стороны, от центра, поворот, вид ----------
-const turn=(side,u,d)=>{const a=side*PI/2,c=Math.round(cos(a)),s=Math.round(sin(a));return [c*u+s*d,c*d-s*u,a]};
-const HOUSES=[[0,-17,40.6,.12,0],[0,1,42,-.05,1],[0,18,40.4,-.14,2],[1,-18,40.5,.12,1],[1,0,41.8,.04,2],[1,17,40.6,-.12,0],[2,-17,40.5,.1,2],[2,1,42,0,0],[2,18,40.6,-.12,1],[3,13,41,-.1,1],[3,-1,41.6,.05,0],[3,24,40.4,-.16,2]]
+export const turn=(side,u,d)=>{const a=side*PI/2,c=Math.round(cos(a)),s=Math.round(sin(a));return [c*u+s*d,c*d-s*u,a]};
+export const HOUSES=[[0,-17,40.6,.12,0],[0,1,42,-.05,1],[0,18,40.4,-.14,2],[1,-18,40.5,.12,1],[1,0,41.8,.04,2],[1,17,40.6,-.12,0],[2,-17,40.5,.1,2],[2,1,42,0,0],[2,18,40.6,-.12,1],[3,13,41,-.1,1],[3,-1,41.6,.05,0],[3,24,40.4,-.16,2]]
  .map(([side,u,d,r,kind])=>{const [x,z,a]=turn(side,u,d);return {x,z,a:a+PI+r,kind,side,u,d}});
 const LAMPS=[0,1,2,3].flatMap(side=>[-26.6,-8.9,8.9,26.6].map(u=>{const [x,z,a]=turn(side,u,30.1);return {x,z,a,side,k:abs(u)>20?.55:1}}));
 export const taken=(x,z,r=0)=>HOUSES.some(h=>hypot(h.x-x,h.z-z)<5.6+r)||PROPS.some(p=>hypot(p.x-x,p.z-z)<1.4+r)||HOUSES.some(h=>{ // дорожка к двери
- const c=cos(h.side*PI/2),s=sin(h.side*PI/2),u=c*x-s*z,d=s*x+c*z;return abs(u-h.u)<1.5+r&&d>33&&d<h.d});
+ const c=cos(h.side*PI/2),s=sin(h.side*PI/2),u=c*x-s*z,d=s*x+c*z;return abs(u-h.u)<1.7+r&&d>33&&d<h.d});
 // Леденцы и сладости между домиками.
 const PROPS=[];
 for(const h of HOUSES)for(const s of [-1,1]){
  const put=(kind,u,d,size,r=0)=>{const [x,z,a]=turn(h.side,h.u+s*u,d);PROPS.push({side:h.side,kind,x,z,a:a+PI+r,size,seed:PROPS.length})};
- put('cane',1.55,35.6,1.25,s>0?PI:0);                    // пара тростей у начала дорожки
- put('lolly',4.9,h.d-2.6+.5*s,s>0?1.25:1.05,-.25*s);
- put('gift',3.3,h.d-4.1,1.1,.5*s);
+ put('cane',1.75,37,1.25,s>0?PI:0);                    // пара тростей у начала дорожки
+ put('lolly',5.2,h.d-1.2+.5*s,s>0?1.25:1.05,-.25*s);
+ put('gift',4.1,h.d-2.7,1.05,.5*s);
 }
 
 // ---------- лепка ----------
@@ -140,28 +140,16 @@ function pane(list,color,order,opacity){
 pane(lampPanes,0xc9d8df,2,.75).name='lantern-off';
 const lit=pane([...panes,...lampPanes],0xffdf8a,1003,0);lit.name='town-lit';lit.visible=false;
 
-// ---------- дорожки: пряничная плитка с кромкой из глазури ----------
-function tile(){
- const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');let s=9;const r=()=>(s=s*48271%2147483647)/2147483647;
- g.fillStyle='#f4ece2';g.fillRect(0,0,256,256);
- for(let y=0;y<4;y++)for(let x=-1;x<4;x++){
-  const X=26+x*68+(y%2)*34,Y=y*64+4,w=60,h=56;if(X+w<28||X>228)continue;const a=max(28,X),b=min(228,X+w);
-  g.fillStyle=['#b9743a','#c47f45','#a9652f','#bd7a40'][floor(r()*4)];g.beginPath();g.roundRect?g.roundRect(a,Y,b-a,h,11):g.rect(a,Y,b-a,h);g.fill();
-  g.fillStyle='#ffffff30';g.fillRect(a+6,Y+5,max(0,b-a-12),5);g.fillStyle='#6b371820';g.fillRect(a+4,Y+h-9,max(0,b-a-8),6);
-  if(b-a>40){g.fillStyle='#fff6e8b0';for(const [p,q] of [[.3,.35],[.7,.35],[.5,.68]]){g.beginPath();g.arc(a+(b-a)*p,Y+h*q,3,0,7);g.fill()}}
- }
- // Кромка: глазурь волной и цветные драже.
- for(const side of [0,1])for(let i=0;i<8;i++){const x=side?256-15:15,y=i*32+16;g.fillStyle='#ffffff';g.beginPath();g.arc(side?256-20:20,y,17,0,7);g.fill();g.fillStyle=['#e8323c','#35b95a','#ffc02e','#3d8ff0'][i%4];g.beginPath();g.arc(x,y,7,0,7);g.fill();g.fillStyle='#ffffffa0';g.beginPath();g.arc(x-2,y-2.5,2,0,7);g.fill()}
- const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
-}
+// ---------- дорожки: брусчатка под снегом, края тают в сугробах (tools/road.py) ----------
+const stones=new T.TextureLoader().load(new URL('../img/winter/road.webp',import.meta.url).href);stones.colorSpace=T.SRGBColorSpace;stones.wrapT=T.RepeatWrapping;stones.anisotropy=8;
 {
  const pos=[],uv=[],idx=[];
  const ribbon=(points,width,close)=>{let run=0;const base=pos.length/3;points.forEach(([x,z,a],i)=>{if(i)run+=hypot(x-points[i-1][0],z-points[i-1][1]);for(const s of [-1,0,1]){const X=x+s*width/2*cos(a),Z=z-s*width/2*sin(a);pos.push(X,level(X,Z)+.09,Z);uv.push((s+1)/2,run/width)}if(i)for(const e of [0,1]){const k=base+(i-1)*3+e;idx.push(k,k+1,k+3,k+1,k+4,k+3)}})};
  // Большой круг идёт по трассе саней: олени и Санта бегут по дорожке.
- const n=150;ribbon(Array.from({length:n+1},(_,i)=>road(i/n*ROAD)),4.4);
- for(const h of HOUSES){const list=[];for(let i=0;i<=5;i++){const [x,z,a]=turn(h.side,h.u,34.6+(h.d-3.1-34.6)*i/5);list.push([x,z,a])}ribbon(list,2.1)}
+ const n=220;ribbon(Array.from({length:n+1},(_,i)=>road(i/n*ROAD)),5.2);
+ for(const h of HOUSES){const list=[];for(let i=0;i<=5;i++){const [x,z,a]=turn(h.side,h.u,34.9+(h.d-2.7-34.9)*i/5);list.push([x,z,a])}ribbon(list,3)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- const m=new T.Mesh(g,bare(new T.MeshLambertMaterial({map:tile(),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));m.name='ginger-road';m.receiveShadow=true;m.raycast=()=>{};m.matrixAutoUpdate=false;town.add(m);
+ const m=new T.Mesh(g,bare(new T.MeshLambertMaterial({map:stones,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));m.name='ginger-road';m.receiveShadow=true;m.raycast=()=>{};m.matrixAutoUpdate=false;town.add(m);
 }
 
 // ---------- гирлянды от фонаря к фонарю ----------

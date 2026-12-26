@@ -4,8 +4,10 @@ export const inviteLink=s=>'https://t.me/AllianceBattleGameBot?start=r_'+s.pid;
 export const inviteText=()=>tr('Залетай в «Битву альянсов»! Строим базы, собираем армию и воюем вместе. Твоя база уже ждёт:');
 export const inviteReady=s=>Math.max(0,Math.min(s.invite.max,s.invites?.done||0)-s.invite.got);
 export const troopsFor=(s,from,to)=>s.invite.steps.filter(([at])=>at>from&&at<=to).map(([,id,n])=>({id,n}));
+// Зимой на картинках новогодний Грач.
+const art_=file=>'img/'+(globalThis.document?.documentElement?.classList?.contains('winter')&&/^(scene|scene-ru|hero|button)$/.test(file)?'winter/invite-':'invite/')+file+'.webp';
 // Кнопка на базе по картинке Куна (img/invite): рамка светится, вертолёт покачивается, плюс пульсирует, летят искры.
-export const inviteBadge=()=>'<span class="fi" aria-hidden="true"><img class="fbCard" alt="" src="img/invite/button.webp"><img class="heli" alt="" src="img/invite/heli.webp"><img class="aura" alt="" src="img/invite/glow.webp"><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><img class="plus" alt="" src="img/invite/plus.webp"><i class="shine"></i></span>';
+export const inviteBadge=()=>'<span class="fi" aria-hidden="true"><img class="fbCard" alt="" src="'+art_('button')+'"><img class="heli" alt="" src="img/invite/heli.webp"><img class="aura" alt="" src="img/invite/glow.webp"><i class="spark"></i><i class="spark"></i><i class="spark"></i><i class="spark"></i><img class="plus" alt="" src="img/invite/plus.webp"><i class="shine"></i></span>';
 const word=(n,one,few,many)=>{const a=n%100,b=n%10;return tr(a>10&&a<15?many:b===1?one:b>1&&b<5?few:many)};
 export const friendsWord=n=>lang==='en'?n===1?'friend':'friends':word(n,'друг','друга','друзей');
 export function inviteWindow(s,{btn,art,face,plain,fmt,unit}){
@@ -14,7 +16,7 @@ export function inviteWindow(s,{btn,art,face,plain,fmt,unit}){
  const next=I.steps.find(([at])=>at>done);
  const step=(n,icon,text)=>'<li><i>'+icon+'</i><b>'+n+'</b><span>'+text+'</span></li>';
  // Картина Куна (img/invite): русские слова нарисованы на ней, для других языков та же сцена без слов и живой текст. «+10» тоже на картине: поменяется I.each — перерисовать.
- const ru=lang==='ru',[lead,...rest]=tr('Зови друзей в бой!').split(/ (?=\S+ \S+$)/),layer=(cls,file)=>'<img class="'+cls+'" alt="" src="img/invite/'+file+'.webp">';
+ const ru=lang==='ru',[lead,...rest]=tr('Зови друзей в бой!').split(/ (?=\S+ \S+$)/),layer=(cls,file)=>'<img class="'+cls+'" alt="" src="'+art_(file)+'">';
  const hero='<section class="muster'+(ru?'':' worded')+'" role="img" aria-label="'+tr('Зови друзей в бой!')+' '+tr('За каждого друга')+' +'+I.each+'">'+layer('scene',ru?'scene-ru':'scene')+'<i class="moon"></i><i class="fire"></i><i class="fire right"></i><i class="beacon"></i>'+layer('chopper','chopper1')+layer('chopper two','chopper2')+
   '<div class="fan">'+I.steps.map(([,id],i)=>'<b style="--i:'+(i-1.5)+';--n:'+i+'"><img alt="" src="'+unit(id).image+'"></b>').join('')+'</div>'+layer('major','hero')+
   (ru?'':'<h2>'+lead+'<span>'+rest.join(' ')+'</span></h2><p>'+tr('За каждого друга')+'</p>')+'<i class="gleam'+(ru?'':' part')+'"></i>'+[12,27,44,63,82,94].map((x,i)=>'<i class="ash" style="left:'+x+'%;--n:'+i+'"></i>').join('')+'</section>';

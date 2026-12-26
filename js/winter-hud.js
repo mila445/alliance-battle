@@ -58,5 +58,29 @@ const css=document.createElement('style');css.textContent=`
 #ops header section button.snowy::before{top:-6px!important;left:-5px!important}
 `;
 css.textContent+='#roofSnow{position:fixed;height:21px;background-size:100% 100%;pointer-events:none;z-index:9}#roofSnow[hidden]{display:none}';document.head.append(css);document.documentElement.classList.add('winter');
+// ---------- гирлянда по краю карточек бойцов и техники: еловая нить с лампочками, картинку не закрывает ----------
+function festoon(shift){
+ const c=document.createElement('canvas'),K=3,S=112;c.width=c.height=S*K;const g=c.getContext('2d');g.scale(K,K);g.lineCap='round';
+ const tones=['#ff3b30','#ffc02e','#2ee06a','#3aa0ff','#ff5ac8'],bulb=(x,y,i)=>{const on=(i+shift)%2===0,t=tones[i%5];
+  if(on){const f=g.createRadialGradient(x,y,0,x,y,7.5);f.addColorStop(0,t+'cc');f.addColorStop(1,t+'00');g.fillStyle=f;g.beginPath();g.arc(x,y,7.5,0,7);g.fill()}
+  g.fillStyle=on?t:'#1d2b2bcc';g.beginPath();g.arc(x,y,2.9,0,7);g.fill();if(!on){g.fillStyle=t+'99';g.beginPath();g.arc(x,y,2.6,0,7);g.fill()}
+  g.fillStyle=on?'#fffbe8':'#ffffff66';g.beginPath();g.arc(x-.7,y-.8,on?1.3:.7,0,7);g.fill()};
+ // Одна сторона: ветка идёт волной с шагом 48, поэтому кусок повторяется без шва.
+ for(let side=0;side<4;side++){
+  g.save();g.translate(S/2,S/2);g.rotate(side*Math.PI/2);g.translate(-S/2,-S/2);
+  const at=x=>9+1.9*Math.sin((x-32)/48*Math.PI*2);
+  for(let pass=0;pass<3;pass++)for(let x=9;x<S-9;x+=.75){const n=Math.floor(x/.75),a=(n%2?1:-1)*(.7+hash(n%64,pass+3)*.75)+(pass-1)*.12,l=3+hash(n%64,pass)*2.6;g.strokeStyle=['#0f4a2a','#1c7a40','#48ad63'][pass];g.lineWidth=pass===2?.45:.8;g.beginPath();g.moveTo(x,at(x));g.lineTo(x+l*Math.cos(a),at(x)+l*Math.sin(a));g.stroke()}
+  for(let i=0;i<3;i++){const x=40+i*16;bulb(x,at(x)+1.5,i+side)}
+  g.restore();
+ }
+ // Углы: бант и лампочка.
+ for(const [x,y,i] of [[10,10,0],[S-10,10,1],[S-10,S-10,2],[10,S-10,3]]){if(i<2){g.fillStyle='#d3202a';for(const s of [-1,1]){g.beginPath();g.ellipse(x+s*4.4,y-.6,4.6,2.9,s*.35,0,7);g.fill();g.beginPath();g.ellipse(x+s*2.4,y+4.6,1.5,4.2,-s*.35,0,7);g.fill()}g.fillStyle='#ff6a5e';g.beginPath();g.arc(x,y,2.2,0,7);g.fill()}else bulb(x,y,i+1)}
+ return 'url('+c.toDataURL('image/png')+')';
+}
+{
+ const A=festoon(0),B=festoon(1),frame='96/20px/6px round',sel=n=>['.carousel .unit .slide img','.rankFace img','.trophies article>img'].map(q=>n+' '+q).join();
+ css.textContent+=':root{--fest:'+A+';--fest2:'+B+'}'+sel('#ops #sheet')+'{box-sizing:border-box;border:8px solid transparent;border-image:var(--fest) '+frame+'}#ops #sheet .trophies article>img{border-width:12px;border-image-width:17px;border-image-outset:0}#ops .rankFace{overflow:visible}#ops #sheet .rankFace img{border-radius:8px}#ops #sheet .carousel .unit.lock .slide img{border-image-source:var(--fest2)}'+
+ '@keyframes festoon{0%,49%{border-image-source:var(--fest)}50%,100%{border-image-source:var(--fest2)}}'+sel(':root[data-fx=high] #ops #sheet')+'{animation:festoon 1.8s step-end infinite}@media(prefers-reduced-motion:reduce){'+sel(':root #ops #sheet')+'{animation:none!important}}';
+}
 const all=()=>{dress();cover()};all();setInterval(all,700);addEventListener('resize',cover);
 let wait;new MutationObserver(()=>{if(!wait)wait=requestAnimationFrame(()=>{wait=0;all()})}).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});

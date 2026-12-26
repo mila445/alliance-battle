@@ -106,7 +106,8 @@ herd.name='reindeer';herd.frustumCulled=false;herd.raycast=()=>{};life.add(herd)
 const spot=document.createElement('canvas');spot.width=spot.height=64;
 {const g=spot.getContext('2d'),f=g.createRadialGradient(32,32,4,32,32,31);f.addColorStop(0,'#1c3350a8');f.addColorStop(.55,'#1c335058');f.addColorStop(1,'#1c335000');g.fillStyle=f;g.fillRect(0,0,64,64)}
 const disc=new T.PlaneGeometry(1,1);disc.rotateX(-PI/2);
-const shade=new T.InstancedMesh(disc,new T.MeshBasicMaterial({map:new T.CanvasTexture(spot),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),ALL+1);
+export const blob=[disc,null];
+const shade=new T.InstancedMesh(disc,blob[1]=new T.MeshBasicMaterial({map:new T.CanvasTexture(spot),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),ALL+1);
 shade.name='lifeShade';shade.frustumCulled=false;shade.raycast=()=>{};shade.renderOrder=1;life.add(shade);
 
 // ---------- сани, Санта и мешок ----------
@@ -157,12 +158,13 @@ dust.name='snowDust';dust.frustumCulled=false;dust.raycast=()=>{};dust.visible=f
 // ---------- пути ----------
 // Круг идёт сразу за стеной, на виду у игрока. По нему бегает стадо, а Санта приезжает издалека, объезжает базу и уезжает.
 // Остальные стада кружат вокруг рощ в углах.
-const D=32.7,K=34.6,LAPS=[[-D,0],[-D,17],[-D+.3,27],[-K+1,K-1],[-27,D-.3],[-17,D],[0,D],[17,D],[27,D-.3],[K-1,K-1],[D-.3,27],[D,17],[D,0],[D,-17],[D-.3,-27],[K-1,-K+1],[27,-D+.3],[17,-D],[0,-D],[-17,-D]];
+// Квадрат с круглыми углами: внутри остаются забор, вышки и фонари.
+const D=33.8,R=9,LAPS=[],side=(p,q)=>{for(let i=0;i<=8;i++)LAPS.push([p[0]+(q[0]-p[0])*i/8,p[1]+(q[1]-p[1])*i/8])},E=D-R;
+side([-D,0],[-D,E]);for(const [cx,cz,a,p,q] of [[-E,E,PI,[-E,D],[E,D]],[E,E,PI/2,[D,E],[D,-E]],[E,-E,0,[E,-D],[-E,-D]]]){for(let i=1;i<6;i++){const w=a-i*PI/12;LAPS.push([cx+R*cos(w),cz+R*sin(w)])}side(p,q)}
+const LAST=[...Array(5)].map((_,i)=>{const w=-PI/2-(i+1)*PI/12;return [-E+R*cos(w),-E+R*sin(w)]});
 const line=(p,closed)=>{const c=new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z)),closed,'centripetal');c.arcLengthDivisions=900;return c};
-const lap=line([...LAPS,[-27,-D+.3],[-K+1,-K+1],[-D+.3,-27],[-D,-17]],true),LAP=lap.getLength();
-const curve=line([[-128,-30],[-90,-16],[-62,-9.4],[-48,-9],[-40,-8.8],[-35.3,-8.2],[-33,-4.6],...LAPS,[-30,-D-.1],[-45,-33.7],[-62,-39],[-92,-56],[-126,-74]]),LONG=curve.getLength();
-// Где сани въезжают на круг: стадо в этот миг должно быть на другой стороне базы.
-let JOIN=0;for(let i=0,b=1e9;i<=2000;i++){const p=curve.getPointAt(i/2000*.6),d=hypot(p.x+D,p.z);if(d<b){b=d;JOIN=i/2000*.6*LONG}}
+const lap=line([...LAPS,...LAST,[-D,-E],[-D,-E*.66],[-D,-E*.33]],true),LAP=lap.getLength();
+const curve=line([[-128,-30],[-90,-16],[-62,-9.4],[-48,-9],[-41,-8.8],[-36.6,-7.9],[-34.3,-4.4],...LAPS,[-34,-D-.1],[-47,-35],[-62,-39.6],[-92,-56],[-126,-74]]),LONG=curve.getLength();
 export const GROVE=41.6,LOOP=[6.3,5.1];
 const marks=[...Array(300).keys()].map(i=>curve.getPoint(i/299));
 export const track=(x,z)=>{ // насколько близко точка к трассе или кругу оленей; деревья там не растут
@@ -176,8 +178,10 @@ function stand(x,z,a,s,lift=0){ // ставит на землю с наклон�
 }
 function shadow(i,x,z,a,w,l){stand(x,z,a,1,.07);o.scale.set(w,1,l);o.updateMatrix();shade.setMatrixAt(i,o.matrix)}
 const prev=[],lead=new T.Matrix4();
-const SPEED=8.2,PAUSE=30,SIZE=1.5;let ride=-10*SPEED,run=0,last=0,puffAt=0,puffN=0;
-export const show=(r,h)=>{ride=r;run=h??((r-JOIN+LAP/2)%LAP+LAP)%LAP}; // для проверки: поставить сани и стадо в нужное место
+const SPEED=8.2,PAUSE=45,SIZE=1.5;let ride=-1,run=-1,turn=0,calm=12,last=0,puffAt=0,puffN=0;
+export const show=(r,h)=>{ride=r??-1;run=h??-1;calm=1e9}; // для проверки: поставить сани или стадо в нужное место
+// Кто сейчас несётся по дорожке: от этих точек разбегаются эльфы.
+export const rushing=[];
 export const road=s=>along(lap,LAP,((s%LAP)+LAP)%LAP),ROAD=LAP;
 function along(c,L,s){const k=min(1,max(0,s/L));c.getPointAt(k,pt);c.getTangentAt(k,v);return [pt.x,pt.z,atan2(v.x,v.z)]}
 updaters.push(t=>{
@@ -191,19 +195,21 @@ updaters.push(t=>{
   const x=cx+rx*cos(w),z=cz+rz*sin(w),a=atan2(-dir*rx*sin(w),dir*rz*cos(w)),s=(i?1.26:1.45)-.05*(i%3);
   stand(x,z,a,s);herd.setMatrixAt(n,o.matrix);shadow(n,x,z,a,1.3*s,2.5*s);
  }
- run=(run+dt*SPEED)%LAP;
+ // По дорожке по очереди проносятся то Санта, то стадо, между ними долгая тишина.
+ rushing.length=0;
+ if(ride<0&&run<0){calm-=dt;if(calm<=0){if(turn++%2)run=0;else ride=0}}
+ if(ride>=0&&(ride+=dt*SPEED)>LONG+4){ride=-1;calm=PAUSE}
+ if(run>=0&&(run+=dt*SPEED)>LONG+18){run=-1;calm=PAUSE}
  for(let i=0;i<RUN;i++,n++){
-  if(i>=p.run){herd.setMatrixAt(n,none);shade.setMatrixAt(n,none);continue}
-  const [x,z,a]=along(lap,LAP,((run-i*2.5)%LAP+LAP)%LAP),side=(i%2?1:-1)*(i?.75:0),X=x+side*cos(a),Z=z-side*sin(a),s=i?1.3-.05*(i%3):1.48;
-  stand(X,Z,a,s);herd.setMatrixAt(n,o.matrix);shadow(n,X,Z,a,1.3*s,2.5*s);
+  const at=run-i*2.7;
+  if(run<0||i>=p.run||at<=0||at>=LONG){herd.setMatrixAt(n,none);shade.setMatrixAt(n,none);continue}
+  const [x,z,a]=along(curve,LONG,at),side=(i%2?1:-1)*(i?.75:0),X=x+side*cos(a),Z=z-side*sin(a),s=(i?1.3-.05*(i%3):1.48)*min(1,at/9,(LONG-at)/9);
+  stand(X,Z,a,s);herd.setMatrixAt(n,o.matrix);shadow(n,X,Z,a,1.3*s,2.5*s);if(!i||i===p.run-1)rushing.push([x,z]);
  }
- // Сани трогаются, только когда стадо окажется на другой стороне: скорость одна, поэтому они не столкнутся.
- if(ride>LONG+4)ride=-PAUSE*SPEED;
- if(ride<0&&ride+dt*SPEED>=0){const gap=((run+JOIN-LAP/2)%LAP+LAP)%LAP;if(min(gap,LAP-gap)<14)ride=0}else ride+=dt*SPEED;
  const on=ride>0&&ride<LONG,size=on?min(1,ride/9,(LONG-ride)/9)*SIZE:0;
  santa.visible=reins.visible=glow.visible=on;
  if(on){
-  const base=max(0,ride-12),[x,z,a]=along(curve,LONG,base);stand(x,z,a,size);santa.position.copy(o.position);santa.quaternion.copy(o.quaternion);santa.scale.copy(o.scale);
+  const base=max(0,ride-12),[x,z,a]=along(curve,LONG,base);rushing.push([x,z],along(curve,LONG,base+12));stand(x,z,a,size);santa.position.copy(o.position);santa.quaternion.copy(o.quaternion);santa.scale.copy(o.scale);
   santa.rotateZ(.025*sin(t*5.1));santa.updateMatrixWorld();shadow(ALL,x,z,a,2.4*size,4.6*size);
   const r=reins.geometry.attributes.position;let c=0;
   for(let i=0;i<TEAM;i++){
