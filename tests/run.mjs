@@ -570,6 +570,8 @@ try {
  await press('go tasks');await capture('tasks');
  const mission=page.locator('.mission.complete').first();
  const claimKey=await mission.getAttribute('data-task');
+ // Снимки зданий приходят по одному, окно их не ждёт.
+ await page.waitForFunction(()=>[...document.querySelectorAll('.mission img')].every(x=>x.naturalWidth===384),null,{timeout:20000}).catch(()=>{});
  const modelsReady=await page.locator('.mission img').evaluateAll(list=>list.length>0&&list.every(x=>x.naturalWidth===384));
  await mission.locator('summary').click();await capture('task-details');
  await press('claim '+claimKey);await page.waitForTimeout(750);
