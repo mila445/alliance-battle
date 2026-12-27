@@ -1106,6 +1106,8 @@ export const dictionary={
  "Ожидаемое прибытие":["Очікуване прибуття", "Estimated arrival"],
  "Состав скрыт":["Склад приховано", "Composition hidden"],
  "Примерно":["Приблизно", "About"],
+ "Всё раскуплено":["Усе розкуплено", "Sold out"],
+ "Это у вас уже есть":["Це у вас уже є", "You already own this"],
  "Назад":["Назад", "Back"]
 };
 export const languages={ru:'Русский',uk:'Українська',en:'English'};

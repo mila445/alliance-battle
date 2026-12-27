@@ -32,7 +32,7 @@ jobs:
           case "$ACTION" in ЗАПУСТИТЬ*) to=true;; *) to=false;; esac
           sed -i -E "s/LAUNCH:(true|false),SHOWCASE/LAUNCH:$to,SHOWCASE/" domain/engine.mjs
           grep -q "LAUNCH:$to,SHOWCASE" domain/engine.mjs
-          node tests/launch.mjs && node tests/base.mjs && node tests/gateway.mjs && node tests/telegram.mjs
+          node tests/launch.mjs && node tests/base.mjs && node tests/gateway.mjs && node tests/statues.mjs && node tests/telegram.mjs
           git config user.name "launch-switch"
           git config user.email "bot@users.noreply.github.com"
           git commit -am "Рубильник: $ACTION" || echo "уже в этом положении"

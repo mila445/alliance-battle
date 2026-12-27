@@ -1,9 +1,9 @@
-// Витрина «Ограниченная серия» по картинкам Куна (img/statue): зал нарисован, а три статуэтки в нём живые. Прокрутка пальцем, выбор и предпросмотр на своей базе. Цен и покупки пока нет.
+// Витрина «Ограниченная серия» по картинкам Куна (img/statue): зал нарисован, а три статуэтки в нём живые. Прокрутка пальцем, выбор и предпросмотр на своей базе. Покупка, расстановка и рюкзак — тоже здесь; деньги и номера считает сервер (server/statues.mjs).
 // Загружается только вслед за js/statue.js, то есть только у тех, кому сервер прислал view.statue.
 import {THREE as T,renderer,scene,view,keepPrograms} from './core.js';
 import {bare} from './winter.js';
 import {lang} from './i18n.js';
-import {KINDS,figure,float,shimmer,sparkles,trial,finish} from './statue.js';
+import {KINDS,figure,engrave,float,shimmer,sparkles,aim,spot,finish,refresh} from './statue.js';
 const {sin,cos,PI,max,min,abs}=Math,tau=2*PI;
 const i=['ru','uk','en'].indexOf(lang),L=(...a)=>a[i]||a[0];
 const TXT={
@@ -13,7 +13,21 @@ const TXT={
 };
 const METAL={gold:L('Золото','Золото','Gold'),silver:L('Серебро','Срібло','Silver'),bronze:L('Бронза','Бронза','Bronze')};
 const SERIES=L('Ограниченная серия','Обмежена серія','Limited edition'),CLOSE=L('Закрыть','Закрити','Close');
-let kit=null,state=()=>null,hall=null;
+const W={
+ buy:L('Купить','Купити','Buy'),sure:L('Точно купить?','Точно купити?','Buy for sure?'),look:L('На базе','На базі','Preview'),place:L('Поставить на базу','Поставити на базу','Place on base'),see:L('Показать на базе','Показати на базі','Show on base'),
+ left:(n,of)=>L('Осталось '+n+' из '+of,'Залишилося '+n+' із '+of,n+' of '+of+' left'),out:L('Раскуплено','Розкуплено','Sold out'),poor:L('Не хватает жетонов','Не вистачає жетонів','Not enough tokens'),
+ bag:n=>L('Ваш № '+n+' · в рюкзаке','Ваш № '+n+' · у рюкзаку','Your № '+n+' · in backpack'),base:n=>L('Ваш № '+n+' · стоит на базе','Ваш № '+n+' · стоїть на базі','Your № '+n+' · on your base'),
+ yours:L('Ваш номер','Ваш номер','Your number'),of:n=>L('из '+n,'із '+n,'of '+n),inBag:L('Статуэтка в рюкзаке','Статуетка в рюкзаку','The statue is in your backpack'),
+ tap:L('Нажмите на свободную клетку, чтобы переставить','Торкніться вільної клітинки, щоб переставити','Tap a free cell to move it'),put:L('Поставить','Поставити','Place'),cancel:L('Отмена','Скасувати','Cancel'),
+ move:L('Переставить','Переставити','Move'),stow:L('В рюкзак','У рюкзак','To backpack'),hint:L('Подержите палец на статуэтке, чтобы переставить её или убрать в рюкзак','Потримайте палець на статуетці, щоб переставити її або прибрати в рюкзак','Press and hold the statue to move it or put it away'),
+ deco:L('Украшение базы. На силу не влияет.','Прикраса бази. На силу не впливає.','Base decoration. Doesn’t affect power.'),random:L('Номер выпадает случайно и не повторяется','Номер випадає випадково й не повторюється','Your number is random and unique'),
+ test:L('Проверка: видите только вы, номера пробные','Перевірка: бачите лише ви, номери пробні','Test: only you see this, numbers are trial'),
+ full:L('Нужна одна свободная клетка на базе','Потрібна одна вільна клітинка на базі','You need one free cell on your base'),back:L('На клетке статуэтки построено здание. Она ждёт в рюкзаке','На клітинці статуетки збудовано будівлю. Вона чекає в рюкзаку','A building took the statue’s cell. The statue is in your backpack')
+};
+let kit=null,state=()=>null,hall=null,left={};
+// Значок жетона собирается один раз на каждое место: иначе ценник перерисовывался бы каждую секунду.
+const coins=new Map(),coin=(n,at)=>{const k=at+n;if(!coins.has(k))coins.set(k,kit.coin(n));return coins.get(k)};
+const mine=k=>state()?.statue?.mine?.[k],shop=()=>state()?.statue;
 
 // ---------- зал ----------
 // Картинка 941×1086: круг сцены посередине, боковые места в глубине. Ниже — где на ней что стоит.
@@ -45,7 +59,7 @@ function build(){
  let r=5;const rnd=()=>(r=(r*16807)%2147483647)/2147483647,seeds=Array.from({length:N},()=>[(rnd()-.5)*17,rnd()*13,(rnd()-.7)*12,.05+rnd()*.13,rnd()*tau,.12+rnd()*.3]);
  return {world,cam,boxes,halos,auras,beams,dust,seeds,sky,painted:'',spark:sparkles(world,KINDS.length),turn:0,goal:0,spin:0};
 }
-const rounds=named=>KINDS.map(k=>'<button data-k="'+k+'" aria-label="'+TXT[k][0]+'"><i class="'+k+'"></i>'+(named?'<span>'+METAL[k]+'</span>':'')+'</button>').join('');
+const rounds=named=>KINDS.map(k=>'<button data-k="'+k+'" aria-label="'+TXT[k][0]+'"><i class="'+k+'"></i>'+(named?'<span>'+METAL[k]+'</span><u class="cost"></u>':'')+'</button>').join('');
 const wrap=a=>((a+PI)%tau+tau)%tau-PI;
 // Зал рисуется один раз под размер экрана: сцена ложится ровно под статуэтки, края и верх продолжаются сами.
 function paint(h,W,H,room){
@@ -90,7 +104,7 @@ function show(kind='gold'){
  h.goal=h.turn=-pick*tau/3;h.spin=.25;for(const b of h.boxes)b.burst=-9;
  const el=document.createElement('div');el.id='grand';el.className='series backable';el.setAttribute('role','dialog');el.setAttribute('aria-label',SERIES);
  const line='<svg class="wing" viewBox="0 0 60 22" aria-hidden="true"><path d="M0 0h60l-10 9H12zM16 13h32l-9 8H26z"/></svg>';
- el.innerHTML='<div class="sign"><i class="crest"></i><h2>'+line+'<span>'+L('МАЙОР ГРАЧ','МАЙОР ГРАЧ','MAJOR GRACH')+'</span>'+line+'</h2><small>'+SERIES+'</small></div><button class="quit" aria-label="'+CLOSE+'">✕</button><div class="stage"></div><div class="info"><b></b><p></p><div class="metals">'+rounds(true)+'</div><button class="go"><span>'+L('Посмотреть на базе','Подивитися на базі','See it on your base')+'</span></button><em>'+L('Украшение базы. На силу не влияет.','Прикраса бази. На силу не впливає.','Base decoration. Doesn’t affect power.')+'</em></div>';
+ el.innerHTML='<div class="sign"><i class="crest"></i><h2>'+line+'<span>'+L('МАЙОР ГРАЧ','МАЙОР ГРАЧ','MAJOR GRACH')+'</span>'+line+'</h2><small>'+SERIES+'</small></div><button class="quit" aria-label="'+CLOSE+'">✕</button><div class="stage"></div><div class="info"><b></b><p></p><div class="metals">'+rounds(true)+'</div><strong class="stock"></strong><div class="deal"><button class="try"><span>'+W.look+'</span></button><button class="go"><span></span></button></div><em></em></div>';
  kit.root.append(el);document.body.classList.add('showroom');kit.panelOpen(true);kit.sound('open');
  let room=null;
  const measure=()=>{
@@ -100,15 +114,48 @@ function show(kind='gold'){
   room={x:w/2*k,y:(side?H-14:b.top-4)*k,s:max(.2,min(w/ART.w*1.06,free/tall))*k};paint(h,view.w,view.h,room);
  };
  if(!photo.complete)photo.addEventListener('load',()=>{if(alive)measure()},{once:true});
- const label=()=>{const k=KINDS[pick];el.dataset.metal=k;el.querySelector('b').textContent=TXT[k][0];el.querySelector('p').textContent=TXT[k][1];el.querySelectorAll('.metals button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))};
+ let sure=0,wait=false,sureTimer;
+ const label=()=>{
+  const k=KINDS[pick],w=shop();if(!w)return;const own=mine(k),n=left[k],go=el.querySelector('.go'),price=w.price[k];
+  el.dataset.metal=k;el.querySelector('b').textContent=TXT[k][0];el.querySelector('p').textContent=TXT[k][1];
+  for(const b of el.querySelectorAll('.metals button')){const q=b.dataset.k,html=mine(q)?'№ '+mine(q).no:coin(w.price[q],q);b.setAttribute('aria-pressed',q===k);const c=b.querySelector('.cost');if(c.dataset.v!==html){c.dataset.v=html;c.innerHTML=html}}
+  el.querySelector('.stock').textContent=own?(own.x==null?W.bag(own.no):W.base(own.no)):n===0?W.out:n==null?W.random:W.left(n,w.size);
+  const html=own?(own.x==null?W.place:W.see):n===0?W.out:sure===k?W.sure+' '+coin(price,'go'):W.buy+' '+coin(price,'go');
+  if(go.dataset.v!==html){go.dataset.v=html;go.firstChild.innerHTML=html}go.disabled=wait||!own&&n===0;go.classList.toggle('sure',!own&&sure===k);
+  el.querySelector('.try').hidden=!!own;el.querySelector('em').textContent=w.test?W.test:own?W.deco:W.random;
+ };
+ for(const b of h.boxes)engrave(b,mine(b.kind)?.no);
+ const calm=()=>{sure=0;clearTimeout(sureTimer)};
  const choose=n=>{const to=(n+KINDS.length)%KINDS.length;if(to===pick){h.boxes[pick].burst=start;return}
-  h.goal=h.turn+wrap(-to*tau/3-h.turn);pick=to;h.spin=.6;h.boxes[pick].burst=start+.3;kit.sound('confirmation');kit.pulse?.('light');label();measure()};
+  calm();h.goal=h.turn+wrap(-to*tau/3-h.turn);pick=to;h.spin=.6;h.boxes[pick].burst=start+.3;kit.sound('confirmation');kit.pulse?.('light');label();measure()};
  label();measure();addEventListener('resize',measure);
- const close=()=>{if(!alive)return;alive=false;removeEventListener('resize',measure);el.remove();document.body.classList.remove('showroom');kit.panelOpen(false)};
+ const close=()=>{if(!alive)return;alive=false;removeEventListener('resize',measure);clearInterval(tick);calm();el.remove();document.body.classList.remove('showroom');kit.panelOpen(false)};
  el.back=close;el.querySelector('.quit').onclick=close;
  el.querySelector('.metals').onclick=e=>{const b=e.target.closest('button');if(b)choose(KINDS.indexOf(b.dataset.k))};
- const go=el.querySelector('.go');
- go.onclick=()=>{const k=KINDS[pick];close();if(!demo(k)){show(k);document.querySelector('#grand.series p').textContent=L('Нужна одна свободная клетка на базе','Потрібна одна вільна клітинка на базі','You need one free cell on your base')}};
+ const again=()=>{if(alive){label();measure()}},tick=setInterval(()=>{if(!shop())close();else if(!wait)label()},1000);
+ const stock=()=>{const v=shop()?.left;if(v)left=v};
+ kit.send({op:'statue',act:'look'}).then(()=>{stock();again()});
+ el.querySelector('.try').onclick=()=>{const k=KINDS[pick];close();if(!demo(k))kit.toast(W.full)};
+ el.querySelector('.go').onclick=async()=>{
+  const k=KINDS[pick],own=mine(k);if(wait)return;
+  if(own){close();if(own.x==null)arrange(k);else dispatchEvent(new CustomEvent('look-at',{detail:{x:own.x*5-1.5,z:own.z*5-1.5}}));return}
+  if(state().tokens<shop().price[k]){kit.sound('error');kit.toast(W.poor);close();kit.shop();return}
+  // Второе нажатие подтверждает: жетоны не уйдут случайно.
+  if(sure!==k){sure=k;clearTimeout(sureTimer);sureTimer=setTimeout(()=>{calm();again()},4000);kit.sound('tick');label();return}
+  calm();wait=true;label();const ok=await kit.send({op:'statue',act:'buy',id:k});wait=false;stock();
+  if(!alive)return;if(!ok||!mine(k)){kit.send({op:'statue',act:'look'}).then(()=>{stock();again()});again();return}
+  again();engrave(h.boxes[pick],mine(k).no);reveal(k);
+ };
+ // Номер крутится и замирает: золотой дождь, вспышка, кнопка «Поставить на базу» уже ждёт.
+ function reveal(k){
+  const no=mine(k).no,box=document.createElement('div');box.className='reveal';box.innerHTML='<small>'+W.yours+'</small><b>№ <span></span></b><em>'+W.of(shop().size)+'</em><p>'+W.inBag+'</p>';el.append(box);
+  const n=box.querySelector('span'),calmly=matchMedia('(prefers-reduced-motion: reduce)').matches;let step=0;kit.sound('token');
+  const spin=()=>{if(!box.isConnected)return;if(calmly||++step>22){n.textContent=no;box.classList.add('done');h.boxes[pick].burst=start;kit.sound('win');kit.pulse?.('heavy');
+    if(document.documentElement.dataset.fx!=='low'&&!calmly)box.insertAdjacentHTML('beforeend',Array.from({length:34},(_,i)=>{const a=i*2.4,r=26+i*37%46;return '<i style="--x:'+(cos(a)*r).toFixed(1)+'vw;--y:'+(sin(a)*r*.8).toFixed(1)+'vw;--d:'+(i%7*.03).toFixed(2)+'s"></i>'}).join(''));
+    setTimeout(()=>box.classList.add('leave'),2600);setTimeout(()=>box.remove(),3000);return}
+   n.textContent=1+Math.floor(Math.random()*shop().size);if(step%3===0)kit.sound('tick');setTimeout(spin,45+step*step*.42)};
+  box.onclick=()=>{if(box.classList.contains('done'))box.remove()};spin();
+ }
  // Сцена едет за пальцем и сама останавливается на ближайшей. Нажатие на соседнюю — выбрать её, на переднюю — вспышка.
  const stage=el.querySelector('.stage'),step=()=>innerWidth*.62;
  stage.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,from:h.turn,far:0,v:0,last:e.clientX,at:e.timeStamp};try{stage.setPointerCapture(e.pointerId)}catch{}};
@@ -131,26 +178,46 @@ function show(kind='gold'){
  requestAnimationFrame(ms=>{last=ms;frame(ms+16);keepPrograms()});
 }
 
-// ---------- предпросмотр на базе ----------
-function demo(kind){
- let bar=document.querySelector('#tryStatue');
- const end=()=>{document.querySelector('#tryStatue')?.remove();document.body.classList.remove('trying')};
- if(!trial(kind,end)){end();return false}
- document.body.classList.add('trying');
- if(!bar){
-  bar=document.createElement('div');bar.id='tryStatue';bar.className='backable';
-  bar.innerHTML='<small>'+L('Предпросмотр. Видите только вы','Попередній перегляд. Бачите лише ви','Preview. Only you can see it')+'</small><b></b><span>'+L('Нажмите на свободную клетку, чтобы переставить','Торкніться вільної клітинки, щоб переставити','Tap a free cell to move it')+'</span><div class="metals">'+rounds(false)+'<button class="done">'+L('Готово','Готово','Done')+'</button></div>';
-  kit.root.append(bar);
-  bar.querySelector('.metals').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!==bar.dataset.k)demo(b.dataset.k)};
-  bar.back=()=>{const k=bar.dataset.k;finish();setTimeout(show,60,k)};bar.querySelector('.done').onclick=bar.back;
- }
- bar.dataset.k=kind;bar.querySelector('b').textContent=TXT[kind][0];bar.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind));
- kit.sound('confirmation');return true;
+// ---------- полоска внизу: предпросмотр, расстановка, меню статуэтки ----------
+function strip(kind,small,note,buttons,back){
+ let bar=document.querySelector('#tryStatue');if(!bar){bar=document.createElement('div');bar.id='tryStatue';bar.className='backable';kit.root.append(bar)}
+ bar.dataset.k=kind;bar.innerHTML='<small>'+small+'</small><b>'+TXT[kind][0]+'</b>'+(note?'<span>'+note+'</span>':'')+'<div class="metals">'+buttons+'</div>';
+ bar.back=back;document.body.classList.add('trying');return bar;
 }
+const hide=()=>{document.querySelector('#tryStatue')?.remove();document.body.classList.remove('trying')};
+const key=(cls,text)=>'<button class="'+cls+'">'+text+'</button>';
+function demo(kind){
+ if(!aim(kind,true,hide)){hide();return false}
+ const bar=strip(kind,L('Предпросмотр. Видите только вы','Попередній перегляд. Бачите лише ви','Preview. Only you can see it'),W.tap,rounds(false)+key('done',L('Готово','Готово','Done')),()=>{const k=bar.dataset.k;finish();setTimeout(show,60,k)});
+ bar.querySelectorAll('[data-k]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k===kind);b.onclick=()=>{if(b.dataset.k!==kind)demo(b.dataset.k)}});
+ bar.querySelector('.done').onclick=bar.back;kit.sound('confirmation');return true;
+}
+function arrange(kind){
+ if(!mine(kind)||!aim(kind,false,hide)){hide();if(mine(kind))kit.toast(W.full);return}
+ const bar=strip(kind,'№ '+mine(kind).no+' '+W.of(shop().size),W.tap,key('no',W.cancel)+key('done',W.put),()=>finish());
+ bar.querySelector('.no').onclick=()=>finish();let wait=false;
+ bar.querySelector('.done').onclick=async()=>{
+  const c=spot();if(wait||!c)return;wait=true;bar.querySelectorAll('button').forEach(b=>b.disabled=true);
+  const p=mine(kind),ok=p?.x===c[0]&&p?.z===c[1]||await kit.send({op:'statue',act:'put',id:kind,x:c[0],z:c[1]});
+  wait=false;if(!ok){bar.querySelectorAll('button').forEach(b=>b.disabled=false);return}
+  finish();let told;try{told=localStorage.getItem('ab_statue_hint');localStorage.setItem('ab_statue_hint','1')}catch{}if(!told)kit.toast(W.hint,6000);
+ };
+ kit.sound('confirmation');
+}
+function menu(kind){
+ const p=mine(kind);if(!p||kit.busy())return;kit.sound('open');
+ const bar=strip(kind,'№ '+p.no+' '+W.of(shop().size),'',key('no',W.stow)+key('done',W.move)+'<button class="shut" aria-label="'+CLOSE+'">✕</button>',hide);
+ bar.querySelector('.shut').onclick=hide;bar.querySelector('.done').onclick=()=>arrange(kind);
+ bar.querySelector('.no').onclick=async e=>{e.currentTarget.disabled=true;kit.stowed=kind;if(await kit.send({op:'statue',act:'stow',id:kind})){hide();kit.stowed=kind;refresh();kit.toast(W.inBag)}else{kit.stowed=null;hide()}};
+}
+const thumb=k=>'<img alt="" src="img/statue/'+k+'.webp">';
 
 // ---------- афиша на экране базы ----------
 export function open(k,get){
- kit=k;state=get;
+ kit=k;state=get;kit.words=W;kit.menu=menu;
+ // Рюкзак: купленные, но не поставленные.
+ scene.userData.bagMore=()=>KINDS.filter(k=>mine(k)&&mine(k).x==null).map(k=>({id:'statue:'+k,slot:thumb(k)+'<small>'+METAL[k]+'</small><b>№ '+mine(k).no+'</b>',card:'<article class="bagUse alloy"><div>'+thumb(k)+'<section><b>'+TXT[k][0]+' № '+mine(k).no+'</b><span>'+W.of(shop().size)+'. '+W.deco+'</span></section></div><button class="brass" data-statue="'+k+'">'+W.place+'</button></article>'}));
+ kit.root.addEventListener('click',e=>{const b=e.target.closest?.('[data-statue]');if(!b)return;e.stopPropagation();kit.go('');arrange(b.dataset.statue)},true);
  const b=document.createElement('button');b.id='seriesKey';b.setAttribute('aria-label',SERIES);b.innerHTML='<i></i><small>'+L('Лимит','Ліміт','Limited')+'</small>';b.onclick=()=>show();
  kit.root.querySelector('#comrades').after(b);
  const seen=()=>{b.hidden=!state()?.statue};seen();setInterval(seen,1000);
@@ -198,15 +265,29 @@ body.showroom #ops>:not(#grand),body.showroom #ctrl,body.showroom #hint,body.sho
 #ops #grand.series .metals [aria-pressed=true]{color:#fff}
 #ops .metals i.gold{background:radial-gradient(circle at 34% 28%,#fff3b8,#f0b830 42%,#a96c0b)}#ops .metals i.silver{background:radial-gradient(circle at 34% 28%,#fff,#b9c3d0 45%,#69788c)}#ops .metals i.bronze{background:radial-gradient(circle at 34% 28%,#ffd3aa,#bd6f37 45%,#673212)}
 #ops #grand.series .go,#ops #tryStatue .done{position:relative;overflow:hidden;border:0;border-image:none;background:linear-gradient(#fff0b8,#ffce5c 40%,#d5932a);color:#2a1a04;font:850 17px/1.1 system-ui;text-shadow:0 1px 0 #fff3;box-shadow:inset 0 0 0 1.500px #fff1b8,inset 0 -3px 0 #a86c18;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
-#ops #grand.series .go{width:min(100%,340px);min-height:50px}
+#ops #grand.series .stock{font:650 13px/1.25 system-ui;color:#9fdcf2;min-height:1.25em}
+#ops #grand.series .cost{display:flex;align-items:center;gap:3px;text-decoration:none;font:800 13px/1 system-ui;color:#ffd978;min-height:18px}#ops #grand.series .cost :is(svg,img){display:block;width:17px;height:17px}#ops #grand.series .cost b{font:inherit;color:inherit;text-shadow:none}
+#ops #grand.series .deal{display:flex;gap:9px;width:100%;justify-content:center}
+#ops #grand.series .go{flex:1 1 60%;min-width:0;max-width:340px;min-height:50px}#ops #grand.series .go span{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}#ops #grand.series .go :is(svg,img){display:block;width:24px;height:24px}#ops #grand.series .go b{font:inherit;color:inherit;text-shadow:none}
+#ops #grand.series .go.sure{background:linear-gradient(#c8ffb0,#6fd05a 45%,#2f8a35);box-shadow:inset 0 0 0 1.500px #e2ffd0,inset 0 -3px 0 #1f6a28}#ops #grand.series .go:disabled{filter:grayscale(.8) brightness(.75)}
+#ops :is(#grand.series .try,#tryStatue .no,#tryStatue .shut){min-width:0;min-height:50px;padding:0 14px;border:0;border-image:none;background:linear-gradient(#33455f,#1c283b);color:#eaf2fb;font:750 15px/1.1 system-ui;text-shadow:none;box-shadow:inset 0 0 0 1.500px #7f97b5;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
+#ops #grand.series .try{flex:0 0 auto}#ops #grand.series .try[hidden]{display:none}#ops #tryStatue :is(.no,.shut){min-height:44px}#ops #tryStatue button{white-space:nowrap;min-width:0}#ops #tryStatue .shut{position:absolute;right:8px;top:8px;width:36px;height:36px;min-height:0;padding:0}#ops #tryStatue .shut{padding:0 13px}
+#ops #grand.series .reveal{position:absolute;z-index:4;inset:0;display:grid;align-content:center;justify-items:center;gap:4px;background:radial-gradient(circle at 50% 46%,#1a120499,#05080fd9 70%);animation:fadeHall .25s both}
+#ops #grand.series .reveal.leave{opacity:0;transition:opacity .35s}
+#ops #grand.series .reveal small{font:700 17px/1.2 system-ui;color:#9fdcf2;letter-spacing:.08em;text-transform:uppercase}
+#ops #grand.series .reveal b{font:italic 900 min(23vw,104px)/1 system-ui;color:#ffe08a;text-shadow:0 3px 0 #5b340b,0 0 34px #ffb947;font-variant-numeric:tabular-nums}
+#ops #grand.series .reveal.done b{animation:numberPop .5s cubic-bezier(.2,1.8,.4,1) both}@keyframes numberPop{from{transform:scale(1.7)}}
+#ops #grand.series .reveal em{display:block;font:650 17px/1.2 system-ui;color:#e8dcc0}#ops #grand.series .reveal p{opacity:0;margin-top:8px}#ops #grand.series .reveal.done p{opacity:1;transition:opacity .4s}
+#ops #grand.series .reveal i{position:absolute;left:50%;top:46%;width:9px;height:14px;background:linear-gradient(#fff1b0,#e0a02c);animation:goldRain 1.5s cubic-bezier(.1,.7,.5,1) var(--d) both}@keyframes goldRain{from{transform:none;opacity:1}to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+#ops .slots button>img[src*="img/statue/"]{object-fit:contain}
 #ops #grand.series .go span{position:relative;z-index:1}
 #ops #grand.series .go::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,#fffc 50%,transparent 58%) 130% 0/260% 100% no-repeat;animation:poster 3.600s ease-in-out infinite;pointer-events:none}
 #ops #tryStatue{position:fixed;z-index:9;left:50%;bottom:calc(max(12px,var(--inset-bottom)));transform:translateX(-50%);width:min(calc(100vw - 20px),390px);box-sizing:border-box;display:grid;justify-items:center;gap:5px;padding:10px 12px;text-align:center;border:1px solid #c8963f;border-radius:16px;background:linear-gradient(#141d2cf2,#090e17f7);box-shadow:0 4px 20px #000a}
 #ops #tryStatue small{font:700 12px/1.2 system-ui;color:#9fdcf2}#ops #tryStatue b{font:900 18px/1.1 system-ui;color:#ffd978}#ops #tryStatue span{font:500 12.500px/1.2 system-ui;color:#c9d3d8}
 #ops #tryStatue .done{min-height:44px;padding:0 20px;margin-left:4px}
 body.trying #ctrl{bottom:calc(max(12px,var(--inset-bottom)) + 150px)}
-@media (max-height:640px){#ops #grand.series em{display:none}#ops #grand.series .crest{display:none}#ops #grand.series .info{gap:5px;padding-block:9px}}
-@media (max-width:359px){#ops #grand.series .wing{display:none}#ops :is(#grand.series,#tryStatue) .metals{gap:7px}#ops #tryStatue .done{padding:0 13px}}
+@media (max-height:640px){#ops #grand.series .info>em{display:none}#ops #grand.series .info>p{display:none}#ops #grand.series .go,#ops #grand.series .try{min-height:44px}#ops #grand.series .crest{display:none}#ops #grand.series .info{gap:5px;padding-block:9px}}
+@media (max-width:359px){#ops #grand.series .try{padding:0 9px}#ops #tryStatue :is(.no,.done){padding:0 10px;font-size:14px}#ops #tryStatue .shut{padding:0 9px}#ops #grand.series .wing{display:none}#ops #tryStatue .metals{gap:5px}#ops #tryStatue .done{margin:0}#ops #tryStatue .done{padding:0 13px}}
 @media (min-aspect-ratio:5/4){#ops #grand.series{display:grid;grid-template-columns:1fr min(46vw,430px);grid-template-rows:1fr auto auto 1fr;gap:12px;justify-items:center}#ops #grand.series .sign{grid-area:2/2;margin:0}#ops #grand.series .info{grid-area:3/2}#ops #grand.series .crest{display:block}#ops #grand.series .sign{padding:0}#ops #grand.series h2{font-size:clamp(20px,3.600vw,38px)}}
 @media (prefers-reduced-motion:reduce){#ops #grand.series,#ops #grand.series h2 span,#ops #grand.series .go::after,#ops #seriesKey::before,#ops #seriesKey::after{animation:none!important}}
 `;

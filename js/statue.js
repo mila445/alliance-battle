@@ -1,7 +1,7 @@
 // Лимитированные статуэтки: майор Грач в золоте, серебре и бронзе (3D-модель по картинке Куна). Просто украшение, силы не дают.
 // Сама модель — models/grach.bin, её собирает tools/statue.py: металл с постаментом, перчатка, жетон. Бриллиантовая перчатка только у золотого.
 // Видит их только тот, кому сервер прислал view.statue: остальным этот файл даже не загружается. Витрина — js/statue-show.js.
-import {THREE as T,scene,camera,updaters} from './core.js';
+import {THREE as T,scene,camera,updaters,renderer,view} from './core.js';
 import {freeCells} from './sector.js';
 import {bare} from './winter.js';
 const {sin,cos,PI,abs,hypot}=Math,tau=2*PI;
@@ -91,42 +91,65 @@ export function sparkles(world,most){
  };
 }
 // ---------- на базе ----------
-let state=()=>null,now=0,tryOn=null,twinkle=null;
+let state=()=>null,now=0,kit=null,mode=null,twinkle=null,placed=null;
 const own=new Map(),shown=()=>[...own.values()].filter(b=>b.visible);
-const free=()=>freeCells()?.filter(c=>String(c)!==scene.userData.giftCell);
+const visiting=()=>document.body.classList.contains('visiting');
 const same=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+// Клетки, где уже стоят другие купленные статуэтки.
+const busy=kind=>Object.entries(state()?.statue?.mine||{}).filter(([k,p])=>k!==kind&&p.x!=null).map(([,p])=>[p.x,p.z]);
+const free=kind=>{const taken=busy(kind);return freeCells()?.filter(c=>String(c)!==scene.userData.giftCell&&!taken.some(q=>same(q,c)))};
 // Просторная клетка у штаба, не вплотную к другой статуэтке.
-function choose(list,taken){
- const has=new Set(list.map(String)),room=([a,b])=>{let n=0;for(let x=-1;x<2;x++)for(let z=-1;z<2;z++)n+=has.has(String([a+x,b+z]));return n};
+function choose(kind){
+ const list=free(kind)||[],taken=busy(kind),has=new Set(list.map(String)),room=([a,b])=>{let n=0;for(let x=-1;x<2;x++)for(let z=-1;z<2;z++)n+=has.has(String([a+x,b+z]));return n};
  const hq=state().sites.hq,rank=p=>abs(hypot(p[0]-hq.x,p[1]-hq.z)-2.2)+(9-room(p))*.35-(p[0]+p[1])*.1+taken.reduce((n,q)=>n+(Math.max(abs(p[0]-q[0]),abs(p[1]-q[1]))<2?1.5:0),0);
- return list.filter(p=>!taken.some(q=>same(p,q))).sort((p,q)=>rank(p)-rank(q))[0]||null;
+ return list.sort((p,q)=>rank(p)-rank(q))[0]||null;
+}
+// Табличка с номером поверх снежинок на постаменте.
+let slab=null;
+export function engrave(b,no){
+ if(b.no===no)return;b.no=no;
+ if(!slab){
+  const p=[],u=[],n=[],q=new T.PlaneGeometry(1.86,.6),m=new T.Matrix4(),v=V();
+  for(let i=0;i<4;i++){const a=i*PI/2;m.makeRotationY(a).multiply(new T.Matrix4().makeTranslation(0,.77,2.17)).multiply(new T.Matrix4().makeRotationX(-.34));
+   for(const k of q.index.array){v.fromBufferAttribute(q.attributes.position,k).applyMatrix4(m);p.push(v.x,v.y,v.z);u.push(q.attributes.uv.getX(k),q.attributes.uv.getY(k));n.push(0,1,0)}}
+  slab=new T.BufferGeometry();slab.setAttribute('position',new T.Float32BufferAttribute(p,3));slab.setAttribute('uv',new T.Float32BufferAttribute(u,2));slab.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+ }
+ if(!b.plate){const c=document.createElement('canvas');c.width=256;c.height=84;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;b.plate=new T.Mesh(slab,bare(new T.MeshBasicMaterial({map:t})));b.plate.name='statuePlate';b.plate.raycast=()=>{};b.add(b.plate)}
+ b.plate.visible=no!=null;if(no==null)return;
+ const t=b.plate.material.map,g=t.image.getContext('2d'),[hi,mid,,low]=METALS[b.kind].sky,f=g.createLinearGradient(0,0,0,84);f.addColorStop(0,hi);f.addColorStop(.5,mid);f.addColorStop(1,low);
+ g.fillStyle=f;g.fillRect(0,0,256,84);g.fillStyle='#10141c';g.fillRect(6,6,244,72);g.fillStyle=hi;g.font='900 58px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('№ '+no,128,45);t.needsUpdate=true;
+}
+// Что сейчас должно стоять: чужие в гостях, одна в предпросмотре, иначе свои.
+function wanted(){
+ if(visiting())return (kit.guest()?.statues||[]).filter(p=>METALS[p.kind]).map(p=>({kind:p.kind,no:p.no,at:[p.x,p.z]}));
+ const mine=state()?.statue?.mine;if(!mine)return [];
+ if(mode?.trial)return [{kind:mode.kind,no:null,at:mode.cell}];
+ const list=Object.entries(mine).filter(([k,p])=>METALS[k]&&p.x!=null&&k!==mode?.kind).map(([kind,p])=>({kind,no:p.no,at:[p.x,p.z]}));
+ if(mode)list.push({kind:mode.kind,no:mine[mode.kind]?.no,at:mode.cell});return list;
 }
 function settle(){
- const s=state(),here=s?.statue&&!document.body.classList.contains('visiting');
- if(!here&&tryOn)finish();
- const want=!here?[]:tryOn?[tryOn]:(s.statue.stand||[]).filter(k=>METALS[k]);
- const list=want.length?free():[];if(!list)return;
- for(const [k,b] of own)if(!want.includes(k))b.visible=false;
- const taken=[];
- for(const k of want){
-  let b=own.get(k);if(!b){own.set(k,b=figure(k));b.visible=false;scene.add(b)}
-  // Построили на её клетке — статуэтка переезжает на другую свободную.
-  const mine=tryOn?b.trial:b.cell,ok=mine&&list.some(c=>same(c,mine))&&!taken.some(c=>same(c,mine)),cell=ok?mine:choose(list,taken);
-  if(tryOn)b.trial=cell;else b.cell=cell;
-  if(!cell){b.visible=false;continue}
-  taken.push(cell);if(!b.visible||!ok)b.burst=now;b.visible=true;b.position.set(cell[0]*5,0,cell[1]*5);
+ if((visiting()||!state()?.statue)&&mode)finish();
+ // Пока выбирали место, на клетке началась стройка — берём другую.
+ if(mode&&freeCells()&&!free(mode.kind).some(c=>same(c,mode.cell))){mode.cell=choose(mode.kind);if(!mode.cell){kit.toast(kit.words.full);finish()}}
+ const list=wanted(),seen=new Set();
+ for(const {kind,no,at} of list){
+  seen.add(kind);let b=own.get(kind);if(!b){own.set(kind,b=figure(kind));b.visible=false;scene.add(b)}
+  engrave(b,no);if(!b.visible||!same(b.at,at))b.burst=now;b.at=at;b.visible=true;b.position.set(at[0]*5,0,at[1]*5);
  }
- scene.userData.statueCells=taken.map(String);
+ for(const [k,b] of own)if(!seen.has(k))b.visible=false;
+ scene.userData.statueCells=visiting()?[]:list.map(p=>String(p.at));
+ // Поставили здание на её клетку: сервер убрал статуэтку в рюкзак, говорим об этом.
+ const mine=state()?.statue?.mine;
+ if(mine&&!visiting()){const at=Object.keys(mine).filter(k=>mine[k].x!=null);if(placed&&placed.some(k=>!at.includes(k)&&k!==kit.stowed))kit.toast(kit.words.back,5000);placed=at;kit.stowed=null}
 }
-let ended=null;
-// Предпросмотр: на базе стоит только выбранная, видит её один игрок, на сервер ничего не уходит.
-export function trial(kind,done){
- const first=!tryOn,old=own.get(tryOn)?.trial;tryOn=kind;ended=done||ended;settle();const b=own.get(kind);
- if(!b?.visible){tryOn=null;ended=null;settle();return false}
- if(!first&&old){b.trial=old;settle()}
- b.burst=now;look(b);return true;
+// Режим выбора места. trial — предпросмотр (стоит только она, на сервер ничего не уходит), иначе настоящая расстановка.
+export function aim(kind,trial,done){
+ const p=!trial&&state().statue.mine[kind],cell=mode?.kind&&mode.trial&&trial&&free(kind)?.some(c=>same(c,mode.cell))?mode.cell:p?.x!=null?[p.x,p.z]:choose(kind);
+ if(!cell)return false;mode={kind,trial,cell,done:done||mode?.done};settle();const b=own.get(kind);b.burst=now;look(b);return true;
 }
-export function finish(){if(!tryOn)return;const f=ended;for(const b of own.values())b.trial=null;tryOn=ended=null;settle();f?.()}
+export const spot=()=>mode?.cell;
+export function finish(){if(!mode)return;const f=mode.done;mode=null;settle();f?.()}
+export const refresh=()=>settle();
 const look=b=>dispatchEvent(new CustomEvent('look-at',{detail:{x:b.position.x-1.5,z:b.position.z-1.5}}));
 // Ночью у постаментов горит своя подсветка.
 scene.userData.statueLight=(night,warm)=>{if(night.level<.2)return;const k=night.level;for(const {position:p} of shown()){night.spot(p.x,5.6,p.z,7,LAMP,.9*k);night.spot(p.x,5,p.z,5.4,LAMP,.8*k);night.spot(p.x+2.4,.4,p.z+2.4,5,warm,.6*k)}};
@@ -134,21 +157,39 @@ updaters.push(t=>{
  now=t;const list=shown();if(!twinkle)return;if(!list.length){twinkle(list,t,camera);return}
  shimmer(t,Math.max(...list.map(b=>b.burst)));
  // Пока игрок строит, статуэтки уменьшаются и не закрывают клетки.
- const goal=scene.userData.edit?.4:1;
- for(const b of list){const k=b.scale.x+(goal-b.scale.x)*.15;b.scale.setScalar(abs(k-goal)<.004?goal:k);b.updateMatrixWorld();float(b,t)}
+ for(const b of list){const goal=scene.userData.edit?.4:press?.b===b&&!held?1.09:1,k=b.scale.x+(goal-b.scale.x)*.15;b.scale.setScalar(abs(k-goal)<.004?goal:k);b.updateMatrixWorld();float(b,t)}
  twinkle(list,t,camera);
 });
 const ball=new T.Sphere(V(),2.4),hit=V(),ground=new T.Plane(V(0,1,0),0);
-scene.userData.statuePick=ray=>{
- if(document.querySelector('#grand'))return false;let best=null,far=1e9;
+function strike(ray){
+ let best=null,far=1e9;
  for(const b of shown())for(const y of [2.4,6.2]){ball.center.set(b.position.x,y,b.position.z);if(ray.intersectSphere(ball,hit)){const d=hit.distanceToSquared(ray.origin);if(d<far){far=d;best=b}}}
- if(best){best.burst=now;return true}
- // В предпросмотре нажатие на свободную клетку переставляет статуэтку, а здания не открываются.
- if(!tryOn)return false;
- if(ray.intersectPlane(ground,hit)){const c=[Math.floor(hit.x/5)+.5,Math.floor(hit.z/5)+.5];if(free()?.some(p=>same(p,c))){const b=own.get(tryOn);b.trial=c;settle();b.burst=now}}
- return true;
+ return best;
+}
+let press=null,held=false;
+scene.userData.statuePick=ray=>{
+ if(document.querySelector('#grand'))return false;
+ if(held){held=false;return true}
+ const b=strike(ray);
+ // Выбираем место: нажатие на свободную клетку переставляет, здания в это время не открываются.
+ if(mode){if(ray.intersectPlane(ground,hit)){const c=[Math.floor(hit.x/5)+.5,Math.floor(hit.z/5)+.5];if(free(mode.kind)?.some(p=>same(p,c))&&!same(c,mode.cell)){mode.cell=c;settle();return true}}if(b)b.burst=now;return true}
+ if(b){b.burst=now;return true}
+ return false;
 };
-export async function start(get,kit){
- state=get;await load();twinkle=sparkles(scene,KINDS.length);settle();setInterval(settle,400);
- (await import('./statue-show.js')).open(kit,get);
+// Короткое нажатие — блеск, а подержать полсекунды — меню «Переставить» и «В рюкзак».
+const caster=new T.Raycaster(),screen=new T.Vector2(),lift=()=>{if(press){clearTimeout(press.timer);press=null}};
+function hold(e){
+ lift();held=false;
+ if(!e.isPrimary||e.button||mode||visiting()||scene.userData.edit||scene.userData.region||scene.userData.panelOpen||document.querySelector('#grand,#lesson:not([hidden])'))return;
+ screen.set(e.clientX/view.w*2-1,1-e.clientY/view.h*2);caster.setFromCamera(screen,camera);const b=strike(caster.ray);if(!b)return;
+ press={b,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{press=null;held=true;b.burst=now;kit.pulse?.('medium');kit.menu(b.kind)},480)};
+}
+function listen(){
+ const el=renderer.domElement;el.addEventListener('pointerdown',hold);
+ el.addEventListener('pointermove',e=>{if(press&&hypot(e.clientX-press.x,e.clientY-press.y)>9)lift()});
+ for(const n of ['pointerup','pointercancel'])addEventListener(n,lift);
+}
+export async function start(get,tools){
+ state=get;kit=tools;await load();twinkle=sparkles(scene,KINDS.length);
+ (await import('./statue-show.js')).open(kit,get);settle();setInterval(settle,400);listen();
 }

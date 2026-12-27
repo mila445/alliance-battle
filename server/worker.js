@@ -1,4 +1,5 @@
 import {alignRing,ringAction} from './ring.mjs';
+import {STATUES,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
@@ -229,7 +230,7 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot);
       if(!s)return fail('unavailable');
       const v=view(s);
-      return reply({ok:true,base:{pid:s.pid,name:state0Name(s),sites:s.sites,radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k,op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
+      return reply({ok:true,base:{...(statueGuest(s)?.length?{statues:statueGuest(s)}:{}),pid:s.pid,name:state0Name(s),sites:s.sites,radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k,op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
     }
     // Кошелёк игрока для карточки владельца.
     if(path==='/wallet'){
@@ -559,7 +560,7 @@ export class Player extends Legacy {
     const oldPoint=previousTrip&&structuredClone(s.map.points.find(p=>p.id===previousTrip.to));
     if(id.startsWith('tg:'))s.recipient=id.slice(3);
     if(['uk','ru','en'].includes(body.lang))s.language=body.lang;
-    let link,squad,thanks;
+    let link,squad,thanks,statueLeft;
     // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
     // Подарок есть только пока включена зима (у владельца она всегда).
@@ -609,6 +610,8 @@ export class Player extends Legacy {
       s.listAt=0;
       // Не ждём ответа: он может прямо сейчас писать нам. Не дойдёт — увидит при следующем входе.
       if(r.notify)this.ctx.waitUntil(call(this.env,r.notify,'note',{kind:r.kind,map:true}).catch(()=>{}));
+    }else if(op==='statue'){
+      try{statueLeft=await statueAct(s,body,boss,a=>world(this.env,{op:'statue',...a}),now)}catch(e){return fail(/^[a-z]{2,24}$/.test(e.message)?e.message:'unavailable')}
     }else if(op==='squad'){
       const r=await world(this.env,{op,pid:s.pid,act:body.act,target:body.target,text:body.text,after:body.after,seq:body.seq});
       if(r.error)return fail(r.error);
@@ -669,7 +672,7 @@ export class Player extends Legacy {
       if(result.moved)s.moved=result.moved;
       await refreshRegion(this.env,s,body,id,flagPhoto);
     }
-    remind(s,now);
+    remind(s,now);statueTidy(s);
     const state=view(s);
     state.reports=state.reports.map(r=>localReport(r,s.language));
     state.seen=Object.fromEntries(Object.entries(state.seen).map(([id,v])=>[id,{...v,text:localScout(v.text||'',k=>translate(k,s.language))}]));
@@ -713,8 +716,8 @@ export class Player extends Legacy {
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
     // Зима: владелец видит её всегда, остальные — когда он включит её в боте.
-    // Статуэтки пока на пробу: только на базе владельца. stand — какие стоят, витрину видит тот, кому пришло это поле.
-    if(boss)state.statue={stand:['gold','silver','bronze']};
+    // Статуэтки: пока продажа закрыта (STATUES.open в server/statues.mjs), о них знает только владелец.
+    if(boss||STATUES.open)state.statue=statueView(s,statueLeft);
     if(boss||s.snow)state.winter=true;else{delete state.xmas;delete state.xtree;if(state.map)delete state.map.north}
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }

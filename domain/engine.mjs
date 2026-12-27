@@ -230,6 +230,8 @@ export function fits(s,p){
  for(const b of vals(s.sites))if(b.k!==p.k)for(const c of cells(b))used.add(String(c));
  return cells(p).every(c=>c.every(x=>Number.isInteger(x)&&x>=-n&&x<n)&&!used.has(String(c)));
 }
+// Свободна ли одна клетка с центром (x,z): внутри базы, без здания и помех.
+export const vacant=(s,x,z)=>{const c=[x-.5,z-.5],n=radius(s);return c.every(v=>Number.isInteger(v)&&v>=-n&&v<n)&&!C.blocked.includes(String(c))&&!vals(s.sites).some(b=>cells(b).some(q=>String(q)===String(c)))};
 function place(s,k,l,xy){
  const p={k,l,r:0,x:xy?.[0],z:xy?.[1]};
  if(!fits(s,p)){

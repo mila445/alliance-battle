@@ -3,6 +3,7 @@ import {stats,statsSchema,track} from './stats.mjs';
 import {boxes,boxSchema} from './boxes.mjs';
 import {gates,gateSchema,arrived,sweeps} from './gate.mjs';
 import {wheel} from './wheel.mjs';
+import {statues,statueSchema} from './statues.mjs';
 import {invites,inviteSchema} from './invites.mjs';
 import {social,socialSchema} from './social.mjs';
 // Память объекта: таблицы создаются один раз, рейтинг пересчитывается не чаще раза в минуту.
@@ -23,7 +24,7 @@ export function registry(storage,d,t){
  CREATE TABLE IF NOT EXISTS tickets(n INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT,lang TEXT,at INTEGER);
  CREATE INDEX IF NOT EXISTS rating ON users(might DESC,pid);
  CREATE INDEX IF NOT EXISTS members ON users(clan);
- `+boxSchema+statsSchema+socialSchema+inviteSchema+gateSchema);
+ `+statueSchema+boxSchema+statsSchema+socialSchema+inviteSchema+gateSchema);
  // Колонки, появившиеся позже самой таблицы.
  if(!ready.has(storage))for(const [table,columns] of [['boxes',['owner TEXT','free INTEGER']],['gates',['at INTEGER','lost INTEGER']]]){
   const have=first("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?",table).sql;for(const c of columns)if(!have.includes(c))rows('ALTER TABLE '+table+' ADD COLUMN '+c);
@@ -34,11 +35,12 @@ export function registry(storage,d,t){
  if(d.op==='invite')return d.act==='mark'?I.mark(d):I.circle(d.pid);
  if(['relation','friend','squad','admin','erase'].includes(d.op)){
   if(d.op==='relation')return {relation:S.relation(d.pid,d.target)};
-  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','gatewait','owed'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'')}
+  if(d.op==='erase'){I.erase(d);boards.delete(storage);for(const table of ['tickets','langs','boxers','gatewait','owed'])sql.exec('DELETE FROM '+table+' WHERE account IN (?,?)',d.id||'','own:'+d.id);sql.exec('DELETE FROM levels WHERE pid=?',d.pid||'');if(d.pid)sql.exec('UPDATE statues SET pid=NULL WHERE pid=?',d.pid)}
   return storage.transactionSync(()=>S[d.op](d));
  }
  if(d.op==='stats')return stats(storage,rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='wheel')return wheel(rows,(...a)=>sql.exec(...a),d,t);
+ if(d.op==='statue')return storage.transactionSync(()=>statues(rows,(...a)=>sql.exec(...a),d,t));
  if(d.op==='sweep')return sweeps(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='gate')return gates(rows,(...a)=>sql.exec(...a),d,t);
  if(d.op==='boxes')return boxes(rows,(...a)=>sql.exec(...a),d,t);

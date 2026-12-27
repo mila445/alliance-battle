@@ -68,7 +68,7 @@ const why=()=>({
 const detail=text=>text?'<details class="more"><summary>'+tr('Подробнее')+' ▾</summary><p>'+text+'</p></details>':'';
 // Нажали на большую ёлку в городке Санты.
 const treeGift=()=>{if(winter)import('./winter-gift.js').then(m=>m.treeGift())};
-const errors=()=>({early:tr('Откроется 1 января'),waves:tr('К этой базе уже едут три твоих отряда'),spins:tr('Нет прокрутов'),off:tr('Рулетка сейчас закрыта'),closed:tr('Сначала постройте нужное здание'),occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
+const errors=()=>({soldout:tr('Всё раскуплено'),owned:tr('Это у вас уже есть'),early:tr('Откроется 1 января'),waves:tr('К этой базе уже едут три твоих отряда'),spins:tr('Нет прокрутов'),off:tr('Рулетка сейчас закрыта'),closed:tr('Сначала постройте нужное здание'),occupied:tr('Клетка занята или слишком близко к соседям'),payment:tr("Ошибка оплаты"),terms:tr('Сначала примите условия'),rate:tr('Слишком часто. Подождите секунду'),limit:tr('Превышен лимит'),busy:tr('Уже занято'),builders:tr('Строители заняты'),funds:tr('Недостаточно ресурсов'),full:tr('Нет свободного места'),tokens:tr('Не хватает жетонов'),size:tr('Не помещается'),friend:tr('Союзников атаковать нельзя'),rejoin:tr('Новый альянс можно выбрать через 24 часа'),leader:tr('Это может только лидер'),wait:tr('Повторить можно через сутки'),banned:tr('Доступ закрыт'),again:tr('Эту базу вы уже грабили за последние 12 часов'),locked:tr('Пока недоступно'),taken:tr('Название занято'),name:tr('Введите от 2 до 22 букв или цифр'),unavailable:tr('Помощь уже недоступна')});
 let previousLang,cached;
 const labels=()=>{if(previousLang!==lang){previousLang=lang;cached=names()}return cached};
 const name=k=>labels()[k]||k,kind=k=>k.split(':')[0],fmt=n=>Math.floor(n).toLocaleString(lang);
@@ -252,13 +252,12 @@ let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false
 // Часы сервера без скачков: ответ в дороге бывает то быстрее, то дольше, и машины на карте дёргались бы на каждой сверке.
 // Точнее всего самый быстрый ответ: на него и опираемся, понемногу отпуская, чтобы часы не ушли.
 let lead=null;
-// Украшение базы грузится, только если сервер его прислал (или на стенде: ?statue=1).
+// Украшение базы грузится, только если сервер его прислал: своё или чужое, когда мы в гостях.
 let statueOn=false;
 function statue(){
- if(location.hostname==='localhost'&&/[?&]statue=1/.test(location.search))s.statue={stand:['gold','silver','bronze']};
- if(!s.statue||statueOn)return;statueOn=true;
+ if(!s.statue&&!guest2?.statues||statueOn)return;statueOn=true;
  // Собирается под экраном загрузки: на открытой базе это был бы рывок.
- import('./statue.js').then(m=>m.start(()=>s,{root,sound,pulse:k=>pulse(k),panelOpen,busy:()=>!!(page||region||guest2||rolling||teaching())})).catch(()=>{statueOn=false});
+ import('./statue.js').then(m=>m.start(()=>s,{root,sound,toast,send,go,coin:n=>art('tokens')+'<b>'+fmt(n)+'</b>',shop:()=>{go('shop');tab='tags';render(false)},guest:()=>guest2,pulse:k=>pulse(k),panelOpen,busy:()=>!!(page||region||guest2||rolling||teaching())})).catch(()=>{statueOn=false});
 }
 
 function setClock(){const fresh=s.now-stamp;lead=lead===null||Math.abs(fresh-lead)>1500?fresh:Math.max(fresh,lead-4)}
@@ -294,7 +293,7 @@ function outside(old){
 // Тихая сверка с сервером идёт сама по себе. Пока она в пути, нажатия не теряются: окна открываются сразу, а действие игрока ждёт её конца.
 // Второе нажатие, пока едет само действие, по-прежнему не считается.
 let flying=null;
-const silent=a=>a.op==='state'||a.op==='window'||a.op==='squad'&&a.act==='chat';
+const silent=a=>a.op==='state'||a.op==='window'||a.op==='squad'&&a.act==='chat'||a.act==='look';
 async function send(action){
  while(pending&&flying&&!silent(action))await flying;
  if(pending)return false;
@@ -356,7 +355,7 @@ async function send(action){
  else if(action.op==='scout')sound('intel');
  else if(['build','hire'].includes(action.op))sound(action.op);
  else if(['study','heal'].includes(action.op))sound(kind(action.k));
- else if(!['state','rank','alliances'].includes(action.op))sound('confirmation');
+ else if(!['state','rank','alliances'].includes(action.op)&&action.act!=='look')sound('confirmation');
  if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
@@ -750,10 +749,12 @@ function inventory(){
  const groups=[['all','Все','tiles'],['resources','Ресурсы','boxes'],['speed','Ускорители','any:60'],['shield','Щиты','shield:36000']];
  const filters='<div class="bagFilters">'+groups.map(([key,title,img])=>btn(art(img)+'<span>'+tr(title)+'</span>','filter '+key).replace('<button','<button aria-pressed="'+(bagGroup===key)+'"')).join('')+'</div>';
  const groupOf=k=>kind(k)==='squad'?'other':kind(k)==='shield'?'shield':k.includes(':')?'speed':['fuel','steel','food','energy','tokens'].includes(k)?'resources':'other';
- const ids=Object.keys(s.bag).filter(k=>s.bag[k]>0&&(bagGroup==='all'||groupOf(k)===bagGroup)),id=ids.includes(tab)?tab:ids[0];
- const slots=ids.map(k=>btn((kind(k)==='squad'?'<img alt="" src="'+picture(s.roster.find(u=>u.id===k.slice(6)))+'">':art(k))+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(kind(k)==='squad'?item(k):k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button '+(kind(k)==='squad'&&s.closed?.[k.slice(6)]?'class="closed" ':'')+'aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
+ const more=s.statue&&bagGroup==='all'?scene.userData.bagMore?.()||[]:[],ids=[...more.map(m=>m.id),...Object.keys(s.bag).filter(k=>s.bag[k]>0&&(bagGroup==='all'||groupOf(k)===bagGroup))],id=ids.includes(tab)?tab:ids[0];
+ const extra=more.find(m=>m.id===id);
+ const slots=ids.map(k=>more.some(m=>m.id===k)?btn(more.find(m=>m.id===k).slot,'tab '+k).replace('<button','<button aria-pressed="'+(k===id)+'"'):btn((kind(k)==='squad'?'<img alt="" src="'+picture(s.roster.find(u=>u.id===k.slice(6)))+'">':art(k))+'<small>'+(kind(k)==='shield'?tr('Щит')+' ':'')+(kind(k)==='squad'?item(k):k.includes(':')?duration(+k.split(':')[1]):name(k))+'</small><b>×'+fmt(s.bag[k])+'</b>','tab '+k).replace('<button','<button '+(kind(k)==='squad'&&s.closed?.[k.slice(6)]?'class="closed" ':'')+'aria-pressed="'+(k===id)+'" aria-label="'+item(k)+'"')).join('');
  const grid=filters+'<div class="slots">'+slots+'<i></i>'.repeat(Math.max(8,Math.ceil(ids.length/4)*4)-ids.length)+'</div>';
  if(!id)return grid+tr('Пусто');
+ if(extra)return grid+extra.card;
  const use=tr('Использовать');
  const action=id==='spin'?(s.wheel?.open?btn(tr('К рулетке'),'go wheel'):'<p>'+tr('Рулетка сейчас закрыта')+'</p>'):kind(id)==='squad'&&s.closed?.[id.slice(6)]?'':id==='relocate'?btn(tr('Выберите свободную клетку на карте'),'chooseMove'):kind(id)==='shield'?btn(use+' · 🛡 '+duration(+id.split(':')[1]),'shieldOn '+id,s.marches.length>0)+(s.marches.length?'<p>'+tr('Щит включается, только когда нет маршей, захватов и атак на вас.')+'</p>':'')+(s.shield>clock()?'<p>'+tr('Щит активен')+' · <time data-end="'+s.shield+'"></time></p>':''):kind(id)==='squad'?qty(id,s.bag[id])+btn(tr('В строй'),'open '+id):id.includes(':')?(kind(id)==='march'?s.marches.filter(m=>!m.enemy&&m.kind!=='camp'&&Number.isSafeInteger(m.uid)&&m.end>s.now).map(m=>({...m,k:'marches',type:'march'})):s.jobs).filter(j=>['any',j.type].includes(kind(id))).map(j=>btn(use+' · '+name(kind(j.k))+' <time data-end="'+j.end+'"></time>','boost '+id+' '+j.uid)).join('')||btn(tr('Нет подходящих таймеров'),'',true):qty(id,s.bag[id])+btn(use,'open '+id);
  return grid+'<article class="bagUse alloy"><div>'+(kind(id)==='squad'?'<img alt="" src="'+picture(s.roster.find(u=>u.id===id.slice(6)))+'">':art(id))+'<section><b>'+item(id)+' × '+fmt(s.bag[id])+'</b><span>'+explain(id)+'</span></section></div>'+action.replaceAll('<button data-c="open ','<button class="brass" data-c="open ').replaceAll('<button data-c="boost ','<button class="brass" data-c="boost ').replaceAll('<button data-c="shieldOn ','<button class="brass" data-c="shieldOn ')+'</article>';
@@ -867,14 +868,14 @@ function render(keep=true){
  sheet.classList.toggle('socialPanel',page==='alliances'||page==='clan');
  if(!page){
   sheet.classList.remove('open');
-  closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(false)}},180);
+  closing=setTimeout(()=>{if(!page){sheet.replaceChildren();panelOpen(document.body.classList.contains('showroom'))}},180);
   return;
  }
  sheet.dataset.screen=page;
  const bagScroll=page==='bag'?sheet.querySelector('.slots')?.scrollTop:0;
  const strip=keep?sheet.querySelector('.vipStrip')?.scrollLeft:0;
  const top=keep?sheet.scrollTop:0,slide=keep?$('.carousel')?.scrollLeft:0;
- panelOpen(!!page);sheet.classList.toggle('open',!!page);
+ panelOpen(!!page||document.body.classList.contains('showroom'));sheet.classList.toggle('open',!!page);
  sheet.innerHTML=page?'<div class="cap">'+btn('☰','go menu')+'<b id="windowTitle">'+(page==='bag'?art('pack'):page==='tasks'?art('orders'):'')+(page==='vip'?name('vip').replace(/^(.*)VIP$/,'<span class="silver">$1</span><span class="goldy">VIP</span>'):name(page.startsWith('look:')?page.slice(5):kind(page)))+'</b>'+btn('✕','close')+'</div>'+content():'';
  fillSites(sheet);
  if(strip&&page==='vip')sheet.querySelector('.vipStrip').scrollLeft=strip;
@@ -1264,7 +1265,7 @@ async function offerFriend(){
 function enterBase(v){
  go('');if(region){region.close();region=null;status(false)}
  guest2=v;visitBase({...v,turrets:v.turrets,fence:v.fence});
- document.body.classList.add('visiting');drawVisit();
+ document.body.classList.add('visiting');drawVisit();statue();
 }
 function drawVisit(){
  let bar=root.querySelector('#visit');
