@@ -1,0 +1,18 @@
+[
+ {
+  "k": "bunker-reserve · окно шире экрана на 4",
+  "n": 2,
+  "d": [
+   "android-360/ru",
+   "desktop-1280/uk"
+  ]
+ },
+ {
+  "k": "bunker-reserve-ниже · окно шире экрана на 4",
+  "n": 2,
+  "d": [
+   "android-360/ru",
+   "desktop-1280/uk"
+  ]
+ }
+]
