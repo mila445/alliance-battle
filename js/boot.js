@@ -1,7 +1,7 @@
 // Открытие игры: ждём модели, компилируем шейдеры, рисуем несколько кадров и только потом убираем экран загрузки.
 import { scene, camera, renderer } from './core.js';
 import { whenLoaded } from './models.js';
-const mark = s => { document.documentElement.dataset.step = s + ' ' + Math.round(performance.now()); };
+const mark = s => { document.documentElement.dataset.step = (document.documentElement.dataset.step || '') + s + ' ' + Math.round(performance.now()) + ' · '; };
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 let done = false;
 export async function revealBase() {
@@ -20,6 +20,7 @@ export async function revealBase() {
     mark('наборы');
     (await import('./base-batches.js')).settleBatches();
   }
-  for (let i = 0; i < 6; i++) { mark('последние кадры ' + i); await frame(); }
+  for (let i = 0; i < 6; i++) { mark('к' + i); await frame(); }
+  mark('готово');
   dispatchEvent(new Event('base-ready'));
 }
