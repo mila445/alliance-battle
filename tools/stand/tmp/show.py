@@ -1,0 +1,20 @@
+exec(open('/tmp/st.py').read().split("def f(p):")[0])
+import os
+W,H=int(os.environ.get('W',390)),int(os.environ.get('H',780))
+def f(p):
+    p.on('pageerror',lambda e:print('ОШИБКА',str(e)[:300]))
+    p.wait_for_timeout(5500)
+    p.screenshot(path='/tmp/w0.png')
+    p.evaluate("()=>document.querySelector('#seriesKey').click()");p.wait_for_timeout(2500);p.screenshot(path='/tmp/w1.png')
+    p.evaluate("()=>document.querySelector('.series [data-k=silver]').click()");p.wait_for_timeout(2500);p.screenshot(path='/tmp/w2.png')
+    p.evaluate("()=>document.querySelector('.series [data-k=bronze]').click()");p.wait_for_timeout(2500);p.screenshot(path='/tmp/w3.png')
+    p.evaluate("()=>document.querySelector('.series .go').click()");p.wait_for_timeout(2500);p.screenshot(path='/tmp/w4.png')
+    print(p.evaluate("()=>[document.body.className,document.querySelector('#tryStatue')?.innerText]"))
+    p.evaluate("()=>document.querySelector('#tryStatue .done').click()");p.wait_for_timeout(1200)
+    p.evaluate("()=>document.querySelector('.series .quit').click()");p.wait_for_timeout(1500);p.screenshot(path='/tmp/w5.png')
+    print(p.evaluate("()=>[document.body.className,!!document.querySelector('#grand'),!!document.querySelector('#tryStatue')]"))
+run(f,1,False,W,H,1)
+from PIL import Image
+o=Image.new('RGB',(W*6,H))
+for i in range(6):o.paste(Image.open(f'/tmp/w{i}.png').convert('RGB').resize((W,H)),(W*i,0))
+o.save('/tmp/w.png')

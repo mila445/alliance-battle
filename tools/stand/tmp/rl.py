@@ -1,0 +1,20 @@
+exec(open('/tmp/st.py').read().split("def f(p):")[0])
+import json,urllib.request
+def f(p):
+    p.on('pageerror',lambda e:print('ОШИБКА',str(e)[:300]))
+    p.wait_for_timeout(5000)
+    p.evaluate("()=>document.querySelectorAll('#grand,dialog').forEach(e=>e.remove())")
+    p.screenshot(path='/tmp/r0.png')
+    cmd=lambda c,w=1500:(p.evaluate("c=>{const e=document.createElement('button');e.dataset.c=c;document.querySelector('#ops').append(e);e.click();e.remove()}",c),p.wait_for_timeout(w))
+    cmd('map',7000);p.evaluate("()=>document.querySelectorAll('#grand,dialog').forEach(e=>e.remove())")
+    cmd('close',300)
+    ids=p.evaluate("async()=>{const c=await import('/js/core.js');const m=c.scene.userData.mapView;const a=m.points.find(p=>p.type==='food'&&!p.busy)||m.points.find(p=>p.type!=='tokens');return [a?.id,m.bases.find(b=>!b.mine)?.id]}");print(ids)
+    cmd('go region:attack:'+ids[0],1800);p.evaluate("()=>document.querySelector('#sheet [data-c^=advise]')?.click()");p.wait_for_timeout(600)
+    p.evaluate("()=>{const q=[...document.querySelectorAll('#sheet .qty')].find(e=>e.dataset.id==='rifle')||document.querySelector('#sheet .qty');const i=q.firstChild;i.value=i.max;i.dispatchEvent(new Event('input',{bubbles:true}))}");p.wait_for_timeout(500)
+    print(p.evaluate("()=>[...document.querySelectorAll('#sheet .haulHint,#forecast')].map(e=>e.innerText)"));p.screenshot(path='/tmp/r1.png')
+    p.evaluate("()=>{document.querySelector('#sheet').scrollTop=0}");p.wait_for_timeout(200);p.screenshot(path='/tmp/r2.png')
+run(f,1,False,390,844,1)
+from PIL import Image
+o=Image.new('RGB',(1170,844))
+for i in range(3):o.paste(Image.open(f'/tmp/r{i}.png').convert('RGB'),(390*i,0))
+o.save('/tmp/r.png')
