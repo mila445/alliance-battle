@@ -29,7 +29,7 @@ const edit=(id,f)=>{const db=objects.get(id).ctx.storage,s=db.get('base2');f(s);
 const st=(g,act,v={})=>ask(g,'statue',{act,...v}),A='buyer0001',B='buyer0002';
 const cell=s=>{for(let x=-s.radius+.5;x<s.radius;x++)for(let z=-s.radius+.5;z<s.radius;z++)if(!s.blocked.includes([x-.5,z-.5].join())&&!Object.values(s.sites).some(b=>Math.abs(b.x-x)<1.6&&Math.abs(b.z-z)<1.6))return {x,z}};
 // ---------- продажа закрыта: игрок не видит и не может ничего, владелец покупает с пробными номерами ----------
-assert.equal(STATUES.open,false,'продажу включает только Кун');
+assert.equal(STATUES.stage,'test','продажу включает только Кун');
 let r=await ask(A,'state');assert(!/statue/i.test(JSON.stringify(r)));edit('g:'+A,s=>{s.tokens=9999});
 for(const act of ['look','buy','put','stow'])assert.equal((await st(A,act,{id:'gold',x:.5,z:1.5})).error,'locked');
 assert.equal(objects.get('g:'+A).ctx.storage.get('base2').tokens,9999);
@@ -38,7 +38,7 @@ assert.equal((await boss('statue',{act:'buy',id:'gold'})).error,'tokens');
 edit('tg:9',s=>{s.tokens=500;s.spent=0});r=await boss('statue',{act:'buy',id:'gold'});assert.equal(r.state.tokens,200);assert.equal(r.state.statue.left.gold,149);const trial=r.state.statue.mine.gold.no;assert(trial>=1&&trial<=150);
 {const at=cell(r.state);assert((await boss('statue',{act:'put',id:'gold',...at})).ok);const peek=await (await env.PLAYER.get('tg:9').fetch('https://game/peek',{method:'POST',body:'{}'})).json();assert(peek.base.sites.hq);assert(!/statue/i.test(JSON.stringify(peek)),'гость видит статуэтку до продажи')}
 // ---------- продажа открыта ----------
-STATUES.open=true;
+STATUES.stage='sale';
 r=await boss('state');assert.deepEqual(r.state.statue.mine,{});assert.equal(r.state.tokens,500,'жетоны за пробную вернулись');assert.equal(r.state.statue.test,undefined);assert.equal((await boss('state')).state.tokens,500,'второй раз не возвращаем');
 r=await st(A,'buy',{id:'gold'});assert.equal(r.state.tokens,9699);assert.equal(r.state.statue.left.gold,149,'пробные номера не занимают настоящие');const no=r.state.statue.mine.gold.no;
 assert.equal((await st(A,'buy',{id:'gold'})).error,'owned');
@@ -65,6 +65,11 @@ assert((await st(A,'put',{id:'gold',...cell(r.state)})).ok);assert.deepEqual((aw
 // Раскуплено через весь сервер: жетоны не списаны.
 {await ask(B,'state');edit('g:'+B,x=>{x.tokens=300});const reg=objects.get('registry:base2').ctx.storage.sql;for(let i=1;i<=150;i++)reg.exec('INSERT OR IGNORE INTO statues VALUES(?,?,?,?,?)','sale','gold',i,'x'+i,0);
  assert.equal((await st(B,'buy',{id:'gold'})).error,'soldout');assert.equal(objects.get('g:'+B).ctx.storage.get('base2').tokens,300)}
+// Продажа закончилась, зима выключена: купленное остаётся навсегда, его можно двигать, гости видят; остальным раздел закрыт.
+{STATUES.stage='over';const own=(await ask(A,'state')).state;assert.equal(own.winter,undefined);assert(own.statue.over);assert.equal(own.statue.mine.gold.no,no);assert.equal(own.statue.mine.silver.no,objects.get('g:'+A).ctx.storage.get('base2').statues.silver.no);
+ const at=cell(own);assert((await st(A,'put',{id:'gold',...at})).ok);const peek=await (await env.PLAYER.get('g:'+A).fetch('https://game/peek',{method:'POST',body:'{}'})).json();assert.deepEqual(peek.base.statues,[{kind:'gold',no,...at}]);
+ now+=400*86400000;assert.deepEqual((await ask(A,'state')).state.statue.mine.gold,{no,...at},'через год на месте');assert((await st(A,'stow',{id:'gold'})).ok);
+ assert.equal((await ask(B,'state')).state.statue,undefined);assert.equal((await st(B,'buy',{id:'silver'})).error,'locked');assert.equal((await boss('statue',{act:'buy',id:'silver'})).error,'soldout');STATUES.stage='sale'}
 // Удалил аккаунт: номер остаётся занятым, вторую такую же никто не получит.
 assert((await ask(A,'erase',{text:'erase'})).ok);assert.equal(objects.get('registry:base2').ctx.storage.sql.exec('SELECT pid FROM statues WHERE run=? AND kind=? AND no=?','sale','gold',no).toArray()[0].pid,null);
-STATUES.open=false;console.log('OK: статуэтки: номера, деньги, клетки, закрытая продажа');
+STATUES.stage='test';console.log('OK: статуэтки: номера, деньги, клетки, закрытая продажа');

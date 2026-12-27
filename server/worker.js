@@ -1,5 +1,5 @@
 import {alignRing,ringAction} from './ring.mjs';
-import {STATUES,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
+import {statueSeen,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
@@ -716,8 +716,8 @@ export class Player extends Legacy {
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
     // Зима: владелец видит её всегда, остальные — когда он включит её в боте.
-    // Статуэтки: пока продажа закрыта (STATUES.open в server/statues.mjs), о них знает только владелец.
-    if(boss||STATUES.open)state.statue=statueView(s,statueLeft);
+    // Статуэтки: пока продажа закрыта (STATUES.stage в server/statues.mjs), о них знает только владелец.
+    if(statueSeen(s,boss))state.statue=statueView(s,statueLeft);
     if(boss||s.snow)state.winter=true;else{delete state.xmas;delete state.xtree;if(state.map)delete state.map.north}
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }

@@ -1,9 +1,12 @@
 // Лимитированные статуэтки: по 150 каждого металла, номер выпадает случайно и не повторяется. Игрок берёт по одной каждого металла.
 // Номера раздаёт общий реестр, саму статуэтку хранит база игрока: s.statues={gold:{no,run,paid,x,z}}; нет x — лежит в рюкзаке.
 import {spend,vacant} from '../domain/engine.mjs';
-// open — продажа для всех. Включать только по слову Куна. Пока закрыта, покупает один владелец, и номера у него пробные (run 'test').
-export const STATUES={open:false,size:150,price:{gold:300,silver:150,bronze:50}};
-const kinds=Object.keys(STATUES.price),run=()=>STATUES.open?'sale':'test';
+// stage меняем только по слову Куна: 'test' — видит и покупает один владелец, номера пробные; 'sale' — продажа для всех;
+// 'over' — продажа закончена, купить нельзя, но купленные статуэтки остаются у игроков навсегда. Из 'sale' назад в 'test' не возвращаться.
+export const STATUES={stage:'test',size:150,price:{gold:300,silver:150,bronze:50}};
+const kinds=Object.keys(STATUES.price),run=()=>STATUES.stage==='test'?'test':'sale';
+// Кому приходит раздел статуэток. От зимнего режима он не зависит.
+export const statueSeen=(s,boss)=>boss||STATUES.stage==='sale'||STATUES.stage==='over'&&Object.keys(s.statues||{}).length>0;
 export const statueSchema=`
  CREATE TABLE IF NOT EXISTS statues(run TEXT,kind TEXT,no INTEGER,pid TEXT,at INTEGER,PRIMARY KEY(run,kind,no),UNIQUE(run,kind,pid));`;
 const dice=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
@@ -23,13 +26,14 @@ export function statues(rows,exec,d,t){
 }
 // Действие игрока. ask — запрос в реестр. Возвращает остатки или бросает короткий код ошибки.
 export async function statueAct(s,a,boss,ask,now){
- if(!boss&&!STATUES.open)throw Error('locked');
+ if(!statueSeen(s,boss))throw Error('locked');
  const {act,id:kind}=a;
  if(act==='look')return (await ask({act:'left',run:run()})).left;
  if(!Object.hasOwn(STATUES.price,kind))throw Error('invalid');
  const own=s.statues?.[kind],price=STATUES.price[kind];
  if(act==='buy'){
   if(own)throw Error('owned');
+  if(STATUES.stage==='over')throw Error('soldout');
   if(s.tokens<price)throw Error('tokens');
   const r=await ask({act:'take',run:run(),kind,pid:s.pid});
   if(r.error)throw Error(r.error);
@@ -48,10 +52,10 @@ export async function statueAct(s,a,boss,ask,now){
 // После любого действия: на клетке выросло здание — статуэтка уходит в рюкзак. Открылась продажа — пробные снимаются, жетоны назад.
 export function statueTidy(s){
  for(const [k,p] of Object.entries(s.statues||{})){
-  if(STATUES.open&&p.run==='test'){s.tokens+=p.paid;s.spent=Math.max(0,s.spent-p.paid);delete s.statues[k];continue}
+  if(STATUES.stage!=='test'&&p.run==='test'){s.tokens+=p.paid;s.spent=Math.max(0,s.spent-p.paid);delete s.statues[k];continue}
   if(p.x!=null&&!vacant(s,p.x,p.z)){delete p.x;delete p.z}
  }
 }
-export const statueView=(s,left)=>({price:STATUES.price,size:STATUES.size,...(STATUES.open?{}:{test:true}),...(left?{left}:{}),mine:Object.fromEntries(Object.entries(s.statues||{}).map(([k,{no,x,z}])=>[k,x==null?{no}:{no,x,z}]))});
-// Что видят гости базы. Пока продажа закрыта — ничего.
-export const statueGuest=s=>STATUES.open?Object.entries(s.statues||{}).filter(([,p])=>p.x!=null).map(([kind,{no,x,z}])=>({kind,no,x,z})):null;
+export const statueView=(s,left)=>({price:STATUES.price,size:STATUES.size,...(STATUES.stage==='test'?{test:true}:STATUES.stage==='over'?{over:true}:{}),...(left?{left}:{}),mine:Object.fromEntries(Object.entries(s.statues||{}).map(([k,{no,x,z}])=>[k,x==null?{no}:{no,x,z}]))});
+// Что видят гости базы. До начала продажи — ничего.
+export const statueGuest=s=>STATUES.stage!=='test'?Object.entries(s.statues||{}).filter(([,p])=>p.x!=null).map(([kind,{no,x,z}])=>({kind,no,x,z})):null;

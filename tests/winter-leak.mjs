@@ -13,5 +13,5 @@ for(const f of files)for(const line of read(f).split('\n'))if(!festive(f)&&/impo
 for(const f of files)if(!/^statue/.test(f)){assert(!direct(f).some(g=>/^statue/.test(g)),f+' подключает статуэтки для всех');
  for(const line of read(f).split('\n'))if(/import\('\.\/statue/.test(line))assert(f==='command.js',f+': лишняя загрузка статуэток')}
 assert(/if\(!s\.statue&&!guest2\?\.statues\|\|statueOn\)return/.test(read('command.js')));assert(!/статуэтк|Золотой Грач|Ограниченная серия/i.test(read('i18n.js')));
-assert(/if\(boss\|\|STATUES\.open\)state\.statue=/.test(fs.readFileSync(dir+'../server/worker.js','utf8')));assert(/open:false/.test(fs.readFileSync(dir+'../server/statues.mjs','utf8')),'продажу статуэток открывает только Кун');
+assert(/if\(statueSeen\(s,boss\)\)state\.statue=/.test(fs.readFileSync(dir+'../server/worker.js','utf8')));assert(/stage:'test'/.test(fs.readFileSync(dir+'../server/statues.mjs','utf8')),'продажу статуэток открывает только Кун');
 console.log('OK: зима не протекает, проверено файлов '+seen.size);

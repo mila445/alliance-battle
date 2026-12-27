@@ -220,7 +220,7 @@ export function open(k,get){
  kit.root.addEventListener('click',e=>{const b=e.target.closest?.('[data-statue]');if(!b)return;e.stopPropagation();kit.go('');arrange(b.dataset.statue)},true);
  const b=document.createElement('button');b.id='seriesKey';b.setAttribute('aria-label',SERIES);b.innerHTML='<i></i><small>'+L('Лимит','Ліміт','Limited')+'</small>';b.onclick=()=>show();
  kit.root.querySelector('#comrades').after(b);
- const seen=()=>{b.hidden=!state()?.statue};seen();setInterval(seen,1000);
+ const seen=()=>{b.hidden=!state()?.statue||!!state().statue.over};seen();setInterval(seen,1000);
  // Зал собирается заранее, пока идёт загрузка: витрина потом открывается без рывка.
  try{hall=build();renderer.compile(hall.world,hall.cam)}catch(e){hall=null;console.warn('витрина',e)}
 }
