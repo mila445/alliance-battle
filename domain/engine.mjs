@@ -163,7 +163,9 @@ export const CONFIG={
  progressGift:100,progressGrowth:1.25,longJob:[14400,86400],bonusEvery:5,goalGift:150,goalTokens:2,builderGoal:10,
  beginnerGift:{food:150,'any:60':1},dailyReward:{'march:60':1,fuel:300,energy:300,food:300,'any:60':1,tokens:2},
  startBag:{'any:60':2},boostMinute:60,
- unlock:{hq:[1],warehouse:[1],tank:[1,5,15,25],pump:[1,1,1,5,15,25],wind:[1,1,1,5,15,25],kitchen:[1,1,1,5,15,25],voenkomat:[1,5,15,25],barracks:[1,5,15],clan:[2],bunker:[3,15],gun:[4,4,10,15],intel:[5],hospital:[5],research:[7],factory:[10,15,25],range:[10,15,25],hangar:[20,25,30],airfield:[20,25]},
+ unlock:{hq:[1],warehouse:[1,15],tank:[1,5,15,25],pump:[1,1,1,5,15,25],wind:[1,1,1,5,15,25],kitchen:[1,1,1,5,15,25],voenkomat:[1,5,15,25],barracks:[1,5,15],clan:[2],bunker:[3,15],gun:[4,4,10,15],intel:[5],hospital:[5],research:[7],factory:[10,15,25],range:[10,15,25],hangar:[20,25,30],airfield:[20,25]},
+ // Новый облик складов и «Резервный склад» (warehouse:1, со штаба 15). open включаем только по слову Куна: до этого всё видит один владелец.
+ depot:{open:false},
  starter:['hq','pump:0','wind:0','kitchen:0','warehouse','tank','voenkomat','barracks'],
  // Время в секундах до целевого уровня штаба.
  hqTime:[0,60,120,240,660,1920,3900,7920,15960,24300,32760,41460,50340,63660,77340,95580,114240,142200,179760,218100,275580,334260,394140,455220,517500,580980,704280,830040,958140,1209600],
@@ -220,6 +222,9 @@ export const unitName=id=>byId[id]?.name||id;
 const key=(b,i)=>i||Object.hasOwn(prod,b)?b+':'+i:b;
 const type=k=>k.split(':')[0];
 const all=kinds.filter(b=>b!=="gun").flatMap(b=>C.unlock[b].map((level,i)=>({k:key(b,i),b,level})));
+// Резервный склад до открытия существует только у владельца: s.depot ставит server/worker.js.
+export const depotSeen=s=>C.depot.open||!!s.depot;
+const exists=(s,k)=>k!=='warehouse:1'||depotSeen(s);
 const rect=(k,r)=>k==='hq'?[2,2]:[1,1];
 export function cells(site,dimensions=rect(site.k)){
  let [w,h]=dimensions;if(site.r%2)[w,h]=[h,w];
@@ -262,7 +267,7 @@ export function migrate(old,t,demo=C.SHOWCASE){
  for(const {k,b} of [...all].sort((a,b)=>Number(!!start[b.k])-Number(!!start[a.k]))){
   const ix=Number(k.split(':')[1]||0);
   const l=Array.isArray(old?.lv[b])?old.lv[b][ix]:!ix&&old?.lv[b];
-  if(demo||l||C.starter.includes(k))place(s,k,l||1,(demo||old?start:small)[k]||start[k]);
+  if((demo&&(C.depot.open||k!=='warehouse:1'))||l||C.starter.includes(k))place(s,k,l||1,(demo||old?start:small)[k]||start[k]);
  }
  if(old&&!demo){
   for(const [b,other] of [['range','barracks'],['airfield','hangar']])if(s.sites[other])place(s,b,s.sites[other].l);
@@ -758,7 +763,7 @@ export function act(s,a,t){
   spend(s,Math.ceil(n*C.healTokens[id]-1e-9));take(s,id,n);s.wounded[id]-=n;count(s.army,id,n);return;
  }
  if(op==='move'||op==='build'||op==='hire'||op==='study'||op==='heal'){
-  const spec=all.find(o=>o.k===k);check(spec);
+  const spec=all.find(o=>o.k===k);check(spec&&(site||exists(s,k)),'locked');
   const b=spec.b;
   const p={k,x:a.x,z:a.z,r:a.r};
   if(op==='move'){
@@ -1091,9 +1096,9 @@ export function view(s){
    return offer;
   });
  }
- for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,strict:strictAt(s.t),xtree:s.xtree?.day===s.day?{taken:true,...s.xtree}:{n:C.xtree.n},xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
- limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
+ for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b]&&exists(s,k))offers[b]={...plan(s,k),level};
+ return {...m,now:s.t,...(depotSeen(s)?{depot:true}:{}),strict:strictAt(s.t),xtree:s.xtree?.day===s.day?{taken:true,...s.xtree}:{n:C.xtree.n},xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b&&(s.sites[a.k]||exists(s,a.k)));return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(s,u),rate=C.healTokens[u.id];
   if(rate)return [u.id,{tokens:rate,price:{tokens:rate},seconds:0,maxHeal:Math.min(waiting(s,u.id),floor(s.tokens/rate+1e-9))}];

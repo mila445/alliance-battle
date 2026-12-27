@@ -47,6 +47,16 @@ function lockLand(s){
 }
 // В гостях показываем чужую базу. Свои обновления в это время не перерисовывают сцену.
 let guest=null,foreign=false,was=false;
+// Новый облик вида зданий: make(ключ) строит живую модель с animateParts. Прежние модели этого вида уходят со сцены.
+const outfits=new Map();
+export function dress(kind,make){
+ outfits.set(kind,make);
+ for(const b of models)if(type(b.key)===kind&&b.holder){
+  const g=make(b.key);g.visible=b.holder.visible;g.position.copy(b.holder.position);scene.remove(b.holder);b.holder=g;scene.add(g);originals.set(b.key,{pos:new THREE.Vector3(0,.2,0),x:0,z:0});
+ }
+ lastLayout=null;const shown=guest;if(shown)visitBase(shown);else if(state)sync(state,send);
+}
+const outfit=key=>outfits.get(type(key))?.(key);
 export function visitBase(base){
  guest=null;foreign=!!base;
  if(base){const view={...base,plans:{},steps:[]};sync(view,()=>{});guest=base}
@@ -71,9 +81,9 @@ export function sync(s,submit){
   const k=p.k,kind=type(k);
   let b=models.find(b=>b.key===k);
   if(!b){
-   const proto=[originals.get(kind),originals.get(kind+':0')].find(p=>p?.holder);
+   const own=outfit(k),proto=own?{pos:new THREE.Vector3(0,.2,0),x:0,z:0}:[originals.get(kind),originals.get(kind+':0')].find(p=>p?.holder);
    const source=templates.get(kind)||templates.get(kind+':0');
-   const holder=source?movingModel(source,k):proto?copyModel(proto.holder):facility(kind);
+   const holder=own||(source?movingModel(source,k):proto?copyModel(proto.holder):facility(kind));
    b={holder,key:k,r:2.8};
    originals.set(k,proto||{pos:new THREE.Vector3(),x:0,z:0});
    models.push(b);scene.add(holder);
@@ -375,8 +385,8 @@ export function preview(key){
  if(current?.key===key&&current.frame)return current.canvas;
  current?.dispose();
  const source=templates.get(key)||templates.get(type(key))||templates.get(type(key)+':0');
- const root=new THREE.Scene(),model=source?movingModel(source,key):b.holder.clone();
- if(source)model.rotation.copy(b.holder.rotation);
+ const root=new THREE.Scene(),worn=outfit(key),model=worn||(source?movingModel(source,key):b.holder.clone());
+ if(source||worn)model.rotation.copy(b.holder.rotation);
  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
  model.position.sub(center);
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.8));
@@ -410,13 +420,13 @@ export function preview(key){
 }
 
 // Миниатюры для ленты стройки: один кадр модели. Картинка приходит, когда готова, и лента не замирает.
-export function thumb(kind,then){snapshot('b/'+kind,384,288,()=>{
+export function thumb(id,then){const kind=type(id);snapshot('b/'+id+(outfits.has(kind)?'+':''),384,288,()=>{
  // Здания, которых ещё нет на базе, тоже показываем: берём спрятанную модель, а для полигона и аэродрома собираем её.
  const b=sites.find(o=>type(o.key)===kind)||models.find(o=>type(o.key)===kind&&o.holder)||{key:kind};
  const source=templates.get(b.key)||templates.get(kind)||templates.get(kind+':0');
- const root=new THREE.Scene(),model=source?movingModel(source,b.key):b.holder?b.holder.clone():facility(kind);
+ const root=new THREE.Scene(),worn=outfit(id),model=worn?worn:source?movingModel(source,b.key):b.holder?b.holder.clone():facility(kind);
  if(!model)return null;
- model.visible=true;
+ model.visible=true;worn?.animateParts(9);
  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
  model.position.sub(center);
  root.add(model,new THREE.HemisphereLight(0xfff9ed,0xb4bcc5,1.9));

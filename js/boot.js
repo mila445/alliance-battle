@@ -8,6 +8,7 @@ export async function revealBase() {
   if (done) return; done = true;
   mark('модели');
   await whenLoaded();
+  if (scene.userData.outfit) await Promise.race([scene.userData.outfit, new Promise(r => setTimeout(r, 6000))]);
   mark('шейдеры');
   try { renderer.compile(scene, camera); } catch {}
   // Всё тяжёлое делаем под экраном загрузки, чтобы первые секунды игры не дёргались.

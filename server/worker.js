@@ -78,6 +78,8 @@ function rivals(env,s,now){
  }
 }
 const activeSites=s=>s.map.points.filter(p=>s.marches.some(m=>m.to===p.id&&m.kind!=='return'&&!m.enemy));
+// Соседям резервный склад до открытия не показываем.
+const veil=k=>k==='warehouse:1'&&!C.depot.open?'warehouse':k;
 function compact(s){
  if(s.map?.shared)s.map={shared:true,me:s.map.me,points:activeSites(s),bases:[],pending:[]};
  return s;
@@ -231,7 +233,7 @@ export class Player extends Legacy {
       const s=await this.ctx.storage.get(slot);
       if(!s)return fail('unavailable');
       const v=view(s);
-      return reply({ok:true,base:{...(statueGuest(s)?.length?{statues:statueGuest(s)}:{}),pid:s.pid,name:state0Name(s),sites:s.sites,radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k,op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
+      return reply({ok:true,base:{...(statueGuest(s)?.length?{statues:statueGuest(s)}:{}),pid:s.pid,name:state0Name(s),sites:Object.fromEntries(Object.entries(s.sites).filter(([k])=>veil(k)===k)),radius:v.radius,turrets:v.turrets,fence:v.fence,might:v.might,jobs:s.jobs.filter(j=>j.type==='build').map(({uid,k,op,type,start,end,helpers})=>({uid,k:veil(k),op,type,start,end,helps:helpers?.length||0,helped:!!helpers?.includes(data.pid)}))}});
     }
     // Кошелёк игрока для карточки владельца.
     if(path==='/wallet'){
@@ -567,6 +569,8 @@ export class Player extends Legacy {
     let link,squad,thanks,statueLeft;
     // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
+    // Новые склады на пробе видит только владелец (CONFIG.depot.open).
+    if(boss)s.depot=true;else delete s.depot;
     // Подарок есть только пока включена зима (у владельца она всегда).
     if(['xmas','xtree'].includes(op)&&!boss&&!(await db.get(slot))?.snow)return fail('locked');
     if(['spin','spins'].includes(op)){
@@ -694,7 +698,7 @@ export class Player extends Legacy {
     state.pid=s.pid;state.name=s.name||'AB-'+s.pid.slice(0,5);
     // Простое обновление экрана ничего нового не создаёт: добыча и таймеры точно пересчитаются от прошлой записи.
     if(op!=='state'||!saved||body.arrival||heard!==(s.siteAck||0)||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));
-    const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k,end}));
+    const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k:veil(k),end}));
     // No callback to another player while the registry holds a transaction.
     const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
     const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||op==='state'&&(body.arrival||body.wheel)||s.banned||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
