@@ -248,13 +248,11 @@ function place(s,k,l,xy){
  }
  s.sites[k]=p;
 }
-// Резервный склад на пробу владельцу: один раз, даром, на ближайшую к штабу свободную клетку (не под статуэткой).
-export function depotGift(s){
- if(s.depotGift||s.sites['warehouse:1']||!s.sites.hq)return false;
- const n=radius(s),q=s.sites.hq,busy=vals(s.statues||{}).filter(p=>p.x!=null).map(p=>p.x+','+p.z),list=[];
- for(let x=-n+.5;x<n;x++)for(let z=-n+.5;z<n;z++)if(!busy.includes(x+','+z)&&fits(s,{k:'warehouse:1',x,z,r:0}))list.push([x,z]);
- const far=([x,z])=>Math.hypot(x-q.x,z-q.z);list.sort((a,b)=>far(a)-far(b));if(!list.length)return false;
- s.sites['warehouse:1']={k:'warehouse:1',l:1,r:0,x:list[0][0],z:list[0][1]};s.depotGift=true;return true;
+// Забрать у владельца подаренный на пробу резервный склад (один раз). Начатое улучшение возвращает ресурсы.
+export function depotTake(s){
+ if(s.depotGift!==true)return false;const k='warehouse:1';s.depotGift='back';if(!s.sites[k])return false;
+ for(const j of s.jobs)if(j.k===k)for(const [r,n] of entry(plan(s,k).price))s.res[r]+=n;
+ s.jobs=s.jobs.filter(j=>j.k!==k);s.queue=(s.queue||[]).filter(q=>q.k!==k);delete s.sites[k];return true;
 }
 const kyiv=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'});
 const date=t=>{const m=Object.fromEntries(kyiv.formatToParts(t).map(p=>[p.type,p.value]));return Date.UTC(+m.year,+m.month-1,+m.day)/dayMs};

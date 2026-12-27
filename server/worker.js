@@ -6,7 +6,7 @@ import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
 // /api — клиент предыдущего выпуска. /v2 — новый протокол базы.
 import { Player as Legacy } from './legacy.js';
-import {depotGift,vip,inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
+import {depotTake,vip,inviteClaim,spend,wheelReady,wheelWelcome, CONFIG as C, migrate, settle, view, help, assisted, basePower, resistance, projectTrip, raidStart, defend, raidEnd, aidStart, aidEnd } from '../domain/engine.mjs';
 import {welcome,sweep,SWEEP} from './gate.mjs';
 import {invoice,payment,refund,prices,webhook,telegram,deliver,remind,nextAlert,hook} from './telegram.mjs';
 import { registry } from './world.mjs';
@@ -570,7 +570,7 @@ export class Player extends Legacy {
     // Рулетка открыта всем, когда её включил владелец. Сам владелец может проверить её и выключенной.
     const boss=id==='tg:'+this.env.ADMIN_TELEGRAM_ID;
     // Новые склады на пробе видит только владелец (CONFIG.depot.open).
-    if(boss){s.depot=true;if(!C.depot.open)depotGift(s)}else delete s.depot;
+    if(boss){s.depot=true;depotTake(s)}else delete s.depot;
     // Подарок есть только пока включена зима (у владельца она всегда).
     if(['xmas','xtree'].includes(op)&&!boss&&!(await db.get(slot))?.snow)return fail('locked');
     if(['spin','spins'].includes(op)){
