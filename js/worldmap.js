@@ -695,7 +695,7 @@ export async function prepare(map){
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 let touch=-1e9;
 // Ждём тихой минутки: палец не на экране, игра открыта. false — карту уже открыли, репетировать поздно.
-async function quiet(ms=60){do await nap(ms);while(!scene.userData.region&&(document.hidden||performance.now()-touch<450));return !scene.userData.region}
+async function quiet(ms=60){do await nap(ms);while(!scene.userData.region&&(document.hidden||performance.now()-touch<900));return !scene.userData.region}
 async function later(){
  const note=()=>{touch=performance.now()},kinds=['pointerdown','pointermove','wheel'];
  for(const e of kinds)addEventListener(e,note,{passive:true,capture:true});
@@ -730,10 +730,11 @@ async function rehearse(map){
  await quiet(1200);
  const things=[];world.traverse(o=>{if(o.isMesh||o.isPoints||o.isLine)things.push(o);else o.visible=true});
  camera.position.set(60,125,160);camera.lookAt(60,0,60);camera.left=-60;camera.right=60;camera.top=60;camera.bottom=-60;camera.updateProjectionMatrix();sun.target.position.set(60,0,60);sun.position.set(17,65,84);
- const part=4;
- for(let i=0;i<things.length&&!scene.userData.region;i+=part){
+ // За кадр — не больше 30 тысяч точек: столько видеопамять принимает незаметно.
+ for(let i=0,next=0;i<things.length&&!scene.userData.region;i=next){
   await quiet(30);
-  things.forEach((o,j)=>{o.visible=j>=i&&j<i+part});
+  let load=0;while(next<things.length&&(next===i||next-i<6&&load+(things[next].geometry.attributes.position?.count||0)<3e4))load+=things[next++].geometry.attributes.position?.count||0;
+  things.forEach((o,j)=>{o.visible=j>=i&&j<next});
   const drawn=await new Promise(done=>{
    const go=()=>{updaters.splice(updaters.indexOf(go),1);if(scene.userData.region)return done(false);dress();const auto=shadows.autoUpdate;shadows.autoUpdate=sun.shadow.needsUpdate=true;
     try{renderer.render(world,camera)}catch(e){console.warn(e)}finally{undress();shadows.autoUpdate=auto}done(true)};
