@@ -519,6 +519,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);await turn({act:'set',snow:true});assert.equal((await request(g,'state',{arrival:true})).state.winter,true);await turn({act:'set',snow:false});assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);
  // Статуэтка пока только у владельца.
  assert.equal((await request(g,'state',{arrival:true})).state.statue,undefined);
+ for(const op of ['state','buildings','rank','visit'])assert(!/statue|grach/i.test(JSON.stringify(await request(g,op).catch(()=>0)||0)),op+': статуэтки видны игроку');
  // Час удачи: вошедший сразу видит новые шансы, час кончился — старые.
  const night=v=>v.wheel.prizes.flatMap(p=>p.list||[p]).find(p=>p.key==='squad:night').chance;
  {const before=night((await request(g,'state')).state);await turn({act:'set',lucky:true});const v=(await request(g,'state',{arrival:true})).state;assert(Math.abs(night(v)-50)<1e-9);assert.equal(v.wheel.lucky.unit,'night');now=Math.max(now,v.wheel.lucky.until)+1000;assert.equal(night((await request(g,'state')).state),before)}

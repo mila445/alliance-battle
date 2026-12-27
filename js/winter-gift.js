@@ -45,8 +45,8 @@ let seen=0,stamp=0;
 function settle(){
  const s=state(),x=s?.xmas,here=!!x&&!x.taken&&!document.body.classList.contains('visiting');
  if(s&&s.now!==stamp){stamp=s.now;seen=performance.now()}
- if(!here){box.visible=false;return}
- const list=freeCells()?.filter(c=>String(c)!==scene.userData.statueCell);if(!list)return;
+ if(!here){box.visible=false;scene.userData.giftCell=null;return}
+ const list=freeCells()?.filter(c=>!scene.userData.statueCells?.includes(String(c)));if(!list)return;
  if(!spot||!list.some(([a,b])=>a===spot[0]&&b===spot[1])){
   // Лучше просторное место перед штабом: видно с порога и ничего не заслоняет.
   const has=new Set(list.map(String)),room=([a,b])=>{let n=0;for(let x=-1;x<2;x++)for(let z=-1;z<2;z++)n+=has.has(String([a+x,b+z]));return n};
@@ -55,7 +55,7 @@ function settle(){
   // Свободных клеток нет — встаёт на кромке у забора, где не строят.
   spot=best||[5.28,3.9];if(was)hop=now;box.position.set(spot[0]*5,0,spot[1]*5);
  }
- box.visible=true;
+ box.visible=true;scene.userData.giftCell=String(spot);
 }
 const ball=new T.Sphere(new T.Vector3(),2.15);
 scene.userData.extraPick=ray=>{

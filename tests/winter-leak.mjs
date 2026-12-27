@@ -9,4 +9,9 @@ const walk=(f,from)=>{if(seen.has(f))return;seen.set(f,from);for(const g of dire
 for(const f of files)if(!festive(f))walk(f,'');
 for(const f of seen.keys())assert(!festive(f),'зимний файл '+f+' подключён из '+seen.get(f)+' — его увидят все игроки');
 for(const f of files)for(const line of read(f).split('\n'))if(!festive(f)&&/import\('\.\/(winter-|elf|map-winter|fireworks)/.test(line))assert(/if\(winter\)/.test(line),f+': зимний import() без проверки winter');
+// Статуэтки: файлы не подключаются обычным import, грузит их только statue() по признаку сервера, а слов о них нет в общем словаре.
+for(const f of files)if(!/^statue/.test(f)){assert(!direct(f).some(g=>/^statue/.test(g)),f+' подключает статуэтки для всех');
+ for(const line of read(f).split('\n'))if(/import\('\.\/statue/.test(line))assert(f==='command.js',f+': лишняя загрузка статуэток')}
+assert(/if\(!s\.statue\|\|statueOn\)return/.test(read('command.js')));assert(!/статуэтк|Золотой Грач|Ограниченная серия/i.test(read('i18n.js')));
+{const w=fs.readFileSync(dir+'../server/worker.js','utf8').split('\n').filter(l=>/statue/.test(l));assert.equal(w.length,1);assert(/if\(boss\)state\.statue=/.test(w[0]))}
 console.log('OK: зима не протекает, проверено файлов '+seen.size);

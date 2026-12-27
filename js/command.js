@@ -255,10 +255,10 @@ let lead=null;
 // Украшение базы грузится, только если сервер его прислал (или на стенде: ?statue=1).
 let statueOn=false;
 function statue(){
- if(location.hostname==='localhost'&&/[?&]statue=1/.test(location.search))s.statue=true;
+ if(location.hostname==='localhost'&&/[?&]statue=1/.test(location.search))s.statue={stand:['gold','silver','bronze']};
  if(!s.statue||statueOn)return;statueOn=true;
  // Собирается под экраном загрузки: на открытой базе это был бы рывок.
- import('./statue.js').then(m=>m.start(()=>s)).catch(()=>{statueOn=false});
+ import('./statue.js').then(m=>m.start(()=>s,{root,sound,pulse:k=>pulse(k),panelOpen,busy:()=>!!(page||region||guest2||rolling||teaching())})).catch(()=>{statueOn=false});
 }
 
 function setClock(){const fresh=s.now-stamp;lead=lead===null||Math.abs(fresh-lead)>1500?fresh:Math.max(fresh,lead-4)}
@@ -1288,12 +1288,13 @@ const strip=document.createElement('div');strip.id='strip';strip.hidden=true;roo
 const pulse=connectMiniApp(root,()=>{
  const d=root.querySelector('dialog[open]');
  if(d){const no=d.querySelector('.no');if(no)no.click();else d.close();return}
+ const layer=$('.backable');if(layer){layer.back();return}
  if(guest2){leaveBase();return}
  if(page){go('');return}
  if($('nav').classList.contains('expanded')){expand(false);return}
  if(!strip.hidden){closeStrip();return}
  if(region&&!region.back()){region.close();region=null;status(false)}
-},()=>!!(guest2||page||region||!strip.hidden||$('nav').classList.contains('expanded')||root.querySelector('dialog[open]')));
+},()=>!!(guest2||page||region||!strip.hidden||$('nav').classList.contains('expanded')||root.querySelector('dialog[open],.backable')));
 strip.addEventListener('input',e=>{
  if(wallState?.kind!=='fence'||e.target.type!=='range')return;
  wallState.n=+e.target.value;
