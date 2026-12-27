@@ -1,7 +1,7 @@
 // Новые склады по картинкам Куна: основной (ангар с оранжевыми роборуками) и «Резервный склад» (броневой ангар со стеллажами, лифтом и краном).
 // Всё живёт само: место каждой детали — чистая функция времени, поэтому база, окно здания и миниатюра показывают одну и ту же работу.
 // Грузы нигде не появляются из воздуха и не исчезают: каждый круг начинается с того, чем кончился прошлый, а подмена идёт только за закрытыми воротами.
-// Пока склады на пробе (CONFIG.depot.open в domain/engine.mjs), файл загружается лишь у владельца: сервер шлёт ему state.depot.
+// Включает их сервер признаком state.depot (CONFIG.depot.open в domain/engine.mjs). Открыты всем 28.12.2026.
 // Неподвижное склеено в две сетки (краска и свет), движущееся помечено moving: его место считает видеочип (js/base-batches.js).
 import {THREE as T} from './core.js';
 import {tr,lang} from './i18n.js';
@@ -328,6 +328,57 @@ function bastion(k){
  rail(k,-L,.4,-L,L,4);rail(k,L,-.4,L,L,4);rail(k,-L,L,-3.1,L,2);rail(k,4.2,L,L,L,1);for(const [x,z] of [[-L,L],[L,L]])pillar(k,x,z,true);for(const [x,z] of [[-3.1,L],[4.2,L],[L,-.4],[-L,.4]])pillar(k,x,z);
  lamp(k,-L,L,1.5,0,1);lamp(k,L,L,1.5,1,0);lamp(k,-L,.4,1,0,1);
 }
+// ---------- дрон-учётчик: облетает склад, зависает над грузами и медленно проводит по ним тонким бледным лучом ----------
+const haze=new T.MeshBasicMaterial({color:0x9fe8ff,vertexColors:true,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,fog:false}),streak=haze.clone(),blur=new T.MeshBasicMaterial({color:0xd9e6ee,vertexColors:true,transparent:true,opacity:.26,depthWrite:false,side:T.DoubleSide});
+// Прозрачные формы: у каждой точки своя видимость, поэтому края тают, а не обрываются.
+const mist={};
+function film(id,make,mat){
+ const g=mist[id]??=(()=>{const p=[],c=[];make((...q)=>{for(const [x,y,z,a] of q){p.push(x,y,z);c.push(1,1,1,a)}});const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));return g})();
+ const m=new T.Mesh(g,mat);m.raycast=()=>{};m.renderOrder=5;return m;
+}
+const ROTORS=[[-.78,.66],[.78,.66],[-.78,-.66],[.78,-.66]];
+function hull(k){
+ // Корпус-капля: ряды сечений от носа к хвосту.
+ const cut=(z,w,y0,y1)=>[[-w*.55,y0],[w*.55,y0],[w,y0+(y1-y0)*.42],[w*.72,y0+(y1-y0)*.8],[w*.3,y1],[-w*.3,y1],[-w*.72,y0+(y1-y0)*.8],[-w,y0+(y1-y0)*.42]].map(([x,y])=>[x,y,z]);
+ const rows=[cut(.86,.07,.02,.12),cut(.7,.2,-.06,.2),cut(.36,.33,-.13,.33),cut(-.1,.36,-.14,.38),cut(-.5,.26,-.08,.33),cut(-.84,.1,.06,.25)];
+ for(let i=0;i<rows.length-1;i++)for(let j=0;j<8;j++){const n=(j+1)%8,a=rows[i],b=rows[i+1];k.face(j===0?C.dark2:j===1||j===7?C.dark:j===2||j===6?C.white:j===4?(i<2?C.dark2:C.orange):C.white,[a[j],b[j],b[n],a[n]],j===2||j===6?.92:1.04)}
+ k.face(C.dark2,[...rows[0]].reverse());k.face(C.dark2,rows[5]);
+ // Остекление носа, киль с огнём, решётки.
+ k.face(G.teal,[[-.11,.245,.66],[.11,.245,.66],[.15,.365,.28],[-.15,.365,.28]],1,true);k.slab(C.orange,[[-.02,.3],[.02,.3],[.012,.62],[-.012,.62]],-.82,-.56);k.box(C.dark2,0,.37,-.28,.22,.05,.3,.02);
+ for(const [x,z] of ROTORS){const s=Math.sign(x),f=Math.sign(z);
+  k.rod(C.dark,[s*.24,.16,f*.24],[x,.2,z],.062,6);k.rod(C.orange,[s*.44,.235,f*.39],[s*.6,.25,f*.515],.05,5);k.cyl(C.dark2,x,.1,z,.12,.2,10);k.cyl(C.steel,x,.3,z,.055,.07,8);
+  // Защитное кольцо винта: на нём дрон читается издалека.
+  const n=18,R=.5;for(let i=0;i<n;i++){const a=i*tau/n,b=(i+1)*tau/n,q=(r,y,t)=>[x+r*cos(t),y,z-r*sin(t)],c=i%6<1?C.orange:C.dark;k.face(c,[q(R,.24,a),q(R,.24,b),q(R,.36,b),q(R,.36,a)]);k.face(c,[q(R-.045,.36,a),q(R-.045,.36,b),q(R-.045,.24,b),q(R-.045,.24,a)],.8);k.face(c,[q(R,.36,a),q(R,.36,b),q(R-.045,.36,b),q(R-.045,.36,a)],1.2)}
+  k.glow(f>0?(s<0?G.red:0x5dff8a):G.warm,x,.13,z+f*.115,.09,.06,.03)}
+ // Полозья и подвес камеры.
+ for(const s of [-1,1]){k.rod(C.dark,[s*.36,-.36,.42],[s*.36,-.36,-.42],.032,5);for(const z of [-.24,.24])k.rod(C.dark,[s*.2,-.08,z],[s*.36,-.36,z*1.2],.028,4)}
+ k.box(C.dark,0,-.2,.4,.2,.1,.18,.03);k.cyl(C.dark2,-.13,-.3,.42,.12,.26,10,'x');k.cyl(C.black,0,-.3,.5,.075,.07,10,'z');k.glow(G.cyan,0,-.325,.572,.07,.05,.01);
+}
+// Точки маршрута: время, x, y, z, поворот, зависает ли. Между ними скорость не рвётся.
+const TRIP=36.5,ROUTE=[[0,-5.62,5,3.92,0,1],[4.4,-5.62,5,3.92,0,1],[6.2,-4.44,4.7,3.8,0,1],[10.2,-4.44,4.7,3.8,0,1],[13.4,0,6,4.4,1.45,0],[16,4.1,6.3,1,2.6,0],[18.8,4.7,5.5,-3.2,PI,1],[23,4.7,5.5,-3.2,PI,1],[26.4,2.6,7.9,-5,4.5,0],[29.6,-1.5,8.4,-3.6,5,0],[33,-5,7,-.2,5.9,0],[TRIP,-5.62,5,3.92,tau,1]];
+// Что проверяет: начало, конец, высота верха груза, ширина луча, ход вперёд-назад.
+const SCANS=[[.7,4.1,2.2,1.15,1.15],[6.7,9.9,1.16,1.15,1.15],[19.3,22.7,2.93,1.9,1.5]];
+const slope=ROUTE.map((p,i)=>[1,2,3,4].map(k=>p[5]?0:(ROUTE[i+1][k]-ROUTE[i-1][k])/(ROUTE[i+1][0]-ROUTE[i-1][0])));
+function fly(t,out){
+ t=wrap(t,TRIP);let i=0;while(ROUTE[i+1][0]<=t)i++;const a=ROUTE[i],b=ROUTE[i+1],d=b[0]-a[0],u=(t-a[0])/d,v=u*u,w=v*u;
+ for(let k=0;k<4;k++)out[k]=(2*w-3*v+1)*a[k+1]+(w-2*v+u)*d*slope[i][k]+(3*v-2*w)*b[k+1]+(w-v)*d*slope[i+1][k];return out;
+}
+function quad(){
+ const body=piece('quad',hull),here=[0,0,0,0],next=[0,0,0,0],SIZE=1.18;body.scale.setScalar(SIZE);
+ const props=ROTORS.map(([x,z])=>{const p=piece('rotor',k=>{for(let i=0;i<3;i++){k.at(0,0,0,i*tau/3);k.face(C.dark2,[[.03,.03,.04],[.43,.01,.05],[.43,.03,-.02],[.03,.05,-.04]]);k.face(C.dark2,[[.03,.05,-.04],[.43,.03,-.02],[.43,.01,.05],[.03,.03,.04]])}k.home();k.cyl(C.orange,0,0,0,.045,.08,6)});p.position.set(x,.35,z);body.add(p);return p});
+ body.add(film('blur',f=>{for(const [x,z] of ROTORS)for(let i=0;i<14;i++){const a=i*tau/14,b=(i+1)*tau/14;f([x,.385,z,.25],[x+.44*cos(a),.385,z+.44*sin(a),1],[x+.44*cos(b),.385,z+.44*sin(b),1])}},blur));
+ const fan=film('fan',f=>{const n=6;for(let i=0;i<n;i++){const a=-.5+i/n,b=-.5+(i+1)/n,q=x=>.25+.75*(1-abs(x)*2);f([0,0,0,.9],[a,-1,0,q(a)*.55],[b,-1,0,q(b)*.55])}},haze),
+  mark=film('mark',f=>{const n=6;for(let i=0;i<n;i++)for(const s of [-1,1]){const a=-.5+i/n,b=-.5+(i+1)/n,q=x=>1-(abs(x)*2)**3;f([a,0,0,q(a)],[b,0,0,q(b)],[b,0,s,0]);f([a,0,0,q(a)],[b,0,s,0],[a,0,s,0])}},streak);
+ return {body,fan,mark,live(t){
+  fly(t,here);fly(t+.12,next);const vx=(next[0]-here[0])/.12,vz=(next[2]-here[2])/.12,s=sin(here[3]),c=cos(here[3]);
+  // Наклон вперёд и в бок — от скорости, как у настоящего квадрокоптера.
+  body.position.set(here[0],here[1]+.05*sin(t*1.7),here[2]);body.rotation.set(.085*(vx*s+vz*c),here[3],-.07*(vx*c-vz*s),'YXZ');props.forEach((p,i)=>{p.rotation.y=(i===0||i===3?1:-1)*t*19});
+  const v=wrap(t,TRIP),q=SCANS.find(q=>v>q[0]&&v<q[1]);let power=0;
+  if(q){const [a,b,top,wide,run]=q,k=(v-a)/(b-a),eye=body.position.y-.36*SIZE,ex=here[0]+.5*SIZE*s,ez=here[2]+.5*SIZE*c,z=here[2]-run*cos(PI*ease(k)),dz=z-ez,h=eye-top;
+   power=ease(min(1,k/.2,(1-k)/.2));fan.position.set(ex,eye,ez);fan.rotation.x=-atan2(dz,h);fan.scale.set(wide,hypot(dz,h),1);mark.position.set(ex,top+.02,z);mark.scale.set(wide,1,.13)}
+  haze.opacity=.2*power;streak.opacity=.6*power;fan.visible=mark.visible=power>.01;
+ }};
+}
 const CRANE0=-3.35,CRANE1=3.35,YARD=[[.85,2.6],[2.2,2.6]];
 // План склада: семь контейнеров, шесть ячеек у лифта. За круг один уезжает в свободную ячейку, другой выезжает на его место во дворе.
 const schedule=(()=>{
@@ -349,10 +400,10 @@ function reserveDepot(){
  const lift=piece('lift',k=>{k.box(C.yellow,0,-.16,0,1.16,.14,1.66,.03);k.box(C.dark,0,-.03,0,.8,.03,1.5);for(const s of [-.56,.56]){k.box(C.yellow,s,-.3,-.84,.1,1.3,.1);k.box(C.yellow,s,-.3,.86,.08,.5,.08)}k.box(C.yellow,0,.9,-.84,1.2,.1,.1);k.glow(G.cyan,0,-.13,.835,.5,.07,.02)}),fork=piece('fork',k=>{for(const z of [-.42,.42])k.box(C.steel,0,-.03,z,.92,.045,.22)});
  const arrows=piece('arrows',k=>{for(let i=0;i<7;i++)for(const s of [-1,1])k.glow(G.cyan,M+s*.662,.45,-.6+i*.8,.012,.09,.3)});
  const guard=piece('guard',k=>{k.box(C.dark,0,.16,0,.6,.26,.8,.1);k.box(C.orange,0,.34,0,.62,.07,.82);k.cyl(C.dark,0,.42,-.1,.13,.3,8);k.box(C.dark2,0,.7,-.1,.36,.2,.26,.04);k.glow(G.cyan,0,.76,.035,.26,.07,.02);k.glow(G.amber,0,.9,-.14,.1,.08,.1);for(const x of [-.32,.32])for(const z of [-.24,.24])k.cyl(C.black,x-.06,.17,z,.13,.12,8,'x')});
- const drone=piece('drone',k=>{k.box(C.dark,0,0,0,.5,.18,.5,.1);k.box(C.orange,0,.16,0,.3,.06,.3);for(const a of [1,3,5,7]){const x=.5*sin(a*PI/4)*1.1,z=.5*cos(a*PI/4)*1.1;k.rod(C.dark,[0,.1,0],[x,.12,z],.04,4);k.cyl(C.dark2,x,.08,z,.06,.12,6)}k.glow(G.cyan,0,-.03,.2,.16,.08,.16);k.glow(G.red,0,.06,-.255,.14,.06,.02)}),props=[1,3,5,7].map(a=>{const p=piece('prop',k=>{for(const s of [0,PI/2]){k.at(0,0,0,s);k.box(C.steel,0,0,0,.52,.015,.06)}k.home()});p.position.set(.55*sin(a*PI/4),.22,.55*cos(a*PI/4));drone.add(p);return p});
+ const flyer=quad();
  const fans=[[2.02,-4.9],[2.02,-3.45]].map(([x,z],i)=>{const f=piece('fan',blades);f.position.set(M+x,6.2,z);root.add(f);return f});
  const boxes=TINT.map(c=>{const m=piece('unit'+c,k=>crate(k,c,W,H,D,6));root.add(m);return m});
- root.add(gantry,trolley,ropes,grip,lift,fork,arrows,guard,drone);
+ root.add(gantry,trolley,ropes,grip,lift,fork,arrows,guard,flyer.body,flyer.fan,flyer.mark);
  const LOOP=36,TOP=2.85,ROLL=[M,4.45],at=g=>[M+(g%2?1:-1)*SIDE,LEVEL[floor(g/2)]],memo=new Map();
  // Все дорожки одного круга: кран, лента, лифт. Считаются один раз на сочетание ячеек.
  function tracks({f,g,y}){
@@ -375,8 +426,7 @@ function reserveDepot(){
   arrows.position.z=u<18?-wrap(inn*-1,.8):wrap(out,.8);
   // Охранный робот: выехал из ворот, осмотрелся, вернулся.
   const v=wrap(t+4,24),gz=one(beat,v),turn=v<7?0:v<9?ease((v-7)/2)*PI:v<15?PI:0;guard.position.set(3.95+.85*ease(max(0,min(1,(gz+.4)/2.6))),0,gz);guard.rotation.y=turn;
-  // Дрон облетает крышу и двор, наклоняясь в поворотах.
-  const w=t*.21,dx=5*cos(w)-.4,dz=4.6*sin(w)*cos(w*.5)+.2,qx=5*cos(w+.02)-.4,qz=4.6*sin(w+.02)*cos((w+.02)*.5)+.2;drone.position.set(dx,7.7+.35*sin(t*.8),dz);drone.rotation.set(.16,atan2(qx-dx,qz-dz),.1*sin(t*.7),'YXZ');for(const p of props)p.rotation.y=t*31;
+  flyer.live(t);
   fans.forEach((f,i)=>{f.rotation.y=t*(3+i*.7)});letter('reserve');
  };
  return root;

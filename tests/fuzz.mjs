@@ -28,7 +28,7 @@ export async function ask(g,op,v={}){
  try{return await r.json()}catch(e){note('НЕ JSON '+op,'');return {}}
 }
 const N=+(process.env.N||12),STEPS=+(process.env.STEPS||4000),gs=Array.from({length:N},(_,i)=>'fuzzer'+String(i).padStart(3,'0'));
-const kinds=['hq','warehouse','tank','voenkomat','barracks','clan','bunker','intel','hospital','research','factory','range','hangar','airfield','pump:0','pump:1','wind:0','wind:1','kitchen:0','kitchen:1'];
+const kinds=['hq','warehouse','warehouse:1','tank','voenkomat','barracks','clan','bunker','intel','hospital','research','factory','range','hangar','airfield','pump:0','pump:1','wind:0','wind:1','kitchen:0','kitchen:1'];
 const bad=[-1,0,1.5,1e9,NaN,null,'x','__proto__',{},[],undefined,Number.MAX_SAFE_INTEGER,'constructor',true];
 const total=(s,id)=>(s.army[id]||0)+(s.safe.army[id]||0)+(s.wounded[id]||0)+s.marches.reduce((n,m)=>n+(m.enemy?0:m.army?.[id]||0),0);
 function check(g,where){

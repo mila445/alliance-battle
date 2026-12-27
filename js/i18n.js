@@ -813,6 +813,8 @@ export const dictionary={
  "Полевая кухня":["Польова кухня", "Field kitchen"],
  "Склад":["Склад", "Warehouse"],
  "Резервный склад":["Резервний склад", "Reserve warehouse"],
+ "Второй склад: добавляет место для еды и энергии.":["Другий склад: додає місце для їжі та енергії.", "A second warehouse: adds room for food and energy."],
+ "Его место складывается с основным складом: основной полон, а добыча не встаёт. Качается отдельно, до 30 уровня. От общей вместимости зависит размер пачек ресурсов в магазине.":["Його місце додається до основного складу: основний повний, а видобуток не зупиняється. Покращується окремо, до 30 рівня. Від загальної місткості залежить розмір пакетів ресурсів у магазині.", "Its room adds to the main warehouse: when the main one is full, production keeps going. Upgrades separately, up to level 30. Total capacity sets the size of resource packs in the shop."],
  "СКЛАД":["СКЛАД", "STORAGE"],
  "РЕЗЕРВ":["РЕЗЕРВ", "RESERVE"],
  "Танковый завод":["Танковий завод", "Tank factory"],

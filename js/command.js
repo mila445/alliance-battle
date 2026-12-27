@@ -30,7 +30,7 @@ const names=()=>({vip:tr('Мой VIP'),comrades:tr('Пригласи друга'
  hq:tr('Штаб'),voenkomat:tr('Военкомат'),barracks:tr('Казарма'),pump:tr('Качалка'),tank:tr('Резервуар'),wind:tr('Ветрогенератор'),kitchen:tr('Полевая кухня'),warehouse:tr('Склад'),'warehouse:1':tr('Резервный склад'),factory:tr('Танковый завод'),hospital:tr('Госпиталь'),clan:tr('Альянс'),bunker:tr('Бункер'),gun:tr('Турель'),range:tr('Полигон'),airfield:tr('Аэродром'),hangar:tr('Ангар'),research:tr('Исследования'),intel:tr('Радар'),
  troops:tr('Пехота'),vehicles:tr('Техника'),air:tr('Авиация'),fuel:tr('Топливо'),energy:tr('Энергия'),food:tr('Еда'),tokens:tr('Жетоны'),steel:tr('Сталь'),army:tr('Армия'),bag:tr('Рюкзак'),tasks:tr('Задания'),login:tr('Ежедневный вход'),shop:tr('Магазин'),rank:tr('Рейтинг'),news:tr('Новости'),profile:tr('Настройки'),menu:tr('Командование'),construction:tr('Строительство'),march:tr('Скорость марша'),cargo:tr('Груз'),speed:tr('Скорость найма'),armor:tr('Защита'),damage:tr('Урон'),beds:tr('Полевая медицина'),tanks:tr('Топливные ёмкости'),storage:tr('Место на складе'),economy:tr('Экономика'),heal:tr('Лечение'),build:tr('Стройка'),any:tr('Общий'),builder:tr('Второй строитель'),study:tr('Завершить исследование'),collect:tr('Собрать ресурсы'),recruit:tr('Нанять бойцов'),assist:tr('Помочь союзнику'),boost:tr('Ускорить таймер'),upgrade:tr('Улучшить здание'),pump2:tr('Две качалки'),rifles:tr('Нанять 5 стрелков'),studyStart:tr('Начать исследование'),alliances:tr('Альянсы'),marches:tr('Марши'),hire:tr('Найм'),reserve:tr('Укрытие'),wounded:tr('Раненые'),info:tr('Обзор'),sites:tr('Здания'),invite:tr('Ваш альянс')
 });
-const desc=()=>({hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Выпускает самолёты, вертолёты и санитарную авиацию.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
+const desc=()=>({'warehouse:1':tr('Второй склад: добавляет место для еды и энергии.'),hq:tr('Задаёт предел уровней зданий и открывает новые участки базы.'),voenkomat:tr('Готовит бойцов. Места для них дают казармы.'),barracks:tr('Увеличивает численность пехоты.'),pump:tr('Добывает топливо для техники и строительства.'),wind:tr('Снабжает базу энергией.'),kitchen:tr('Готовит продовольствие для армии.'),tank:tr('Увеличивает запас топлива.'),warehouse:tr('Хранит еду и энергию.'),factory:tr('Выпускает транспорт и танки. Места даёт полигон.'),range:tr('Увеличивает лимит наземной техники.'),airfield:tr('Увеличивает число мест для авиации.'),hangar:tr('Выпускает самолёты, вертолёты и санитарную авиацию.'),gun:tr('Оборона периметра. Бои появятся с картой.'),hospital:tr('Возвращает раненых в строй. Ранения появятся с боями.'),research:tr('Усиливает производство и войска.'),intel:tr('Собирает данные о приближающихся отрядах.'),clan:tr('Вступайте в альянс и ускоряйте стройки друг друга.'),bunker:tr('Укрывает запасы и пехоту. Спрятанные бойцы остаются в лимите армии.')});
 // Подробности по «Подробнее ▾»: одна строка видна сразу (desc), остальное раскрывается.
 const more=()=>({
  hq:tr('Каждый уровень штаба открывает новые здания и поднимает предел уровней остальных построек. Для улучшения нужны склад, исследования и здания по очереди — список требований виден в окне.'),
@@ -40,6 +40,7 @@ const more=()=>({
  wind:tr('Ветрогенератор вырабатывает энергию для строительства, найма и исследований. Энергия хранится на складе.'),
  kitchen:tr('Кухня готовит еду. Еда нужна для найма и лечения раненых. Хранится на складе.'),
  tank:tr('Резервуары хранят топливо. Когда они полны, качалки простаивают.'),
+ 'warehouse:1':tr('Его место складывается с основным складом: основной полон, а добыча не встаёт. Качается отдельно, до 30 уровня. От общей вместимости зависит размер пачек ресурсов в магазине.'),
  warehouse:tr('Склад хранит еду и энергию. От его вместимости зависит размер пачек ресурсов в магазине.'),
  factory:tr('Завод выпускает технику: броню, тягачи и танки. Нужна сталь. Места для техники дают полигоны.'),
  range:tr('Полигон даёт места для техники. Чем выше уровень, тем больше машин можно держать.'),
@@ -260,11 +261,11 @@ let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false
 // Точнее всего самый быстрый ответ: на него и опираемся, понемногу отпуская, чтобы часы не ушли.
 let lead=null;
 // Украшение базы грузится, только если сервер его прислал: своё или чужое, когда мы в гостях.
-// Новые склады: пока они на пробе, файл грузится только у владельца (state.depot). Экран загрузки ждёт их, чтобы облик не менялся на глазах.
-let depotOn=false;
+// Новые склады: файл едет вместе с первым запросом к серверу, а экран загрузки ждёт его, чтобы облик не менялся на глазах.
+let depotOn=false,wares=import('./depot.js').catch(()=>null);
 function depot(){
  if(!s.depot||depotOn)return;depotOn=true;
- scene.userData.outfit=import('./depot.js').then(m=>m.start()).catch(e=>{depotOn=false;console.warn('склады',e)});
+ scene.userData.outfit=wares.then(m=>m||import('./depot.js?again')).then(m=>m.start()).catch(e=>{depotOn=false;console.warn('склады',e)});
 }
 let statueOn=false;
 function statue(){
@@ -708,12 +709,12 @@ function building(){
  const buildingJob=job?.op==='build'?job:null;
  const percent=buildingJob?Math.round(100*(clock()-job.start)/(job.end-job.start||1)):p.l/s.max*100;
  const guard=b==='hq'&&s.shield>clock()?'<div class="guard">'+art('shield:36000')+'<span>'+tr(s.newbie?'Щит новичка':'Щит')+' · <time data-end="'+s.shield+'"></time></span></div>':'';
- const plate='<div class="plate"><div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="facts">'+guard+'<p>'+desc()[b]+'</p><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div></div></div>';
+ const plate='<div class="plate"><div id="model"><span class="level">'+tr('Ур.')+' <strong>'+p.l+'</strong></span></div><div class="facts">'+guard+'<p>'+desc()[site(page)]+'</p><div class="upgradeTrack"><small>'+(buildingJob?tr('Прогресс'):tr('Уровень'))+'</small><progress max="100" value="'+percent+'" '+(buildingJob?'data-start="'+job.start+'" data-end="'+job.end+'"':'')+'></progress><b>'+(buildingJob?tr('Ур.')+' '+plan.target:p.l+' / '+s.max)+'</b></div></div></div>';
  const last=plan.need.includes('max');
  const costs='<div class="costs">'+entries(plan.price)+'<span>◷ '+duration(plan.seconds)+'</span></div>';
  return tabs+(b==='hq'?'':out)+plate+(b==='hq'?out:'')+
  '<article class="next"><b>'+(last?tr('Уровень')+' '+p.l:tr('Следующий уровень'))+'</b><p>'+details(b,plan)[1]+' · '+plan.effect.join(' / ')+(last?'':' → '+plan.after.join(' / '))+'</p>'+(last?'':costs)+(locked?requirements(plan,p):'')+'</article>'+
- (locked?'':'<div class="upgradeRow">'+buildButton(plan,!!job)+'</div>')+(details(b,plan)[0]?'<p>'+details(b,plan)[0]+'</p>':'')+detail(more()[b])+
+ (locked?'':'<div class="upgradeRow">'+buildButton(plan,!!job)+'</div>')+(details(b,plan)[0]?'<p>'+details(b,plan)[0]+'</p>':'')+detail(more()[site(page)])+
  (plan.output?'<p>'+fmt(plan.output)+' '+tr('в час')+'</p>'+btn(tr('Собрать'),'collect'):'')+(upcoming?panel('<img class="mini" src="'+picture(upcoming)+'">'+tr(upcoming.name),' · '+tr('Ур.')+' '+upcoming.vk):'');
 }
 
@@ -794,7 +795,7 @@ function stripCards(tab){
  }
  return Object.entries(s.limits||{}).filter(([b])=>b!=='hq').map(([b,[built,open,total]])=>{
   const offer=s.offers[b],ready=!!offer&&built<open;
-  return '<div class="card'+(ready?'':' locked')+'"'+(ready?' data-drag="'+offer.k+'"':'')+'>'+btn('<img class="thumb" data-thumb="'+(offer?site(offer.k):b)+'" alt=""><span class="count">'+tr('Построено')+' '+built+'/'+total+'</span>',ready?'build '+offer.k:'go look:'+b)+'<b>'+name(offer?site(offer.k):b)+'</b><small>'+(ready?entries(offer.price):offer?'🔒 '+tr('штаб')+' '+offer.level:tr('Все построены'))+'</small>'+btn('i','go look:'+b)+'</div>'}).join('');
+  return '<div class="card'+(ready?'':' locked')+'"'+(ready?' data-drag="'+offer.k+'"':'')+'>'+btn('<img class="thumb" data-thumb="'+(offer?site(offer.k):b)+'" alt=""><span class="count">'+tr('Построено')+' '+built+'/'+total+'</span>',ready?'build '+offer.k:'go look:'+(offer?site(offer.k):b))+'<b>'+name(offer?site(offer.k):b)+'</b><small>'+(ready?entries(offer.price):offer?'🔒 '+tr('штаб')+' '+offer.level:tr('Все построены'))+'</small>'+btn('i','go look:'+(offer?site(offer.k):b))+'</div>'}).join('');
 }
 // Панель выбора места для вышки/забора вместо карточек.
 let wallState=null;
@@ -822,7 +823,7 @@ function content(){
  case 'sites':return stripHtml('build');
  case 'look':{
   const b=lookAt,unitKind=({voenkomat:'troops',factory:'vehicles',hangar:'air'})[b];
-  const offer=s.offers[b];
+  const offer=s.offers[kind(b)];
   return '<p>'+(desc()[b]||'')+'</p>'+detail(more()[b])+(offer?'<p>'+tr('Откроется при штабе')+' '+offer.level+'</p>':'')+(unitKind?'<div class="cards">'+s.roster.filter(u=>u.kind===unitKind).map(u=>panel('<img loading="lazy" decoding="async" src="'+picture(u)+'" alt="">'+tr(u.name),power(u)+'<p>'+tr('Ур.')+' '+u.vk+'</p>')).join('')+'</div>':'')+btn('‹ '+name('sites'),'go sites');
  }
  case 'hammer':return stripHtml(stripTab);
