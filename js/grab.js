@@ -2,6 +2,8 @@
 // Прямое чтение заставляло процессор ждать чип, и окно со зданием или лента стройки открывались рывком.
 import {THREE as T,renderer,keepPrograms} from './core.js';
 const gl=renderer.getContext(),soft=renderer.capabilities.isWebGL2;
+// Телефон отобрал и вернул видеочип: старые буферы больше не годятся.
+let era=0;addEventListener('ab-gpu',()=>{era++});
 export class Reader{
  constructor(W,H,samples=4){
   this.W=W;this.H=H;this.target=new T.WebGLRenderTarget(W,H,{colorSpace:T.SRGBColorSpace,samples});
@@ -9,6 +11,7 @@ export class Reader{
  }
  get busy(){return !!this.sync}
  shoot(world,camera){
+  if(this.era!==era){this.era=era;this.store=this.sync=null}
   const {W,H,target}=this,old=renderer.getRenderTarget(),color=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
   try{
    renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(world,camera);

@@ -35,7 +35,15 @@ export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
 // Ответ «шейдер собрался» телефон даёт только после полной сборки и на это время замирает. Проверяем его лишь на стенде.
 renderer.debug.checkShaderErrors=location.hostname==='localhost'&&!/[?&]perf/.test(location.search);
 // Собранные шейдеры остаются в памяти: иначе каждое открытие карты или окна собирало бы их заново.
-export function keepPrograms(){for(const p of renderer.info.programs||[])if(!p.kept){p.kept=true;p.usedTimes++}}
+// Свои шейдеры three.js забывает вместе с последним материалом и потом собирает как новые, поэтому по одному материалу каждого вида оставляем.
+const anchors=new Set();
+export function keepPrograms(world){
+ for(const p of renderer.info.programs||[])if(!p.kept){p.kept=true;p.usedTimes++}
+ world?.traverse(o=>{for(const m of [o.material,o.customDepthMaterial]){
+  if(!m?.isShaderMaterial)continue;const id=m.vertexShader+m.fragmentShader;
+  if(!anchors.has(id)){anchors.add(id);m.dispose=()=>{m.uniforms={}}}
+ }});
+}
 // Размер экрана берём у самой картинки: её растягивает CSS. Айфон при раскрытии окна Telegram присылает
 // resize раньше, чем меняет innerHeight, и низ базы оставался чёрным.
 export const view={w:innerWidth,h:innerHeight};

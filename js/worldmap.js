@@ -678,10 +678,10 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  if(target!==state.map.me){x=state.map.me.x;z=state.map.me.y;fly(target,31)}
  draw(performance.now());
  return {back(){if(overview){overview=false;miniDirty=true;return true}if(menuAt){showMenu(null);return true}return false},menu:showMenu,graphics,update,center:()=>({x:Math.round(x),y:Math.round(z)}),focus:p=>fly(p,31),close(){
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame);keepPrograms(world);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;keepPrograms();fair?.leave(world);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();pole?.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;fair?.leave(world);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();pole?.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 
@@ -742,8 +742,6 @@ async function rehearse(map){
   });
   if(!drawn)break;
  }
- keepPrograms();for(const o of things)o.visible=true;
- // Свои шейдеры three.js забывает вместе с последним материалом, поэтому репетиционные не выбрасываем.
- world.traverse(o=>{for(const m of [o.material,o.customDepthMaterial])if(m?.isShaderMaterial)m.dispose=()=>{}});
+ keepPrograms(world);for(const o of things)o.visible=true;
  calm();convoy.dispose();fair?.leave(world);domes.dispose();forts.dispose();sites.dispose();scenery.dispose();festoon?.dispose();night?.dispose();sun.shadow.dispose();world.clear();
 }
