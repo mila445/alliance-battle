@@ -37,12 +37,18 @@ function ice(w,h,s){
 // Что укрываем: шапка [над, на рамке], сосульки.
 const spots=[['#ops>header',7,10,11],['#ops #nav',6,6,6],['#ops #planet',7,7,0],['#ops aside button',7,6,7],['#ops #fortune',6,6,0],['#ops #comrades',8,8,0],['#ops #tools button',4,5,0],['#ops #strip',9,8,0],['#ops #mapPlaces',6,6,6],['#ops #mapHome',6,6,0],['#ctrl #home',7,6,7],['#ctrl #build',7,7,6],['#ops header section button',2,5,0]];
 const seen=new WeakMap();
+// Стили игры грузятся отдельно и могут прийти позже снега. До них рамки стоят не на местах: ждём.
+// Панели, которые стили прибивают к экрану, трогать нельзя никогда: иначе полоска профиля уезжает под нижний край.
+const pinned=/header$|#(planet|fortune|comrades|strip|mapPlaces|mapHome)$/;
+let styled=false;
+const ready=()=>styled||=[...document.querySelectorAll('link[rel=stylesheet]')].every(l=>l.sheet)&&getComputedStyle(root.querySelector('header')).position==='fixed';
 function dress(){
+ if(!ready())return;
  // Сначала меряем всё, потом меняем: вперемешку браузер пересчитывал бы всю страницу на каждую рамку.
  let n=0;const jobs=[];
  for(const [q,up,down,drop] of spots)for(const e of document.querySelectorAll(q)){
   n++;const width=e.offsetWidth,w=Math.round(width/4)*4;if(!w||seen.get(e)===w)continue;seen.set(e,w);
-  const st=getComputedStyle(e);jobs.push({e,w,width,up,down,drop,n,still:st.position==='static',top:parseFloat(st.borderTopWidth)||0,left:parseFloat(st.borderLeftWidth)||0,low:parseFloat(st.borderBottomWidth)||0});
+  const st=getComputedStyle(e);jobs.push({e,w,width,up,down,drop,n,still:st.position==='static'&&!pinned.test(q),top:parseFloat(st.borderTopWidth)||0,left:parseFloat(st.borderLeftWidth)||0,low:parseFloat(st.borderBottomWidth)||0});
  }
  for(const {e,w,width,up,down,drop,n,still,top,left,low} of jobs){
   e.classList.add('snowy');if(still)Object.assign(e.style,{position:'relative',inset:'auto'});

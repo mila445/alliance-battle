@@ -101,6 +101,8 @@ function free(k,x,z){
  return !sites.some(b=>b.key!==k&&Math.max(Math.abs(b.x/5-x),Math.abs(b.z/5-z))<(w+size(b.key))/2);
 }
 // Новая постройка: полупрозрачный макет на клетке, ✓ списывает ресурсы, ✕ возвращает карточку в ленту.
+// roam — здание уже переставили и ведём дальше: нажатие на другое здание выбирает его, а не меняет местами.
+let roam=false,moving=false,later=null;
 let pending=null,ghost=null,title=k=>k;
 export function naming(f){title=f}
 const confirmBar=document.createElement('div');confirmBar.id='confirmBuild';confirmBar.hidden=true;
@@ -131,7 +133,19 @@ confirmBar.querySelector('.yes').onclick=()=>{
 };
 confirmBar.querySelector('.no').onclick=()=>{stop();dispatchEvent(new CustomEvent('hammer',{detail:'build'}))};
 function dropPending(){pending=null;confirmBar.hidden=true;if(ghost)ghost.visible=false}
+// Золотая стрелка над зданием, которое сейчас двигаем.
+let arrow=null;
+function point(b){
+ if(!arrow){
+  arrow=new THREE.Group();
+  const cone=(r,h,color,order)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,fog:false}));m.renderOrder=order;arrow.add(m)};
+  cone(1.25,2.1,0x1a1206,20);cone(.92,1.55,0xffc83d,21);scene.add(arrow);
+ }
+ arrow.userData.y=b.k==='hq'?11.5:5.4;arrow.position.set(b.x*5,arrow.userData.y,b.z*5);arrow.visible=true;
+}
+updaters.push(t=>{if(arrow?.visible){arrow.position.y=arrow.userData.y+Math.sin(t*4.5)*.45;arrow.rotation.y=t*1.6}});
 function clear(){
+ if(arrow)arrow.visible=false;
  if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.map.dispose();grid.material.dispose();grid.dispose();grid=null}
  chosen=null;rotate.hidden=true;dropPending();
 }
@@ -150,8 +164,8 @@ export function autoPlace(k){
 function swapWith(k,x,z){
  return state.sites[k]&&Object.values(state.sites).find(b=>b.k!==k&&b.x===x&&b.z===z&&size(b.k)===size(k));
 }
-export function place(k){
- clear();chosen=k;
+export function place(k,on=false){
+ clear();chosen=k;roam=on;
  scene.userData.edit=edit;document.body.classList.add('editing');tool.textContent=tr('Готово');
  rotate.hidden=!state.sites[k];rotate.setAttribute('aria-label',tr('Повернуть'));
  const w=size(k),r=state.radius;
@@ -159,25 +173,39 @@ export function place(k){
  const brush=canvas.getContext('2d');brush.fillStyle='#fff';brush.globalAlpha=.53;brush.fillRect(0,0,64,64);brush.globalAlpha=1;brush.strokeStyle='#fff';brush.lineWidth=3;brush.strokeRect(0,0,64,64);
  const tile=new THREE.CanvasTexture(canvas);
  grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:tile,transparent:true,opacity:.50,depthWrite:false}),(2*r-w+1)**2);
- let i=0;
+ let i=0;const mine=state.sites[k];
  for(let x=-r+w/2;x<=r-w/2;x++)for(let z=-r+w/2;z<=r-w/2;z++){
   grid.setMatrixAt(i,new THREE.Matrix4().makeTranslation(5*x,.32,5*z));
-  grid.setColorAt(i++,new THREE.Color(free(k,x,z)?0x8affb7:swapWith(k,x,z)?0xffd35c:0xff6655));
+  grid.setColorAt(i++,new THREE.Color(mine&&mine.x===x&&mine.z===z?0x4fc3ff:free(k,x,z)?0x8affb7:!on&&swapWith(k,x,z)?0xffd35c:on&&Object.values(state.sites).some(b=>Math.max(Math.abs(b.x-x),Math.abs(b.z-z))<(w+size(b.k))/2)?0xf2efe6:0xff6655));
  }
- scene.add(grid);tip.textContent=tr(state.sites[k]?'Зелёная — поставить, жёлтая — поменять местами':'Нажмите на зелёную клетку');
+ if(mine)point(mine);
+ scene.add(grid);tip.textContent=tr(on?'Двигайте дальше или выберите другое здание':state.sites[k]?'Зелёная — поставить, жёлтая — поменять местами':'Нажмите на зелёную клетку');
 }
 function edit(p){
+ // Пока едет прошлая перестановка, запоминаем последнее нажатие и выполняем его следом.
+ if(moving){later={x:p.x,z:p.z};return}
+ const b=sites.find(b=>Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<=2.5*size(b.key));
+ if(chosen&&state.sites[chosen]&&b){
+  if(b.key===chosen){if(roam)place(chosen);return}
+  if(roam||size(b.key)!==size(chosen)){place(b.key);return}
+ }
  if(!chosen){
-  const b=sites.find(b=>Math.max(Math.abs(p.x-b.x),Math.abs(p.z-b.z))<=2.5*size(b.key));
   if(b)place(b.key);return;
  }
  const k=chosen,w=size(k),snap=v=>Math.round(v/5-w/2)+w/2,x=snap(p.x),z=snap(p.z);
  if(!free(k,x,z)&&!swapWith(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
  if(!state.sites[k]){setPending(k,x,z);return}
- send({op:'move',k,x,z,r:state.sites[k].r||0}).then(ok=>{if(ok)stop()});
+ shift({op:'move',k,x,z,r:state.sites[k].r||0});
 }
-rotate.onclick=()=>{const p=state.sites[chosen];send({op:'move',k:p.k,x:p.x,z:p.z,r:(p.r+1)%4})};
-function stop(){clear();scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent=tr('Смахните для движения')+' · '+tr('Два пальца для масштаба')}
+// Режим не выключается сам: здание остаётся в руках, пока не нажали «Готово».
+async function shift(action){
+ moving=true;let ok=false;try{ok=await send(action)}finally{moving=false}
+ const next=later;later=null;if(scene.userData.edit!==edit)return;
+ if(ok&&state.sites[action.k])place(action.k,true);
+ if(next)edit(next);
+}
+rotate.onclick=()=>{const p=state.sites[chosen];if(p&&!moving)shift({op:'move',k:p.k,x:p.x,z:p.z,r:(p.r+1)%4})};
+function stop(){clear();later=null;roam=false;scene.userData.edit=null;tool.textContent='⚒';document.body.classList.remove('editing');tip.textContent=tr('Смахните для движения')+' · '+tr('Два пальца для масштаба')}
 // Молоток открывает меню разделов; «Перенос» оттуда вызывает startEdit.
 tool.onclick=()=>{
  if(!state)return;
