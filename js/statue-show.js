@@ -22,11 +22,14 @@ const W={
  move:L('Переставить','Переставити','Move'),stow:L('В рюкзак','У рюкзак','To backpack'),hint:L('Подержите палец на статуэтке, чтобы переставить её или убрать в рюкзак','Потримайте палець на статуетці, щоб переставити її або прибрати в рюкзак','Press and hold the statue to move it or put it away'),
  deco:L('Украшение базы. На силу не влияет.','Прикраса бази. На силу не впливає.','Base decoration. Doesn’t affect power.'),random:L('Номер выпадает случайно и не повторяется','Номер випадає випадково й не повторюється','Your number is random and unique'),
  test:L('Проверка: видите только вы, номера пробные','Перевірка: бачите лише ви, номери пробні','Test: only you see this, numbers are trial'),
+ fresh:L('Новинка','Новинка','New'),offer:L('Три статуэтки для вашей базы: золото, серебро и бронза. Всего по 150 штук, и у каждой свой номер.','Три статуетки для вашої бази: золото, срібло та бронза. Усього по 150 штук, і в кожної свій номер.','Three statues for your base: gold, silver and bronze. Only 150 of each, every one with its own number.'),watch:L('Смотреть','Дивитися','Take a look'),later:L('Позже','Пізніше','Later'),
+ till:L('До конца продажи','До кінця продажу','Sale ends in'),ended:L('Продажа закончилась','Продаж завершено','The sale has ended'),units:[L('дн','дн','d'),L('ч','год','h'),L('мин','хв','min'),L('сек','с','sec')],
  full:L('Нужна одна свободная клетка на базе','Потрібна одна вільна клітинка на базі','You need one free cell on your base'),back:L('На клетке статуэтки построено здание. Она ждёт в рюкзаке','На клітинці статуетки збудовано будівлю. Вона чекає в рюкзаку','A building took the statue’s cell. The statue is in your backpack')
 };
 let kit=null,state=()=>null,hall=null,left={};
 // Значок жетона собирается один раз на каждое место: иначе ценник перерисовывался бы каждую секунду.
 const coins=new Map(),coin=(n,at)=>{const k=at+n;if(!coins.has(k))coins.set(k,kit.coin(n));return coins.get(k)};
+const remain=()=>max(0,(shop()?.until||0)-kit.clock()),split=ms=>{const n=Math.floor(ms/1000);return [Math.floor(n/86400),Math.floor(n/3600)%24,Math.floor(n/60)%60,n%60]};
 const mine=k=>state()?.statue?.mine?.[k],shop=()=>state()?.statue;
 
 // ---------- зал ----------
@@ -78,37 +81,47 @@ function paint(h,W,H,room){
  h.sky.dispose();h.sky.image=c;h.sky.needsUpdate=true;
 }
 const m4=new T.Matrix4(),at=new T.Vector3(),big=new T.Vector3(),flat=new T.Quaternion();
+// Заставка: статуэтки по очереди падают в круги света, последней — золотая.
+const LAND={bronze:.75,silver:1.3,gold:2};
+function fallen(h,b,t){
+ const land=h.fall.at+LAND[b.kind],r=(land-t)/.42;b.visible=r<1;if(r>0)return 21*(1-(1-min(1,r))**2);
+ if(!h.fall.done.has(b.kind)){h.fall.done.add(b.kind);b.burst=land;h.fall.hit(b.kind)}
+ const d=t-land;return d<.36?.42*sin(d/.36*PI)*(1-d/.36):0;
+}
 // Выбранная впереди на круге, две другие в глубине зала. room — где на экране стоит сцена и во сколько раз она меньше картинки.
 function pose(h,t,W,H,room){
  const c=h.cam,f=FOCUS*room.s,horizon=room.y-(ART.floor-ART.horizon)*room.s;
  c.fov=2*Math.atan(H/2/f)*180/PI;c.aspect=W/H;c.setViewOffset(W,H,W/2-room.x,H/2-horizon,W,H);c.position.set(0,EYE,DEPTH);c.rotation.set(0,0,0);c.updateProjectionMatrix();c.updateMatrixWorld();
- const rich=document.documentElement.dataset.fx!=='low';
+ const rich=document.documentElement.dataset.fx!=='low',shake=h.fall?h.boxes.reduce((n,b)=>n+(h.fall.done.has(b.kind)?max(0,.3-(t-b.burst))*(b.kind==='gold'?1.5:.7):0),0):0;
+ if(shake){c.position.y+=sin(t*95)*shake;c.position.x+=sin(t*71)*shake*.6;c.updateMatrixWorld()}
  h.boxes.forEach((b,k)=>{
   const a=k*tau/3+h.turn,back=(1-cos(a))/1.5,near=max(0,1-back),edge=min(1,back);
-  b.position.set(sin(a)*7.7,0,-15.2*back);
+  b.position.set(sin(a)*7.7,h.fall?fallen(h,b,t):0,-15.2*back);
   b.rotation.y=wrap(h.spin)*near**3+(-sin(a)*.12+sin(t*.55+k*2)*.16)*edge;
   float(b,t);b.updateMatrixWorld();
   const f=t-b.burst,flash=f>=0&&f<1.1?(1-f/1.1)**2:0,p=h.halos[k],u=h.auras[k];
-  p.position.set(b.position.x,.03,b.position.z);p.scale.set(11+flash*9,1,8+flash*7);p.material.opacity=.3+.12*sin(t*1.7+k)+flash*.6;
-  u.position.set(b.position.x,5.4,b.position.z-3);u.scale.setScalar(12+flash*8);u.material.opacity=.1+.16*near+flash*.42;
+  const lit=h.fall&&!h.fall.done.has(b.kind)?.15:1;p.position.set(b.position.x,.03,b.position.z);p.scale.set(11+flash*9,1,8+flash*7);p.material.opacity=(.3+.12*sin(t*1.7+k)+flash*.6)*lit;
+  u.position.set(b.position.x,5.4,b.position.z-3);u.scale.setScalar(12+flash*8);u.material.opacity=(.1+.16*near+flash*.42)*lit;
  });
  for(const b of h.beams){b.visible=rich;b.position.set(b.side*4.6,13.6,-3);b.rotation.z=b.side*-.34+sin(t*.5+b.side)*.2;b.material.opacity=.38+.14*sin(t*.8+b.side*2)}
  h.dust.visible=rich;if(rich){h.seeds.forEach(([x,y,z,s,p,v],i)=>{const k=s*(.35+.65*abs(sin(t*v*3+p)));h.dust.setMatrixAt(i,m4.compose(at.set(x+sin(t*v+p)*.7,(y+t*v)%13,z),flat,big.setScalar(k)))});h.dust.instanceMatrix.needsUpdate=true}
 }
 
 // ---------- окно ----------
-function show(kind='gold'){
- if(document.querySelector('#grand')||kit.busy()||!state()?.statue)return;
+// intro — заставка «Новинка»: тот же зал, а вместо цен приглашение. «Смотреть» открывает витрину на месте.
+function show(kind='gold',intro=false){
+ if(document.querySelector('#grand')||kit.busy()||!shop()||shop().over)return;
  let h;try{h=hall??=build()}catch(e){console.warn('витрина',e);return}
  let pick=max(0,KINDS.indexOf(kind)),alive=true,last=0,start=0,drag=null;
  h.goal=h.turn=-pick*tau/3;h.spin=.25;for(const b of h.boxes)b.burst=-9;
- const el=document.createElement('div');el.id='grand';el.className='series backable';el.setAttribute('role','dialog');el.setAttribute('aria-label',SERIES);
+ const el=document.createElement('div');el.id='grand';el.className='series backable'+(intro?' intro':'');el.setAttribute('role','dialog');el.setAttribute('aria-label',SERIES);
  const line='<svg class="wing" viewBox="0 0 60 22" aria-hidden="true"><path d="M0 0h60l-10 9H12zM16 13h32l-9 8H26z"/></svg>';
- el.innerHTML='<div class="sign"><i class="crest"></i><h2>'+line+'<span>'+L('МАЙОР ГРАЧ','МАЙОР ГРАЧ','MAJOR GRACH')+'</span>'+line+'</h2><small>'+SERIES+'</small></div><button class="quit" aria-label="'+CLOSE+'">✕</button><div class="stage"></div><div class="info"><b></b><p></p><div class="metals">'+rounds(true)+'</div><strong class="stock"></strong><div class="deal"><button class="try"><span>'+W.look+'</span></button><button class="go"><span></span></button></div><em></em></div>';
+ el.innerHTML='<div class="sign"><i class="crest"></i><h2>'+line+'<span>'+L('МАЙОР ГРАЧ','МАЙОР ГРАЧ','MAJOR GRACH')+'</span>'+line+'</h2><small>'+SERIES+'</small><div class="clock" role="timer"><i>'+W.till+'</i>'+W.units.map(u=>'<span><b>00</b><em>'+u+'</em></span>').join('')+'</div></div><button class="quit" aria-label="'+CLOSE+'">✕</button><div class="stage"></div><div class="info"><b></b><p></p><div class="metals">'+rounds(true)+'</div><strong class="stock"></strong><div class="deal"><button class="try"><span>'+W.look+'</span></button><button class="go"><span></span></button></div><em></em>'+(intro?'<div class="hello"><strong>'+W.fresh+'</strong><p>'+W.offer+'</p><div class="deal"><button class="try later"><span>'+W.later+'</span></button><button class="go watch"><span>'+W.watch+'</span></button></div></div>':'')+'</div>';
  kit.root.append(el);document.body.classList.add('showroom');kit.panelOpen(true);kit.sound('open');
  let room=null;
  const measure=()=>{
-  const a=el.querySelector('.sign').getBoundingClientRect(),b=el.querySelector('.info').getBoundingClientRect(),side=innerWidth>innerHeight*1.25,k=view.w/innerWidth,H=innerHeight;
+  // Размеры без учёта анимаций: заставка в этот миг ещё выезжает.
+  const box=q=>{const e=el.querySelector(q);return {left:e.offsetLeft,top:e.offsetTop,bottom:e.offsetTop+e.offsetHeight}},a=box('.sign'),b=box('.info'),side=innerWidth>innerHeight*1.25,k=view.w/innerWidth,H=innerHeight;
   // Фигура с жетоном занимает на картинке от ART.top до ART.floor.
   const tall=ART.floor-ART.top,w=side?b.left:innerWidth,free=side?H-30:b.top-a.bottom-6;
   room={x:w/2*k,y:(side?H-14:b.top-4)*k,s:max(.2,min(w/ART.w*1.06,free/tall))*k};paint(h,view.w,view.h,room);
@@ -116,27 +129,40 @@ function show(kind='gold'){
  if(!photo.complete)photo.addEventListener('load',()=>{if(alive)measure()},{once:true});
  let sure=0,wait=false,sureTimer;
  const label=()=>{
-  const k=KINDS[pick],w=shop();if(!w)return;const own=mine(k),n=left[k],go=el.querySelector('.go'),price=w.price[k];
-  el.dataset.metal=k;el.querySelector('b').textContent=TXT[k][0];el.querySelector('p').textContent=TXT[k][1];
+  const k=KINDS[pick],w=shop();if(!w)return;const own=mine(k),n=left[k],go=el.querySelector('.go:not(.watch)'),price=w.price[k];
+  el.dataset.metal=k;el.querySelector('.info>b').textContent=TXT[k][0];el.querySelector('.info>p').textContent=TXT[k][1];
   for(const b of el.querySelectorAll('.metals button')){const q=b.dataset.k,html=mine(q)?'№ '+mine(q).no:coin(w.price[q],q);b.setAttribute('aria-pressed',q===k);const c=b.querySelector('.cost');if(c.dataset.v!==html){c.dataset.v=html;c.innerHTML=html}}
   el.querySelector('.stock').textContent=own?(own.x==null?W.bag(own.no):W.base(own.no)):n===0?W.out:n==null?W.random:W.left(n,w.size);
   const html=own?(own.x==null?W.place:W.see):n===0?W.out:sure===k?W.sure+' '+coin(price,'go'):W.buy+' '+coin(price,'go');
   if(go.dataset.v!==html){go.dataset.v=html;go.firstChild.innerHTML=html}go.disabled=wait||!own&&n===0;go.classList.toggle('sure',!own&&sure===k);
-  el.querySelector('.try').hidden=!!own;el.querySelector('em').textContent=w.test?W.test:own?W.deco:W.random;
+  el.querySelector('.try:not(.later)').hidden=!!own;el.querySelector('.info>em').textContent=w.test?W.test:own?W.deco:W.random;
  };
  for(const b of h.boxes)engrave(b,mine(b.kind)?.no);
  const calm=()=>{sure=0;clearTimeout(sureTimer)};
  const choose=n=>{const to=(n+KINDS.length)%KINDS.length;if(to===pick){h.boxes[pick].burst=start;return}
   calm();h.goal=h.turn+wrap(-to*tau/3-h.turn);pick=to;h.spin=.6;h.boxes[pick].burst=start+.3;kit.sound('confirmation');kit.pulse?.('light');label();measure()};
  label();measure();addEventListener('resize',measure);
- const close=()=>{if(!alive)return;alive=false;removeEventListener('resize',measure);clearInterval(tick);calm();el.remove();document.body.classList.remove('showroom');kit.panelOpen(false)};
+ const close=()=>{if(!alive)return;alive=false;removeEventListener('resize',measure);clearInterval(tick);clearInterval(beat);calm();h.fall=null;for(const b of h.boxes)b.visible=true;el.remove();document.body.classList.remove('showroom');kit.panelOpen(false)};
  el.back=close;el.querySelector('.quit').onclick=close;
  el.querySelector('.metals').onclick=e=>{const b=e.target.closest('button');if(b)choose(KINDS.indexOf(b.dataset.k))};
  const again=()=>{if(alive){label();measure()}},tick=setInterval(()=>{if(!shop())close();else if(!wait)label()},1000);
+
+ // Отсчёт до конца продажи: цифра перекидывается, когда меняется. Время кончилось — витрина закрывается сама.
+ const cells=[...el.querySelectorAll('.clock b')],soft=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const count=()=>{const ms=remain();if(!ms){close();kit.toast(W.ended,5000);kit.send({op:'statue',act:'look'});return}
+  el.querySelector('.clock').classList.toggle('hot',ms<86400000);
+  split(ms).forEach((n,i)=>{const v=String(n).padStart(2,'0'),c=cells[i];if(c.textContent===v)return;const was=c.textContent;c.textContent=v;if(!soft&&was!=='00')c.animate([{transform:'translateY(-55%) rotateX(70deg)',opacity:0},{transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.2,1.3,.4,1)'})})};
+ const beat=setInterval(count,250);
+ if(intro){
+  h.fall={at:1,done:new Set(),hit(k){kit.sound(k==='gold'?'win':'build');kit.pulse?.(k==='gold'?'heavy':'medium');el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}};
+  el.querySelector('.later').onclick=close;
+  el.querySelector('.watch').onclick=()=>{h.fall=null;for(const b of h.boxes)b.visible=true;el.classList.remove('intro','hit');el.querySelector('.hello').remove();h.boxes[pick].burst=start;kit.sound('open');label()};
+ }
+ count();
  const stock=()=>{const v=shop()?.left;if(v)left=v};
  kit.send({op:'statue',act:'look'}).then(()=>{stock();again()});
- el.querySelector('.try').onclick=()=>{const k=KINDS[pick];close();if(!demo(k))kit.toast(W.full)};
- el.querySelector('.go').onclick=async()=>{
+ el.querySelector('.try:not(.later)').onclick=()=>{const k=KINDS[pick];close();if(!demo(k))kit.toast(W.full)};
+ el.querySelector('.go:not(.watch)').onclick=async()=>{
   const k=KINDS[pick],own=mine(k);if(wait)return;
   if(own){close();if(own.x==null)arrange(k);else dispatchEvent(new CustomEvent('look-at',{detail:{x:own.x*5-1.5,z:own.z*5-1.5}}));return}
   if(state().tokens<shop().price[k]){kit.sound('error');kit.toast(W.poor);close();kit.shop();return}
@@ -174,7 +200,7 @@ function show(kind='gold'){
   pose(h,start,view.w,view.h,room);shimmer(start,h.boxes[pick].burst);h.spark(h.boxes,start,h.cam);
   renderer.render(h.world,h.cam);
  };
- start=1;h.boxes[pick].burst=1.2;
+ start=1;if(!intro)h.boxes[pick].burst=1.2;
  requestAnimationFrame(ms=>{last=ms;frame(ms+16);keepPrograms()});
 }
 
@@ -218,9 +244,17 @@ export function open(k,get){
  // Рюкзак: купленные, но не поставленные.
  scene.userData.bagMore=()=>KINDS.filter(k=>mine(k)&&mine(k).x==null).map(k=>({id:'statue:'+k,slot:thumb(k)+'<small>'+METAL[k]+'</small><b>№ '+mine(k).no+'</b>',card:'<article class="bagUse alloy"><div>'+thumb(k)+'<section><b>'+TXT[k][0]+' № '+mine(k).no+'</b><span>'+W.of(shop().size)+'. '+W.deco+'</span></section></div><button class="brass" data-statue="'+k+'">'+W.place+'</button></article>'}));
  kit.root.addEventListener('click',e=>{const b=e.target.closest?.('[data-statue]');if(!b)return;e.stopPropagation();kit.go('');arrange(b.dataset.statue)},true);
- const b=document.createElement('button');b.id='seriesKey';b.setAttribute('aria-label',SERIES);b.innerHTML='<i></i><small>'+L('Лимит','Ліміт','Limited')+'</small>';b.onclick=()=>show();
+ const b=document.createElement('button');b.id='seriesKey';b.setAttribute('aria-label',SERIES);b.innerHTML='<i></i><small>'+L('Лимит','Ліміт','Limited')+'</small><u></u>';b.onclick=()=>show();
  kit.root.querySelector('#comrades').after(b);
- const seen=()=>{b.hidden=!state()?.statue||!!state().statue.over};seen();setInterval(seen,1000);
+ const tag=b.querySelector('u');
+ const seen=()=>{b.hidden=!shop()||!!shop().over||!remain();if(b.hidden)return;const [d,hh,m,sec]=split(remain()),two=n=>String(n).padStart(2,'0'),v=d?d+' '+W.units[0]:two(hh)+':'+two(m)+':'+two(sec);if(tag.textContent!==v)tag.textContent=v;tag.classList.toggle('hot',!d)};seen();setInterval(seen,1000);
+ // Заставка: один раз каждому игроку, когда экран свободен от окон, обучения и других баннеров. На пробе владелец видит её при каждом входе.
+ let quiet=0;const greet=setInterval(()=>{
+  const w=shop();if(!w||w.over||!remain())return;const key='ab_series_'+w.until+'_'+state().pid;
+  try{if(!w.test&&localStorage.getItem(key)){clearInterval(greet);return}}catch{clearInterval(greet);return}
+  if(!hall||!photo.complete||state().sites.hq.l<2||!kit.calm()){quiet=0;return}
+  if(++quiet<4)return;clearInterval(greet);try{localStorage.setItem(key,'1')}catch{}show('gold',true);
+ },1000);
  // Зал собирается заранее, пока идёт загрузка: витрина потом открывается без рывка.
  try{hall=build();renderer.compile(hall.world,hall.cam)}catch(e){hall=null;console.warn('витрина',e)}
 }
@@ -246,6 +280,23 @@ body.showroom #ops>:not(#grand),body.showroom #ctrl,body.showroom #hint,body.sho
 @keyframes signShine{0%,45%{background-position:160% 0,0 0}85%,100%{background-position:-60% 0,0 0}}
 #ops #grand.series .wing{width:clamp(26px,8vw,44px);fill:#c8963f;filter:drop-shadow(0 1px 1px #000)}#ops #grand.series .wing:last-child{transform:scaleX(-1)}
 #ops #grand.series .sign small{font:italic 600 clamp(14px,4.200vw,20px)/1.2 system-ui;color:#f0c469;text-shadow:0 1px 2px #000}
+#ops #seriesKey u{position:absolute;z-index:2;left:50%;top:-9px;transform:translateX(-50%);padding:2px 7px;border-radius:9px;white-space:nowrap;text-decoration:none;font:800 11px/1.15 system-ui;font-variant-numeric:tabular-nums;color:#ffe9b5;background:#0d1522;box-shadow:0 0 0 1.500px #e2a63c}#ops #seriesKey u.hot{color:#fff;background:#b3261e;box-shadow:0 0 0 1.500px #ffb4a4}
+#ops #grand.series .clock{display:flex;align-items:center;gap:5px;margin-top:5px;perspective:240px}
+#ops #grand.series .clock i{font:650 12px/1.15 system-ui;color:#9fdcf2;max-width:74px;text-align:right;margin-right:3px}
+#ops #grand.series .clock span{position:relative;display:grid;justify-items:center;min-width:38px;padding:4px 3px 3px;border-radius:7px;background:linear-gradient(#26344c 49%,#0a101a 50%,#182338);box-shadow:0 0 0 1.500px #c8963f,0 3px 9px #000a;overflow:hidden}
+#ops #grand.series .clock b{font:850 20px/1 system-ui;font-variant-numeric:tabular-nums;color:#ffe9b5;text-shadow:0 0 9px #ffb94788}
+#ops #grand.series .clock em{display:block;font:650 9.500px/1.1 system-ui;color:#b9c6d8}
+#ops #grand.series .clock.hot span{background:linear-gradient(#7c1f1a 49%,#3a0c0a 50%,#611712);box-shadow:0 0 0 1.500px #ff9a83,0 0 14px #ff3b2a88}
+#ops #grand.series.intro .info>*{visibility:hidden}
+#ops #grand.series .hello{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:11px;padding:16px 20px;text-align:center}
+#ops #grand.series.intro .info>.hello{visibility:visible}
+#ops #grand.series .hello strong{padding:5px 20px 6px;font:italic 900 19px/1 system-ui;letter-spacing:.04em;text-transform:uppercase;color:#2a1a04;background:linear-gradient(#fff0b8,#f3b13c);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+#ops #grand.series .hello p{font-size:15.500px;line-height:1.35;color:#e6edf6;text-wrap:balance}
+#ops #grand.series.intro::before{content:"";position:absolute;inset:0;background:#02040a;pointer-events:none;animation:hallLights 2.300s linear both}
+@keyframes hallLights{0%{opacity:.93}31%{opacity:.88}34%{opacity:.5}42%{opacity:.8}55%{opacity:.76}58%{opacity:.34}66%{opacity:.62}85%{opacity:.58}88%,100%{opacity:0}}
+#ops #grand.series.intro .sign{animation:signSlam .5s cubic-bezier(.2,1.5,.4,1) 2.050s both}@keyframes signSlam{from{opacity:0;transform:scale(1.7)}}
+#ops #grand.series.intro .info{animation:infoRise .55s cubic-bezier(.2,1.2,.4,1) 2.350s both}@keyframes infoRise{from{opacity:0;transform:translateY(60px)}}
+#ops #grand.series.hit::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 58%,#fff3cfaa,#ffcf6b33 40%,transparent 70%);animation:hitFlash .45s ease-out both}@keyframes hitFlash{to{opacity:0}}
 #ops #grand.series .quit{position:absolute;z-index:3;right:10px;top:max(10px,var(--inset-top));width:42px;height:42px;min-width:0;min-height:0;padding:0;border:0;border-image:none;background:linear-gradient(#ffe2a0,#a8782d);color:#fbeecb;font:700 18px/1 system-ui;box-shadow:none;text-shadow:none;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
 #ops #grand.series .quit::before{content:"";position:absolute;z-index:-1;inset:1.500px;background:#0d1522;clip-path:inherit}
 #ops #grand.series .quit{isolation:isolate}
@@ -286,9 +337,9 @@ body.showroom #ops>:not(#grand),body.showroom #ctrl,body.showroom #hint,body.sho
 #ops #tryStatue small{font:700 12px/1.2 system-ui;color:#9fdcf2}#ops #tryStatue b{font:900 18px/1.1 system-ui;color:#ffd978}#ops #tryStatue span{font:500 12.500px/1.2 system-ui;color:#c9d3d8}
 #ops #tryStatue .done{min-height:44px;padding:0 20px;margin-left:4px}
 body.trying #ctrl{bottom:calc(max(12px,var(--inset-bottom)) + 150px)}
-@media (max-height:640px){#ops #grand.series .info>em{display:none}#ops #grand.series .info>p{display:none}#ops #grand.series .go,#ops #grand.series .try{min-height:44px}#ops #grand.series .crest{display:none}#ops #grand.series .info{gap:5px;padding-block:9px}}
+@media (max-height:640px){#ops #grand.series .info>em{display:none}#ops #grand.series .info>p{display:none}#ops #grand.series .go,#ops #grand.series .try{min-height:44px}#ops #grand.series .crest,#ops #grand.series .clock i{display:none}#ops #grand.series .clock{margin-top:2px}#ops #grand.series .clock b{font-size:17px}#ops #grand.series .hello{gap:7px;padding:9px 14px}#ops #grand.series .hello p{font-size:13.500px;line-height:1.25}#ops #grand.series .hello strong{font-size:15px}#ops #grand.series .info{gap:5px;padding-block:9px}}
 @media (max-width:359px){#ops #grand.series .try{padding:0 9px}#ops #tryStatue :is(.no,.done){padding:0 10px;font-size:14px}#ops #tryStatue .shut{padding:0 9px}#ops #grand.series .wing{display:none}#ops #tryStatue .metals{gap:5px}#ops #tryStatue .done{margin:0}#ops #tryStatue .done{padding:0 13px}}
 @media (min-aspect-ratio:5/4){#ops #grand.series{display:grid;grid-template-columns:1fr min(46vw,430px);grid-template-rows:1fr auto auto 1fr;gap:12px;justify-items:center}#ops #grand.series .sign{grid-area:2/2;margin:0}#ops #grand.series .info{grid-area:3/2}#ops #grand.series .crest{display:block}#ops #grand.series .sign{padding:0}#ops #grand.series h2{font-size:clamp(20px,3.600vw,38px)}}
-@media (prefers-reduced-motion:reduce){#ops #grand.series,#ops #grand.series h2 span,#ops #grand.series .go::after,#ops #seriesKey::before,#ops #seriesKey::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#ops #grand.series,#ops #grand.series::before,#ops #grand.series::after,#ops #grand.series :is(.sign,.info),#ops #grand.series h2 span,#ops #grand.series .go::after,#ops #seriesKey::before,#ops #seriesKey::after{animation:none!important}}
 `;
 document.head.append(css);

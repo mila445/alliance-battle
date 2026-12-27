@@ -65,11 +65,16 @@ assert((await st(A,'put',{id:'gold',...cell(r.state)})).ok);assert.deepEqual((aw
 // Раскуплено через весь сервер: жетоны не списаны.
 {await ask(B,'state');edit('g:'+B,x=>{x.tokens=300});const reg=objects.get('registry:base2').ctx.storage.sql;for(let i=1;i<=150;i++)reg.exec('INSERT OR IGNORE INTO statues VALUES(?,?,?,?,?)','sale','gold',i,'x'+i,0);
  assert.equal((await st(B,'buy',{id:'gold'})).error,'soldout');assert.equal(objects.get('g:'+B).ctx.storage.get('base2').tokens,300)}
+// Таймер: 10 января по Киеву ещё можно, в полночь сервер закрывает продажу сам.
+{assert.equal(new Date(STATUES.until).toLocaleString('sv',{timeZone:'Europe/Kiev'}),'2027-01-11 00:00:00');const was=now;await ask(B,'state');edit('g:'+B,x=>{x.tokens=5000});
+ assert.equal((await ask(B,'state')).state.statue.until,STATUES.until);now=STATUES.until-5000;assert((await st(B,'buy',{id:'bronze'})).ok);now=STATUES.until;assert.equal((await st(B,'buy',{id:'silver'})).error,'ended');
+ const v=(await ask(B,'state')).state;assert(v.statue.over);assert.equal(v.tokens,4950);assert(v.statue.mine.bronze.no);await ask('buyer0003','state');assert.equal((await ask('buyer0003','state')).state.statue,undefined);
+ objects.get('g:'+B).ctx.storage.put('base2',{...objects.get('g:'+B).ctx.storage.get('base2'),statues:{}});now=was}
 // Продажа закончилась, зима выключена: купленное остаётся навсегда, его можно двигать, гости видят; остальным раздел закрыт.
 {STATUES.stage='over';const own=(await ask(A,'state')).state;assert.equal(own.winter,undefined);assert(own.statue.over);assert.equal(own.statue.mine.gold.no,no);assert.equal(own.statue.mine.silver.no,objects.get('g:'+A).ctx.storage.get('base2').statues.silver.no);
  const at=cell(own);assert((await st(A,'put',{id:'gold',...at})).ok);const peek=await (await env.PLAYER.get('g:'+A).fetch('https://game/peek',{method:'POST',body:'{}'})).json();assert.deepEqual(peek.base.statues,[{kind:'gold',no,...at}]);
  now+=400*86400000;assert.deepEqual((await ask(A,'state')).state.statue.mine.gold,{no,...at},'через год на месте');assert((await st(A,'stow',{id:'gold'})).ok);
- assert.equal((await ask(B,'state')).state.statue,undefined);assert.equal((await st(B,'buy',{id:'silver'})).error,'locked');assert.equal((await boss('statue',{act:'buy',id:'silver'})).error,'soldout');STATUES.stage='sale'}
+ assert.equal((await ask(B,'state')).state.statue,undefined);assert.equal((await st(B,'buy',{id:'silver'})).error,'locked');assert.equal((await boss('statue',{act:'buy',id:'silver'})).error,'ended');STATUES.stage='sale'}
 // Удалил аккаунт: номер остаётся занятым, вторую такую же никто не получит.
 assert((await ask(A,'erase',{text:'erase'})).ok);assert.equal(objects.get('registry:base2').ctx.storage.sql.exec('SELECT pid FROM statues WHERE run=? AND kind=? AND no=?','sale','gold',no).toArray()[0].pid,null);
 STATUES.stage='test';console.log('OK: статуэтки: номера, деньги, клетки, закрытая продажа');
