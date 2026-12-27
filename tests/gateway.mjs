@@ -493,7 +493,12 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   n+=3;await spin();assert.equal(shots().length,n,'до кнопки никому');await tap(913,700);await spin();assert.equal(shots().length,n,'кнопка только владельцу');
   await tap(914);await tap(915);await spin();await tap(916);await spin();
   const out=shots().slice(n).filter(([,x])=>x.photo==='post');assert.equal(out.length,once,'каждому один раз');assert.equal(out.find(([,x])=>x.chat_id==='700')[1].caption,POST.en);
-  assert.equal(sent.filter(([m,x])=>m==='sendMessage'&&/^Рассылка закончена. Дошло игрокам: /.test(x.text)&&x.text.includes(' '+once+'.')).length>0,true);S.stage=was}
+  assert.equal(sent.filter(([m,x])=>m==='sendMessage'&&/^Рассылка закончена. Дошло игрокам: /.test(x.text)&&x.text.includes(' '+once+'.')).length>0,true);S.stage=was;
+  // Предупреждение о правилах: текстом, без картинки, по кнопке один раз.
+  const {RULES}=await import('../server/limited.mjs'),words=()=>sent.filter(([m,x])=>m==='sendMessage'&&Object.values(RULES).includes(x.text)),k=words().length;
+  await hook({update_id:920,message:{from:{id:9},chat:me,text:'/sklad'}});assert.equal(words().length,k+3);
+  const go=id=>hook({update_id:id,callback_query:{id:'s'+id,from:{id:9},data:'sklad',message:{message_id:4001,chat:me}}});await go(921);await go(922);await spin();
+  assert.equal(words().length,k+3+once);assert(Object.values(RULES).every(t=>t.length<4000))}
  // Рюкзак не ответил сразу: подарок записан в долг и сам приходит с будильником, ровно один раз.
  {const w=d=>invoke('registry:base2','world',d),have=()=>objects.get('tg:700').ctx.storage.get('base2').bag.relocate||0,was=have(),owe={op:'boxes',act:'owe',once:'-1:77',account:'tg:700',key:'relocate',n:1};
   await w(owe);await w(owe);assert.equal(have(),was);assert(hub.ctx.storage.due<=now+20000);
@@ -644,9 +649,9 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const g={key:'rifle',n:30,unit:true,once:'y:777',from:'owner',note:'Извини'};assert((await give(g)).ok);assert((await give(g)).again);assert.equal(player(A).get('base2').army.rifle,was+30);
   assert(!(await give({key:'cmdtank',n:1,unit:true})).ok);const v=(await state(A)).state;assert.equal(v.present.note,'Извини');assert.equal(v.present.unit,true);assert.equal(v.army.rifle,was+30)}
  { // Причина количества видна: полный отряд, пустая точка, ранний отзыв.
-  const trip0=async(left,army,early)=>{reset();lay(null,left);assert((await go(A,army)).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches[0];assert.equal(m.kind,'camp');
+  const trip0=async(left,army,early)=>{reset();lay(null,left);edit(A,s=>{s.res.food=0});assert((await go(A,army)).ok);due(A,now+5000);now+=5001;await state(A);const m=player(A).get('base2').marches[0];assert.equal(m.kind,'camp');
    if(early){now+=60000;assert((await request(A,'recall',{uid:m.uid},'/v2',1001)).ok)}else{now=m.end+1000;await state(A)}
-   const back=player(A).get('base2').marches[0];now=back.end+1000;await state(A);const r=log(A).at(-1);assert.equal(r.delivered,back.loot);return [r.note,r.delivered]};
+   const back=player(A).get('base2').marches[0];now=back.end+1000;await state(A);const r=log(A).at(-1);assert.equal(r.delivered+(r.over?.food||0),back.loot);return [r.note,r.delivered]};
   assert.deepEqual(await trip0(3000000,{rifle:10}),['Отряд загружен полностью',2700]);
   assert.deepEqual(await trip0(900,{rifle:1000}),['Забрали всё, что оставалось на точке',900]);
   assert.equal((await trip0(3000000,{rifle:4000},true))[0],'Отозван раньше, чем загрузился');}

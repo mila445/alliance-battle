@@ -48,7 +48,7 @@ export function guardFor(c,tier,guard,l){
 }
 // Потери такой охраны переносим на полную той же долей.
 export const guardLeft=(full,shown,left)=>Object.fromEntries(Object.entries(full).map(([id,n])=>[id,left[id]>0?Math.max(1,Math.round(n*left[id]/shown[id])):0]).filter(([,n])=>n>0));
-export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,toll}){
+export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,toll,strictAt=()=>false}){
  const tier=s=>1+c.tiers.findIndex(l=>l>=s.sites.hq.l);
  function ensure(s){
   const level=tier(s);
@@ -101,7 +101,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
    }
    const win=attack>defense,rate=c.loss*(win?defense/attack:1);m.sent={...m.army};
    const losses=Object.fromEntries(Object.entries(m.army).map(([id,n])=>[id,fallen(id,n,rate,m.luck)]).filter(([,n])=>n));
-   const saved=battleLosses(s,losses,m.army);
+   const saved=battleLosses(s,losses,m.army,m.strict);
    report(s,t,m,win?'Победа':'Поражение',p.owner+' · '+Math.round(attack)+' / '+Math.round(defense),{win,losses,saved,killed:win?{...p.guard}:{},sent:{...m.sent||m.army},foe:{name:p.owner,guard:true}});
    if(!win)return back(s,m,t);
    p.guard=p.owner=null;
@@ -109,11 +109,12 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
   const full=1000*hold(s,p);
   Object.assign(m,{kind:'camp',start:t,full});m.end=t+loading(full,p.total,amount(s,m,t).max);
  }
- // Что не поместилось на склад, ложится в рюкзак. Привезённое не сгорает.
- function store(s,k,n){
+ // Что не поместилось на склад, пропадает. Отряды, вышедшие до новых правил, ещё кладут лишнее в рюкзак.
+ function store(s,k,n,strict){
   const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
   s.res[k]+=add;
-  if(n>add)s.bag[k]=(s.bag[k]||0)+n-add;
+  if(n>add&&!strict)s.bag[k]=(s.bag[k]||0)+n-add;
+  return strict?add:n;
  }
  function deliver(s,m,t){
   for(const [id,n] of Object.entries(m.army))s.army[id]=(s.army[id]||0)+n;
@@ -122,15 +123,15 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
   }
   if(m.raidLoot){
    // Возврат после атаки базы: добыча нескольких ресурсов.
-   const got={};
+   const got={},over={};
    for(const [k,n] of Object.entries(m.raidLoot)){
-    store(s,k,n);got[k]=n;
+    got[k]=store(s,k,n,m.strict);if(got[k]<n)over[k]=n-got[k];
    }
    s.marches.splice(s.marches.indexOf(m),1);
-   report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{goods:got});
+   report(s,t,m,'Добыча доставлена',Object.entries(got).map(([k,n])=>k+' · '+n).join(' · ')||'—',{goods:got,...(Object.keys(over).length?{over}:{})});
    return;
   }
-  const k=m.type;let delivered=m.loot||0;
+  const k=m.type;let delivered=m.loot||0,over=0;
   if(k==='tokens'){
    const day=s.day;
    if(s.mapTokens?.day!==day)s.mapTokens={day,amount:0};
@@ -138,10 +139,10 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
    s.mapTokens.amount+=delivered;s.tokens+=delivered;
   }
   else{
-   store(s,k,delivered);
+   const kept=store(s,k,delivered,m.strict);over=delivered-kept;delivered=kept;
   }
   s.marches.splice(s.marches.indexOf(m),1);
-  report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered,...(m.loot>delivered?{note:'Дневной лимит жетонов с карты'}:m.why?{note:m.why}:{})});
+  report(s,t,m,m.loot!=null?'Добыча доставлена':'Возвращение',k+' · '+delivered,{delivered,...(over?{over:{[k]:over}}:{}),...(!over&&m.loot>delivered?{note:'Дневной лимит жетонов с карты'}:m.why?{note:m.why}:{})});
  }
  // Бой на общей точке считает мир: доехавший отряд ждёт его ответа. Ответа нет 10 минут — возвращается сам.
  const waits=(s,m)=>m.kind==='attack'&&m.challenge&&!!s.map?.shared;
@@ -160,7 +161,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
    s.siteEvents.shift();
    const trip=s.marches.find(q=>q.uid===m.uid&&q.to===m.site);
    if(!trip||!['attack','camp'].includes(trip.kind))return;
-   const sent={...trip.army},saved=battleLosses(s,m.losses,trip.army);
+   const sent={...trip.army},saved=battleLosses(s,m.losses,trip.army,trip.strict);
    if(m.quiet)report(s,m.end,trip,'Отряд вернулся',m.quiet,{foe:m.opponent?{name:m.opponent,photo:m.photo}:null});
    else if(m.opponent)report(s,m.end,trip,m.win?'Победа':'Поражение',m.opponent+' · '+m.power,
     {win:m.win,losses:m.losses,saved,killed:m.killed||{},sent,foe:{name:m.opponent,...(m.photo?{photo:m.photo}:{}),...(m.guard?{guard:true}:{})},...(m.kind==='clash'?{clash:true}:{}),...(trip.kind==='camp'?{held:true}:{})});
@@ -242,7 +243,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
   // Щит сгорает, только если точка занята уже при отправке. Встретились в пути — щит цел.
   if(p.busy){s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,l:s.sites.hq.l,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',...(strictAt(t)?{strict:true}:{}),sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,l:s.sites.hq.l,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};

@@ -115,12 +115,13 @@ export function reportCard(s,r,key,open,fresh,kit){
    '<div class="versus">'+side(face(s.photo),s.name||tr('Моя база'),mine,'me')+'<strong>VS</strong>'+side(guardFace?'<i class="face"><img alt="" src="'+picture(guardFace)+'"></i>':face(foe?.photo),foe?.guard?tr('Охрана')+' · '+foe.name:foe?.name,his,'foe')+'</div>'+
    (foe&&!foe.guard?'<p class="who">'+tr(r.win?'Ты разбил отряд':'Твой отряд разбил')+' <b>'+plain(foe.name)+'</b></p>':'')+
    block('killed',tr('Уничтожено'),killed?squad(s,r.killed,kit):'<p>'+tr(r.killed?'Никого':'Нет данных')+'</p>')+
-   block('lost',tr('Потери'),dead?squad(s,r.losses,kit,'−')+'<p class="fate"><span class="hurt">✚ '+tr('Ранены')+' '+fmt(wounded)+'</span><span class="gone">☠ '+tr('Погибли')+' '+fmt(dead-wounded)+'</span></p>'+(!wounded?'<p class="hush">'+tr('Раненых спасает госпиталь, а медики в отряде — ещё больше.')+'</p>':''):'<p>'+tr('Без потерь')+'</p>')+
+   block('lost',tr('Потери'),dead?squad(s,r.losses,kit,'−')+'<p class="fate"><span class="hurt">✚ '+tr('Ранены')+' '+fmt(wounded)+'</span><span class="gone">☠ '+tr('Погибли')+' '+fmt(dead-wounded)+'</span></p>'+(!wounded?'<p class="hush">'+tr(s.strict&&!r.defense?'Без медиков в отряде павших не спасти.':'Раненых спасает госпиталь, а медики в отряде — ещё больше.')+'</p>':''):'<p>'+tr('Без потерь')+'</p>')+
    (loot?block('loot',tr(r.defense?'Унесли с базы':'Добыча'),'<p class="chest">'+entries(loot)+'</p>'):r.win&&type?block('loot',tr('Добыча'),'<p>'+tr(r.held?'Точка осталась за вами.':'Точка ваша: отряд собирает груз.')+'</p>'):'')+
    (r.note?'<p class="hush">'+tr(r.note)+'</p>':'');
  }else if(r.scout){
   body=r.lost!=null?'<p class="gone">'+tr('Разведка не удалась · потеряно')+' '+fmt(r.lost)+'</p>':
    (r.resources?'<p class="chest">'+entries(Object.fromEntries(['fuel','energy','food'].map((k,i)=>[k,r.resources[i]])))+'</p>':'')+(r.army?squad(s,r.army,kit):r.total!=null?'<p>'+tr('Армия')+': '+fmt(r.total)+'</p>':'');
  }else body=loot?'<p class="chest">'+entries(loot)+'</p>':r.goods||r.delivered!=null?'<p>'+tr('Без добычи')+'</p>':'<p>'+plain(r.text||'')+'</p>'+(r.losses?squad(s,r.losses,kit,'−','red'):r.army?squad(s,r.army,kit):'');
+ if(sum(r.over))body+='<p class="gone overflow">'+tr('Не поместилось на склад и пропало')+': '+entries(r.over)+'</p>';
  return '<article class="story open '+tone+(fresh?' fresh':'')+'">'+line+'<div class="storyBody"><div>'+body+'</div></div></article>';
 }

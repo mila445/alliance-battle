@@ -171,6 +171,8 @@ function viewed(){
  return id?{id,el}:null;
 }
 let calmAt=0,told='';
+// О полном складе напоминаем не один раз навсегда, а раз в сутки.
+const fullKey=()=>'ab_full_'+owner,daily=()=>{try{return Date.now()-(+localStorage.getItem(fullKey())||0)>86400000}catch{return !done.has('full')}};
 const screens={hq:['hqs'],rank:['rank'],shop:['shop1','shop2','shop3'],alliances:['clan','mates'],clan:['clan','mates'],allies:['allies'],comrades:['invite']};
 function later(s){
  if(done.has('mute'))return null;
@@ -195,7 +197,7 @@ function later(s){
  // На базе не чаще одного рассказа в минуту и только когда игрок ничем не занят.
  if(game.region()||q('#strip')||q('#confirmBuild .yes')||q('#ops nav.expanded')||performance.now()<calmAt)return null;
  const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[30,25,20,15,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),
-  [!s.demo&&s.sites.hq.l===10,'ranks'],[s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]>=s.caps[r]),'full']].find(([on,k])=>on&&fresh(k))?.[1];
+  [!s.demo&&s.sites.hq.l===10,'ranks'],[s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]+(s.safe?.res[r]||0)>=s.caps[r]-1),'full']].find(([on,k])=>on&&(k==='full'?daily():fresh(k)))?.[1];
  if(!k)return null;
  return {...info(k,k==='hurt'?site('hospital'):/^u/.test(k)?el('#build'):null),story:true,look:k==='hurt'?'hospital':undefined};
 }
@@ -370,7 +372,7 @@ function tick(){
 let off=false,skipped=false;try{off=localStorage.getItem('ab_lesson')==='off'}catch{}
 next.onclick=()=>{if(!cue)return;
  if(cue.solo){const f=cue.then;extra=null;drop();pending='';f?.();return}
- done.add(cue.key);
+ done.add(cue.key);if(cue.key==='full')try{localStorage.setItem(fullKey(),Date.now())}catch{}
  // Высокий штаб: сообщения о прежних уровнях уже не нужны.
  if(/^u\d/.test(cue.key))for(const l of [3,4,5,7,10,15,20,25,30])if(l<=+cue.key.slice(1))done.add('u'+l);
  if(cue.story&&!game.page())calmAt=performance.now()+60000;

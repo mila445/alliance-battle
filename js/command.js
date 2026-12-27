@@ -45,7 +45,7 @@ const more=()=>({
  range:tr('Полигон даёт места для техники. Чем выше уровень, тем больше машин можно держать.'),
  airfield:tr('Аэродром даёт места для авиации.'),
  hangar:tr('Ангар выпускает самолёты, вертолёты и санавиацию. Авиация только атакует и не защищает базу. «Кабан» вывозит больше всего добычи.'),
- hospital:tr('После боя часть потерь — раненые, их можно вылечить за еду. На лечение есть 24 часа, потом раненые потеряны. Медики в отряде спасают больше бойцов.')+' '+tr('Ночной спецназ, Т-98Н, Санавиацию и «Титан» госпиталь возвращает сразу, но только за жетоны.'),
+ hospital:tr('После боя часть потерь — раненые, их можно вылечить за еду. На лечение есть 24 часа, потом раненые потеряны. Медики в отряде спасают больше бойцов.')+' '+(s?.strict?tr('В походе спасают только медики: без них павшие гибнут насовсем. Дома часть бойцов спасает сам госпиталь.')+' ':'')+tr('Ночной спецназ, Т-98Н, Санавиацию и «Титан» госпиталь возвращает сразу, но только за жетоны.'),
  clan:tr('Альянс объединяет игроков: союзники ускоряют вашу стройку, а вы — их.')+' '+tr('Одна помощь снимает 1% времени стройки, но не меньше минуты. Помощник получает ресурсы в рюкзак, до 10 раз в день. Чем выше уровень здания, тем больше союзников помогут.'),
  bunker:tr('Бункер прячет ресурсы и войска от ограбления. Вместимость растёт с уровнем.'),
  research:tr('Центр исследований даёт постоянные бонусы: добыча, урон, защита, скорость марша и найма. Следующий пункт открывается после 3 уровней предыдущего.'),
@@ -151,7 +151,7 @@ function estimate(){
   if(!u||!old?.classList.contains('stats')||+old.dataset.n===n)continue;
   old.outerHTML=power(u,n||s.army[u.id],p?.type?p:null).replace('<div','<div data-n="'+n+'"');
  }
- if(p)row.innerHTML=verdictLine(s,p,chosen(),{fmt});
+ if(p){const army=chosen(),ids=Object.keys(army),bare=s.strict&&ids.length&&!ids.some(id=>s.roster.find(u=>u.id===id)?.med);row.innerHTML=verdictLine(s,p,army,{fmt})+(bare?'<small class="nomed">✚ '+tr('В отряде нет медиков: павшие погибнут насовсем.')+'</small>':'')}
 }
 // ---------- Союзники ----------
 // Свой, союзник или враг: цвет табличек баз и захваченных точек.
@@ -173,6 +173,12 @@ function allies(){
  return (asks?'<h3>'+tr('Предлагают дружбу')+'</h3>'+asks:'')+'<h3>'+tr('Друзья')+' · '+(s.friends||[]).length+' / 20</h3>'+(list||'<p>'+tr('Пока никого. Нажмите на базу соседа на карте и выберите «Дружба».')+'</p>')+
   (guests?'<h3>'+tr('Охраняют вашу базу')+'</h3>'+guests:'')+'<p>'+tr('Друзья и соклановцы не могут атаковать друг друга.')+'</p>'+btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass"');
 }
+// Сколько ещё влезет на склад: лишнее из похода пропадает.
+const roomFor=r=>Math.max(0,Math.floor(s.caps[r]-s.safe.res[r]-shown(r)));
+function roomHint(p){
+ const list=p.type?['fuel','energy','food'].filter(r=>r===p.type):['fuel','energy','food'];
+ return s.strict&&list.length?'<p class="haulHint">'+tr('Сейчас на складе свободно')+' '+entries(Object.fromEntries(list.map(r=>[r,roomFor(r)])))+'. '+tr('Что не влезет, пропадёт.')+'</p>':'';
+}
 function strikeCard(id){
  const p=[...s.map.bases,...s.map.points].find(p=>p.id===id);
  if(!p)return tr('Цель недоступна');
@@ -186,7 +192,7 @@ function strikeCard(id){
   (p.going?'<p>'+tr('Ваш отряд уже едет сюда.')+'</p>':!base&&p.friend?'<p>'+tr('Здесь стоит ваш союзник.')+'</p>':blocked&&!base?'<p>'+tr('Занято')+'</p>':blocked&&p.graceUntil>now?'<p>🛡 '+tr('Передышка после налёта')+' · <time data-end="'+p.graceUntil+'"></time></p>':blocked?'<p>🛡 '+tr('База под щитом')+' · <time data-end="'+p.shield+'"></time></p>':'')+
   detail(tr(base?'Вне бункера можно забрать до 1/3, с 4-го по 14-й день до 1/6. Потеря 20% запасов даёт 2 ч без налётов. С намного более слабого игрока добыча меньше. Груз выживших ограничивает добычу.':'Охрану нужно разбить. Армия остаётся на точке и собирает добычу. Ехать может любой: кто приедет с вами в одну минуту, с тем сначала бой, а победитель бьётся с охраной. Занятую точку можно отжать. Союзники друг с другом не дерутся.'))+
   '<p class="rule">'+tr('Побеждает тот, у кого больше: ваш урон или защита цели. Чем больше перевес, тем меньше потерь. При равенстве устоит защитник.')+'</p>'+
-  (blocked?'':adviceBox(s,p,warKit()))+(units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked||again):'<p>'+tr('Нет войск дома.')+'</p>');
+  roomHint(p)+(blocked?'':adviceBox(s,p,warKit()))+(units.length?units.map(selection).join('')+'<div id="forecast" data-id="'+p.id+'"></div>'+btn('⚔ '+tr('Атаковать'),'strike '+p.id,blocked||again):'<p>'+tr('Нет войск дома.')+'</p>');
 }
 function viewCard(id){
  const v=s.seen?.[id];
@@ -215,7 +221,7 @@ function regionalCard(){
   const troops=(p.kinds||[]).map(k=>[s.roster.find(v=>v.id===k),p.guard?.[k]]).filter(([u])=>u);
   const guard=troops.length?(p.known?'':'<p>⚔ ≈'+fmt(p.strength)+' · '+tr('Точное число покажет разведка')+'</p>')+'<div class="cards">'+troops.map(([u,n])=>panel('<img loading="lazy" src="'+picture(u)+'" alt="">'+tr(u.name),' × '+(n==null?'?':fmt(n)))).join('')+'</div>':tr('Свободна');
   return caption+'<img class="siteArt" alt="" data-site="'+p.type+'">'+panel(tr('Осталось')+' '+entries({[p.type]:p.left}),'<p>'+tr('Всего на точке')+' '+entries({[p.type]:p.total})+'</p><p>'+tr('Время захвата')+' '+duration(p.normalHold)+(s.demo?' · '+tr('ТЕСТ')+' '+duration(p.hold):'')+'</p>')+
-   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr(p.going?'Ваш отряд уже едет сюда.':'Атаковать'),'go region:attack:'+p.id,!!(p.going||p.friend||p.busy&&!p.contestable||p.occupied))+haulHint(p)+detail(tr('Отряд уйдёт домой, как только загрузится. Возвращаться можно, пока точка не опустеет. Если 12 часов никто не приходит, она наполнится заново.'));
+   travel+panel(p.occupied?tr('Занята вашей армией'):p.busy?face(p.occupantPhoto)+plain(p.occupant):tr(p.guarded?'Объект охраняется':'Охрана'),guard)+btn('⚔ '+tr(p.going?'Ваш отряд уже едет сюда.':'Атаковать'),'go region:attack:'+p.id,!!(p.going||p.friend||p.busy&&!p.contestable||p.occupied))+haulHint(p)+roomHint(p)+detail(tr('Отряд уйдёт домой, как только загрузится. Возвращаться можно, пока точка не опустеет. Если 12 часов никто не приходит, она наполнится заново.'));
  }
  const scouts=s.roster.filter(u=>u.scout&&s.army[u.id]>0);
  return caption+(p.type?'':'<p>'+tr('Уровень')+' '+p.l+' · '+tr('Сила')+' '+fmt(p.might)+'</p>')+travel+
@@ -473,7 +479,7 @@ const role=()=>({
 });
 const labelsOf=u=>u.scout?['scout']:u.med?['med']:({rifle:['attack','loot'],night:['attack','loot'],10460:['loot'],10468:['loot','attack'],10743:['loot'],shield:['home','hold'],10459:['home','hold']})[u.id]||(u.stats[1]?['attack','home','hold']:['attack']);
 const purpose=u=>'<div class="purpose">'+labelsOf(u).map(k=>'<i class="'+k+'">'+tr(({attack:'В атаку',home:'Оставить дома',hold:'Держать точку',loot:'За добычей',scout:'Разведка',med:'Спасает раненых'})[k])+'</i>').join('')+'</div>';
-const about=u=>u.med?tr('Бери в бой вместе с отрядом: каждый спасает от гибели до')+' '+Math.floor(u.healing)+' '+tr('бойцов')+'. '+tr('Спасённые попадут в госпиталь ранеными. Без госпиталя медики не помогут.'):u.scout?tr('Летит к цели и показывает, кто её охраняет и сколько там ресурсов. Чем больше сила разведки, тем точнее данные.'):role()[u.id]||(u.category?tr(u.role)+'. '+tr('Только атакует: базу и точки не защищает.'):tr('Танк: бьёт и держит удар. Годится и в атаку, и для обороны.'));
+const about=u=>u.med?tr('Бери в бой вместе с отрядом: каждый спасает от гибели до')+' '+Math.floor(u.healing*(s.strict?2:1))+' '+tr('бойцов')+'. '+tr('Спасённые попадут в госпиталь ранеными. Без госпиталя медики не помогут.'):u.scout?tr('Летит к цели и показывает, кто её охраняет и сколько там ресурсов. Чем больше сила разведки, тем точнее данные.'):role()[u.id]||(u.category?tr(u.role)+'. '+tr('Только атакует: базу и точки не защищает.'):tr('Танк: бьёт и держит удар. Годится и в атаку, и для обороны.'));
 // Дроны в радаре — только начало: сильные разведчики строятся на заводе.
 function uavHint(){
  const k=Object.keys(s.sites).find(x=>kind(x)==='factory');

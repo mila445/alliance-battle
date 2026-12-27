@@ -3,7 +3,7 @@ import {CONFIG as C,unitName} from '../domain/engine.mjs';
 import {translate} from '../js/i18n.js';
 import {answerWho,pressSpins} from './spins.mjs';
 import {panel} from './stats.mjs';
-import {draft,send as sendLimit} from './limited.mjs';
+import {draft,warn,send as sendLimit} from './limited.mjs';
 import {takeBox,enough,creator,ownerBonus,RULES} from './boxes.mjs';
 import {refOf} from './invites.mjs';
 import {guard,setGate,admit,pitch,chatOf} from './gate.mjs';
@@ -73,7 +73,7 @@ export async function refund(s,id,charge,env,now){
  return {ok:true,stars:r.stars,taken,amount:r.amount};
 }
 // Поменялись команды или тексты — увеличить, тогда бот обновит меню, не дожидаясь суток.
-const HOOK=8;
+const HOOK=9;
 // Адрес для сообщений бота регистрирует сам сервер, когда в игру заходит владелец. Не чаще раза в сутки.
 export async function hook(env,db,origin,now){
  if(!env.BOT_TOKEN||!env.WEBHOOK_SECRET||!/^https:/.test(origin||'')||(await db.get('hookAt')||0)>now-86400000&&await db.get('hookV')===HOOK)return;
@@ -344,7 +344,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
    }
    return new Response('ok');
   }
-  if(press?.data==='limit'){
+  if(['limit','sklad'].includes(press?.data)){
    if(String(press.from?.id)===env.ADMIN_TELEGRAM_ID&&press.message?.chat?.type==='private')await sendLimit(env,press,update.update_id,publish,Date.now());
    return new Response('ok');
   }
@@ -408,6 +408,7 @@ export async function webhook(req,env,rpc,publish,call,world=async()=>({}),later
     await telegram(env,'sendMessage',{chat_id:sender,text:r.ok?'Возвращено ★'+r.stars+'. Списано жетонов: '+r.taken+' из '+r.amount:r.error||'Не получилось'});
    }
    if(m.text?.trim()==='/limit'&&String(sender)===env.ADMIN_TELEGRAM_ID)await draft(env,sender,Date.now());
+   if(m.text?.trim()==='/sklad'&&String(sender)===env.ADMIN_TELEGRAM_ID)await warn(env,sender);
    // Новость всем: просто текстом или подписью к картинке.
    const word=m.text||m.caption||'';
    if(/^\/news(\s|$)/.test(word)&&String(sender)===env.ADMIN_TELEGRAM_ID&&Number.isInteger(update.update_id)){

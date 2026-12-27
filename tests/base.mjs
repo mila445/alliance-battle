@@ -190,6 +190,21 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert(d.res.steel>=CONFIG.demoStock&&d.tokens>=CONFIG.demoTokens);
 }
 {
+ // Строгий поход: без медиков раненых нет, один медик всех не вытащит, хватает медиков — как раньше. Дома госпиталь спасает сам.
+ const b=fresh(false);b.sites.hospital={k:'hospital',l:1,x:4.5,z:4.5,r:0};const go=(army,n)=>battleLosses(b,{rifle:n},army,true);
+ assert.equal(go({rifle:100},100),0);assert.equal(go({rifle:100,'10446':1},100),4);assert.equal(go({rifle:100,'10446':50},100),60);
+ assert.equal(battleLosses(b,{rifle:100},{rifle:100}),30);
+ // Выход по часам: до срока отряд идёт по старым правилам, после — по строгим. Добыча сверх склада пропадает, рюкзак не трогаем.
+ for(const [at,strict] of [[CONFIG.rules.at-7200000,false],[CONFIG.rules.at+1000,true]]){
+  const s=fresh(false);s.t=at;s.shield=0;settle(s,at);s.army={rifle:500};s.res.food=view(s).caps.food;s.bag.food=7;
+  assert.equal(view(s).strict,strict);
+  const m=raidStart(s,{army:{rifle:100}},at,{id:'zz',name:'Z',x:s.map.me.x+3,y:s.map.me.y});assert.equal(!!m.strict,strict);
+  raidEnd(s,m,{win:true,attack:1,defense:1,loot:{food:900,steel:5}},m.end);const steel=s.res.steel;settle(s,m.end+1);
+  const r=s.reports.at(-1);assert.equal(s.bag.food,strict?7:907);assert.equal(s.res.steel,steel+5);
+  assert.deepEqual(r.goods,{food:strict?0:900,steel:5});assert.deepEqual(r.over,strict?{food:900}:undefined);
+ }
+}
+{
  // Госпиталь: 30% потерь всегда ранены, медики поднимают до 60%, без госпиталя раненых нет.
  const none=fresh(false);none.army={rifle:100,'10446':50};assert.equal(battleLosses(none,{rifle:10}),0);
  const base=fresh(false);base.army={rifle:200,'10459':20};

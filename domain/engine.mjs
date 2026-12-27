@@ -153,6 +153,8 @@ export const CONFIG={
  // Каждая следующая секция дороже; +0,375% к защите базы за секцию, потолок +15%. Не улучшается. Открывается со штабом 4.
  fence:{slots:40,unlock:4,price:1500,growth:1.08,bonus:.00375,cap:.15},
  // С госпиталем 30% потерь всегда ранены, медики поднимают долю до 60%. Раненых можно лечить сутки, потом они потеряны.
+ // С этого времени отряды выходят по строгим правилам: не влезло на склад — пропало, без медиков в походе павшие гибнут насовсем.
+ rules:{at:Date.UTC(2026,11,28,16)},
  medical:{base:2,growth:1.6,share:.3,maxFraction:.6,hours:24,discount:.3},
  // Сталь за юнит и узел исследования: от первого к последнему, «Кабан» отдельно.
  steelUnit:{vehicles:[50,200],air:[100,400],kaban:150},healDivisor:[4,3],recruitGrowth:1.1,
@@ -420,13 +422,16 @@ export function settle(s,t){
 }
 // Resolve one side once, sharing the rescue budget across every unit type.
 // Pass the actual marching army for an attack. Defenders exclude reserves and marches.
-export function battleLosses(s,losses,army=s.army){
+export const strictAt=t=>t>=C.rules.at;
+export function battleLosses(s,losses,army=s.army,strict=false){
  const rows=entry(losses);
  for(const [id,n] of rows)check(own(byId,id)&&positive(n)&&n<=(army[id]||0));
  const points=medical.reduce((sum,u)=>sum+u.healing*(army[u.id]||0),0);
  const total=rows.reduce((sum,[id,n])=>sum+(byId[id].commander?0:n),0);
  // Без госпиталя раненых нет. Места в нём не ограничены, доля одинакова для всех видов войск.
- const share=highest(s,'hospital')?Math.min(C.medical.maxFraction,C.medical.share+points/Math.max(1,total)):0;
+ // В строгом походе спасают только медики: первая треть спасённых тоже зависит от них, одним медиком всех не вытащить.
+ const each=points/Math.max(1,total),base=strict?Math.min(C.medical.share,each):C.medical.share;
+ const share=highest(s,'hospital')?Math.min(C.medical.maxFraction,base+each):0;
  const saved=floor(total*share);
  let remaining=saved;
  const part=rows.filter(([id])=>!byId[id].commander).map(([id,n])=>[id,n,Math.min(remaining,floor(n*share))]);
@@ -703,7 +708,7 @@ function tasks(s){
  }
  return steps;
 }
-const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),toll:(...a)=>toll(...a),bonus,metrics,battleLosses,check,scout});
+const world=region(C.map,{byId,fallen:(...a)=>fallen(...a),toll:(...a)=>toll(...a),bonus,metrics,battleLosses,check,scout,strictAt});
 export const siteBattle=world.battle;
 export const siteClash=world.clash;
 export const projectTrip=(s,m)=>world.project(s,m);
@@ -945,7 +950,7 @@ export function aidStart(s,a,t,target){
  check(Object.keys(army).length,'limit');
  const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:C.map.longest,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
- const m={uid:++s.seq,kind:'aid',target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},eta:sec,start:t,end:t+sec*1000};
+ const m={uid:++s.seq,kind:'aid',...(strictAt(t)?{strict:true}:{}),target:target.id,name:target.name,at:{x:target.x,y:target.y},army,tech:{...s.tech},eta:sec,start:t,end:t+sec*1000};
  s.marches.push(m);return m;
 }
 // Отряд вернулся в подчинение владельца: потери считаются у него, раненые едут в его госпиталь.
@@ -953,7 +958,7 @@ export function aidEnd(s,m,left,t){
  if(left){
   const losses=Object.fromEntries(entry(m.army).map(([id,n])=>[id,n-(left[id]||0)]).filter(([,n])=>n>0));
   if(Object.keys(losses).length){
-   const saved=battleLosses(s,losses,m.army);
+   const saved=battleLosses(s,losses,m.army,m.strict);
    s.reports=[...s.reports.slice(-19),{t,title:'Подкрепление · '+m.name,text:'спасено '+saved,losses,saved}];
   }
   m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
@@ -976,7 +981,7 @@ export function raidStart(s,a,t,target){
  s.shield=0;s.newbie=false;foe(s,target.id,t);
  const sec=Math.max(1,Math.ceil(Math.min(s.demo?C.map.demoMarch:C.map.longest,Math.hypot(target.x-s.map.me.x,target.y-s.map.me.y)*C.map.secPerCoord*(1-metrics(s).stats[3]/100))));
  for(const [id,n] of entry(army))s.army[id]-=n;
- const m={uid:++s.seq,kind:'raid',target:target.id,name:target.name,...(target.photo?{photo:target.photo}:{}),at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
+ const m={uid:++s.seq,kind:'raid',...(strictAt(t)?{strict:true}:{}),target:target.id,name:target.name,...(target.photo?{photo:target.photo}:{}),at:{x:target.x,y:target.y},army,tech:{...s.tech},might:metrics(s).might,eta:sec,start:t,end:t+sec*1000};
  s.marches.push(m);return m;
 }
 // Защитник считает бой у себя: армия дома + турели против отряда. Добыча — треть того, что вне бункера.
@@ -1054,7 +1059,7 @@ export function raidEnd(s,m,result,t){
   Object.assign(m,{kind:'return',start:t,end:t+m.eta*1000,recalled:true,type:null});return;
  }
  const losses=result.attackerLosses||{},sent={...m.army};
- const saved=Object.keys(losses).length?battleLosses(s,losses,m.army):0;
+ const saved=Object.keys(losses).length?battleLosses(s,losses,m.army,m.strict):0;
  m.army=Object.fromEntries(entry(m.army).filter(([,n])=>n>0));
  if(result.win)s.raidAt={...Object.fromEntries(entry(s.raidAt||{}).filter(([,at])=>at>t-C.raid.againMs)),[m.target]:t};
  s.reports=[...s.reports.slice(-19),{t,note:result.reason||'',title:(result.win?'Победа':'Поражение')+' · '+m.name,text:result.attack+' / '+result.defense+' · спасено '+saved+(Object.keys(result.loot||{}).length?' · добыча '+entry(result.loot).map(([r,n])=>r+' '+n).join(' '):''),win:result.win,loot:result.loot,saved,losses,killed:result.defenderLosses||{},sent,raid:true,foe:{name:m.name,...(m.photo?{photo:m.photo}:{})}}];
@@ -1087,7 +1092,7 @@ export function view(s){
   });
  }
  for(const {k,b,level} of all)if(!s.sites[k]&&!offers[b])offers[b]={...plan(s,k),level};
- return {...m,now:s.t,xtree:s.xtree?.day===s.day?{taken:true,...s.xtree}:{n:C.xtree.n},xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
+ return {...m,now:s.t,strict:strictAt(s.t),xtree:s.xtree?.day===s.day?{taken:true,...s.xtree}:{n:C.xtree.n},xmas:s.sites.hq?.l>=C.xmas.hq?{...C.xmas,taken:s.xmas?.year===C.xmas.year,kept:!!s.xmas?.kept}:null,sites:s.sites,demo:s.demo,hireLimit:s.demo?C.demoTime:null,radius:radius(s),blocked:C.blocked,plans,catalog,offers,builders:builders(s),builderUntil:s.builderUntil,
  limits:Object.fromEntries(kinds.filter(b=>b!=='gun').map(b=>{const list=all.filter(a=>a.b===b);return [b,[list.filter(a=>s.sites[a.k]).length,list.filter(a=>s.demo||a.level<=s.sites.hq.l).length,list.length]]})),
  res:s.res,army:s.army,wounded:s.wounded,safe:s.safe,healing:Object.fromEntries(units.map(u=>{
   const offer=treatment(s,u),rate=C.healTokens[u.id];
