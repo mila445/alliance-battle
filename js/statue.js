@@ -5,7 +5,7 @@ import {THREE as T,scene,camera,updaters} from './core.js';
 import {freeCells} from './sector.js';
 import {bare} from './winter.js';
 const {sin,cos,PI,abs,hypot}=Math,tau=2*PI;
-const V=(x,y,z)=>new T.Vector3(x,y,z);
+const LAMP=[1,.8,.45],V=(x,y,z)=>new T.Vector3(x,y,z);
 // Отражение неба и земли нарисовано: поворачиваешь базу — блики едут по граням, а телефону это почти ничего не стоит.
 const METALS={
  gold:{sky:['#ffe58a','#f7bf3a','#d48f14','#a5650a','#6b3d05','#4a2803','#8a5210'],spots:['255,250,215','255,214,110','255,190,80'],line:[.12,.85,1],glint:[1,.86,.5],gain:1.5,star:0xfff1c0},
@@ -129,7 +129,7 @@ export function trial(kind,done){
 export function finish(){if(!tryOn)return;const f=ended;for(const b of own.values())b.trial=null;tryOn=ended=null;settle();f?.()}
 const look=b=>dispatchEvent(new CustomEvent('look-at',{detail:{x:b.position.x-1.5,z:b.position.z-1.5}}));
 // Ночью у постаментов горит своя подсветка.
-scene.userData.statueLight=(night,warm)=>{if(night.level<.2)return;const k=night.level;for(const {position:p} of shown()){night.spot(p.x,6.2,p.z,7,warm,.8*k);night.spot(p.x+2.4,.4,p.z+2.4,5,warm,.6*k)}};
+scene.userData.statueLight=(night,warm)=>{if(night.level<.2)return;const k=night.level;for(const {position:p} of shown()){night.spot(p.x,5.6,p.z,7,LAMP,.9*k);night.spot(p.x,5,p.z,5.4,LAMP,.8*k);night.spot(p.x+2.4,.4,p.z+2.4,5,warm,.6*k)}};
 updaters.push(t=>{
  now=t;const list=shown();if(!twinkle)return;if(!list.length){twinkle(list,t,camera);return}
  shimmer(t,Math.max(...list.map(b=>b.burst)));
