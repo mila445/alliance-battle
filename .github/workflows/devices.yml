@@ -6,6 +6,8 @@ on:
     branches: [devices]
   workflow_dispatch:
 
+env: {WINTER: '1'}
+
 permissions:
   contents: write
 
