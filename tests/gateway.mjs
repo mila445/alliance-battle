@@ -483,6 +483,17 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   await hook({update_id:901,message:{...m,document:{file_id:'d'}}});assert.match(sent.at(-1)[1].text,/как фото/);
   await hook({update_id:902,message:{...m,photo:[{file_id:'small'},{file_id:'big'}]}});assert.match(sent.at(-1)[1].text,/с картинкой/);
   for(let i=0;i<3;i++){now=db.due;await hub.alarm()}assert.equal(pics().length,once);}
+ // Пост о статуэтках: сначала только владельцу, по кнопке — всем на их языке и один раз.
+ {const S=(await import('../server/statues.mjs')).STATUES,{POST}=await import('../server/limited.mjs'),was=S.stage;
+  const me={id:9,type:'private'},shots=()=>sent.filter(([m])=>m==='sendPhoto'),tap=(id,from=9)=>hook({update_id:id,callback_query:{id:'l'+id,from:{id:from},data:'limit',message:{message_id:4000,chat:{...me,id:from},photo:[{file_id:'post'}]}}}),spin=async()=>{for(let i=0;i<4;i++){now=db.due;await hub.alarm()}};
+  await invoke('registry:base2','world',{op:'lang',account:'tg:700',set:'en'});let n=shots().length;
+  S.stage='test';await hook({update_id:910,message:{from:{id:9},chat:me,text:'/limit'}});assert.equal(shots().length,n,'продажа закрыта — поста нет');
+  S.stage='sale';await hook({update_id:911,message:{from:{id:700},chat:{id:700,type:'private'},text:'/limit'}});assert.equal(shots().length,n,'чужому не отвечаем');
+  await hook({update_id:912,message:{from:{id:9},chat:me,text:'/limit'}});assert.equal(shots().length,n+3);assert(shots().slice(n).every(([,x])=>x.chat_id===9&&x.caption.length<1024));
+  n+=3;await spin();assert.equal(shots().length,n,'до кнопки никому');await tap(913,700);await spin();assert.equal(shots().length,n,'кнопка только владельцу');
+  await tap(914);await tap(915);await spin();await tap(916);await spin();
+  const out=shots().slice(n).filter(([,x])=>x.photo==='post');assert.equal(out.length,once,'каждому один раз');assert.equal(out.find(([,x])=>x.chat_id==='700')[1].caption,POST.en);
+  assert.equal(sent.filter(([m,x])=>m==='sendMessage'&&/^Рассылка закончена. Дошло игрокам: /.test(x.text)&&x.text.includes(' '+once+'.')).length>0,true);S.stage=was}
  // Рюкзак не ответил сразу: подарок записан в долг и сам приходит с будильником, ровно один раз.
  {const w=d=>invoke('registry:base2','world',d),have=()=>objects.get('tg:700').ctx.storage.get('base2').bag.relocate||0,was=have(),owe={op:'boxes',act:'owe',once:'-1:77',account:'tg:700',key:'relocate',n:1};
   await w(owe);await w(owe);assert.equal(have(),was);assert(hub.ctx.storage.due<=now+20000);

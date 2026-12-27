@@ -1,4 +1,5 @@
 import {alignRing,ringAction} from './ring.mjs';
+import {playKey} from './limited.mjs';
 import {statueLend,statueSeen,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
@@ -144,7 +145,7 @@ export class Player extends Legacy {
       const news=await req.json(),store=this.ctx.storage;
       registry(store,{op:'recipients',cursor:''},Date.now());
       const prior=await store.get('bulletin');
-      if(!prior||prior.seq<news.seq){
+      if(!prior||prior.seq<news.seq&&!(news.key&&prior.key===news.key)){
         await store.put('bulletin',{...news,cursor:''});
         if(this.env.SEND_NOTICES==='true')await store.setAlarm(Date.now()+1000);
       }
@@ -169,7 +170,7 @@ export class Player extends Legacy {
       }
       if(data.op==='sync'){
         const bulletin=await this.ctx.storage.get('bulletin');
-        if(bulletin)result.news=bulletin.text;
+        if(bulletin?.text)result.news=bulletin.text;
       }
       return reply(result);
     }
@@ -451,10 +452,12 @@ export class Player extends Legacy {
     const news=await db.get('bulletin');
     if(news&&!news.done&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
-      const post=u=>telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.text}:{text:news.text})});
-      const late=(await Promise.all(users.map(u=>post(u).then(()=>null,e=>/Too Many|retry after/i.test(e.message)?u:null)))).filter(Boolean);
+      const post=u=>news.texts?telegram(env,'sendPhoto',{chat_id:u.account.slice(3),photo:news.photo,caption:news.texts[u.lang]||news.texts.uk,reply_markup:{inline_keyboard:[playKey(news.texts[u.lang]?u.lang:'uk')]}}):telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.text}:{text:news.text})});
+      let got=news.got||0;
+      const late=(await Promise.all(users.map(u=>post(u).then(()=>{got++;return null},e=>/Too Many|retry after/i.test(e.message)?u:null)))).filter(Boolean);
       // Telegram попросил сбавить темп: ждём и шлём этим ещё раз. Остальные закрыли бота.
-      if(late.length){await new Promise(ok=>setTimeout(ok,3000));for(const u of late)await post(u).catch(()=>{})}
+      if(late.length){await new Promise(ok=>setTimeout(ok,3000));for(const u of late)await post(u).then(()=>got++,()=>{})}
+      news.got=got;
       if(users.length===20&&(await db.get('bulletin'))?.seq===news.seq){
         news.cursor=users.at(-1).account;await db.put('bulletin',news);
         // Подарки в чатах и уборка сообщений рассылку не ждут.
@@ -465,6 +468,7 @@ export class Player extends Legacy {
       const fresh=await db.get('bulletin');
       if(fresh?.seq!==news.seq){await db.setAlarm(Date.now()+1000);return}
       await db.put('bulletin',{...news,done:true});
+      if(env.ADMIN_TELEGRAM_ID)await telegram(env,'sendMessage',{chat_id:env.ADMIN_TELEGRAM_ID,text:'Рассылка закончена. Дошло игрокам: '+got+'.'}).catch(()=>{});
       if(!await db.get('boxes'))return;
     }
     if(await db.get('boxes')){
