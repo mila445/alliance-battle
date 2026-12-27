@@ -109,15 +109,15 @@ let slab=null;
 export function engrave(b,no){
  if(b.no===no)return;b.no=no;
  if(!slab){
-  const p=[],u=[],n=[],q=new T.PlaneGeometry(1.86,.6),m=new T.Matrix4(),v=V();
+  const p=[],u=[],n=[],q=new T.PlaneGeometry(1.86,.71),m=new T.Matrix4(),v=V();
   for(let i=0;i<4;i++){const a=i*PI/2;m.makeRotationY(a).multiply(new T.Matrix4().makeTranslation(0,.77,2.17)).multiply(new T.Matrix4().makeRotationX(-.34));
    for(const k of q.index.array){v.fromBufferAttribute(q.attributes.position,k).applyMatrix4(m);p.push(v.x,v.y,v.z);u.push(q.attributes.uv.getX(k),q.attributes.uv.getY(k));n.push(0,1,0)}}
   slab=new T.BufferGeometry();slab.setAttribute('position',new T.Float32BufferAttribute(p,3));slab.setAttribute('uv',new T.Float32BufferAttribute(u,2));slab.setAttribute('normal',new T.Float32BufferAttribute(n,3));
  }
- if(!b.plate){const c=document.createElement('canvas');c.width=256;c.height=84;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;b.plate=new T.Mesh(slab,bare(new T.MeshBasicMaterial({map:t})));b.plate.name='statuePlate';b.plate.raycast=()=>{};b.add(b.plate)}
+ if(!b.plate){const c=document.createElement('canvas');c.width=256;c.height=98;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;b.plate=new T.Mesh(slab,bare(new T.MeshBasicMaterial({map:t})));b.plate.name='statuePlate';b.plate.raycast=()=>{};b.add(b.plate)}
  b.plate.visible=no!=null;if(no==null)return;
- const t=b.plate.material.map,g=t.image.getContext('2d'),[hi,mid,,low]=METALS[b.kind].sky,f=g.createLinearGradient(0,0,0,84);f.addColorStop(0,hi);f.addColorStop(.5,mid);f.addColorStop(1,low);
- g.fillStyle=f;g.fillRect(0,0,256,84);g.fillStyle='#10141c';g.fillRect(6,6,244,72);g.fillStyle=hi;g.font='900 58px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('№ '+no,128,45);t.needsUpdate=true;
+ const t=b.plate.material.map,g=t.image.getContext('2d'),[hi,mid,,low]=METALS[b.kind].sky,f=g.createLinearGradient(0,0,0,98);f.addColorStop(0,hi);f.addColorStop(.5,mid);f.addColorStop(1,low);
+ g.fillStyle=f;g.fillRect(0,0,256,98);g.fillStyle='#10141c';g.fillRect(6,6,244,86);g.fillStyle=hi;g.font='900 62px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('№ '+no,128,52);t.needsUpdate=true;
 }
 // Что сейчас должно стоять: чужие в гостях, одна в предпросмотре, иначе свои.
 function wanted(){
