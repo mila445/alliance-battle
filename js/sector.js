@@ -137,13 +137,18 @@ function dropPending(){pending=null;confirmBar.hidden=true;if(ghost)ghost.visibl
 let arrow=null;
 function point(b){
  if(!arrow){
-  arrow=new THREE.Group();
-  const cone=(r,h,color,order)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,fog:false}));m.renderOrder=order;arrow.add(m)};
-  cone(1.25,2.1,0x1a1206,20);cone(.92,1.55,0xffc83d,21);scene.add(arrow);
+  // Плоская стрелка всегда повёрнута к игроку: золото, тёмный кант и блик сверху.
+  const c=document.createElement('canvas');c.width=160;c.height=192;const g=c.getContext('2d'),fill=(y0,y1,...tones)=>{const f=g.createLinearGradient(0,y0,0,y1);tones.forEach((t,i)=>f.addColorStop(i/(tones.length-1),t));return f};
+  const path=()=>{g.beginPath();g.moveTo(54,22);g.lineTo(106,22);g.lineTo(106,88);g.lineTo(142,88);g.lineTo(80,166);g.lineTo(18,88);g.lineTo(54,88);g.closePath()};
+  g.lineJoin='round';path();g.shadowColor='#000a';g.shadowBlur=10;g.shadowOffsetY=4;g.lineWidth=26;g.strokeStyle='#14100a';g.stroke();g.shadowColor='transparent';
+  path();g.lineWidth=13;g.strokeStyle=fill(20,166,'#fff0b8','#c98a1e');g.stroke();path();g.fillStyle=fill(22,166,'#ffe27a','#ffc02e','#f09a12');g.fill();
+  g.save();path();g.clip();g.fillStyle='#ffffff59';g.beginPath();g.moveTo(54,22);g.lineTo(80,22);g.lineTo(80,166);g.lineTo(18,88);g.lineTo(54,88);g.fill();g.restore();
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  arrow=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));arrow.scale.set(3.1,3.72,1);arrow.center.set(.5,0);arrow.renderOrder=20;arrow.raycast=()=>{};scene.add(arrow);
  }
- arrow.userData.y=b.k==='hq'?11.5:5.4;arrow.position.set(b.x*5,arrow.userData.y,b.z*5);arrow.visible=true;
+ arrow.userData.y=b.k==='hq'?9:3.6;arrow.position.set(b.x*5,arrow.userData.y,b.z*5);arrow.visible=true;
 }
-updaters.push(t=>{if(arrow?.visible){arrow.position.y=arrow.userData.y+Math.sin(t*4.5)*.45;arrow.rotation.y=t*1.6}});
+updaters.push(t=>{if(arrow?.visible){arrow.position.y=arrow.userData.y+Math.abs(Math.sin(t*3.4))*.8}});
 function clear(){
  if(arrow)arrow.visible=false;
  if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.map.dispose();grid.material.dispose();grid.dispose();grid=null}
