@@ -29,7 +29,7 @@ const edit=(id,f)=>{const db=objects.get(id).ctx.storage,s=db.get('base2');f(s);
 const st=(g,act,v={})=>ask(g,'statue',{act,...v}),A='buyer0001',B='buyer0002';
 const cell=s=>{for(let x=-s.radius+.5;x<s.radius;x++)for(let z=-s.radius+.5;z<s.radius;z++)if(!s.blocked.includes([x-.5,z-.5].join())&&!Object.values(s.sites).some(b=>Math.abs(b.x-x)<1.6&&Math.abs(b.z-z)<1.6))return {x,z}};
 // ---------- продажа закрыта: игрок не видит и не может ничего, владелец покупает с пробными номерами ----------
-assert.equal(STATUES.stage,'test','продажу включает только Кун');
+STATUES.stage='test';STATUES.lent=[];
 let r=await ask(A,'state');assert(!/statue/i.test(JSON.stringify(r)));edit('g:'+A,s=>{s.tokens=9999});
 for(const act of ['look','buy','put','stow'])assert.equal((await st(A,act,{id:'gold',x:.5,z:1.5})).error,'locked');
 assert.equal(objects.get('g:'+A).ctx.storage.get('base2').tokens,9999);
@@ -77,4 +77,9 @@ assert((await st(A,'put',{id:'gold',...cell(r.state)})).ok);assert.deepEqual((aw
  assert.equal((await ask(B,'state')).state.statue,undefined);assert.equal((await st(B,'buy',{id:'silver'})).error,'locked');assert.equal((await boss('statue',{act:'buy',id:'silver'})).error,'ended');STATUES.stage='sale'}
 // Удалил аккаунт: номер остаётся занятым, вторую такую же никто не получит.
 assert((await ask(A,'erase',{text:'erase'})).ok);assert.equal(objects.get('registry:base2').ctx.storage.sql.exec('SELECT pid FROM statues WHERE run=? AND kind=? AND no=?','sale','gold',no).toArray()[0].pid,null);
-STATUES.stage='test';console.log('OK: статуэтки: номера, деньги, клетки, закрытая продажа');
+// На время владельцу: бесплатно, на базе, номер занят; забрали — номер снова в продаже, купленное не тронуто.
+{const reg=objects.get('registry:base2').ctx.storage.sql,used=()=>reg.exec('SELECT count(*) AS n FROM statues WHERE run=? AND kind=?','sale','bronze').toArray()[0].n,was=used();edit('tg:9',s=>{s.statues={};s.tokens=100});STATUES.lent=['bronze'];
+ let v=(await boss('state')).state;const b=v.statue.mine.bronze;assert(b.no>=1&&b.no<=150);assert(b.x!=null);assert.equal(v.tokens,100);assert.equal(used(),was+1);assert.deepEqual((await boss('state')).state.statue.mine.bronze,b,'второй раз не выдаём');
+ assert((await boss('statue',{act:'stow',id:'bronze'})).ok);assert.deepEqual((await boss('state')).state.statue.mine.bronze,{no:b.no});assert.equal((await ask('buyer0004','state')).state.statue?.mine.bronze,undefined,'только владельцу');
+ STATUES.lent=[];v=(await boss('state')).state;assert.equal(v.statue.mine.bronze,undefined);assert.equal(v.tokens,100);assert.equal(used(),was)}
+console.log('OK: статуэтки: номера, деньги, клетки, закрытая продажа');

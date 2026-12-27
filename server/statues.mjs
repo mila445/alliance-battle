@@ -4,7 +4,8 @@ import {spend,vacant} from '../domain/engine.mjs';
 // stage меняем только по слову Куна: 'test' — видит и покупает один владелец, номера пробные; 'sale' — продажа для всех;
 // 'over' — продажа закончена, купить нельзя, но купленные статуэтки остаются у игроков навсегда. Из 'sale' назад в 'test' не возвращаться.
 // until — конец продажи: 10 января 2027 включительно, полночь по Киеву. Дальше сервер сам считает её законченной.
-export const STATUES={stage:'test',until:Date.UTC(2027,0,10,22),size:150,price:{gold:300,silver:150,bronze:50}};
+// lent — что выдано владельцу на время бесплатно. Убрать отсюда — статуэтка исчезнет, её номер вернётся в продажу.
+export const STATUES={stage:'sale',lent:['bronze'],until:Date.UTC(2027,0,10,22),size:150,price:{gold:300,silver:150,bronze:50}};
 const kinds=Object.keys(STATUES.price),stage=()=>STATUES.stage==='sale'&&Date.now()>=STATUES.until?'over':STATUES.stage,run=()=>stage()==='test'?'test':'sale';
 // Кому приходит раздел статуэток. От зимнего режима он не зависит.
 export const statueSeen=(s,boss)=>boss||stage()==='sale'||stage()==='over'&&Object.keys(s.statues||{}).length>0;
@@ -23,6 +24,8 @@ export function statues(rows,exec,d,t){
   const no=free[dice(free.length)];exec('INSERT INTO statues VALUES(?,?,?,?,?)',d.run,d.kind,no,d.pid,t);
   return {no,left:count()};
  }
+ // Вернуть номер в продажу (только выданный на время).
+ if(d.act==='drop')exec('DELETE FROM statues WHERE run=? AND kind=? AND pid=?',d.run,d.kind,d.pid);
  return {left:count()};
 }
 // Действие игрока. ask — запрос в реестр. Возвращает остатки или бросает короткий код ошибки.
@@ -55,6 +58,21 @@ export function statueTidy(s){
  for(const [k,p] of Object.entries(s.statues||{})){
   if(stage()!=='test'&&p.run==='test'){s.tokens+=p.paid;s.spent=Math.max(0,s.spent-p.paid);delete s.statues[k];continue}
   if(p.x!=null&&!vacant(s,p.x,p.z)){delete p.x;delete p.z}
+ }
+}
+// Статуэтка на время для владельца: номер настоящий, жетоны не берём. Реестр не ответил — попробуем при следующем входе.
+export async function statueLend(s,boss,ask,now){
+ if(!boss||stage()==='test')return;
+ for(const k of kinds){
+  const p=s.statues?.[k],give=STATUES.lent.includes(k);
+  try{
+   if(give&&!p){
+    const r=await ask({act:'take',run:'sale',kind:k,pid:s.pid});if(r.error)continue;
+    const list=[];for(let x=-4.5;x<5;x++)for(let z=-4.5;z<5;z++)if(vacant(s,x,z)&&!kinds.some(q=>s.statues?.[q]?.x===x&&s.statues[q].z===z))list.push([x,z]);
+    const hq=s.sites.hq,far=([x,z])=>Math.abs(Math.hypot(x-hq.x,z-hq.z)-2.2),at=list.sort((a,b)=>far(a)-far(b))[0];
+    (s.statues??={})[k]={no:r.no,run:'sale',lent:true,paid:0,t:now,...(at?{x:at[0],z:at[1]}:{})};
+   }else if(!give&&p?.lent){await ask({act:'drop',run:'sale',kind:k,pid:s.pid});delete s.statues[k]}
+  }catch{/* повторим */}
  }
 }
 export const statueView=(s,left)=>({price:STATUES.price,size:STATUES.size,until:STATUES.until,...(stage()==='test'?{test:true}:stage()==='over'?{over:true}:{}),...(left?{left}:{}),mine:Object.fromEntries(Object.entries(s.statues||{}).map(([k,{no,x,z}])=>[k,x==null?{no}:{no,x,z}]))});

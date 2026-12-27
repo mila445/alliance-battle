@@ -9,6 +9,7 @@ registerHooks({resolve(id,ctx,next){
 const {CONFIG}=await import('../domain/engine.mjs');
 CONFIG.LAUNCH=false;CONFIG.SHOWCASE=false;
 const {default:worker,Player}=await import('../server/worker.js');
+(await import('../server/statues.mjs')).STATUES.stage='test';
 let dropReply=false;
 const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
@@ -517,7 +518,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   assert.deepEqual(await post('gift',{take:3,once:'sp:2'}),{ok:true,taken:3,left:7});{const again=await post('gift',{take:3,once:'sp:2'});assert.equal(again.left,7,JSON.stringify(again))};assert.deepEqual(await post('gift',{take:1e9,once:'sp:3'}),{ok:true,taken:7,left:0});assert.equal((await request(g,'state')).state.wheel.have,0)}
  // Зима: игрок не видит её, пока владелец не включил; владелец видит всегда.
  assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);await turn({act:'set',snow:true});assert.equal((await request(g,'state',{arrival:true})).state.winter,true);await turn({act:'set',snow:false});assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);
- // Статуэтка пока только у владельца.
+ // До начала продажи статуэтки видит только владелец.
  assert.equal((await request(g,'state',{arrival:true})).state.statue,undefined);
  for(const op of ['state','buildings','rank','visit'])assert(!/statue|grach/i.test(JSON.stringify(await request(g,op).catch(()=>0)||0)),op+': статуэтки видны игроку');
  // Час удачи: вошедший сразу видит новые шансы, час кончился — старые.

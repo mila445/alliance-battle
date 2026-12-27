@@ -1,5 +1,5 @@
 import {alignRing,ringAction} from './ring.mjs';
-import {statueSeen,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
+import {statueLend,statueSeen,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
 import {snapshot,savePage} from './snapshot.mjs';
@@ -672,7 +672,7 @@ export class Player extends Legacy {
       if(result.moved)s.moved=result.moved;
       await refreshRegion(this.env,s,body,id,flagPhoto);
     }
-    remind(s,now);statueTidy(s);
+    remind(s,now);statueTidy(s);await statueLend(s,boss,a=>world(this.env,{op:'statue',...a}),now);
     const state=view(s);
     state.reports=state.reports.map(r=>localReport(r,s.language));
     state.seen=Object.fromEntries(Object.entries(state.seen).map(([id,v])=>[id,{...v,text:localScout(v.text||'',k=>translate(k,s.language))}]));

@@ -251,7 +251,7 @@ export function open(k,get){
  // Заставка: один раз каждому игроку, когда экран свободен от окон, обучения и других баннеров. На пробе владелец видит её при каждом входе.
  let quiet=0;const greet=setInterval(()=>{
   const w=shop();if(!w||w.over||!remain())return;const key='ab_series_'+w.until+'_'+state().pid;
-  try{if(!w.test&&localStorage.getItem(key)){clearInterval(greet);return}}catch{clearInterval(greet);return}
+  try{if(!w.test&&localStorage.getItem(key)||localStorage.getItem('ab_lesson')==='off'){clearInterval(greet);return}}catch{clearInterval(greet);return}
   if(!hall||!photo.complete||state().sites.hq.l<2||!kit.calm()){quiet=0;return}
   if(++quiet<4)return;clearInterval(greet);try{localStorage.setItem(key,'1')}catch{}show('gold',true);
  },1000);
