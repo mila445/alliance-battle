@@ -5,7 +5,7 @@ import {spend,vacant} from '../domain/engine.mjs';
 // 'over' — продажа закончена, купить нельзя, но купленные статуэтки остаются у игроков навсегда. Из 'sale' назад в 'test' не возвращаться.
 // until — конец продажи: 10 января 2027 включительно, полночь по Киеву. Дальше сервер сам считает её законченной.
 // lent — что выдано владельцу на время бесплатно. Убрать отсюда — статуэтка исчезнет, её номер вернётся в продажу.
-export const STATUES={stage:'sale',lent:['bronze'],until:Date.UTC(2027,0,10,22),size:150,price:{gold:300,silver:150,bronze:50}};
+export const STATUES={stage:'sale',lent:[],until:Date.UTC(2027,0,10,22),size:150,price:{gold:300,silver:150,bronze:50}};
 const kinds=Object.keys(STATUES.price),stage=()=>STATUES.stage==='sale'&&Date.now()>=STATUES.until?'over':STATUES.stage,run=()=>stage()==='test'?'test':'sale';
 // Кому приходит раздел статуэток. От зимнего режима он не зависит.
 export const statueSeen=(s,boss)=>boss||stage()==='sale'||stage()==='over'&&Object.keys(s.statues||{}).length>0;
