@@ -16,7 +16,10 @@ for(const id of ['tg:9','tg:5']){await ask(id,'state');edit(id,rich)}
 const cell=s=>{for(let x=-s.radius+.5;x<s.radius;x++)for(let z=-s.radius+.5;z<s.radius;z++)if(!s.blocked.includes([x-.5,z-.5].join())&&!Object.values(s.sites).some(b=>Math.abs(b.x-x)<1.6&&Math.abs(b.z-z)<1.6))return {x,z,r:0}};
 let r=await ask('tg:5','state');assert(!r.state.depot&&!r.state.offers.warehouse&&r.state.limits.warehouse[2]===1);
 r=await ask('tg:5','build',{k:K,...cell(r.state)});assert(!r.ok&&r.error==='locked');
-r=await ask('tg:9','state');assert(r.state.depot&&r.state.offers.warehouse.k===K&&r.state.limits.warehouse[2]===2);
+// Владельцу резервный поставлен даром один раз; убрали — второй раз сам не появится, но построить можно.
+r=await ask('tg:9','state');const gift=r.state.sites[K];assert(gift&&gift.l===1);assert.equal(Object.values(r.state.sites).filter(b=>b.k!=='hq'&&b.x===gift.x&&b.z===gift.z).length,1);assert(!(await ask('tg:5','state')).state.sites[K]);
+edit('tg:9',s=>{delete s.sites[K]});r=await ask('tg:9','state');assert(!r.state.sites[K]);
+assert(r.state.depot&&r.state.offers.warehouse.k===K&&r.state.limits.warehouse[2]===2);
 const cap=r.state.caps.food;r=await ask('tg:9','build',{k:K,...cell(r.state)});assert(r.ok,r.error);
 now+=86400000;r=await ask('tg:9','state');assert.equal(r.state.sites[K].l,1);assert(r.state.caps.food>cap);
 const base=(await ask('tg:9','x',{},'/peek')).base;assert(base&&!base.sites[K]&&base.sites.warehouse,'сосед видит резервный склад');
