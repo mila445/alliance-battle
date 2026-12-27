@@ -46,7 +46,7 @@ function settle(){
  const s=state(),x=s?.xmas,here=!!x&&!x.taken&&!document.body.classList.contains('visiting');
  if(s&&s.now!==stamp){stamp=s.now;seen=performance.now()}
  if(!here){box.visible=false;return}
- const list=freeCells();if(!list)return;
+ const list=freeCells()?.filter(c=>String(c)!==scene.userData.statueCell);if(!list)return;
  if(!spot||!list.some(([a,b])=>a===spot[0]&&b===spot[1])){
   // Лучше просторное место перед штабом: видно с порога и ничего не заслоняет.
   const has=new Set(list.map(String)),room=([a,b])=>{let n=0;for(let x=-1;x<2;x++)for(let z=-1;z<2;z++)n+=has.has(String([a+x,b+z]));return n};

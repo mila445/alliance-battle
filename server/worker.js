@@ -713,6 +713,8 @@ export class Player extends Legacy {
     if(id==='tg:'+this.env.ADMIN_TELEGRAM_ID)await hook(this.env,db,body.origin,now);
     if(boss&&state.wheel&&!state.wheel.open)Object.assign(state.wheel,{open:true,sale:true,hidden:true});
     // Зима: владелец видит её всегда, остальные — когда он включит её в боте.
+    // Статуэтка золотого Грача пока на пробу: только на базе владельца.
+    if(boss)state.statue=true;
     if(boss||s.snow)state.winter=true;else{delete state.xmas;delete state.xtree;if(state.map)delete state.map.north}
     return reply({ok:true,state,link,...(squad?{squad}:{}),...(thanks?{thanks}:{})});
   }

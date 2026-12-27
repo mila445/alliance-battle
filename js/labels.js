@@ -41,7 +41,7 @@ export function tryPickBuilding(clientX, clientY) {
   if (!ray.ray.intersectPlane(ground, hit)) return false;
 
   if(scene.userData.edit) {scene.userData.edit(hit);return true;}
-  if(scene.userData.extraPick?.(ray.ray)) return true;
+  if(scene.userData.statuePick?.(ray.ray)||scene.userData.extraPick?.(ray.ray)) return true;
   let best = null, bestD = Infinity;
   for (const b of BUILDINGS) {
     const d = Math.hypot(hit.x - b.x, hit.z - b.z);

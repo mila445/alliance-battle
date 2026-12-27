@@ -517,6 +517,8 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   assert.deepEqual(await post('gift',{take:3,once:'sp:2'}),{ok:true,taken:3,left:7});{const again=await post('gift',{take:3,once:'sp:2'});assert.equal(again.left,7,JSON.stringify(again))};assert.deepEqual(await post('gift',{take:1e9,once:'sp:3'}),{ok:true,taken:7,left:0});assert.equal((await request(g,'state')).state.wheel.have,0)}
  // Зима: игрок не видит её, пока владелец не включил; владелец видит всегда.
  assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);await turn({act:'set',snow:true});assert.equal((await request(g,'state',{arrival:true})).state.winter,true);await turn({act:'set',snow:false});assert.equal((await request(g,'state',{arrival:true})).state.winter,undefined);
+ // Статуэтка пока только у владельца.
+ assert.equal((await request(g,'state',{arrival:true})).state.statue,undefined);
  // Час удачи: вошедший сразу видит новые шансы, час кончился — старые.
  const night=v=>v.wheel.prizes.flatMap(p=>p.list||[p]).find(p=>p.key==='squad:night').chance;
  {const before=night((await request(g,'state')).state);await turn({act:'set',lucky:true});const v=(await request(g,'state',{arrival:true})).state;assert(Math.abs(night(v)-50)<1e-9);assert.equal(v.wheel.lucky.unit,'night');now=Math.max(now,v.wheel.lucky.until)+1000;assert.equal(night((await request(g,'state')).state),before)}

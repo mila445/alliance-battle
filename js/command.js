@@ -252,6 +252,15 @@ let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false
 // Часы сервера без скачков: ответ в дороге бывает то быстрее, то дольше, и машины на карте дёргались бы на каждой сверке.
 // Точнее всего самый быстрый ответ: на него и опираемся, понемногу отпуская, чтобы часы не ушли.
 let lead=null;
+// Украшение базы грузится, только если сервер его прислал (или на стенде: ?statue=1).
+let statueOn=false;
+function statue(){
+ if(location.hostname==='localhost'&&/[?&]statue=1/.test(location.search))s.statue=true;
+ if(!s.statue||statueOn)return;statueOn=true;
+ // Собирается под экраном загрузки: на открытой базе это был бы рывок.
+ import('./statue.js').then(m=>m.start(()=>s)).catch(()=>{statueOn=false});
+}
+
 function setClock(){const fresh=s.now-stamp;lead=lead===null||Math.abs(fresh-lead)>1500?fresh:Math.max(fresh,lead-4)}
 const clock=()=>lead+performance.now();
 annotate(name,clock,duration);
@@ -351,7 +360,7 @@ async function send(action){
  if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
- failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;scene.userData.mapView=s.map;setClock();queueMicrotask(drawStrip);
+ failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;scene.userData.mapView=s.map;setClock();statue();queueMicrotask(drawStrip);
  sides();
  if(!first&&rank<s.vip)promote();
  // Подарок из чата: говорим и в игре, что он уже в рюкзаке.
