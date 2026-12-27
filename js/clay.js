@@ -2,22 +2,30 @@
 import {THREE as T} from './core.js';
 const {sin,cos,PI,abs,min,max}=Math,tau=2*PI;
 // ---------- лепка: гладкие формы с цветом в вершинах, всё в одной сетке ----------
+const forms=new Map(),form=(id,make)=>{let g=forms.get(id);if(!g){g=make();g.shared=true;forms.set(id,g)}return g};
+const unit=()=>form('box',()=>new T.BoxGeometry(1,1,1)),orb=n=>form(n,()=>new T.SphereGeometry(1,n,Math.ceil(n*.7)));
 export function clay(){
- const P=[],N=[],C=[],J=[],c=new T.Color(),m=new T.Matrix4(),nm=new T.Matrix3(),v=new T.Vector3();
+ const P=[],N=[],C=[],J=[],c=new T.Color(),m=new T.Matrix4(),nm=new T.Matrix3();
  let joint=[0,0,0,0];
  function put(geo,color,matrix){
-  const g=geo.index?geo.toNonIndexed():geo,p=g.attributes.position,n=g.attributes.normal;nm.getNormalMatrix(matrix||m.identity());
-  for(let i=0;i<p.count;i++){
-   v.fromBufferAttribute(p,i);const l=[v.x,v.y,v.z];if(matrix)v.applyMatrix4(matrix);P.push(v.x,v.y,v.z);
-   v.fromBufferAttribute(n,i);if(matrix)v.applyMatrix3(nm).normalize();N.push(v.x,v.y,v.z);
-   c.set(typeof color==='function'?color(P.at(-3),P.at(-2),P.at(-1),l):color);C.push(c.r,c.g,c.b);J.push(...joint);
+  // Горячее место: из этих точек собраны все зимние фигуры и целый город, поэтому без лишних объектов на каждую точку.
+  const ps=geo.attributes.position.array,ns=geo.attributes.normal.array,ix=geo.index?.array,count=ix?ix.length:ps.length/3,[j0,j1,j2,j3]=joint,paint=typeof color==='function'?color:null;
+  const e=matrix?.elements,k=matrix&&nm.getNormalMatrix(matrix).elements;if(!paint)c.set(color);
+  for(let i=0;i<count;i++){
+   const o=3*(ix?ix[i]:i),lx=ps[o],ly=ps[o+1],lz=ps[o+2];let x=lx,y=ly,z=lz;
+   if(e){const w=1/(e[3]*lx+e[7]*ly+e[11]*lz+e[15]);x=(e[0]*lx+e[4]*ly+e[8]*lz+e[12])*w;y=(e[1]*lx+e[5]*ly+e[9]*lz+e[13])*w;z=(e[2]*lx+e[6]*ly+e[10]*lz+e[14])*w}
+   P.push(x,y,z);
+   x=ns[o];y=ns[o+1];z=ns[o+2];
+   if(k){const a=k[0]*x+k[3]*y+k[6]*z,b=k[1]*x+k[4]*y+k[7]*z,d=k[2]*x+k[5]*y+k[8]*z,l=Math.sqrt(a*a+b*b+d*d)||1;x=a/l;y=b/l;z=d/l}
+   N.push(x,y,z);
+   if(paint)c.set(paint(P.at(-3),P.at(-2),P.at(-1),[lx,ly,lz]));C.push(c.r,c.g,c.b);J.push(j0,j1,j2,j3);
   }
-  g.dispose();geo.dispose();
+  if(!geo.shared)geo.dispose();
  }
  const pose=(x,y,z,sx=1,sy=sx,sz=sx,rx=0,ry=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz));
  return {put,set joint(j){joint=j},
-  ball:(col,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0,n=10)=>put(new T.SphereGeometry(1,n,Math.ceil(n*.7)),col,pose(x,y,z,sx,sy,sz,rx,ry,rz)),
-  box:(col,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>put(new T.BoxGeometry(1,1,1),col,pose(x,y,z,sx,sy,sz,rx,ry,rz)),
+  ball:(col,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0,n=10)=>put(orb(n),col,pose(x,y,z,sx,sy,sz,rx,ry,rz)),
+  box:(col,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>put(unit(),col,pose(x,y,z,sx,sy,sz,rx,ry,rz)),
   // Трубка переменной толщины по точкам [x,y,z,rx,ry].
   tube(col,pts,n=8){
    const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],p[2]))),steps=max(2,(pts.length-1)*3),R=[],t=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3();

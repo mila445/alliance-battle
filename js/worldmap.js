@@ -5,7 +5,7 @@ import {resourceSites,siteTypes} from './resource-sites.js';
 import {fortresses} from './fortress.js';
 import {art} from './insignia.js';
 import {mapUnits} from './map-units.js';
-import {THREE as T,renderer,scene,quality,setGraphics,autoLevel, view } from './core.js';
+import {THREE as T,renderer,scene,quality,setGraphics,autoLevel,view,keepPrograms,updaters} from './core.js';
 import {CONFIG as C} from './map-config.js';
 import {landscape,visibleGround,warm,models,lights,remove} from './region-models.js';
 import {tr} from './i18n.js';
@@ -30,10 +30,22 @@ function drawIcon(ctx,key,x,y,size){
   const svg=art(key).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" ');
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
  }
- if(img.naturalWidth)ctx.drawImage(img,x-size/2,y-size/2,size,size);
+ // Векторную картинку браузер чертит заново при каждом выводе, поэтому один раз переводим её в готовый рисунок.
+ if(!img.bitmap&&img.naturalWidth){const c=img.bitmap=document.createElement('canvas');c.width=c.height=72;c.getContext('2d').drawImage(img,0,0,72,72)}
+ if(img.bitmap)ctx.drawImage(img.bitmap,x-size/2,y-size/2,size,size);
 }
+// Неподвижные слои мини-карты и сияние баз рисуются один раз.
+const layers=new Map();
+function layer(key,size,k,draw){
+ let c=layers.get(key);if(c)return c;
+ if(layers.size>24)layers.clear();
+ c=document.createElement('canvas');c.width=c.height=Math.round(size*k);const g=c.getContext('2d');g.scale(k,k);draw(g);layers.set(key,c);return c;
+}
+const halo=()=>layer('halo',64,1,g=>{const f=g.createRadialGradient(32,32,0,32,32,32);f.addColorStop(0,'#ffda7044');f.addColorStop(1,'#ffae1900');g.fillStyle=f;g.fillRect(0,0,64,64)});
 const rank=p=>C.stages.filter(l=>p.l>=l).length;
 const scaleFor=p=>p.type?C.siteScale:C.baseScale[rank(p)];
+// Город Санты может стоять за краем: земля и камера зимой достают до него, границы карты на сервере прежние.
+const extent=m=>winter&&m.north?Math.max(m.size,m.north.x+m.north.r+8,m.north.y+m.north.r+8):m.size;
 const clamp=(n,m)=>Math.min(m,Math.max(0,n));
 const tau=Math.PI*2,tilt=.78;
 // Keep a bounded cache across a return to the base. Geometry is local to each id.
@@ -48,14 +60,11 @@ function release(o){
   const first=cache.keys().next().value;remove(cache.get(first).group);cache.delete(first);
  }
 }
-export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
+// Свет, туман и наборы моделей карты. Репетиция под экраном загрузки собирает ту же сцену, поэтому шейдеры совпадают.
+function setting(){
  const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,30,330);
  const sun=new T.DirectionalLight(winter?0xfff0de:0xffefcd,winter?1.75:1.95);sun.position.set(-40,65,24);
  const domes=shields(world),forts=fortresses(world),sites=resourceSites(world),scenery=desert(world),festoon=winter?mapGarlands(world,plan):null,night=winter?nightfall(world):null;
- // Праздник карты грузим только при включённой зиме: у остальных этих файлов в игре нет вовсе.
- let fair=null,shut=false;if(winter)import('./map-winter.js').then(m=>{if(!shut)fair=m.holiday(world)});
- const baseFilter=renderer.shadowMap.type;
- let shadowTime=-Infinity;
  sun.shadow.autoUpdate=false;
  sun.shadow.mapSize.set(C.shadowSize,C.shadowSize);
  Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:2,far:190});sun.shadow.camera.updateProjectionMatrix();
@@ -64,6 +73,14 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  world.add(sun,winter?new T.HemisphereLight(0xe3efff,0x8fa8c8,1.7):new T.HemisphereLight(0xfff4e6,0xb18572,1.75));
  world.background=new T.Color(winter?0xc3d6e8:0xe2b984);
  world.fog=new T.Fog(winter?0xc3d6e8:0xe4bd8a,175,205);
+ return {world,camera,sun,domes,forts,sites,scenery,festoon,night};
+}
+export function openRegion(root,state,target,title,select,clock,loadWindow,motifs=[]){
+ const {world,camera,sun,domes,forts,sites,scenery,festoon,night}=setting();
+ // Праздник карты грузим только при включённой зиме: у остальных этих файлов в игре нет вовсе.
+ let fair=null,shut=false;if(winter)import('./map-winter.js').then(m=>{if(!shut)fair=m.holiday(world)});
+ const baseFilter=renderer.shadowMap.type;
+ let shadowTime=-Infinity;
  const calm=snowfall(world,460);
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  canvas.id='atlas';canvas.setAttribute('aria-label',tr('Карта региона'));root.append(canvas);
@@ -73,7 +90,6 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
  const terrain=radarLand(),miniCanvas=document.createElement('canvas');
  let miniKey='',miniDirty=true,modelRev=0,dt=16;
  // Город Санты может стоять за краем: земля и камера зимой достают до него, границы карты на сервере прежние.
- const extent=m=>winter&&m.north?Math.max(m.size,m.north.x+m.north.r+8,m.north.y+m.north.r+8):m.size;
  let size=extent(data.map),requested=-Infinity;
  let hide;
  let menuAt=null;
@@ -418,9 +434,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    const k=(side/2-7)/R,cx=side/2,cy=side/2;
    const inner=side/2-5,at=p=>[cx+(p.x-ox)*k,cy+(p.y-oz)*k];
    mc.save();mc.beginPath();mc.arc(cx,cy,inner,0,tau);mc.clip();
-   const bg=mc.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,winter?'#dbe9f5':'#927849');bg.addColorStop(.76,winter?'#8fb0cb':'#51482a');bg.addColorStop(1,winter?'#1d3347':'#121e1b');
-   mc.fillStyle=bg;mc.fillRect(0,0,side,side);
-   terrain(mc,ox,oz,R,k,cx,objects,modelRev,size);
+   mc.drawImage(layer('land'+side,side,1,g=>{const bg=g.createRadialGradient(cx,cy*.8,2,cx,cy,inner);bg.addColorStop(0,winter?'#dbe9f5':'#927849');bg.addColorStop(.76,winter?'#8fb0cb':'#51482a');bg.addColorStop(1,winter?'#1d3347':'#121e1b');g.fillStyle=bg;g.fillRect(0,0,side,side)}),0,0,side,side);
+   if(terrain(mc,ox,oz,R,k,cx,objects,modelRev,size,side>180?6:1)){if(side>180)overviewKey='';else miniDirty=true}
    mc.strokeStyle='#f5ebb455';mc.lineWidth=.75;mc.setLineDash([3,3]);
    mc.beginPath();mc.arc(cx,cy,inner*.76,0,tau);mc.stroke();
    mc.setLineDash([]);mc.beginPath();mc.moveTo(cx-inner,cy);mc.lineTo(cx+inner,cy);mc.moveTo(cx,cy-inner);mc.lineTo(cx,cy+inner);mc.stroke();
@@ -457,18 +472,20 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    mc.beginPath();mc.roundRect?mc.roundRect(-bw/2,-bh/2,bw,bh,3):mc.rect(-bw/2,-bh/2,bw,bh);mc.fill();mc.stroke();mc.restore();
    mc.restore();
    // Кольцо: золотая окантовка, тёмный ободок, деления и стороны света (С — красным).
-   const ring=mc.createLinearGradient(0,0,side,side);ring.addColorStop(0,'#ffe2a0');ring.addColorStop(.5,'#b07b2c');ring.addColorStop(1,'#f6cf75');
-   mc.lineWidth=4;mc.strokeStyle='#0b1416';mc.beginPath();mc.arc(cx,cy,inner+2,0,tau);mc.stroke();
-   mc.lineWidth=2;mc.strokeStyle=ring;mc.beginPath();mc.arc(cx,cy,inner+3.5,0,tau);mc.stroke();
-   mc.strokeStyle='#f6d297aa';mc.lineWidth=1;
-   for(let d=0;d<24;d++){const a=d/24*tau,l=d%6?2:4;mc.beginPath();mc.moveTo(cx+Math.sin(a)*(inner-1),cy-Math.cos(a)*(inner-1));mc.lineTo(cx+Math.sin(a)*(inner-1-l),cy-Math.cos(a)*(inner-1-l));mc.stroke()}
-   mc.font='bold '+Math.round(Math.max(9,side/14))+'px system-ui';mc.textAlign='center';mc.textBaseline='middle';
+   mc.drawImage(layer('ring'+side+tr('С')+tr('В'),side,2,g=>{
+   const ring=g.createLinearGradient(0,0,side,side);ring.addColorStop(0,'#ffe2a0');ring.addColorStop(.5,'#b07b2c');ring.addColorStop(1,'#f6cf75');
+   g.lineWidth=4;g.strokeStyle='#0b1416';g.beginPath();g.arc(cx,cy,inner+2,0,tau);g.stroke();
+   g.lineWidth=2;g.strokeStyle=ring;g.beginPath();g.arc(cx,cy,inner+3.5,0,tau);g.stroke();
+   g.strokeStyle='#f6d297aa';g.lineWidth=1;
+   for(let d=0;d<24;d++){const a=d/24*tau,l=d%6?2:4;g.beginPath();g.moveTo(cx+Math.sin(a)*(inner-1),cy-Math.cos(a)*(inner-1));g.lineTo(cx+Math.sin(a)*(inner-1-l),cy-Math.cos(a)*(inner-1-l));g.stroke()}
+   g.font='bold '+Math.round(Math.max(9,side/14))+'px system-ui';g.textAlign='center';g.textBaseline='middle';
    const marks=[[tr('С'),0,'#ffe7aa'],[tr('В'),tau/4,'#f6e7c4'],[tr('Ю'),tau/2,'#f6e7c4'],[tr('З'),tau*.75,'#f6e7c4']];
    for(const [t,a,c] of marks){
-    const rw=Math.ceil(mc.measureText(t).width/2)+2,rh=Math.max(6,side/19);
+    const rw=Math.ceil(g.measureText(t).width/2)+2,rh=Math.max(6,side/19);
     const px=cx+Math.sin(a)*(cx-rw-1),py=cy-Math.cos(a)*(cy-rh-1);
-    mc.fillStyle='#101a1e';mc.strokeStyle=ring;mc.beginPath();mc.roundRect(px-rw,py-rh,rw*2,rh*2,3);mc.fill();mc.stroke();mc.fillStyle=c;mc.fillText(t,px,py+.5);
+    g.fillStyle='#101a1e';g.strokeStyle=ring;g.beginPath();g.roundRect(px-rw,py-rh,rw*2,rh*2,3);g.fill();g.stroke();g.fillStyle=c;g.fillText(t,px,py+.5);
    }
+   }),0,0,side,side);
    // За пределами круга: своя база и чужие марши — стрелкой на кольце.
    for(const p of [own,...units.filter(u=>u.m?.enemy)]){
     const dx=(p.x-ox)*k,dy=(p.y-oz)*k,d=Math.hypot(dx,dy);if(d<=inner)continue;
@@ -494,8 +511,7 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    ctx.save();ctx.globalCompositeOperation='lighter';
    for(const p of objects)if(p.l||p.type==='tokens'){
     const [a,b]=project(p,p.l?2.55:1.4),r=Math.max(4,180/h*h/span);
-    const glow=ctx.createRadialGradient(a,b,0,a,b,r);glow.addColorStop(0,'#ffda7044');glow.addColorStop(1,'#ffae1900');
-    ctx.fillStyle=glow;ctx.fillRect(a-r,b-r,r*2,r*2);
+    if(a>-r&&a<w+r&&b>-r&&b<h+r)ctx.drawImage(halo(),a-r,b-r,r*2,r*2);
    }
    ctx.restore();
   }
@@ -555,10 +571,17 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
    requested=ms;loadWindow({x:Math.round(a),y:Math.round(b)});
   }
  }
+ // На «Экономной» карта шла 30 кадров у всех. Если база только что держала больше, телефон потянет и карту: даём 60.
+ // Не вытянул — сразу возвращаем ровные 30: они плавнее, чем рваные 45.
+ let swift=(scene.userData.pace||0)>=48,paceAt=0,paced=0;
  function draw(ms){
   frame=requestAnimationFrame(draw);
-  const targetMs=1000/(low?C.lowFPS:C.highFPS);
+  const targetMs=1000/(low&&!swift?C.lowFPS:C.highFPS);
   if(document.hidden||ms-last<targetMs-1.4)return;
+  if(low&&swift){
+   if(ms-last>400){paceAt=ms;paced=0}
+   else if(paced++,ms-paceAt>2500){if(paced*1000/(ms-paceAt)<42){swift=false;scene.userData.pace=30}paceAt=ms;paced=0}
+  }
   adapt(ms);dt=last<0?16:Math.min(96,ms-last);last=ms;move(ms);
   if(w!==view.w||h!==view.h){
    w=view.w;h=view.h;const d=defaultRatio();readInset();
@@ -582,7 +605,8 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   if(away!==back.classList.contains('on'))back.classList.toggle('on',away);
   if(away){const turn=Math.round(Math.atan2(hx-w+39,h-51-hy)*180/Math.PI);if(back.turn!==turn){back.turn=turn;back.firstChild.style.transform='rotate('+turn+'deg)'}}
   build(ms/1000);marches(ms/1000);if(night){for(const q of vehicles)night.spot(q.x,q.top+.6,q.y,3.2*q.scale,LAMP,.85*night.level);night.end()}renderer.render(world,camera);
-  if(!low||ms-lastHUD>=48||menuAt||fingers.size||flight){overlay();lastHUD=ms}
+  // Пока карта едет хоть как-то (палец, разгон, зум, перелёт), подписи идут вместе с ней в каждом кадре: иначе они отстают и дрожат.
+  if(!low||ms-lastHUD>=48||menuAt||moving||span!==zoom){overlay();lastHUD=ms}
  }
  let tap=null;
  function gesture(){
@@ -657,9 +681,68 @@ export function openRegion(root,state,target,title,select,clock,loadWindow,motif
   cancelAnimationFrame(frame);
   for(const o of nodes.values())if(o.group)release(o);
   scenery.dispose();
-  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;fair?.dispose();forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();pole?.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
+  clearTimeout(hide);calm();domes.dispose();festoon?.dispose();night?.dispose();shut=true;keepPrograms();fair?.leave(world);forts.dispose();sites.dispose();overview=false;overviewKey='';convoy.dispose();sun.shadow.dispose();renderer.shadowMap.type=baseFilter;setGraphics(quality,false);world.clear();canvas.remove();menu.remove();back.remove();listing.remove();pole?.remove();clearInterval(insetTimer);document.body.classList.remove('regionMode','worldOverview');scene.userData.region=false;
  }};
 }
 
-// Песок карты готовится заранее, пока игрок смотрит на базу: кнопка «Мир» открывает карту сразу.
-export const prepare=()=>{landscape(new T.Scene(),200)};
+// Карта репетирует под экраном загрузки: песок, модели построек и шейдеры готовы заранее, и кнопка «Мир» открывает её без паузы.
+// Шейдеры видеочип собирает сам в стороне: ответа здесь не ждём.
+export async function prepare(map){
+ landscape(new T.Scene(),map?.size?extent(map):200);
+ // Остальное — уже после загрузки, по кусочку и только пока игрок не трогает экран.
+ addEventListener('base-ready',()=>later().catch(console.warn),{once:true});
+}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+let touch=-1e9;
+// Ждём тихой минутки: палец не на экране, игра открыта. false — карту уже открыли, репетировать поздно.
+async function quiet(ms=60){do await nap(ms);while(!scene.userData.region&&(document.hidden||performance.now()-touch<450));return !scene.userData.region}
+async function later(){
+ const note=()=>{touch=performance.now()},kinds=['pointerdown','pointermove','wheel'];
+ for(const e of kinds)addEventListener(e,note,{passive:true,capture:true});
+ try{
+  await nap(900);
+  if(winter){const m=await import('./map-winter.js');while(await quiet()&&!m.ready());}
+  if(await quiet())await rehearse(scene.userData.mapView);
+ }finally{for(const e of kinds)removeEventListener(e,note,{capture:true})}
+}
+async function rehearse(map){
+ const size=map?.size?extent(map):200;
+ const stage=setting(),{world,camera,sun,domes,forts,sites,scenery,festoon,night}=stage,mode=quality==='auto'?autoLevel():quality,high=mode==='high',low=mode==='low',detail=high?2:low?0:1;
+ landscape(world,size);
+ const convoy=mapUnits(world),calm=snowfall(world,460);let fair=null;
+ const north=winter?map?.north||{x:60,y:60,r:30}:null;
+ if(winter)try{const m=await import('./map-winter.js');fair=m.holiday(world)}catch(e){console.warn(e)}
+ const shadows=renderer.shadowMap,was=[shadows.enabled,shadows.type];
+ sites.prepare(detail);sun.castShadow=high;await quiet();
+ const seen=[1,5,10,20].map((l,i)=>({id:-9-i,l,x:60+i*9,y:60,emblem:0,might:1}));
+ forts.begin(0);sites.begin(0);domes.begin(0,detail);festoon?.begin(0,700,1);night?.begin();
+ for(const p of seen){await quiet(30);forts.show(p,p.x,0,p.y,1,high?2:low?0:1,undefined,high);domes.show(p.x,0,p.y,1);await quiet(30);if(festoon)festive(festoon,forts,sites,p,rank(p),p.x,0,p.y,1);night?.house(p.x,1,p.y,6,p.x)}
+ for(const type of siteTypes){await quiet(30);for(const d of new Set([0,detail]))sites.show({type,id:-3},60,0,70,1,d,'',high)}
+ await quiet(30);
+ scenery.draw(60,60,60,90,.22,detail,seen,0,0,size,north);
+ await quiet(30);fair?.draw(performance.now()/1000,60,north?.x,north?.y,.6,north,scenery,festoon,night);
+ forts.end();sites.end();domes.end();festoon?.end(60);night?.end();
+ await quiet(30);convoy.update([{m:{army:{rifle:3},kind:'raid'},a:{x:60,y:60},b:{x:70,y:70},x:62,y:62,top:0,dir:0,scale:1},{m:{},other:true,a:{x:60,y:60},b:{x:70,y:70},x:64,y:62,top:0,dir:0,scale:1},{m:{},parked:true,x:66,y:62,top:0,dir:0,scale:1}],[{x:70,y:60,top:0,strength:20,type:'fuel',id:-4}],[],1,mode,62,62,40);
+ const dress=()=>{shadows.enabled=high;shadows.type=high?T.BasicShadowMap:was[1]},undress=()=>{[shadows.enabled,shadows.type]=was};
+ await quiet(30);dress();try{warm(renderer,world,camera);renderer.compile(world,camera);keepPrograms()}finally{undress()}
+ // Шейдеры собираются в стороне. Потом рисуем карту по частям прямо перед кадром базы: база ложится сверху, и игрок ничего не видит,
+ // а модели и текстуры уже лежат в видеопамяти.
+ await quiet(1200);
+ const things=[];world.traverse(o=>{if(o.isMesh||o.isPoints||o.isLine)things.push(o);else o.visible=true});
+ camera.position.set(60,125,160);camera.lookAt(60,0,60);camera.left=-60;camera.right=60;camera.top=60;camera.bottom=-60;camera.updateProjectionMatrix();sun.target.position.set(60,0,60);sun.position.set(17,65,84);
+ const part=4;
+ for(let i=0;i<things.length&&!scene.userData.region;i+=part){
+  await quiet(30);
+  things.forEach((o,j)=>{o.visible=j>=i&&j<i+part});
+  const drawn=await new Promise(done=>{
+   const go=()=>{updaters.splice(updaters.indexOf(go),1);if(scene.userData.region)return done(false);dress();const auto=shadows.autoUpdate;shadows.autoUpdate=sun.shadow.needsUpdate=true;
+    try{renderer.render(world,camera)}catch(e){console.warn(e)}finally{undress();shadows.autoUpdate=auto}done(true)};
+   updaters.push(go);
+  });
+  if(!drawn)break;
+ }
+ keepPrograms();for(const o of things)o.visible=true;
+ // Свои шейдеры three.js забывает вместе с последним материалом, поэтому репетиционные не выбрасываем.
+ world.traverse(o=>{for(const m of [o.material,o.customDepthMaterial])if(m?.isShaderMaterial)m.dispose=()=>{}});
+ calm();convoy.dispose();fair?.leave(world);domes.dispose();forts.dispose();sites.dispose();scenery.dispose();festoon?.dispose();night?.dispose();sun.shadow.dispose();world.clear();
+}

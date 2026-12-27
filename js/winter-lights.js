@@ -41,7 +41,7 @@ function mast(t){
  const up=ring(top*.8,top*.92)||ring(top*.6,top);if(!up)return [];
  return [coil(up[0],up[1],.26,.14,top*.14,top*.84,6)];
 }
-let shown='';
+let shown='',packed=-9;
 function gather(){
  const at=[],tint=[],turn=[],wire=[];
  for(const b of sites){
@@ -63,14 +63,15 @@ setInterval(()=>{
   if(!b.holder?.visible)continue;
   const k=known.get(b.holder);
   if(!k){known.set(b.holder,{poses:pose(b),since:performance.now(),where:new T.Matrix4()});return}
-  if(!k.data&&performance.now()-k.since>350){k.data=measure(b,k.poses);k.poses=null;shown='';return}
+  if(!k.data&&performance.now()-k.since>350){k.data=measure(b,k.poses);k.poses=null;return}
  }
 },45);
 const size=new T.Vector2();
 updaters.push(t=>{
  const p=plan();let key='',moved=false;
  for(const b of sites){const k=known.get(b.holder);if(!k?.data||!b.holder.visible)continue;key+=b.key+'|';if(!moved&&!k.where.equals(place(b)))moved=true}
- if(key!==shown||moved){shown=key;gather()}
+ // Пока здания меряются одно за другим, общий набор пересобираем раз в полсекунды, а не после каждого.
+ if((key!==shown&&t-packed>.5)||moved){shown=key;packed=t;gather()}
  renderer.getDrawingBufferSize(size);
  shared.time.value=t%3600;shared.night.value=dark();shared.high.value=size.y;shared.least.value=(p.bulbs<1?4.6:3.5)*renderer.getPixelRatio();shared.dense.value=p.bulbs;
  points.visible=!!shown;wires.visible=!!shown&&!!p.wires;

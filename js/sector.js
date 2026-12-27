@@ -1,12 +1,13 @@
 import {syncTurrets} from "./walls.js";
 import {art} from './insignia.js';
-import {rebuildBatches,regroup} from './base-batches.js';
+import {rebuildBatches} from './base-batches.js';
 import './graveyard.js';
 import {tr} from './i18n.js';
 import { icon } from './topbar.js';
-import { THREE,scene,camera,renderer,updaters, view } from './core.js';
+import { THREE,scene,camera,renderer,updaters,view,keepPrograms } from './core.js';
 import { BUILDINGS as sites } from './labels.js';
 import { rebuild } from './arrange.js';
+import {Reader,snapshot} from './grab.js';
 scene.userData.sectorV2=true;
 const home=scene.userData.home=sites.find(b=>b.key==='hq');
 
@@ -195,7 +196,7 @@ export function screenOf(k){
  return {x,y,r:Math.max(34,Math.min(120,r)),at:{x:b.x,z:b.z}};
 }
 export function panelOpen(active){
- scene.userData.panelOpen=active;if(active)regroup();
+ scene.userData.panelOpen=active;
  tags.hidden=active;
  tags.style.display=active?'none':'block';
 }
@@ -228,6 +229,17 @@ function salute(k,x,y,t){
   ctx.fillRect(x+Math.sin(a)*r,y+Math.cos(a)*r-49*f+38*f*f,2,3);
  }
  ctx.restore();
+}
+// Ширину надписи и сами таблички уровня готовим один раз: рисовать готовую картинку в разы дешевле, чем каждый кадр буквы и рамку.
+const widths=new Map(),wide=text=>{let n=widths.get(text);if(n===undefined){if(widths.size>400)widths.clear();widths.set(text,n=ctx.measureText(text).width)}return n};
+const plaques=new Map();
+function plaque(label,width,d){
+ const id=label+'|'+width+'|'+d;let c=plaques.get(id);if(c)return c;
+ if(plaques.size>160)plaques.clear();
+ c=document.createElement('canvas');c.width=Math.ceil((width+4)*d);c.height=Math.ceil(22*d);const g=c.getContext('2d');
+ g.scale(d,d);g.font='bold 11px system-ui';g.textAlign='center';g.fillStyle='rgba(12,22,26,.87)';g.strokeStyle='rgba(230,203,146,.86)';
+ g.beginPath();g.roundRect(2.5,1.5,width-1,18,6);g.fill();g.stroke();g.fillStyle='#fff0c5';g.fillText(label,2+width/2,14);
+ plaques.set(id,c);return c;
 }
 export function annotate(name,clock,duration){
  let last=0;
@@ -266,7 +278,7 @@ export function annotate(name,clock,duration){
    const {x,y,j,p,k,kind,m,arrow}=a;
    let label=String(p.l);
    const timer=j?duration((j.end-clock())/1000):'';
-   let width=Math.ceil(Math.max(17,ctx.measureText(label).width+10,ctx.measureText(timer).width+9)/2)*2;
+   let width=Math.ceil(Math.max(17,wide(label)+10,wide(timer)+9)/2)*2;
    // Запас при наложении: видимая табличка терпит небольшое касание, скрытая ждёт чистого места — иначе соседние мигают.
    const slack=m.visible?6:-4;
    const blocked=()=>used.some(b=>Math.abs(x-b.x)<(width+b.width)/2+3-slack&&Math.abs(y-b.y)<(j||b.j?35:20)-slack);
@@ -278,10 +290,11 @@ export function annotate(name,clock,duration){
    if(m.visible)used.push({x,y,width,j});
    const A=m.a;ctx.globalAlpha=A;
    const left=x-width/2;
+   if(!j){const c=plaque(label,width,d);ctx.drawImage(c,Math.round((left-2)*d)/d,Math.round((y-14)*d)/d,c.width/d,c.height/d)}
+   else{
    ctx.fillStyle='rgba(12,22,26,.87)';ctx.strokeStyle='rgba(230,203,146,.86)';
    ctx.beginPath();ctx.roundRect(left+.5,y-12.5,width-1,j?32:18,6);ctx.fill();ctx.stroke();
    ctx.fillStyle='#fff0c5';ctx.fillText(label,x,y);
-   if(j){
     ctx.fillStyle=({build:'#338cf7c0',hire:'#23af69c0',study:'#9973e0c0',heal:'#d56354c0'})[j.op];
     ctx.fillRect(left+1,y+4,(width-2)*Math.min(1,(clock()-j.start)/(j.end-j.start||1)),14);
     ctx.fillStyle='white';ctx.fillText(timer,x,y+15);
@@ -336,41 +349,34 @@ export function preview(key){
  // Use the same elevation as the default view. The projected bounds fit every yaw.
  const pitch=.9,half=Math.max(1,r*H/W,Math.sin(pitch)*r+Math.cos(pitch)*extent.y/2)*1.045;
  const cam=new THREE.OrthographicCamera(-half*W/H,half*W/H,half,-half,.1,150);
- const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace,samples:scene.userData.lowPower?0:4});
- const pixels=new Uint8Array(W*H*4),frame=context.createImageData(W,H);
+ const shot=new Reader(W,H,scene.userData.lowPower?0:4);
  const start=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let previous=-100;
- current={key,canvas,frame:0,dispose(){cancelAnimationFrame(this.frame);this.frame=0;target.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+ current={key,canvas,frame:0,dispose(){cancelAnimationFrame(this.frame);this.frame=0;keepPrograms();shot.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
  const self=current;
  function draw(t){
   if(self!==current)return;
-  if(!canvas.isConnected&&t>start){self.dispose();return}
+  if(!canvas.isConnected){self.dispose();return}
   self.frame=requestAnimationFrame(draw);
-  if((still&&previous>=0)||t-previous<(scene.userData.lowPower?110:56)||document.hidden)return;
+  if(shot.ready())shot.paint(context);
+  if(shot.busy||(still&&previous>=0)||t-previous<(scene.userData.lowPower?48:31)||document.hidden)return;
   previous=t;
   model.animateParts?.(t/1000);
   const a=.65+(t-start)*.00024;
   cam.position.set(24*Math.sin(a),24*Math.tan(pitch),24*Math.cos(a));cam.lookAt(0,0,0);
-  const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
-  try{
-   renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(root,cam);
-   renderer.readRenderTargetPixels(target,0,0,W,H,pixels);
-  }finally{renderer.setRenderTarget(old);renderer.setClearColor(color,alpha)}
-  for(let i=0;i<H;i++)frame.data.set(pixels.subarray(i*W*4,(i+1)*W*4),(H-1-i)*W*4);
-  context.putImageData(frame,0,0);
+  shot.shoot(root,cam);
  }
- draw(start);return canvas;
+ // Первый кадр портрета — уже после открытия окна, а не вместе с ним.
+ self.frame=requestAnimationFrame(draw);return canvas;
 }
 
-// Миниатюры для ленты стройки: один кадр модели, кэш по виду здания.
-const thumbs=new Map();
-export function thumb(kind){
- if(thumbs.has(kind))return thumbs.get(kind);
+// Миниатюры для ленты стройки: один кадр модели. Картинка приходит, когда готова, и лента не замирает.
+export function thumb(kind,then){snapshot('b/'+kind,384,288,()=>{
  // Здания, которых ещё нет на базе, тоже показываем: берём спрятанную модель, а для полигона и аэродрома собираем её.
  const b=sites.find(o=>type(o.key)===kind)||models.find(o=>type(o.key)===kind&&o.holder)||{key:kind};
  const source=templates.get(b.key)||templates.get(kind)||templates.get(kind+':0');
  const root=new THREE.Scene(),model=source?movingModel(source,b.key):b.holder?b.holder.clone():facility(kind);
- if(!model)return '';
+ if(!model)return null;
  model.visible=true;
  const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3()),extent=bounds.getSize(new THREE.Vector3());
  model.position.sub(center);
@@ -378,12 +384,5 @@ export function thumb(kind){
  const sun=new THREE.DirectionalLight(0xffe1ac,2.2);sun.position.set(4,8,5);root.add(sun);
  const W=384,H=288,r=Math.max(extent.x,extent.y,extent.z)*.62;
  const cam=new THREE.OrthographicCamera(-r*W/H,r*W/H,r,-r,.1,200);cam.position.set(30,26,30);cam.lookAt(0,0,0);
- const target=new THREE.WebGLRenderTarget(W,H,{colorSpace:THREE.SRGBColorSpace,samples:4}),pixels=new Uint8Array(W*H*4);
- const old=renderer.getRenderTarget(),color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
- try{renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(root,cam);renderer.readRenderTargetPixels(target,0,0,W,H,pixels)}
- finally{renderer.setRenderTarget(old);renderer.setClearColor(color,alpha);target.dispose();if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}
- const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const g=canvas.getContext('2d'),img=g.createImageData(W,H);
- for(let i=0;i<H;i++)img.data.set(pixels.subarray(i*W*4,(i+1)*W*4),(H-1-i)*W*4);
- g.putImageData(img,0,0);
- const url=canvas.toDataURL('image/webp',.82);thumbs.set(kind,url);return url;
-}
+ return {world:root,camera:cam,free(){if(source)model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+},then)}

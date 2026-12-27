@@ -22,6 +22,7 @@ const staging=new URLSearchParams(location.search).get('base')==='2';
 const pilot=autopilot();
 export const autoLevel=()=>staging?pilot.level:'high';
 export function measured(fps,late){
+ scene.userData.pace=fps;
  if(quality==='auto'&&staging&&pilot.window(fps,late))setGraphics('auto',false);
 }
 export const modes=['auto','low','medium','high'];
@@ -31,6 +32,10 @@ const real=q=>q==='auto'?autoLevel():q,low=q=>staging&&real(q)==='low';
 // Координаты вершин — всегда в нулевой ячейке. Если туда попадает поэкземплярный массив, часть видеочипов рисует модель растянутой.
 Object.defineProperty(THREE.Material.prototype,'index0AttributeName',{get:()=>'position',set(){},configurable:true});
 export const renderer = new THREE.WebGLRenderer({ antialias: !low(quality) });
+// Ответ «шейдер собрался» телефон даёт только после полной сборки и на это время замирает. Проверяем его лишь на стенде.
+renderer.debug.checkShaderErrors=location.hostname==='localhost'&&!/[?&]perf/.test(location.search);
+// Собранные шейдеры остаются в памяти: иначе каждое открытие карты или окна собирало бы их заново.
+export function keepPrograms(){for(const p of renderer.info.programs||[])if(!p.kept){p.kept=true;p.usedTimes++}}
 // Размер экрана берём у самой картинки: её растягивает CSS. Айфон при раскрытии окна Telegram присылает
 // resize раньше, чем меняет innerHeight, и низ базы оставался чёрным.
 export const view={w:innerWidth,h:innerHeight};

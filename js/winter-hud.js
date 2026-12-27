@@ -2,7 +2,9 @@
 const root=document.querySelector('#ops'),cache=new Map();
 const hash=(i,s)=>{const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)};
 const wave=(x,step,s)=>{const i=Math.floor(x/step),f=x/step-i,k=f*f*(3-2*f);return hash(i,s)*(1-k)+hash(i+1,s)*k};
-function draw(w,h,paint){const c=document.createElement('canvas'),k=3;c.width=w*k;c.height=h*k;const g=c.getContext('2d');g.scale(k,k);paint(g);return 'url('+c.toDataURL()+')'}
+function draw(w,h,paint){const c=document.createElement('canvas'),k=3;c.width=w*k;c.height=h*k;const g=c.getContext('2d');g.scale(k,k);paint(g);return link(c)}
+// Картинку отдаём короткой ссылкой. Целиком в стилях она занимала сотню тысяч букв, и браузер перечитывал их в каждом кадре.
+const link=c=>new Promise(done=>c.toBlob(b=>done('url('+(b?URL.createObjectURL(b):c.toDataURL())+')')));
 // up — высота шапки над кромкой, down — насколько снег свисает на рамку.
 function cap(w,up,down,s){
  const id=['c',w,up,down,s].join();if(cache.has(id))return cache.get(id);
@@ -36,12 +38,17 @@ function ice(w,h,s){
 const spots=[['#ops>header',7,10,11],['#ops #nav',6,6,6],['#ops #planet',7,7,0],['#ops aside button',7,6,7],['#ops #fortune',6,6,0],['#ops #comrades',8,8,0],['#ops #tools button',4,5,0],['#ops #strip',9,8,0],['#ops #mapPlaces',6,6,6],['#ops #mapHome',6,6,0],['#ctrl #home',7,6,7],['#ctrl #build',7,7,6],['#ops header section button',2,5,0]];
 const seen=new WeakMap();
 function dress(){
- let n=0;
+ // Сначала меряем всё, потом меняем: вперемешку браузер пересчитывал бы всю страницу на каждую рамку.
+ let n=0;const jobs=[];
  for(const [q,up,down,drop] of spots)for(const e of document.querySelectorAll(q)){
-  n++;const w=Math.round(e.offsetWidth/4)*4;if(!w||seen.get(e)===w)continue;seen.set(e,w);
-  e.classList.add('snowy');const st=getComputedStyle(e);if(st.position==='static')Object.assign(e.style,{position:'relative',inset:'auto'});
-  e.style.setProperty('--cap',cap(w,up,down,n%7));e.style.setProperty('--capH',up+down+5+'px');e.style.setProperty('--capY',-(parseFloat(st.borderTopWidth)||0)-up-.5+'px');e.style.setProperty('--capX',-(parseFloat(st.borderLeftWidth)||0)+'px');e.style.setProperty('--capW',e.offsetWidth+'px');
-  if(drop){e.style.setProperty('--ice',ice(w,drop,n%7));e.style.setProperty('--iceH',drop+2+'px');e.style.setProperty('--iceY',-(parseFloat(st.borderBottomWidth)||0)-drop+'px')}
+  n++;const width=e.offsetWidth,w=Math.round(width/4)*4;if(!w||seen.get(e)===w)continue;seen.set(e,w);
+  const st=getComputedStyle(e);jobs.push({e,w,width,up,down,drop,n,still:st.position==='static',top:parseFloat(st.borderTopWidth)||0,left:parseFloat(st.borderLeftWidth)||0,low:parseFloat(st.borderBottomWidth)||0});
+ }
+ for(const {e,w,width,up,down,drop,n,still,top,left,low} of jobs){
+  e.classList.add('snowy');if(still)Object.assign(e.style,{position:'relative',inset:'auto'});
+  const set=(k,v)=>e.style.setProperty(k,v);
+  cap(w,up,down,n%7).then(url=>set('--cap',url));set('--capH',up+down+5+'px');set('--capY',-top-up-.5+'px');set('--capX',-left+'px');set('--capW',width+'px');
+  if(drop){ice(w,drop,n%7).then(url=>set('--ice',url));set('--iceH',drop+2+'px');set('--iceY',-low-drop+'px')}
  }
 }
 // Окно прокручивается, поэтому его снег лежит отдельным слоем поверх рамки.
@@ -49,8 +56,9 @@ const roof=document.createElement('div');roof.id='roofSnow';roof.hidden=true;roo
 function cover(){
  const e=document.querySelector('#sheet.open');roof.hidden=!e;if(!e)return;
  const b=e.getBoundingClientRect(),w=Math.round(b.width/4)*4;if(!w)return;
+ const at=[b.left,b.top,b.width].join();if(roof.at===at)return;roof.at=at;
  Object.assign(roof.style,{left:b.left+'px',top:b.top-8+'px',width:b.width+'px',zIndex:(+getComputedStyle(e).zIndex||9)+1});
- if(roof.w!==w){roof.w=w;roof.style.backgroundImage=cap(w,8,8,3)}
+ if(roof.w!==w){roof.w=w;cap(w,8,8,3).then(url=>{if(roof.w===w)roof.style.backgroundImage=url})}
 }
 const css=document.createElement('style');css.textContent=`
 .snowy::before{content:""!important;position:absolute!important;inset:auto!important;top:var(--capY)!important;left:var(--capX)!important;width:var(--capW)!important;height:var(--capH)!important;margin:0!important;background:var(--cap) 0 0/100% 100% no-repeat!important;border:0!important;border-radius:0!important;transform:none!important;animation:none!important;opacity:1!important;pointer-events:none;z-index:3}
@@ -75,12 +83,12 @@ function festoon(shift){
  }
  // Углы: бант и лампочка.
  for(const [x,y,i] of [[10,10,0],[S-10,10,1],[S-10,S-10,2],[10,S-10,3]]){if(i<2){g.fillStyle='#d3202a';for(const s of [-1,1]){g.beginPath();g.ellipse(x+s*4.4,y-.6,4.6,2.9,s*.35,0,7);g.fill();g.beginPath();g.ellipse(x+s*2.4,y+4.6,1.5,4.2,-s*.35,0,7);g.fill()}g.fillStyle='#ff6a5e';g.beginPath();g.arc(x,y,2.2,0,7);g.fill()}else bulb(x,y,i+1)}
- return 'url('+c.toDataURL('image/png')+')';
+ return link(c);
 }
 {
- const A=festoon(0),B=festoon(1),frame='96/20px/6px round',sel=n=>['.carousel .unit .slide img','.rankFace img','.trophies article>img'].map(q=>n+' '+q).join();
+ Promise.all([festoon(0),festoon(1)]).then(([A,B])=>{const frame='96/20px/6px round',sel=n=>['.carousel .unit .slide img','.rankFace img','.trophies article>img'].map(q=>n+' '+q).join();
  css.textContent+=':root{--fest:'+A+';--fest2:'+B+'}'+sel('#ops #sheet')+'{box-sizing:border-box;border:8px solid transparent;border-image:var(--fest) '+frame+'}#ops #sheet .trophies article>img{border-width:12px;border-image-width:17px;border-image-outset:0}#ops .rankFace{overflow:visible}#ops #sheet .rankFace img{border-radius:8px}#ops #sheet .carousel .unit.lock .slide img{border-image-source:var(--fest2)}'+
- '@keyframes festoon{0%,49%{border-image-source:var(--fest)}50%,100%{border-image-source:var(--fest2)}}'+sel(':root[data-fx=high] #ops #sheet')+'{animation:festoon 1.8s step-end infinite}@media(prefers-reduced-motion:reduce){'+sel(':root #ops #sheet')+'{animation:none!important}}';
+ '@keyframes festoon{0%,49%{border-image-source:var(--fest)}50%,100%{border-image-source:var(--fest2)}}'+sel(':root[data-fx=high] #ops #sheet')+'{animation:festoon 1.8s step-end infinite}@media(prefers-reduced-motion:reduce){'+sel(':root #ops #sheet')+'{animation:none!important}}';});
 }
 const all=()=>{dress();cover()};all();setInterval(all,700);addEventListener('resize',cover);
 let wait;new MutationObserver(()=>{if(!wait)wait=requestAnimationFrame(()=>{wait=0;all()})}).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});

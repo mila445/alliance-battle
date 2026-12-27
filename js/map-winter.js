@@ -4,7 +4,7 @@ import {THREE as T} from './core.js';
 import {plan} from './winter.js';
 import {POSTS} from './map-tree.js';
 import {elf,elfMaterial,Crew} from './elf.js';
-import {northTown,level} from './map-winter-town.js';
+import {northTown,level,ready} from './map-winter-town.js';
 import {AMBER,LAMP,WARM} from './winter-night.js';
 const {sin,cos,PI,atan2,min,max}=Math;
 // ---------- метель: налетает раз в двенадцать минут на две с половиной минуты, одинаково у всех ----------
@@ -35,7 +35,14 @@ function blizzard(world){
   dispose(){for(const m of [haze,flakes]){m.removeFromParent();m.geometry.dispose();m.material.dispose()}}
  };
 }
+// Праздник собирается один раз: при следующем открытии карты та же группа просто ставится в новую сцену.
+let kept=null;
+export {ready};
 export function holiday(world){
+ if(!kept){const root=new T.Group();root.name='holiday';kept={root,...build(root)}}
+ world.add(kept.root);kept.fresh();return kept;
+}
+function build(world){
  const material=elfMaterial(),crews=[[0x2f9a4f,0xd8232a],[0xc92a35,0x2f9a4f]].map(c=>new Crew(world,elf(...c,true),material,12)),o=new T.Object3D(),wind=blizzard(world);
  let town=null;
  return {
@@ -46,7 +53,9 @@ export function holiday(world){
   draw(t,span,x,z,aspect,zone,scenery,festoon,night){
    const k=night?.level||0;
    for(const c of crews)c.begin();
-   if(zone&&(!town||town.quality!==level()||town.zone.x!==zone.x||town.zone.y!==zone.y)){town?.dispose();town=northTown(world,zone)}
+   // Не готов (сменили графику) — достраиваем по кусочку за кадр, карта при этом не замирает.
+   if(zone&&(!town||town.quality!==level()||town.zone.r!==zone.r)){if(ready()){town?.dispose();town=northTown(world,zone)}}
+   if(town&&zone&&(town.zone.x!==zone.x||town.zone.y!==zone.y))town.move(zone);
    town?.draw(t,span,x,z,festoon,night);
    if(k>.02){
     for(const q of scenery.seen('lantern')){night.spot(q.x,.5,q.z,5.4,WARM,k);night.spot(q.x,.6,q.z,3,LAMP,.7*k);night.spot(q.x,2.1,q.z,1.1,AMBER,k)}
@@ -66,6 +75,7 @@ export function holiday(world){
    for(const c of crews)c.end();
    wind.draw(t,aspect,k);
   },
-  dispose(){town?.dispose();wind.dispose();for(const c of crews)c.dispose();material.dispose()}
+  fresh(){town?.fresh()},
+  leave(world){if(kept.root.parent===world)world.remove(kept.root)}
  };
 }

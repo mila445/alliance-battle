@@ -28,10 +28,18 @@ const PILES=[[-4.8,11.6,.3],[4.9,11.2,2],[-5.2,13.6,1.2],[5.6,8,.8],[-5.9,8.4,2.
 // ---------- свет считаем заранее ----------
 const SUN=new T.Vector3(-40,65,24).normalize(),RAY=new T.Color(0xfff0de),SKY=new T.Color(0xe3efff),SOIL=new T.Color(0x8fa8c8);
 function merge(list){
- const n=list.reduce((a,[g])=>a+g.attributes.position.count,0),P=new Float32Array(n*3),C=new Uint8Array(n*4),v=new T.Vector3(),nm=new T.Matrix3();let at=0,q=0;
- for(const [g,m] of list){const {position,normal,color}=g.attributes;nm.getNormalMatrix(m);for(let i=0;i<position.count;i++,at+=3,q+=4){v.fromBufferAttribute(position,i).applyMatrix4(m).toArray(P,at);v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize();
-  const d=max(0,v.dot(SUN))*2.25,h=.5+.5*v.y,lit=k=>(2.05*(SOIL[k]*(1-h)+SKY[k]*h)+d*RAY[k])/PI;
-  C[q]=min(255,color.getX(i)*lit('r')*255);C[q+1]=min(255,color.getY(i)*lit('g')*255);C[q+2]=min(255,color.getZ(i)*lit('b')*255);C[q+3]=255}}
+ const n=list.reduce((a,[g])=>a+g.attributes.position.count,0),P=new Float32Array(n*3),C=new Uint8Array(n*4),nm=new T.Matrix3();let at=0,q=0;
+ const base=['r','g','b'].map(k=>2.05*(SOIL[k]+SKY[k])/2/PI),tilt=['r','g','b'].map(k=>2.05*(SKY[k]-SOIL[k])/2/PI),ray=['r','g','b'].map(k=>2.25*RAY[k]/PI);
+ for(const [g,m] of list){
+  const p=g.attributes.position.array,r=g.attributes.normal.array,c=g.attributes.color.array,e=m.elements,k=nm.getNormalMatrix(m).elements;
+  for(let i=0;i<p.length;i+=3,at+=3,q+=4){
+   const x=p[i],y=p[i+1],z=p[i+2],a=r[i],b=r[i+1],d=r[i+2];
+   P[at]=e[0]*x+e[4]*y+e[8]*z+e[12];P[at+1]=e[1]*x+e[5]*y+e[9]*z+e[13];P[at+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+   let u=k[0]*a+k[3]*b+k[6]*d,v=k[1]*a+k[4]*b+k[7]*d,w=k[2]*a+k[5]*b+k[8]*d;const l=Math.sqrt(u*u+v*v+w*w)||1;u/=l;v/=l;w/=l;
+   const sun=max(0,u*SUN.x+v*SUN.y+w*SUN.z);
+   for(let j=0;j<3;j++)C[q+j]=min(255,c[i+j]*(base[j]+tilt[j]*v+sun*ray[j])*255);C[q+3]=255;
+  }
+ }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('color',new T.BufferAttribute(C,4,true));g.computeBoundingSphere();return g;
 }
 const one=g=>merge([[g,M()]]);
@@ -67,32 +75,47 @@ function sign(){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;
 }
 let kit=null;
-// Собирается один раз на уровень графики и остаётся до следующего открытия карты.
-function build(q){
- if(kit?.q===q)return kit;
+const COATS=[[0xe0453a,0x2f8fe0],[0x2f7fd0,0xffc02e],[0x35a860,0xe0453a],[0xf2a63a,0x8a4fc0]];
+const people=q=>({kids:(q>1?COATS:COATS.slice(0,q?3:2)).map(c=>()=>kid(...c)),elves:[[0x2f9a4f,RED],[0xc92a35,0x2f9a4f]].map(c=>()=>elf(...c)),skaters:q?[0x2f9a4f,0xc92a35].map(c=>()=>elf(c,0xf0b840,true)):[]});
+// Собирается один раз на уровень графики, по кусочку: под экраном загрузки между кусочками успевает рисоваться сама загрузка.
+let job=null;
+export function ready(q=level()){
+ if(kit?.q===q)return true;
+ if(job?.q!==q)job={q,it:make(q)};
+ if(job.it.next().done)job=null;
+ return kit?.q===q;
+}
+function build(q){while(!ready(q));return kit}
+function* make(q){
  const list=[],glass=[],heads=[],put=(g,m)=>list.push([g,m]),lit=(gs,m)=>{for(const g of gs)glass.push(g.clone().applyMatrix4(m))};
  const some=(a,k)=>a.slice(0,k);
- put(yard(q),M());put(grandTree(q),M(TREE[0],.12,TREE[1]));put(throne(),M(SEAT[0],.15,SEAT[1],0,1.55));put(gate(),M(GATE[0],.1,GATE[1],0,.92));
- {const m=M(PLANT[0],.1,PLANT[1],PLANT[2]),[g,w]=factory(q);put(g,m);lit(w,m)}
- {const m=M(MAIL[0],.1,MAIL[1],MAIL[2]),[g,b,w]=mail(q);put(g,m);put(b,m);lit(w,m)}
- {const m=M(CASTLE[0],.05,CASTLE[1],CASTLE[2],.86),[g,w]=palace(q);put(g,m);lit(w,m)}
- {const m=M(TOWER[0],.05,TOWER[1],0,.92),[g,w]=clock(q);put(g,m);lit(w,m)}
- for(const [x,z,a,o] of q?LODGES:LODGES.filter((_,i)=>i%2===0)){const m=M(x,.08,z,a),[g,w]=lodge({...o,q});put(g,m);lit(w,m)}
- if(q>1){const S=[0,1].map(i=>house(i));for(const [x,z,a,i,s] of GINGER){const m=M(x,.08,z,a,s);put(S[i][0],m);lit(S[i][1],m)}}
- put(ferris.base(),M(WHEEL[0],.1,WHEEL[1],WHEEL[2]));put(carousel.base(),M(RIDE[0],.1,RIDE[1]));put(hill(q),M(SLOPE[0],.1,SLOPE[1],SLOPE[2]));
- STALLS.forEach(([x,z],i)=>put(stall([RED,0x2f8f5b,0x2f6fc4][i],i,q),M(x,.1,z,1.15)));
- const F=[0,1].map(i=>fir(q,3.6+i*.8));some(FIRS,q>1?26:q?18:10).forEach(([x,z,h],i)=>put(F[i%2],M(x,.05,z,i,h/4)));
+ put(yard(q),M());yield;put(grandTree(q),M(TREE[0],.12,TREE[1]));yield;put(throne(),M(SEAT[0],.15,SEAT[1],0,1.55));put(gate(),M(GATE[0],.1,GATE[1],0,.92));
+ yield;{const m=M(PLANT[0],.1,PLANT[1],PLANT[2]),[g,w]=factory(q);put(g,m);lit(w,m)}
+ yield;{const m=M(MAIL[0],.1,MAIL[1],MAIL[2]),[g,b,w]=mail(q);put(g,m);put(b,m);lit(w,m)}
+ yield;{const m=M(CASTLE[0],.05,CASTLE[1],CASTLE[2],.86),[g,w]=palace(q);put(g,m);lit(w,m)}
+ yield;{const m=M(TOWER[0],.05,TOWER[1],0,.92),[g,w]=clock(q);put(g,m);lit(w,m)}
+ for(const [x,z,a,o] of q?LODGES:LODGES.filter((_,i)=>i%2===0)){yield;const m=M(x,.08,z,a),[g,w]=lodge({...o,q});put(g,m);lit(w,m)}
+ yield;if(q>1){const S=[0,1].map(i=>house(i));for(const [x,z,a,i,s] of GINGER){const m=M(x,.08,z,a,s);put(S[i][0],m);lit(S[i][1],m)}}
+ yield;put(ferris.base(),M(WHEEL[0],.1,WHEEL[1],WHEEL[2]));put(carousel.base(),M(RIDE[0],.1,RIDE[1]));put(hill(q),M(SLOPE[0],.1,SLOPE[1],SLOPE[2]));
+ yield;STALLS.forEach(([x,z],i)=>put(stall([RED,0x2f8f5b,0x2f6fc4][i],i,q),M(x,.1,z,1.15)));
+ yield;const F=[0,1].map(i=>fir(q,3.6+i*.8));some(FIRS,q>1?26:q?18:10).forEach(([x,z,h],i)=>put(F[i%2],M(x,.05,z,i,h/4)));
  const L=post(),lamps=some(LAMPS,q>1?16:q?12:8);for(const [x,z] of lamps){put(L,M(x,.1,z,0,.8));heads.push([x,z])}
  for(const [x,z,a] of CANES)put(stick(),M(x,.1,z,a,1.15));
- if(q){const G=gift(),Y=lolly();some(PILES,q>1?10:6).forEach(([x,z,a])=>put(G,M(x,.12,z,a,1.25)));some(SWEETS,q>1?6:3).forEach(([x,z],i)=>put(Y,M(x,.1,z,i,.85)));put(bench(0),M(-10.6,.1,11.4,.75,1.05));put(bench(1),M(-14.6,.1,13,.35,1.05))}
+ yield;if(q){const G=gift(),Y=lolly();some(PILES,q>1?10:6).forEach(([x,z,a])=>put(G,M(x,.12,z,a,1.25)));some(SWEETS,q>1?6:3).forEach(([x,z],i)=>put(Y,M(x,.1,z,i,.85)));put(bench(0),M(-10.6,.1,11.4,.75,1.05));put(bench(1),M(-14.6,.1,13,.35,1.05))}
+ yield;
  // Делим на шесть кусков: чего нет на экране, видеочип пропускает целиком.
  const cells=[...Array(6)].map(()=>[]);for(const [g,m] of list){const x=m.elements[12],z=m.elements[14];cells[g===list[0][0]?0:(x<-10?0:x>10?2:1)+(z<4?0:3)].push([g,m])}
  const panes=[];for(const g of glass)panes.push(...g.attributes.position.array);
  const bulb=new T.CylinderGeometry(.49,.38,.82,6).toNonIndexed();for(const [x,z] of heads){const g=bulb.clone();g.translate(0,HEAD+.02,0);g.applyMatrix4(M(x,.1,z,0,.8));panes.push(...g.attributes.position.array)}
- const seat=clay();sitter(seat,1);const rider=clay();sitter(rider);
+ yield;const seat=clay();sitter(seat,1);const rider=clay();sitter(rider);
+ const merged=[];for(const c of cells)if(c.length){merged.push(merge(c));yield}
+ const folk={};for(const [k,list] of Object.entries(people(q))){folk[k]=[];for(const f of list){folk[k].push(f());yield}}
  kit?.all.forEach(g=>g.dispose());
- const K={q,heads,cells:cells.filter(c=>c.length).map(merge),panes:new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(panes,3)),road:roads(),star:one(star()),santa:one(seat.done()),arm:one(hand()),walk:walker(),rider:one(rider.done()),sleigh:one(sleigh(false)),
-  cars:(q?[0,1,2,3,2]:[0,1,2]).map(i=>one(wagon(i))),gear:one(gear()),wheel:one(ferris.wheel(q)),cabin:one(ferris.cabin()),wheelLamps:ferris.bulbs(q),ride:one(carousel.top(q)),rideLamps:carousel.bulbs(),sled:one(sled()),deer:deer()};
+ const K={q,heads,folk,cells:merged},rest={
+  panes:()=>new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(panes,3)),road:roads,star:()=>one(star()),santa:()=>one(seat.done()),arm:()=>one(hand()),walk:walker,rider:()=>one(rider.done()),sleigh:()=>one(sleigh(false)),
+  gear:()=>one(gear()),wheel:()=>one(ferris.wheel(q)),cabin:()=>one(ferris.cabin()),wheelLamps:()=>ferris.bulbs(q),ride:()=>one(carousel.top(q)),rideLamps:()=>carousel.bulbs(),sled:()=>one(sled()),deer};
+ for(const [k,f] of Object.entries(rest)){K[k]=f();yield}
+ K.cars=[];for(const i of q?[0,1,2,3,2]:[0,1,2]){K.cars.push(one(wagon(i)));yield}
  K.all=[...K.cells,K.panes,K.road,K.star,K.santa,K.arm,K.walk,K.rider,K.sleigh,...K.cars,K.gear,K.wheel,K.cabin,K.wheelLamps,K.ride,K.rideLamps,K.sled,K.deer];
  return kit=K;
 }
@@ -107,11 +130,12 @@ const LONG=LOOP.getLength(),PATH=new T.CatmullRomCurve3([[0,0,SEAT[1]+2.6],[3.4,
 // Сценка по секундам: встал, дошёл, сел, полёт, вернулся.
 const UP=1.1,GO=UP+STEPS/2.7,SIT=GO+.9,RUN=SIT+.8,LAND=RUN+23,OFF=LAND+.9,HOME=OFF+STEPS/2.4,END=HOME+.8,EVERY=150;
 
-export function northTown(world,zone){
- const q=level(),K=build(q),f=zone.r/30,g=new T.Group();g.name='northTown';g.position.set(zone.x,0,zone.y);g.scale.setScalar(f);world.add(g);
- const flat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),shine=new T.MeshBasicMaterial({color:0xffdf8a,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+export function northTown(world,{x:zx,y:zy,r:zr}){
+ const zone={x:zx,y:zy,r:zr};
+ const q=level(),K=build(q),f=zone.r/30,g=new T.Group();g.name='northTown';g.position.set(zone.x,0,zone.y);g.scale.setScalar(f);world.add(g);const town=g;
+ const flat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),shine=new T.MeshBasicMaterial({color:0xffdf8a,transparent:true,opacity:0,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
  const stones=new T.TextureLoader().load(new URL('../img/winter/road.webp',import.meta.url).href);stones.colorSpace=T.SRGBColorSpace;stones.wrapT=T.RepeatWrapping;stones.anisotropy=8;
- const cobble=new T.MeshBasicMaterial({map:stones,transparent:true,depthWrite:false,side:T.DoubleSide}),neon=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}),plate=new T.MeshBasicMaterial({map:sign(),transparent:true});
+ const cobble=new T.MeshBasicMaterial({map:stones,transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide}),neon=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}),plate=new T.MeshBasicMaterial({map:sign(),transparent:true});
  const mesh=(geo,mat,parent=g)=>{const m=new T.Mesh(geo,mat);m.raycast=()=>{};m.castShadow=q>1&&mat===flat;parent.add(m);return m};
  const still=K.cells.map(c=>mesh(c,flat)),lit=mesh(K.panes,shine);lit.renderOrder=1003;
  const road=mesh(K.road,cobble);road.renderOrder=1;const board=mesh(new T.PlaneGeometry(6.2,1.39),plate);board.position.set(GATE[0],.1+6.6*.92,GATE[1]+.17);board.scale.setScalar(.98);board.renderOrder=1003;
@@ -132,7 +156,7 @@ export function northTown(world,zone){
  const cogs=q?[[-3.4,4.7,1.1],[3.4,4.7,1.1],[4.55,3.95,.62]].map(([x,y,s])=>{const m=mesh(K.gear,flat);m.position.set(x,y,4.1).applyMatrix4(M(PLANT[0],.1,PLANT[1],PLANT[2]));m.rotation.order='YXZ';m.rotation.y=PLANT[2];m.scale.setScalar(s);return m}):[];
  const cars=K.cars.map(c=>{const m=mesh(c,flat);m.scale.setScalar(1.55);return m});
  // ---------- жители ----------
- const COATS=[[0xe0453a,0x2f8fe0],[0x2f7fd0,0xffc02e],[0x35a860,0xe0453a],[0xf2a63a,0x8a4fc0]],kids=(q>1?COATS:COATS.slice(0,q?3:2)).map(c=>new Crew(g,kid(...c),figure,18)),elves=[[0x2f9a4f,RED],[0xc92a35,0x2f9a4f]].map(c=>new Crew(g,elf(...c),figure,14)),skaters=q?[0x2f9a4f,0xc92a35].map(c=>new Crew(g,elf(c,0xf0b840,true),figure,5)):[];
+ const kids=K.folk.kids.map(g=>new Crew(town,g,figure,18)),elves=K.folk.elves.map(g=>new Crew(town,g,figure,14)),skaters=K.folk.skaters.map(g=>new Crew(town,g,figure,5));
  const crews=[...kids,...elves,...skaters,santa],o=new T.Object3D(),v=new T.Vector3(),w=new T.Vector3(),mt=new T.Matrix4();
  const place=(crew,x,y,z,a,s,ph,stride,wave=0,lean=0)=>{o.position.set(x,y,z);o.rotation.set(0,a,0);o.scale.setScalar(s);o.updateMatrix();crew.add(o.matrix,ph,stride,wave,lean)};
  const many=(geo,mat,n)=>{const m=new T.InstancedMesh(geo,mat,n);m.frustumCulled=false;m.raycast=()=>{};m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;g.add(m);return m};
@@ -156,6 +180,10 @@ export function northTown(world,zone){
  return {
   zone,
   quality:q,
+  // Участок мог смениться: город целиком переезжает, а не строится заново.
+  move(n){zone.x=n.x;zone.y=n.y;g.position.set(n.x,0,n.y)},
+  // Карту открыли заново: сценка начинается с покоя.
+  fresh(){last=performance.now()/1000;start=-1e9;next=null;live.length=0},
   // Санта идёт к саням и взлетает. Если он уже в пути, сценку не прерываем.
   show(){if(last-start>END+.5)start=last+.9;return start-last},
   // Где сейчас сани — для камеры: u — доля круга, over — сценка закончилась.

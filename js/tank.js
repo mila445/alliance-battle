@@ -14,10 +14,10 @@ const warn = new THREE.MeshStandardMaterial({ color: 0xe6b724, roughness: 0.6, m
 const conc = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.95, metalness: 0.05 });
 const concD = new THREE.MeshStandardMaterial({ color: 0x807b72, roughness: 0.95, metalness: 0.05 });
 const glassMat = new THREE.MeshStandardMaterial({
-  color: 0xe4f0f4, transparent: true, opacity: 0.18, roughness: 0.06, metalness: 0.1, side: THREE.DoubleSide
+  color: 0xe4f0f4, transparent: true, opacity: 0.18, roughness: 0.06, metalness: 0.1, forceSinglePass: true, side: THREE.DoubleSide
 });
 const sight = new THREE.MeshStandardMaterial({
-  color: 0xa8d8d0, transparent: true, opacity: 0.6, roughness: 0.12, metalness: 0.3, side: THREE.DoubleSide
+  color: 0xa8d8d0, transparent: true, opacity: 0.6, roughness: 0.12, metalness: 0.3, forceSinglePass: true, side: THREE.DoubleSide
 });
 const fuelMat = new THREE.MeshStandardMaterial({ color: 0xcf9a22, roughness: 0.26, metalness: 0.2 });
 

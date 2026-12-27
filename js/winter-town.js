@@ -55,7 +55,7 @@ const lampPanes=LAMPS.map(l=>bulbGlass.clone().applyMatrix4(l.at));
 // Стекло днём матовое, ночью горит поверх темноты.
 function pane(list,color,order,opacity){
  const pos=[];for(const g of list)pos.push(...g.attributes.position.array);
- const m=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3)),new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+ const m=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3)),new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
  m.renderOrder=order;m.frustumCulled=false;m.raycast=()=>{};town.add(m);return m;
 }
 pane(lampPanes,0xc9d8df,2,.75).name='lantern-off';
@@ -70,7 +70,7 @@ const stones=new T.TextureLoader().load(new URL('../img/winter/road.webp',import
  const n=220;ribbon(Array.from({length:n+1},(_,i)=>road(i/n*ROAD)),5.2);
  for(const h of HOUSES){const list=[];for(let i=0;i<=5;i++){const [x,z,a]=turn(h.side,h.u,34.9+(h.d-2.7-34.9)*i/5);list.push([x,z,a])}ribbon(list,3)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- const m=new T.Mesh(g,bare(new T.MeshLambertMaterial({map:stones,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));m.name='ginger-road';m.receiveShadow=true;m.raycast=()=>{};m.matrixAutoUpdate=false;town.add(m);
+ const m=new T.Mesh(g,bare(new T.MeshLambertMaterial({map:stones,transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));m.name='ginger-road';m.receiveShadow=true;m.raycast=()=>{};m.matrixAutoUpdate=false;town.add(m);
 }
 
 // ---------- гирлянды от фонаря к фонарю ----------

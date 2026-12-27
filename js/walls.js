@@ -2,6 +2,7 @@
 // Полоса периметра делится на 40 мест (по 10 на сторону) в долях стороны: после расширения базы всё едет вместе с краем.
 // Вышка: каменное основание, решётчатая башня, лестница, площадка с перилами, прожекторы, спаренный пулемёт и боец.
 // Забор: низкая каменная кладка, столбы-«игреки», сетка-рабица (текстура с прозрачностью), спираль колючки, изоляторы, таблички.
+import {snapshot} from './grab.js';
 import { THREE as T, scene, camera, renderer, updaters } from './core.js';
 import { CONFIG as C } from './map-config.js';
 import { mergeGeometries } from '../vendor/three/utils/BufferGeometryUtils.js';
@@ -299,9 +300,7 @@ updaters.push(t => {
 });
 
 // Миниатюры для ленты: один кадр модели вышки или секций забора.
-const thumbs = new Map();
-export function wallThumb(kind) {
-  if (thumbs.has(kind)) return thumbs.get(kind);
+export function wallThumb(kind, then) { snapshot('w/' + kind, 384, 288, () => {
   const scene2 = new T.Scene(), g = new T.Group();
   if (kind === 'tower') {
     towerParts ??= buildTower();
@@ -320,14 +319,8 @@ export function wallThumb(kind) {
   g.position.sub(c);
   const W = 384, H = 288, r = Math.max(e.x, e.y, e.z) * .6, cam = new T.OrthographicCamera(-r * W / H, r * W / H, r, -r, .1, 200);
   cam.position.set(18, 12, 24); cam.lookAt(0, 0, 0);
-  const target = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace, samples: 4 }), px = new Uint8Array(W * H * 4);
-  const old = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
-  try { renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.render(scene2, cam); renderer.readRenderTargetPixels(target, 0, 0, W, H, px); }
-  finally { renderer.setRenderTarget(old); renderer.setClearColor(color, alpha); target.dispose(); }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
-  for (let i = 0; i < H; i++) img.data.set(px.subarray(i * W * 4, (i + 1) * W * 4), (H - 1 - i) * W * 4);
-  ctx.putImageData(img, 0, 0); const url = cv.toDataURL('image/webp', .85); thumbs.set(kind, url); return url;
-}
+  return { world: scene2, camera: cam };
+}, then); }
 
 // Где стоит последняя секция забора или вышка: туда смотрит камера после постройки.
 export function lastPose({ fence, slot }) {

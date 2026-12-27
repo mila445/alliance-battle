@@ -3,7 +3,7 @@ import {warmCards} from './delivery.js';
 import {art} from './insignia.js';
 import {startAudio,sound,audible,toggleSound,volume,setVolume,announce,voiced} from './sound.js';
 import {tr,lang,languages,selectLanguage} from './i18n.js';
-import {quality,setGraphics,autoLevel} from './core.js';
+import {quality,setGraphics,autoLevel,scene} from './core.js';
 import {sync,visitBase,preview,annotate,place,panelOpen,startEdit,autoPlace,thumb,naming} from './sector.js';
 import {startTutor,replayTutor,teaching} from './tutor.js';
 import {tryPickBuilding} from './labels.js';
@@ -249,7 +249,11 @@ let region,loadingMap=false;
 let guest=localStorage.getItem('ab_guest');
 if(!guest){guest=crypto.randomUUID().replaceAll('-','');localStorage.setItem('ab_guest',guest)}
 let s,page='',tab='',pending=false,failures=0,stamp=0,timer,next=0,offline=false;
-const clock=()=>s.now+performance.now()-stamp;
+// Часы сервера без скачков: ответ в дороге бывает то быстрее, то дольше, и машины на карте дёргались бы на каждой сверке.
+// Точнее всего самый быстрый ответ: на него и опираемся, понемногу отпуская, чтобы часы не ушли.
+let lead=null;
+function setClock(){const fresh=s.now-stamp;lead=lead===null||Math.abs(fresh-lead)>1500?fresh:Math.max(fresh,lead-4)}
+const clock=()=>lead+performance.now();
 annotate(name,clock,duration);
 function toast(msg,ms=3000){const el=$('output');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,ms)}
 // Табличка после помощи союзнику: кому помогли, сколько времени сняли и что получили.
@@ -278,9 +282,14 @@ function outside(old){
  el.innerHTML='<h2>'+tr(old?'Открой игру заново':'Игра открывается в Telegram')+'</h2><p>'+tr(old?'Прошли сутки с прошлого входа. Закрой окно игры и снова нажми «Играть» в боте.':'Нажми кнопку, запусти бота и нажми «Играть».')+'</p><a href="https://t.me/AllianceBattleGameBot">'+tr('Открыть бота')+'</a>';
  document.body.append(el);
 }
+// Тихая сверка с сервером идёт сама по себе. Пока она в пути, нажатия не теряются: окна открываются сразу, а действие игрока ждёт её конца.
+// Второе нажатие, пока едет само действие, по-прежнему не считается.
+let flying=null;
+const silent=a=>a.op==='state'||a.op==='window'||a.op==='squad'&&a.act==='chat';
 async function send(action){
+ while(pending&&flying&&!silent(action))await flying;
  if(pending)return false;
- pending=true;
+ pending=true;let landed;flying=silent(action)?new Promise(r=>landed=r):null;
  let data;
  try{
   const response=await fetch('https://alliance-battle.mi-la.workers.dev/v2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,initData,lang,arrival:!s,map:!!region||undefined,center:region?.center(),...action}),signal:AbortSignal.timeout(12000)});
@@ -297,7 +306,7 @@ async function send(action){
    sheet.classList.add('open');sheet.innerHTML='<h2>'+tr('БАЗА НА ОБСЛУЖИВАНИИ')+'</h2><p>'+tr('Штаб проводит работы. Скоро вернёмся')+'</p>'+btn(tr('Повторить'),'refresh');
   }else toast(tr('Нет связи с сервером'));
   return false;
- }finally{pending=false}
+ }finally{pending=false;flying=null;landed?.()}
  if(!data.ok&&!s&&['Вход не подтверждён','expired'].includes(data.error)){outside(data.error==='expired');return false}
  if(!data.ok){
   sound('error');offline=true;toast(errors()[data.error]||tr('Действие недоступно')+' · '+data.error);next=Date.now()+5000;
@@ -342,7 +351,7 @@ async function send(action){
  if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
- failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;queueMicrotask(drawStrip);
+ failures=0;offline=false;stamp=performance.now();next=Date.now()+60000;const rank=s?.vip;s=data.state;scene.userData.mapView=s.map;setClock();queueMicrotask(drawStrip);
  sides();
  if(!first&&rank<s.vip)promote();
  // Подарок из чата: говорим и в игре, что он уже в рюкзаке.
@@ -831,7 +840,7 @@ function content(){
 // Модели точек уже загружены вместе с картой, поэтому снимок делается сразу после открытия окна.
 function fillSites(box){
  const list=[...box.querySelectorAll('[data-site]')];
- if(list.length)import('./site-thumb.js').then(({siteThumb})=>{for(const img of list)if(img.isConnected)img.src=siteThumb(img.dataset.site)}).catch(console.error);
+ if(list.length)import('./site-thumb.js').then(({siteThumb})=>{for(const img of list)if(img.isConnected)siteThumb(img.dataset.site,url=>{if(url&&img.isConnected)img.src=url})}).catch(console.error);
 }
 let placesTab='free';
 function places(){
@@ -861,8 +870,7 @@ function render(keep=true){
  fillSites(sheet);
  if(strip&&page==='vip')sheet.querySelector('.vipStrip').scrollLeft=strip;
  if(page==='tasks')for(const img of sheet.querySelectorAll('[data-site-thumb]')){
-  const url=thumb(img.dataset.siteThumb)||thumb('hq');
-  if(url)img.src=url;
+  thumb(img.dataset.siteThumb,url=>url?img.src=url:thumb('hq',spare=>{if(spare)img.src=spare}));
  }
  if(bagScroll&&sheet.querySelector('.slots'))sheet.querySelector('.slots').scrollTop=bagScroll;
  if(slide&&$('.carousel'))$('.carousel').scrollLeft=slide;
@@ -934,7 +942,7 @@ root.addEventListener('click',async e=>{
   enlarged.onclose=()=>enlarged.remove();enlarged.onclick=()=>enlarged.close();
   enlarged.showModal();sound('maximize');return;
  }
- const el=e.target.closest('[data-c]');if(!el||pending)return;
+ const el=e.target.closest('[data-c]');if(!el||pending&&!flying)return;
  const [op,id,value]=el.dataset.c.split(' ');
  if(op==='slide'){
   const rail=$('.carousel');
@@ -1288,7 +1296,7 @@ function drawStrip(){
  const rail=strip.querySelector('.cards'),left=rail?.dataset.tab===stripTab?rail.scrollLeft:0;
  strip.innerHTML=stripHtml(stripTab);
  strip.querySelectorAll('.tabs [data-c="strip '+stripTab+'"]').forEach(b=>b.classList.add('on'));
- for(const img of strip.querySelectorAll('[data-thumb]')){const k=img.dataset.thumb,url=k==='tower'||k==='fence'?wallThumb(k):thumb(k);if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(img.dataset.thumb)}))}
+ for(const img of strip.querySelectorAll('[data-thumb]')){const k=img.dataset.thumb;(k==='tower'||k==='fence'?wallThumb:thumb)(k,url=>{if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement('span'),{className:'thumb',innerHTML:art(k)}))})}
  const cards=strip.querySelector('.cards');if(cards)cards.scrollLeft=left;
 }
 function openStrip(tab=stripTab){expand(false);if(page)go('');stripTab=tab;strip.hidden=false;document.body.classList.add('stripOpen');sound('open');drawStrip()}

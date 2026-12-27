@@ -31,16 +31,25 @@ export function radarLand(){
   }
   return canvas;
  }
- return (g,x,z,range,k,c,objects,revision,size)=>{
+ // Новые клетки рисуются по одной за кадр, а при новостях с сервера переделываются только те, где правда что-то сменилось:
+ // раньше каждая сверка перерисовывала все сразу, и карта вздрагивала. Возвращает true, если что-то ещё не дорисовано.
+ const around=(i,j,objects)=>{let s='';for(const p of objects)if(p.x>=i*edge-14&&p.x<=(i+1)*edge+14&&p.y>=j*edge-14&&p.y<=(j+1)*edge+14)s+=p.x+'/'+p.y+'/'+(p.type||p.l)+';';return s};
+ return (g,x,z,range,k,c,objects,revision,size,budget=1)=>{
+  let owed=false;
   for(let i=Math.max(0,Math.floor((x-range)/edge));i<=Math.min(Math.ceil(size/edge)-1,Math.floor((x+range)/edge));i++)
    for(let j=Math.max(0,Math.floor((z-range)/edge));j<=Math.min(Math.ceil(size/edge)-1,Math.floor((z+range)/edge));j++){
     const id=i+','+j;
     let t=tiles.get(id);
     if(t?.revision!==revision){
-     if(tiles.size>=128)tiles.delete(tiles.keys().next().value);
-     t={revision,image:tile(i,j,objects)};tiles.set(id,t);
+     const sign=around(i,j,objects);
+     if(t?.sign===sign)t.revision=revision;
+     else if(budget>0){
+      budget--;if(!t&&tiles.size>=128)tiles.delete(tiles.keys().next().value);
+      t={revision,sign,image:tile(i,j,objects)};tiles.set(id,t);
+     }else owed=true;
     }
-    g.drawImage(t.image,c+(i*edge-x)*k,c+(j*edge-z)*k,k*edge,k*edge);
+    if(t)g.drawImage(t.image,c+(i*edge-x)*k,c+(j*edge-z)*k,k*edge,k*edge);
    }
+  return owed;
  };
 }
