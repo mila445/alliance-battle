@@ -128,7 +128,7 @@ function home(){
 const waiting=(key,id)=>done.has(key+':'+id)?(game.page()&&game.page()!==taught&&later(game.state())||FREE):{key,quiet:true,mark:key+':'+id,enter:()=>game.tidy()};
 function construct(k,card){
  if(q('#confirmBuild .yes'))return {...press('build3',el('#confirmBuild .yes')),open:true};
- if(q('#strip'))return {...press(k==='clan'?'clan2':'build2',()=>q('#strip '+card)?.querySelector('button')||null),enter:()=>q('#strip '+card)?.scrollIntoView({block:'nearest',inline:'center'})};
+ if(q('#strip'))return {...press('build2',()=>q('#strip '+card)?.querySelector('button')||null),enter:()=>q('#strip '+card)?.scrollIntoView({block:'nearest',inline:'center'})};
  return home()||press('build1',el('#build'));
 }
 function improve(k,s){
@@ -206,7 +206,8 @@ function choose(){
  const s=game.state();
  if(!s||game.busy()||document.querySelector('#boot,#ops dialog[open]'))return null;
  if(tour)return replay(s);
- const task=s.steps.find(x=>x.i!=null);
+ // Альянс — дело добровольное: это задание остаётся в списке, а обучение на нём не держит и прощается.
+ const task=s.steps.find(x=>x.i!=null&&x.id!=='clan');
  if(skipped||s.coach?.skip)return later(s);
  if(!task)return done.has('hello')&&!done.has('bye')?home()||info('bye'):later(s);
  const talk=firstTalk();if(talk)return talk;
@@ -225,11 +226,6 @@ function choose(){
   if(game.tab()!=='hire')return press('hire2',el('#sheet [data-c="tab hire"]'));
   if(!done.has('hire3'))return info('hire3',el('#sheet .carousel article'));
   return {...press('hire4',el('#sheet [data-c="hire rifle"]')),enter:()=>game.amount('rifle',5)};
- }
- if(task.id==='clan'){
-  if(game.page())return later(s);
-  if(s.sites.clan)return s.sites.clan.l?{...press('clan1',site('clan')),look:'clan'}:waiting('wait','clan');
-  return s.offers.clan&&!s.offers.clan.need.length?construct('clan','[data-drag^="clan"]'):null;
  }
  if(['hq','kitchen','warehouse'].includes(task.id))return improve(task.id==='kitchen'?'kitchen:0':task.id,s);
  return null;
