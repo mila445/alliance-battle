@@ -176,7 +176,7 @@ function allies(){
   (guests?'<h3>'+tr('Охраняют вашу базу')+'</h3>'+guests:'')+'<p>'+tr('Друзья и соклановцы не могут атаковать друг друга.')+'</p>'+btn(tr('Пригласить друга'),'go comrades').replace('<button','<button class="brass"');
 }
 // Сколько ещё влезет на склад: лишнее из похода пропадает.
-const roomFor=r=>Math.max(0,Math.floor(s.caps[r]-s.safe.res[r]-shown(r)));
+const roomFor=r=>Math.max(0,Math.floor(s.caps[r]-shown(r)));
 function roomHint(p){
  const list=p.type?['fuel','energy','food'].filter(r=>r===p.type):['fuel','energy','food'];
  return s.strict&&list.length?'<p class="haulHint">'+tr('Сейчас на складе свободно')+' '+entries(Object.fromEntries(list.map(r=>[r,roomFor(r)])))+'. '+tr('Что не влезет, пропадёт.')+'</p>':'';
@@ -512,7 +512,7 @@ function hiring(k){
 // Тип войск виден, только когда его здание построено (в режиме показа — всё).
 const opened=k=>s.demo||k==='troops'||Object.keys(s.sites).some(x=>kind(x)===({vehicles:'factory',air:'hangar',scouts:'intel'})[k]);
 function bunker(){
- return '<b id="capacity"></b><p>'+tr('На каждый ресурс до')+' '+fmt(s.hide.res)+' · '+tr('бойцов всего')+' '+s.hide.army+'</p>'+
+ return '<b id="capacity"></b><p>'+tr('На каждый ресурс до')+' '+fmt(s.hide.res)+' · '+tr('бойцов всего')+' '+s.hide.army+'</p><p>'+tr('Спрятанное не занимает склад, не тратится и не достанется врагу. Достать можно столько, сколько влезет на склад.')+'</p>'+
  Object.keys(s.safe.res).map(r=>panel(name(r),qty(r,Math.floor(Math.max(s.safe.res[r],Math.min(s.hide.res,s.res[r]+s.safe.res[r]))),s.safe.res[r]))).join('')+
  '<p>'+tr('Командиров можно прятать без ограничений, места они не занимают.')+'</p>'+s.roster.filter(u=>(u.commander||opened(u.kind))&&(s.army[u.id]||s.safe.army[u.id])).sort((a,b)=>!!b.commander-!!a.commander).map(u=>panel('<img class="mini" src="'+picture(u)+'">'+tr(u.name),qty(u.id,(s.army[u.id]||0)+(s.safe.army[u.id]||0),s.safe.army[u.id]||0))).join('')+btn(tr('Сохранить'),'reserve')+btn(tr('Вернуть всё'),'release');
 }
@@ -593,7 +593,7 @@ function status(first){
 function details(b,plan){
  const space=s.space[({range:'vehicles',airfield:'air',barracks:'troops'})[b]];
  let note=space?tr('Занято')+' '+space.used+' '+tr('из')+' '+space.max:'';
- if(['warehouse','tank'].includes(b))note=(b==='warehouse'&&s.sites['warehouse:1']?tr('Всего на двух складах')+':<br>':'')+(b==='tank'?['fuel']:['energy','food']).map(k=>name(k)+' · '+fmt(s.res[k]+s.safe.res[k])+' / '+fmt(s.caps[k])).join('<br>');
+ if(['warehouse','tank'].includes(b))note=(b==='warehouse'&&s.sites['warehouse:1']?tr('Всего на двух складах')+':<br>':'')+(b==='tank'?['fuel']:['energy','food']).map(k=>name(k)+' · '+fmt(s.res[k])+' / '+fmt(s.caps[k])).join('<br>');
  if(b==='hq')note=tr('Защита базы')+' · '+fmt(s.defense||0)+'<br>'+tr('Строители')+' · '+s.jobs.filter(j=>j.op==='build').length+' / '+s.builders;
  const metric=plan.output?tr('Добыча в час'):space?tr('Места'):b==='bunker'?tr('Запасы / пехота'):b==='hospital'?tr('Скидка на лечение, %'):['warehouse','tank'].includes(b)?tr('Вместимость'):tr('Мощь здания');
  return [note,metric];
@@ -1382,7 +1382,7 @@ function compact(n){
 function shown(r){
  if(r==='tokens')return s.tokens;
  if(!s.income[r])return s.res[r];
- const limit=s.caps[r]-s.safe.res[r];
+ const limit=s.caps[r];
  return Math.max(s.res[r],Math.min(limit,s.res[r]+s.income[r]*Math.max(0,clock()-s.now)/3600000));
 }
 function counter(r){

@@ -277,15 +277,22 @@ function salute(k,x,y,t){
 const widths=new Map(),wide=text=>{let n=widths.get(text);if(n===undefined){if(widths.size>400)widths.clear();widths.set(text,n=ctx.measureText(text).width)}return n};
 const plaques=new Map();
 // Склад или бак заполнен: добыча стоит, над зданием янтарная табличка.
-const brim=(kind,at)=>(kind==='tank'?['fuel']:kind==='warehouse'?['energy','food']:[]).some(r=>state.res[r]+(state.safe?.res[r]||0)+(state.income?.[r]||0)*Math.max(0,at-state.now)/3600000>=state.caps[r]-1);
+// На складе два вида запасов. Полон один – на табличке его значок и «полно», полны оба – «Полон». Спрятанное в бункере места не занимает.
+const topped=(r,at)=>state.res[r]+(state.income?.[r]||0)*Math.max(0,at-state.now)/3600000>=state.caps[r]-1;
+function brim(kind,at){
+ if(kind==='tank')return topped('fuel',at)?'all':'';
+ if(kind!=='warehouse')return '';
+ const e=topped('energy',at),f=topped('food',at);
+ return e&&f?'all':e?'energy':f?'food':'';
+}
 // Хранилище полно — добыча стоит, значок сырья над качалкой не бежит.
-const stalled=kind=>{const r=({wind:'energy',pump:'fuel',kitchen:'food'})[kind];return !!r&&!foreign&&state.res[r]+(state.safe?.res[r]||0)>=state.caps[r]-1};
-function plaque(label,width,d,hot=false){
- const id=label+'|'+width+'|'+d+hot;let c=plaques.get(id);if(c)return c;
+const stalled=kind=>{const r=({wind:'energy',pump:'fuel',kitchen:'food'})[kind];return !!r&&!foreign&&state.res[r]>=state.caps[r]-1};
+function plaque(label,width,d,hot=false,icon=null,mark=''){
+ const id=label+'|'+width+'|'+d+hot+mark;let c=plaques.get(id);if(c)return c;
  if(plaques.size>160)plaques.clear();
  c=document.createElement('canvas');c.width=Math.ceil((width+4)*d);c.height=Math.ceil(22*d);const g=c.getContext('2d');
  g.scale(d,d);g.font='bold 11px system-ui';g.textAlign='center';g.fillStyle=hot?'#f2a31ff2':'rgba(12,22,26,.87)';g.strokeStyle=hot?'#3a2203':'rgba(230,203,146,.86)';
- g.beginPath();g.roundRect(2.5,1.5,width-1,18,6);g.fill();g.stroke();g.fillStyle=hot?'#2a1600':'#fff0c5';g.fillText(label,2+width/2,14);
+ g.beginPath();g.roundRect(2.5,1.5,width-1,18,6);g.fill();g.stroke();g.fillStyle=hot?'#2a1600':'#fff0c5';if(icon)g.drawImage(icon,5,2.5,16,16);g.fillText(label,2+width/2+(icon?8:0),14);
  plaques.set(id,c);return c;
 }
 export function annotate(name,clock,duration){
@@ -317,7 +324,7 @@ export function annotate(name,clock,duration){
    const arrow=task&&(({pump2:'pump:1',rifles:'voenkomat',studyStart:'research',study:'research'})[task.id]||task.id)===k.replace(/:0$/,'');
    // Запас по дальности: на границе масштаба табличка не включается и не гаснет каждый кадр.
    const near=m.shown?1.08:1;
-   const hot=!foreign&&!j&&!arrow&&brim(kind,clock());
+   const hot=!foreign&&!j&&!arrow?brim(kind,clock()):'';
    if(!j&&!arrow&&!hot&&b!==home&&(camera.userData.range>82*near||depth>6100*near)){m.shown=false;m.a=0;continue}
    m.shown=true;
    list.push({k,x,y,j,kind,arrow,hot,p,m,priority:(j?1e6:0)+(arrow?1e5:0)+(hot?5e4:0)+(m.visible?120:0)-depth});
@@ -356,7 +363,7 @@ export function annotate(name,clock,duration){
     }
     ctx.globalAlpha=A;
    }
-   if(hot){const t=tr('Полон'),fw=Math.ceil((wide(t)+12)/2)*2,c=plaque(t,fw,d,true);ctx.drawImage(c,Math.round((x-fw/2-2)*d)/d,Math.round((y-35)*d)/d,c.width/d,c.height/d)}
+   if(hot){const one=hot!=='all',icon=one?goodsIcon(hot):null,t=tr(one?'полно':'Полон'),fw=Math.ceil((wide(t)+12+(icon?16:0))/2)*2,c=plaque(t,fw,d,true,icon,icon?hot:'');ctx.drawImage(c,Math.round((x-fw/2-2)*d)/d,Math.round((y-35)*d)/d,c.width/d,c.height/d)}
    if(arrow){ctx.fillStyle='#ffdb80';ctx.font='bold 20px system-ui';ctx.fillText('▼',x,y-17);ctx.font='bold 11px system-ui'}
    else if(state.plans[k]?.output&&!stalled(kind)){
     const f=(now/3000+p.z*.1+2)%1;

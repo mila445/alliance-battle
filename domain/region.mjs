@@ -111,7 +111,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
  }
  // Что не поместилось на склад, пропадает. Отряды, вышедшие до новых правил, ещё кладут лишнее в рюкзак.
  function store(s,k,n,strict){
-  const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.safe.res[k]-s.res[k])));
+  const add=k==='steel'?n:Math.min(n,Math.max(0,Math.floor(metrics(s).caps[k]-s.res[k])));
   s.res[k]+=add;
   if(n>add&&!strict)s.bag[k]=(s.bag[k]||0)+n-add;
   return strict?add:n;

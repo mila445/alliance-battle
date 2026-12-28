@@ -197,7 +197,7 @@ function later(s){
  // На базе не чаще одного рассказа в минуту и только когда игрок ничем не занят.
  if(game.region()||q('#strip')||q('#confirmBuild .yes')||q('#ops nav.expanded')||performance.now()<calmAt)return null;
  const k=[[!s.demo&&s.hurt.length&&s.sites.hospital?.l,'hurt'],...[30,25,20,15,10,7,5,4,3].map(l=>[!s.demo&&s.sites.hq.l>=l,'u'+l]),
-  [!s.demo&&s.sites.hq.l===10,'ranks'],[s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]+(s.safe?.res[r]||0)>=s.caps[r]-1),'full']].find(([on,k])=>on&&(k==='full'?daily():fresh(k)))?.[1];
+  [!s.demo&&s.sites.hq.l===10,'ranks'],[s.newbie&&s.shield>s.now&&s.shield-s.now<12*3600000,'calm'],[!s.demo&&['fuel','energy','food'].some(r=>s.res[r]>=s.caps[r]-1),'full']].find(([on,k])=>on&&(k==='full'?daily():fresh(k)))?.[1];
  if(!k)return null;
  return {...info(k,k==='hurt'?site('hospital'):/^u/.test(k)?el('#build'):null),story:true,look:k==='hurt'?'hospital':undefined};
 }

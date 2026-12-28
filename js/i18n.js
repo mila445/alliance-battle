@@ -44,6 +44,8 @@ export const dictionary={
 "Сейчас на складе свободно":["Зараз на складі вільно","Free storage now"],
 "Что не влезет, пропадёт.":["Що не влізе, пропаде.","Anything that doesn't fit is lost."],
 "Полон":["Повний","Full"],
+"полно":["повно","full"],
+"Спрятанное не занимает склад, не тратится и не достанется врагу. Достать можно столько, сколько влезет на склад.":["Сховане не займає склад, не витрачається й не дістанеться ворогу. Дістати можна стільки, скільки влізе на склад.","Hidden goods take no storage space, are never spent and stay safe from raids. You can take out as much as your storage can hold."],
 "В походе спасают только медики: без них павшие гибнут насовсем. Дома часть бойцов спасает сам госпиталь.":["У поході рятують лише медики: без них полеглі гинуть назавжди. Вдома частину бійців рятує сам шпиталь.","On a march only medics save lives: without them the fallen are lost for good. At home the hospital itself saves some of the troops."],
 "Раненых спасает госпиталь, а медики в отряде — ещё больше.":["Поранених рятує шпиталь, а медики в загоні — ще більше.", "A hospital saves the wounded, and medics in the squad save even more."],
  "Без добычи":["Без здобичі","No loot"],

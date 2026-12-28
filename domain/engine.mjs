@@ -350,7 +350,7 @@ function accrue(s,t){
  if(t<=s.t)return;
  const {income,caps}=metrics(s);
  for(const r of goods){
-  const limit=caps[r]-s.safe.res[r];
+  const limit=caps[r];
   if(s.res[r]>=limit)continue;
   s.res[r]=Math.min(limit,s.res[r]+income[r]*(t-s.t)/3600000);
   if(s.res[r]>=limit)notify(s,r==='fuel'?'tank':'warehouse',t);
@@ -668,11 +668,13 @@ export function inviteClaim(s,done){
 }
 export function spend(s,n){check(positive(n)&&s.tokens>=n,'tokens');s.tokens-=n;s.spent+=n}
 function reserve(s,input){
- const cap=metrics(s).hide;
+ const {hide:cap,caps}=metrics(s);
  const safe={army:{},res:{}};
  for(const r of goods){
-  const v=input?.res?.[r],total=s.res[r]+s.safe.res[r];
+  let v=input?.res?.[r];const total=s.res[r]+s.safe.res[r];
   check(Number.isSafeInteger(v)&&v>=0&&v<=total&&v<=Math.max(cap.res,s.safe.res[r]),'limit');
+  // Спрятанное на складе места не занимает, поэтому достать можно не больше, чем туда влезет. Остаток ждёт в бункере.
+  v=Math.max(v,s.safe.res[r]-Math.max(0,floor(caps[r]-s.res[r])));
   safe.res[r]=v;
  }
  for(const {id} of units){
@@ -848,7 +850,7 @@ export function act(s,a,t){
  }
  if(op==='xtree'){
   check(s.xtree?.day!==s.day,'claimed');
-  const r=goods[Math.min(goods.length-1,floor(Math.random()*goods.length))],n=C.xtree.n,kept=metrics(s).caps[r]-s.safe.res[r]-Math.ceil(s.res[r])<n;
+  const r=goods[Math.min(goods.length-1,floor(Math.random()*goods.length))],n=C.xtree.n,kept=metrics(s).caps[r]-Math.ceil(s.res[r])<n;
   // На складе нет места — подарок ждёт в рюкзаке.
   if(kept)gift(s,{[r]:n});else s.res[r]+=n;
   s.xtree={day:s.day,r,n,kept};return;
@@ -866,7 +868,7 @@ export function act(s,a,t){
   check(own(s.bag,id)&&positive(n)&&s.bag[id]>=n);
   let used=n;
   if(goods.includes(id)){
-   used=Math.min(n,Math.max(0,metrics(s).caps[id]-s.safe.res[id]-Math.ceil(s.res[id])));
+   used=Math.min(n,Math.max(0,metrics(s).caps[id]-Math.ceil(s.res[id])));
    check(used>0,'full');s.res[id]+=used;
   }else if(id==='steel'&&C.STEEL_ENABLED)s.res.steel+=n;
   else if(id==='tokens')s.tokens+=n;

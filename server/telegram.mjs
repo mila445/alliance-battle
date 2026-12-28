@@ -455,7 +455,7 @@ export async function deliver(s,env,now){
 export function nextAlert(s,state,now){
  const next=s.jobs.map(j=>j.end);
  for(const [k,rate] of Object.entries(state.income)){
-  const free=state.caps[k]-s.res[k]-s.safe.res[k];
+  const free=state.caps[k]-s.res[k];
   if(rate>0&&free>0)next.push(now+Math.ceil(free/rate*3600000));
  }
  if(s.streak&&(s.lastDay===s.day||s.warned!==s.day)){

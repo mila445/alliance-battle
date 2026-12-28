@@ -43,6 +43,14 @@ const choice={res:{fuel:600,food:0,energy:0},army:{rifle:10,'10459':10}};
 doIt({op:'reserve',choice});assert.equal(s.army.rifle,75);assert.equal(s.safe.army['10459'],10);
 assert.throws(()=>doIt({op:'reserve',choice:{...choice,army:{rifle:11,'10459':10}}}));
 doIt({op:'release'});assert.equal(s.army.rifle,85);
+{ // Бункер отдельно от склада: спрятанное не мешает добыче, а достать можно только то, что влезет.
+ const b=fresh(false);b.sites.bunker={...b.sites.warehouse,k:'bunker',l:5};const cap=view(b).caps.food,put=n=>act(b,{op:'reserve',choice:{res:{fuel:0,energy:0,food:n},army:{}}},b.t);
+ const hide=Math.min(view(b).hide.res,Math.floor(cap/2));b.res.food=cap;put(hide);
+ assert.equal(b.safe.res.food,hide);assert.equal(b.res.food,cap-hide);
+ settle(b,b.t+400*3600000);assert.equal(b.res.food,cap,'склад добирается до края');assert.equal(b.safe.res.food,hide);
+ put(0);assert.equal(b.safe.res.food,hide,'склад полон – запас остаётся в бункере');assert.equal(b.res.food,cap);
+ b.res.food=cap-10.5;put(0);assert.equal(b.safe.res.food,hide-10);assert(b.res.food<=cap);
+}
 doIt({op:'study',k:'research',id:'economy:fuel:0'});
 advance(31000);assert(Math.abs(view(s).income.fuel-606*CONFIG.pace.output)<1e-8);
 doIt({op:'build',k:'warehouse'});assert(help(s,s.seq,'a',t));assert.equal(s.sites.warehouse.l,2);
