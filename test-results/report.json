@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-28T00:49:14.322Z",
+  "startedAt": "2026-12-28T11:27:28.766Z",
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
@@ -518,15 +518,15 @@
   ],
   "mobile": {
     "preset": "low",
-    "peak": 169,
+    "peak": 156,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
-    "frames": 24,
-    "ms": 4026,
-    "fps": 5.96,
-    "calls": 161,
-    "triangles": 344144,
+    "frames": 25,
+    "ms": 4123,
+    "fps": 6.06,
+    "calls": 156,
+    "triangles": 344478,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -537,15 +537,15 @@
   },
   "high": {
     "preset": "high",
-    "peak": 157,
+    "peak": 156,
     "backend": "SwiftShader",
     "width": 375,
     "height": 740,
     "frames": 17,
-    "ms": 4114,
-    "fps": 4.13,
-    "calls": 151,
-    "triangles": 344392,
+    "ms": 4069,
+    "fps": 4.18,
+    "calls": 155,
+    "triangles": 344184,
     "chunks": 4,
     "terrainTriangles": 33800,
     "frozen": [],
@@ -557,13 +557,13 @@
   "mapMotion": [
     {
       "preset": "low",
-      "windows": 12,
+      "windows": 16,
       "frames": 602,
       "calls": 62,
-      "triangles": 68364,
+      "triangles": 68908,
       "mean": 50,
-      "p95": 50.3,
-      "long": 212,
+      "p95": 51.1,
+      "long": 253,
       "before": {
         "geometries": 1740,
         "textures": 19
@@ -583,12 +583,12 @@
     {
       "preset": "low",
       "windows": 16,
-      "frames": 896,
+      "frames": 881,
       "calls": 15,
       "triangles": 32286,
-      "mean": 33.59,
-      "p95": 35.9,
-      "long": 1,
+      "mean": 34.15,
+      "p95": 38,
+      "long": 0,
       "before": {
         "geometries": 1739,
         "textures": 23
@@ -608,11 +608,11 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 179,
+      "frames": 174,
       "calls": 43,
-      "triangles": 73772,
-      "mean": 33.42,
-      "p95": 35.3,
+      "triangles": 73844,
+      "mean": 34.34,
+      "p95": 38.3,
       "long": 2,
       "before": {
         "geometries": 1740,
@@ -633,22 +633,22 @@
     {
       "preset": "high",
       "windows": 4,
-      "frames": 163,
+      "frames": 154,
       "calls": 16,
       "triangles": 48497,
-      "mean": 36.91,
-      "p95": 43.9,
-      "long": 0,
+      "mean": 39.06,
+      "p95": 46.5,
+      "long": 2,
       "before": {
         "geometries": 1739,
         "textures": 24
       },
       "after": {
-        "geometries": 1741,
+        "geometries": 1742,
         "textures": 25
       },
       "returned": {
-        "geometries": 1741,
+        "geometries": 1742,
         "textures": 25
       },
       "rate": 1,
@@ -660,20 +660,20 @@
       "windows": 4,
       "frames": 116,
       "calls": 43,
-      "triangles": 63548,
-      "mean": 51.56,
-      "p95": 51.3,
+      "triangles": 63512,
+      "mean": 51.87,
+      "p95": 56.2,
       "long": 55,
       "before": {
-        "geometries": 1742,
-        "textures": 19
-      },
-      "after": {
         "geometries": 1743,
         "textures": 19
       },
+      "after": {
+        "geometries": 1744,
+        "textures": 19
+      },
       "returned": {
-        "geometries": 1742,
+        "geometries": 1743,
         "textures": 19
       },
       "rate": 4,
@@ -683,22 +683,22 @@
     {
       "preset": "low",
       "windows": 4,
-      "frames": 140,
+      "frames": 128,
       "calls": 15,
       "triangles": 22802,
-      "mean": 43.21,
-      "p95": 49.3,
-      "long": 4,
+      "mean": 46.94,
+      "p95": 55.3,
+      "long": 32,
       "before": {
-        "geometries": 1741,
+        "geometries": 1742,
         "textures": 23
       },
       "after": {
-        "geometries": 1741,
+        "geometries": 1742,
         "textures": 24
       },
       "returned": {
-        "geometries": 1741,
+        "geometries": 1742,
         "textures": 24
       },
       "rate": 4,
@@ -706,6 +706,6 @@
       "baseline": false
     }
   ],
-  "finishedAt": "2026-12-28T00:58:11.234Z",
+  "finishedAt": "2026-12-28T11:36:48.357Z",
   "ok": true
 }
