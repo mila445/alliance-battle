@@ -18,6 +18,7 @@
 #ops b,#ops h3{color:var(--gold)}
 #ops article{border:1px solid #52646d;border-radius:10px;margin:7px 0;background:#0b1921b8;padding:10px}
 #ops p{margin:6px 0;color:#c9d8db}
+#ops .stuck{color:#ffb98a}
 #ops .tiles,#ops .cards{display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
 #ops .tiles button{min-height:53px}
 #ops .cards{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px}
