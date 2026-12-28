@@ -131,6 +131,7 @@ body:has(#sheet.open) #hud{pointer-events:none}
 #sheet.vk .lack{font-size:13px;color:#ffaca0;margin-top:8px}
 #sheet.vk .deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
 #sheet.vk .deck::-webkit-scrollbar{display:none}
+#sheet .stuck,#sheet.vk .unit p.stuck{color:#ffb98a!important;margin:6px 0}
 #sheet.vk .unit{flex:0 0 100%;min-width:0;display:block;scroll-snap-align:start;scroll-snap-stop:always;border:none;padding:0;opacity:1}
 #sheet.vk .portrait img{width:34%;height:clamp(104px,19vh,168px);object-position:center 20%}
 #sheet.vk .portrait b{font-size:20px}
