@@ -1,5 +1,5 @@
 import {alignRing,ringAction} from './ring.mjs';
-import {playKey} from './limited.mjs';
+import {playKey,above} from './limited.mjs';
 import {statueLend,statueSeen,statueAct,statueTidy,statueView,statueGuest} from './statues.mjs';
 import {translate} from '../js/i18n.js';
 import {regional} from './region-store.mjs';
@@ -454,7 +454,7 @@ export class Player extends Legacy {
     const news=await db.get('bulletin');
     if(news&&!news.done&&env.BOT_TOKEN&&env.SEND_NOTICES==='true'){
       const users=registry(db,{op:'recipients',cursor:news.cursor},now);
-      const post=u=>news.texts?telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.texts[u.lang]||news.texts.uk}:{text:news.texts[u.lang]||news.texts.uk}),reply_markup:{inline_keyboard:[playKey(news.texts[u.lang]?u.lang:'uk')]}}):telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.text}:{text:news.text})});
+      const post=u=>news.texts?telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.texts[u.lang]||news.texts.uk}:{text:news.texts[u.lang]||news.texts.uk,...(news.cover?{link_preview_options:above(news.cover)}:{})}),reply_markup:{inline_keyboard:[playKey(news.texts[u.lang]?u.lang:'uk')]}}):telegram(env,news.photo?'sendPhoto':'sendMessage',{chat_id:u.account.slice(3),...(news.photo?{photo:news.photo,caption:news.text}:{text:news.text})});
       let got=news.got||0;
       const late=(await Promise.all(users.map(u=>post(u).then(()=>{got++;return null},e=>/Too Many|retry after/i.test(e.message)?u:null)))).filter(Boolean);
       // Telegram попросил сбавить темп: ждём и шлём этим ещё раз. Остальные закрыли бота.

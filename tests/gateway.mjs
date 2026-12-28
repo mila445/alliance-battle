@@ -498,7 +498,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const {RULES}=await import('../server/limited.mjs'),words=()=>sent.filter(([m,x])=>m==='sendMessage'&&Object.values(RULES).includes(x.text)),k=words().length;
   await hook({update_id:920,message:{from:{id:9},chat:me,text:'/sklad'}});assert.equal(words().length,k+3);
   const go=id=>hook({update_id:id,callback_query:{id:'s'+id,from:{id:9},data:'sklad',message:{message_id:4001,chat:me}}});await go(921);await go(922);await spin();
-  assert.equal(words().length,k+3+once);assert(Object.values(RULES).every(t=>t.length<4000))}
+  assert.equal(words().length,k+3+once);assert(Object.values(RULES).every(t=>t.length<4000));assert(words().slice(k).every(([,x])=>/news-depot\.jpg$/.test(x.link_preview_options.url)))}
  // Рюкзак не ответил сразу: подарок записан в долг и сам приходит с будильником, ровно один раз.
  {const w=d=>invoke('registry:base2','world',d),have=()=>objects.get('tg:700').ctx.storage.get('base2').bag.relocate||0,was=have(),owe={op:'boxes',act:'owe',once:'-1:77',account:'tg:700',key:'relocate',n:1};
   await w(owe);await w(owe);assert.equal(have(),was);assert(hub.ctx.storage.due<=now+20000);
