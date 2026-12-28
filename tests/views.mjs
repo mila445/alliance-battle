@@ -17,6 +17,7 @@ const run=new Function('art','volume','quality','audible','tr','lang','languages
  section('const plain=', 'let guest=')+
  section('const mustered=', 'const channel=')+
  section('function details(', 'let closing')+
+ section('function shown(', 'function counter(')+
  'return content();');
 // «Улучшить» в окне здания запускает стройку сразу, а не режим установки.
 assert.match(source,/op==='build'&&!s\.sites\[id\]\?\.l/);
