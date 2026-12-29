@@ -11,7 +11,8 @@ const veils=[...box.querySelectorAll('.veil')],ring=box.querySelector('.ring'),f
 const next=box.querySelector('.next'),skip=box.querySelector('.skip');
 let game=null,cue=null,tour=0,done=new Set(),owner='';
 const q=s=>[...document.querySelectorAll(s)].find(e=>e.offsetWidth&&!e.disabled);
-const store=()=>{try{localStorage.setItem('ab_lesson_'+owner,[...done].join())}catch{}};
+// Память и в телефоне, и на сервере: советы Майора не повторяются, даже если телефон всё забыл.
+const store=()=>{try{localStorage.setItem('ab_lesson_'+owner,[...done].join())}catch{}if(done.size)game?.tell?.(...[...done].map(k=>'l:'+k))};
 // Тексты совпадают с озвучкой слово в слово.
 const lines=()=>({
  call:tr('Входящий вызов по рации. На связи майор Грач.'),
@@ -343,7 +344,7 @@ addEventListener('pointerdown',()=>{touched=performance.now()},{capture:true,pas
 function tick(){
  if(!game?.state()||document.hidden)return;
  const pid=game.state().pid;
- if(owner!==pid){owner=pid;try{done=new Set((localStorage.getItem('ab_lesson_'+pid)||'').split(',').filter(Boolean))}catch{}}
+ if(owner!==pid){owner=pid;try{done=new Set((localStorage.getItem('ab_lesson_'+pid)||'').split(',').filter(Boolean))}catch{done=new Set()}for(const k of game.state().told||[])if(k.startsWith('l:'))done.add(k.slice(2));if(done.size)store()}
  // Открыл окно или карту — значит, занят делом.
  const now=game.page()+'/'+!!game.region();if(now!==where){where=now;touched=performance.now()}
  if(!game.page()&&!game.region())led='';

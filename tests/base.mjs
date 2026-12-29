@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
+import {siteBattle,migrate,act,view,help,settle,casualties,battleLosses,scout,raidStart,defend,raidEnd,resistance,CONFIG,cells,fits} from '../domain/engine.mjs';
 CONFIG.LAUNCH=false;CONFIG.SHOWCASE=true;
 let t=Date.UTC(2026,11,19,9);
 const fresh=demo=>{const s=migrate(null,t,demo);settle(s,t);return s};
@@ -341,7 +341,19 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  settle(small,small.marches[0].end);settle(small,small.marches[0].end);
  assert.equal(small.marches[0].loot,420);
  const coins=structuredClone(base),token=coins.map.points.find(q=>q.type==='tokens');
- token.guard=null;send(coins,{rifle:1},token.id);
+ token.guard=null;
+ { // Вес: один стрелок увозит один жетон, отряд, ушедший до правила, довозит по-старому, отметка есть у каждого нового.
+  const one=structuredClone(coins);send(one,{rifle:1},token.id);assert.equal(one.marches[0].heavy,true);
+  const old=structuredClone(one);delete old.marches[0].heavy;
+  for(const [q,n] of [[one,1],[old,100]]){settle(q,q.marches[0].end);settle(q,q.marches[0].end);assert.equal(q.marches[0].loot,n)}
+  // Общая карта считает так же, как база игрока.
+  for(const [type,tier,army,n] of [['tokens',1,{rifle:56},100],['tokens',2,{10460:8},150],['tokens',2,{10460:4},80],['tokens',3,{10743:10},200],['steel',1,{10460:1},600],['steel',2,{10468:15},1000],['steel',2,{rifle:20},60],['steel',3,{10743:10},1500]]){
+   const left=CONFIG.map.yields[tier-1][type],m={army,tech:{},heavy:true,start:t,duration:1e7,eta:10,l:30};
+   assert.equal(left-siteBattle({type,tier,total:left,left},m,null,t).remaining,n,type+tier);
+   if(type==='tokens')assert.equal(siteBattle({type,tier,total:left,left},{...m,heavy:false,army:{rifle:1}},null,t).remaining,0);
+  }
+ }
+ send(coins,{rifle:56},token.id);
  const offline=structuredClone(coins);settle(offline,t+86400000);
  assert.equal(offline.tokens,100);assert.equal(offline.marches.length,0);
  settle(coins,coins.marches[0].end);assert.equal(coins.marches[0].end-coins.t,21600000);
@@ -649,4 +661,14 @@ console.log('OK: build queue, raid limits, garrison, research links, daily login
  act(s,{op:'xtree'},t);assert.equal(Math.round(all()-was),1000);assert.equal(view(s).xtree.taken,true);assert.throws(()=>act(s,{op:'xtree'},t+1000),/claimed/);
  settle(s,t+86400000);assert(!view(s).xtree.taken);act(s,{op:'xtree'},t+86400000);
  console.log('OK: xtree');
+}
+{ // Показанное игроку помнит сервер: новые видят один раз, у старых колесо и статуэтки уже отмечены.
+ const t=Date.now(),s=migrate(null,t,false);settle(s,t);assert.deepEqual(view(s).told,[]);
+ const say=(...keys)=>act(s,{op:'told',keys},t);
+ say('wheel','news:abc','l:invite');say('news:xyz','lucky:1');say('lucky:2','wheel');
+ assert.deepEqual([...s.told].sort(),['l:invite','lucky:2','news:xyz','wheel']);
+ for(const bad of [[],['<b>'],[1],'wheel',Array(121).fill('wheel')])assert.throws(()=>act(s,{op:'told',keys:bad},t));
+ say(...Array.from({length:110},(_,i)=>'l:a'+i));say(...Array.from({length:110},(_,i)=>'l:b'+i));assert(s.told.length<=160);
+ const old=structuredClone(s);delete old.told;assert(migrate(old,t,false).told.includes('wheel'));
+ console.log('OK: told once');
 }

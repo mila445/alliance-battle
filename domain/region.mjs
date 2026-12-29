@@ -60,7 +60,9 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
  }
  const point=(s,m)=>s.map.points.find(p=>p.id===m.to);
  // На точке отряд грузит сырьё ходками, поэтому увозит больше, чем при налёте на базу.
- const haul=p=>p.type==='steel'?1:c.haul[p.tier-1];
+ // Сталь и жетоны тяжёлые, чем выше ярус, тем тяжелее. Отряды, ушедшие до этого правила, довозят по-старому.
+ const haul=(p,m)=>c.weight[p.type]?m.heavy?1/c.weight[p.type][p.tier-1]:p.type==='steel'?1:Infinity:c.haul[p.tier-1];
+ const room=(cargo,p,m)=>{const k=haul(p,m);return k===Infinity?k:Math.floor(cargo*k+1e-6)};
  const hold=(s,p)=>s.demo?c.demoHold:c.hold[p.type==='tokens'?'tokens':'res'];
  function eta(s,p,speed=metrics(s).stats[3]){
   return Math.min(s.demo?c.demoMarch:c.longest,Math.max(1,Math.ceil(distance(s.map.me,p)*c.secPerCoord*(1-speed/100))));
@@ -72,7 +74,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
  // full — за сколько вывозят полную точку, от него считается скорость сбора.
  const loading=(full,total,n)=>Math.min(full,Math.max(Math.min(full,1000*c.loadMin),Math.ceil(full*n/total)+1));
  function amount(s,m,t){
-  const p=point(s,m),max=Math.min(p.left,p.type==='tokens'?Infinity:Math.floor(stat(m.tech?{tech:m.tech}:s,m.army,2)*haul(p)));
+  const p=point(s,m),max=Math.min(p.left,room(stat(m.tech?{tech:m.tech}:s,m.army,2),p,m));
   return {max,gathered:Math.min(max,Math.floor(p.total*Math.max(0,t-m.start)/(m.full||m.end-m.start)))};
  }
  function report(s,t,m,title,text,extra={}){
@@ -243,7 +245,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
   // Щит сгорает, только если точка занята уже при отправке. Встретились в пути — щит цел.
   if(p.busy){s.shield=0;s.newbie=false}
   for(const [id,n] of rows)s.army[id]-=n;
-  s.marches.push({uid:++s.seq,kind:'attack',...(strictAt(t)?{strict:true}:{}),sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,l:s.sites.hq.l,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
+  s.marches.push({uid:++s.seq,kind:'attack',heavy:true,...(strictAt(t)?{strict:true}:{}),sent:{...a.army},luck:Math.random(),challenge:!!r.shared||!!p.busy,l:s.sites.hq.l,tech:{...s.tech},to:p.id,type:p.type,at:xy(p),army:{...a.army},eta:seconds,start:t,end:t+seconds*1000});
  }
  function view(s){
   const r=ensure(s),me={...r.me,name:s.name||'AB-'+(s.pid||'').slice(0,5),l:s.sites.hq.l};
@@ -282,7 +284,7 @@ export function region(c,{byId,bonus,metrics,battleLosses,check,scout,fallen,tol
   const power=(m,i)=>stat({tech:m.tech||{}},m.army,i);
   const A=power(att,0),D=def?power(def,1)+c.guardAttack*power(def,0):0;
   const win=!def||A>D;
-  const cargo=m=>!Object.values(m.army).some(n=>n>0)?0:site.type==='tokens'?Infinity:Math.floor(power(m,2)*haul(site));
+  const cargo=m=>!Object.values(m.army).some(n=>n>0)?0:room(power(m,2),site,m);
   const result=(m,victory,rate)=>{
    const army={},losses={};
    for(const [k,n] of Object.entries(m.army)){

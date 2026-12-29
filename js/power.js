@@ -9,26 +9,28 @@ const shapes={
 };
 export const statIcon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+shapes[k]+'</svg>';
 const chip=(k,value,title,extra='')=>'<i class="stat '+k+'" title="'+title+'" aria-label="'+title+' '+value+'">'+statIcon(k)+'<b>'+value+'</b>'+(extra?'<small>'+extra+'</small>':'')+'</i>';
-// Во сколько раз больше обычного груза увозят с этой точки: там отряд ходит за сырьём несколько раз. Сталь — без ходок, жетоны места не занимают.
-export const trips=(s,p)=>!p?.type?1:p.type==='tokens'?0:p.type==='steel'?1:s.estimate?.haul?.[p.tier-1]||1;
+// Во сколько раз больше обычного груза увозят с этой точки: там отряд ходит за сырьём несколько раз. Слиток и жетон тяжёлые: там множитель меньше единицы.
+export const trips=(s,p)=>{const w=s.estimate?.weight?.[p?.type];return !p?.type?1:w?1/w[p.tier-1]:s.estimate?.haul?.[p.tier-1]||1};
 const down=n=>Math.floor(n+1e-6);
+// Меньше десяти — с десятой долей: «один стрелок увезёт 1,8 жетона» понятнее нуля.
+const fine=(n,fmt)=>n>=10||Math.abs(n-Math.round(n))<.05?fmt(Math.round(n)>n?down(n+.05):down(n)):(Math.max(.1,Math.floor(n*10+1e-6)/10)).toFixed(1).replace('.',',');
 // Памятка на карточке: сколько увезёт один такой боец с каждого яруса, со сталью и при налёте на игрока.
 export function carryNote(u,s,{fmt,tr}){
  const each=s.estimate?.units?.[u.id]?.[1],haul=s.estimate?.haul;if(u.scout||each==null||!haul)return '';
  if(!each)return '<p class="carryNone">'+statIcon('cargo')+tr('Добычу не возит')+'</p>';
- const cell=(title,n)=>'<span><small>'+title+'</small><b>'+fmt(down(n))+'</b></span>';
- return '<div class="carry"><p>'+statIcon('cargo')+tr('Сколько увезёт один с точки')+'</p><div>'+haul.map((k,i)=>cell(tr('Ярус')+' '+(i+1),each*k)).join('')+cell(tr('Сталь')+' / '+tr('налёт'),each)+'</div></div>';
+ const cell=(title,n)=>'<span><small>'+title+'</small><b>'+fine(n,fmt)+'</b></span>';
+ return '<div class="carry"><p>'+statIcon('cargo')+tr('Сколько увезёт один с точки')+'</p><div>'+[['Сырьё',...haul],...['steel','tokens'].map(r=>[r==='steel'?'Сталь':'Жетоны',...(s.estimate.weight?.[r]||[]).map(w=>1/w)])].map(([title,...ks])=>'<em>'+tr(title)+'</em>'+ks.map((k,i)=>cell(tr('Ярус')+' '+(i+1),each*k)).join('')).join('')+'</div><p>'+tr('Налёт на базу')+' <b>'+fmt(down(each))+'</b></p></div>';
 }
 // n — сколько бойцов: крупно сумма за всех, мелко за одного. Без n — значения одного бойца с прибавкой исследований.
-// site — точка, на которую идут: тогда груз сразу с учётом ходок. Жетоны места не занимают, но обычный груз видно и там: ноль и пустота пугали игроков.
+// site — точка, на которую идут: тогда груз сразу с учётом ходок. На жетонах и стали — сколько штук увезут.
 export function chips(u,s,{fmt,tr},n=0,site=null){
  const [atk,base,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],cargo=base*(site&&trips(s,site)||1),load=!u.scout&&!u.med?0:null,plus=s.percent?.[u.kind]||[0,0,0];
  if(n>1){
   const all=(k,v,title)=>v?chip(k,fmt(Math.round(v*n)),title,fmt(v)+' '+tr('за 1')):'';
-  return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+(cargo?chip('cargo',fmt(down(cargo*n)),tr('Груз'),fmt(down(cargo))+' '+tr('за 1')):load===0?chip('cargo','0',tr('Добычу не возит')):'')+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
+  return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+(cargo?chip('cargo',fmt(down(cargo*n)),tr('Груз'),fine(cargo,fmt)+' '+tr('за 1')):load===0?chip('cargo','0',tr('Добычу не возит')):'')+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
  }
  const p=n=>n?'+'+n+'%':'';
- return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fmt(down(cargo)),tr('Груз'),p(plus[2])):load===0?chip('cargo','0',tr('Добычу не возит')):'')+
+ return '<div class="stats">'+(atk?chip('attack',fmt(atk),tr('Атака'),p(plus[0])):'')+(def?chip('armor',fmt(def),tr('Защита'),p(plus[1])):'')+(cargo?chip('cargo',fine(cargo,fmt),tr('Груз'),p(plus[2])):load===0?chip('cargo','0',tr('Добычу не возит')):'')+
   (u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+(u.scout?chip('scout',fmt(u.scout),tr('Разведка'),u.id==='cmdstealth'?'+2,5%':''):'')+(u.med?chip('heal',fmt(u.healing),tr('Лечение')):'')+'</div>';
 }
 // Карточка войск в штабе: портрет с числом, рядом сумма за всех, цена одного бойца и доля во всей армии, снизу — где кто находится.

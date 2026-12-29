@@ -892,6 +892,14 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .lootBar i{display:block;height:12px;margin:4px 0 3px;border-radius:6px;background:#060b0d;overflow:hidden;box-shadow:inset 0 0 0 1px #56666d}
 #ops .lootBar u{display:block;height:100%;background:linear-gradient(#ffe08a,#c98a1c)}
 #ops .lootBar small{display:block;color:#b9c7cd;font-size:12px;line-height:15px}
+#ops #sheet .lootBar.big{margin:10px 0;padding:11px 12px;border:1px solid #ffc24b66;border-radius:10px;background:#0b1419c9;text-align:center}
+#ops .lootBar.big span{font-size:15px;line-height:20px}
+#ops .lootBar.big span b{font-size:21px}
+#ops .lootBar.big i{height:20px;margin:7px 0;border-radius:10px}
+#ops .lootBar.big small{font-size:13.5px;line-height:18px;color:#fff}
+#ops .carry em{align-self:center;font:700 11px/13px system-ui;color:#ffd98a;overflow-wrap:anywhere}
+#ops #sheet .carry p:last-child{margin:6px 0 0}
+#ops .carry p b{font-size:14px}
 #ops .lootBar.none small{color:#ffe0a3}
 #ops .lootBar.spent u{background:linear-gradient(#ff9a78,#c4391d)}
 #ops .lootBar.spent small{color:#ffb27a}

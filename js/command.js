@@ -10,9 +10,9 @@ import {tryPickBuilding} from './labels.js';
 import {connectMiniApp} from './mini-app.js';
 import {wallThumb,lastPose} from './walls.js';
 import {picture} from './vehicles.js';
-import {adviceBox,advise,defenseOf,verdictLine,tripCard,reportCard} from './battle.js';
+import {siteBar,adviceBox,advise,defenseOf,verdictLine,tripCard,reportCard} from './battle.js';
 import {disc,roll,tones,wheelModel,wheelButton} from './wheel.js';
-import {chips,muster,carryNote,trips} from './power.js';
+import {chips,muster,carryNote} from './power.js';
 import {inviteWindow,inviteFeast,inviteBadge,inviteReady,inviteLink,inviteText} from './invite.js';
 import {vipBadge,vipWindow,vipFeast,vipTone} from './vip.js';
 import {initData} from './topbar.js';
@@ -231,12 +231,10 @@ function regionalCard(){
   '<h3>'+tr('Разведка')+'</h3>'+detail(tr('Выберите дроны и БПЛА. Если разведка не удастся, часть техники будет потеряна.'))+
   (scouts.length?scouts.map(selection).join('')+btn(tr('Разведка'),'recon '+p.id):'<p>'+tr('Нет разведчиков. Нанимайте их в радаре или на заводе.')+'</p>'+btn(tr('Разведка'),'recon '+p.id,true));
 }
-// Сколько отсюда увезут войска, которые сейчас дома, и почему именно столько.
+// Сколько отсюда увезут войска, которые сейчас дома, и кого послать, чтобы забрать всё.
 function haulHint(p){
  if(!s.estimate)return '';
- if(p.type==='tokens')return '<p class="haulHint">'+tr('Жетоны не занимают место в грузе.')+' '+tr('Сегодня с карты можно получить ещё')+' <b>'+fmt(s.estimate.today??0)+'</b> '+tr('из')+' '+fmt(s.estimate.day??0)+'</p>';
- const k=trips(s,p),all=s.roster.reduce((n,u)=>n+(s.army[u.id]||0)*(s.estimate.units[u.id]?.[1]||0),0)*k;
- return '<p class="haulHint">'+tr('Все ваши войска дома увезут отсюда')+' <b>'+fmt(all+1e-6)+'</b>. '+(k>1?tr('Отряд делает несколько ходок, поэтому груз каждого умножается на')+' '+k+'.':tr('Сталь тяжёлая: груз не умножается.'))+'</p>';
+ return siteBar(s,p,{fmt})+(p.type==='tokens'?'<p class="haulHint">'+tr('Сегодня с карты можно получить ещё')+' <b>'+fmt(s.estimate.today??0)+'</b> '+tr('из')+' '+fmt(s.estimate.day??0)+'</p>':'');
 }
 function mapSummary(){
  const own=s.marches.filter(m=>!m.enemy);
@@ -271,7 +269,7 @@ let statueOn=false;
 function statue(){
  if(!s.statue&&!guest2?.statues||statueOn)return;statueOn=true;
  // Собирается под экраном загрузки: на открытой базе это был бы рывок.
- import('./statue.js').then(m=>m.start(()=>s,{root,sound,toast,send,go,coin:n=>art('tokens')+'<b>'+fmt(n)+'</b>',shop:()=>{go('shop');tab='tags';render(false)},guest:()=>guest2,pulse:k=>pulse(k),panelOpen,clock,busy:()=>!!(page||region||guest2||rolling||teaching()),calm:()=>!(page||region||guest2||rolling||teaching()||working()||root.querySelector('dialog[open],#grand,#tryStatue')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden)})).catch(()=>{statueOn=false});
+ import('./statue.js').then(m=>m.start(()=>s,{root,sound,toast,send,go,coin:n=>art('tokens')+'<b>'+fmt(n)+'</b>',shop:()=>{go('shop');tab='tags';render(false)},guest:()=>guest2,pulse:k=>pulse(k),panelOpen,clock,told,tell,busy:()=>!!(page||region||guest2||rolling||teaching()),calm:()=>!(page||region||guest2||rolling||teaching()||working()||root.querySelector('dialog[open],#grand,#tryStatue')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden)})).catch(()=>{statueOn=false});
 }
 
 function setClock(){const fresh=s.now-stamp;lead=lead===null||Math.abs(fresh-lead)>1500?fresh:Math.max(fresh,lead-4)}
@@ -307,7 +305,7 @@ function outside(old){
 // Тихая сверка с сервером идёт сама по себе. Пока она в пути, нажатия не теряются: окна открываются сразу, а действие игрока ждёт её конца.
 // Второе нажатие, пока едет само действие, по-прежнему не считается.
 let flying=null;
-const silent=a=>a.op==='state'||a.op==='window'||a.op==='squad'&&a.act==='chat'||a.act==='look';
+const silent=a=>a.op==='state'||a.op==='window'||a.op==='squad'&&a.act==='chat'||a.act==='look'||a.op==='told';
 async function send(action){
  while(pending&&flying&&!silent(action))await flying;
  if(pending)return false;
@@ -369,7 +367,7 @@ async function send(action){
  else if(action.op==='scout')sound('intel');
  else if(['build','hire'].includes(action.op))sound(action.op);
  else if(['study','heal'].includes(action.op))sound(kind(action.k));
- else if(!['state','rank','alliances'].includes(action.op)&&action.act!=='look')sound('confirmation');
+ else if(!['state','rank','alliances','told'].includes(action.op)&&action.act!=='look')sound('confirmation');
  if(!first&&data.state.marches.some(m=>m.enemy&&!s.marches.some(o=>o.uid===m.uid))){sound('raid');announce('raid',lang)}
  if(!first)verdict(data.state.reports,s.reports.at(-1)?.t||0);
  const inputs=action.op==='state'&&page?Array.from(sheet.querySelectorAll('.qty')).map(r=>[r.dataset.id,r.querySelector('input[type=number]').value]):[];
@@ -529,16 +527,27 @@ const story=()=>({
 });
 let branch='economy',summary='',unread=false;
 const channel=document.createElement('aside');root.append(channel);
+// Что игрок уже видел, помнит сервер: телефон Telegram иногда стирает память страницы, и баннеры всплывали заново.
+const heard=new Set(),outbox=new Set();let telling;
+const told=k=>heard.has(k)||!!s?.told?.includes(k);
+function tell(...keys){for(const k of keys)if(!told(k)){heard.add(k);outbox.add(k)}if(outbox.size&&!telling)telling=setTimeout(post,1500)}
+async function post(){
+ telling=null;if(!outbox.size)return;const keys=[...outbox].slice(0,120);
+ if(!offline&&!guest2&&await send({op:'told',keys}))keys.forEach(k=>outbox.delete(k));
+ if(outbox.size&&!telling)telling=setTimeout(post,5000);
+}
+const digest=t=>{let h=5381;for(const c of t)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+let newsNow='';
 // Час удачи: уведомление один раз на каждый такой час, у всех одинаковое. Прочитал — больше не появится, кончился час — исчезнет само.
 let luckyTimer;
 const luckyUnit=()=>s.roster.find(u=>u.id===s.wheel.lucky.unit);
 const luckyTime=()=>'<time data-end="'+s.wheel.lucky.until+'">'+duration((s.wheel.lucky.until-clock())/1000)+'</time>';
 function luckyBanner(){
  clearTimeout(luckyTimer);
- const until=s.wheel?.lucky?.until||0,key='ab_lucky-'+s.pid;
- try{if(!(until>clock())||+localStorage.getItem(key)===until)return}catch{return}
+ const until=s.wheel?.lucky?.until||0,key='lucky:'+until;
+ if(!(until>clock())||told(key))return;
  if(page||region||rolling||teaching()||working()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){luckyTimer=setTimeout(luckyBanner,3000);return}
- localStorage.setItem(key,String(until));
+ tell(key);
  const u=luckyUnit(),L=s.wheel.lucky,el=document.createElement('div');el.id='grand';el.className='luckyHour';el.dataset.until=until;el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Час удачи')+': '+tr(u.name)+' '+L.chance+'%');
  el.innerHTML='<div class="lhCard"><img class="lhArt" alt="" src="img/wheel/lucky-night.webp"><i class="lhSparks" aria-hidden="true">'+Array.from({length:14},(_,i)=>'<u style="--x:'+(i*37%97)+'%;--d:'+(i*.53%5).toFixed(2)+'s;--t:'+(5+i*1.7%4).toFixed(1)+'s;--s:'+(2+i%3)+'px"></u>').join('')+'</i><div class="lhText"><span class="lhLive">'+tr('Час удачи')+luckyTime()+'</span><strong>'+L.chance+'%</strong><h2>'+tr(u.name)+'</h2><p>'+tr('Такой шанс в рулетке сейчас у всех игроков.')+'</p>'+btn(tr('Крутить'),'grand wheel').replace('<button','<button class="lhGo"')+btn(tr('Понятно'),'grand').replace('<button','<button class="lhOk"')+'</div></div>';
  root.append(el);sound('win');
@@ -546,12 +555,12 @@ function luckyBanner(){
 // Баннер открытия: один раз, когда рулетка впервые доступна и экран свободен от окон и обучения.
 let bannerTimer;
 function wheelBanner(){
- const key='ab_wheel2-'+s.pid;
- try{if(!s.wheel?.open||localStorage.getItem(key))return}catch{return}
+ const key='wheel';
+ if(!s.wheel?.open||told(key))return;
  clearTimeout(bannerTimer);
  // Занято окном, картой или обучением — подождём, пока освободится.
  if(page||region||rolling||teaching()||working()||root.querySelector('dialog[open],#grand')||document.querySelector('#boot,#lesson:not([hidden])')||document.hidden){bannerTimer=setTimeout(wheelBanner,3000);return}
- localStorage.setItem(key,'1');
+ tell(key);
  const el=document.createElement('div');el.id='grand';el.setAttribute('role','dialog');el.setAttribute('aria-label',tr('Рулетка открыта!'));
  el.innerHTML='<i class="rays"></i><div class="fan">'+s.roster.filter(u=>u.commander).map((u,i)=>'<img alt="" style="--i:'+(i-1.5)+'" src="'+picture(u)+'">').join('')+'</div><div class="big">'+wheelModel()+'</div><h2>'+tr('Рулетка открыта!')+'</h2><p>'+tr('Крути колесо: войска, сталь, ускорители и четыре легендарных командира.')+'</p>'+(s.wheel.have?'<p class="present">'+tr('Дарим прокруты')+' × '+s.wheel.have+'</p>':'')+'<p><b>'+tr('Бесплатно')+': '+s.wheel.free+' '+tr('прокр.')+'</b> '+tr('на 7-й день ежедневного входа.')+'</p>'+btn(tr('К рулетке'),'grand wheel').replace('<button','<button class="brass"')+btn(tr('Позже'),'grand');
  root.append(el);sound('win');pulse('medium');
@@ -566,7 +575,10 @@ function status(first){
   if(log.length||Object.keys(earned).length)summary=panel(tr('Пока вас не было'),'<p>'+entries(earned)+'</p>'+log.map(l=>'<p>'+name(site(l.k))+' · '+(tr(s.roster.find(u=>u.id===l.id)?.name)||name(l.op))+' × '+l.n+'</p>').join(''));
  }
  const task=s.steps.find(x=>x.i!=null);
- unread=!!s.news&&localStorage.getItem('news-'+s.pid)!==s.news;
+ // Новость висит до конца того захода, в котором игрок её увидел. В следующий раз её уже нет.
+ const tidings=s.news?'news:'+digest(s.news):'';
+ if(page==='news')newsNow='';else if(tidings&&!teaching()&&!told(tidings)){newsNow=tidings;tell(tidings)}
+ unread=!!tidings&&newsNow===tidings;
  const activeKey=tab==='invite'?'alliances':page;
  const revision=s[activeKey==='alliances'?'allianceRevision':activeKey+'Revision'];
  if(['bag','rank','alliances'].includes(activeKey)&&revision!=null)localStorage.setItem(activeKey+'-'+s.pid,String(revision));
@@ -1120,7 +1132,7 @@ root.addEventListener('click',async e=>{
   if($('#title'))$('#title').value=draft;
   return;
  }
- if(op==='read'){localStorage.setItem('news-'+s.pid,s.news);status(false);go('news');return}
+ if(op==='read'){newsNow='';status(false);go('news');return}
  if(op==='guide'){
   if(s.sites[id]){
    go(id);
@@ -1416,7 +1428,7 @@ function drawBar(){
  barKey=key;header.innerHTML=html;
 }
 naming(k=>name(site(k)));
-startTutor({state:()=>s,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
+startTutor({state:()=>s,tell,page:()=>page,tab:()=>tab,region:()=>region,busy:()=>!!guest2||failures>=3||document.body.classList.contains('visiting'),
  skip:()=>send({op:'coach',skip:true}),tidy:()=>{if(!strip.hidden)closeStrip()},
  amount:(id,n)=>{const row=[...sheet.querySelectorAll('.qty')].find(r=>r.dataset.id===id);if(row){const need=Math.min(n,+row.firstChild.max||n);set(row,need)}}});
 if(winter){import('./winter-yard.js');import('./winter-lights.js');import('./winter-sky.js');import('./winter-elves.js');import('./winter-guard.js');import('./winter-gift.js').then(m=>m.start({state:()=>s,send,go,btn,art,fmt,root,sound,pulse,unit:id=>{const u=s.roster.find(u=>u.id===id);return {name:u.name,image:picture(u)}}}));import('./winter-hud.js')}

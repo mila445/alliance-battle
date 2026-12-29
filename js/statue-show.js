@@ -250,10 +250,10 @@ export function open(k,get){
  const seen=()=>{b.hidden=!shop()||!!shop().over||!remain();if(b.hidden)return;const [d,hh,m,sec]=split(remain()),two=n=>String(n).padStart(2,'0'),v=d?d+' '+W.units[0]:two(hh)+':'+two(m)+':'+two(sec);if(tag.textContent!==v)tag.textContent=v;tag.classList.toggle('hot',!d)};seen();setInterval(seen,1000);
  // Заставка: один раз каждому игроку, когда экран свободен от окон, обучения и других баннеров. На пробе владелец видит её при каждом входе.
  let quiet=0;const greet=setInterval(()=>{
-  const w=shop();if(!w||w.over||!remain())return;const key='ab_series_'+w.until+'_'+state().pid;
-  try{if(!w.test&&localStorage.getItem(key)||localStorage.getItem('ab_lesson')==='off'){clearInterval(greet);return}}catch{clearInterval(greet);return}
+  const w=shop();if(!w||w.over||!remain())return;const key='series:'+w.until;
+  try{if(!w.test&&kit.told(key)||localStorage.getItem('ab_lesson')==='off'){clearInterval(greet);return}}catch{clearInterval(greet);return}
   if(!hall||!photo.complete||state().sites.hq.l<2||!kit.calm()){quiet=0;return}
-  if(++quiet<4)return;clearInterval(greet);try{localStorage.setItem(key,'1')}catch{}show('gold',true);
+  if(++quiet<4)return;clearInterval(greet);kit.tell(key);show('gold',true);
  },1000);
  // Зал собирается заранее, пока идёт загрузка: витрина потом открывается без рывка.
  try{hall=build();renderer.compile(hall.world,hall.cam)}catch(e){hall=null;console.warn('витрина',e)}
