@@ -47,12 +47,27 @@ export function adviceBox(s,p,kit){
  }
  return race+'<div class="advice">'+foe+'<div class="adviceOwn"><small>'+tr('Рекомендуемый отряд')+' · ⚔ '+fmt(Math.round(strength(s,a.army)))+'</small>'+squad(s,a.army,kit)+'</div>'+btn(tr('Взять рекомендованный отряд'),'advise '+p.id).replace('<button','<button class="brass"')+'</div>';
 }
+// Шкала добычи под итогом боя: сколько увезёт выбранный отряд и сколько здесь лежит.
+// Жетоны груз не занимают, зато у них дневной лимит: о нём говорим прямо, а не «0 из 150».
+function lootBar(s,p,army,power,{fmt}){
+ const load=a=>Object.entries(a).reduce((n,[id,k])=>n+k*(s.estimate.units[id]?.[1]||0),0);
+ const bar=(cls,text,got,all,note='')=>'<div class="lootBar '+cls+'"><span>'+text+' <b>'+fmt(got)+'</b> '+tr('из')+' '+fmt(all)+'</span><i><u style="width:'+(all>0?Math.min(100,got/all*100):0).toFixed(1)+'%"></u></i>'+(note?'<small>'+note+'</small>':'')+'</div>';
+ if(p.type==='tokens'){
+  const today=s.estimate.today??p.left,day=s.estimate.day??0;
+  if(today<=0)return bar('spent',tr('Жетоны с карты за сегодня'),day,day,tr('Дневной лимит выбран, сегодня жетонов отсюда не будет. Завтра снова можно.'));
+  const got=power?Math.min(p.left,today):0;
+  return bar(got?'':'none',tr('Унесёте'),got,p.left,got&&got<p.left?tr('Больше не даст дневной лимит жетонов')+' · '+fmt(day):tr('Жетоны не занимают место в грузе.'));
+ }
+ const cargo=load(army);
+ // База врага: сколько там лежит, без разведки неизвестно, поэтому сравниваем со всем своим грузом.
+ if(!p.type){const all=load(s.army);return bar(cargo?'':'none',tr('Груз отряда'),Math.floor(cargo+1e-6),Math.floor(all+1e-6),cargo?'':tr('Добавь тех, кто возит добычу'))}
+ const haul=p.type!=='steel'?s.estimate.haul?.[p.tier-1]||1:1,room=Math.floor(cargo*haul+1e-6),got=Math.min(room,p.left);
+ return bar(got?'':'none',tr('Унесёте'),got,p.left,!got?tr('Добавь тех, кто возит добычу'):room>=p.left?tr('Груза хватает на всё'):'');
+}
 // Итог под рукой, пока двигают ползунки: свой урон против защиты и что добавить.
 export function verdictLine(s,p,army,{fmt}){
- const d=defenseOf(s,p),power=strength(s,army),cargo=Object.entries(army).reduce((n,[id,k])=>n+k*(s.estimate.units[id]?.[1]||0),0);
- const haul=p.type&&p.type!=='steel'?s.estimate.haul?.[p.tier-1]||1:1;
- const load=p.type?tr('Унесёте')+' '+fmt(p.type==='tokens'?power?Math.min(p.left,s.estimate.today??p.left):0:Math.min(cargo*haul,p.left))+' '+tr('из')+' '+fmt(p.left):tr('Грузоподъёмность')+' '+fmt(cargo);
- const part=d==null?0:Math.min(1,power/Math.max(1,d*1.25)),win=d!=null&&power>d;
+ const d=defenseOf(s,p),power=strength(s,army);
+ const part=d==null?(power?1:0):Math.min(1,power/Math.max(1,d*1.25)),win=d!=null&&power>d;
  let word='',cls='unknown';
  if(d==null)word=tr('Исход неизвестен: нет разведки');
  else if(!power)word=tr('Выберите войска');
@@ -63,7 +78,7 @@ export function verdictLine(s,p,army,{fmt}){
   const one=spare.find(u=>(s.army[u.id]-(army[u.id]||0))*s.estimate.units[u.id][0]>=lack),r=recruit(s);
   word=tr('Отряд разобьют')+'. '+tr('Не хватает урона')+': '+fmt(lack)+(one?'. '+tr('Добавь')+': '+tr(one.name)+' × '+fmt(Math.ceil(lack/s.estimate.units[one.id][0])):!spare.length&&r?'. '+tr('Найми ещё')+': '+tr(r.u.name)+' × '+fmt(Math.ceil(lack/r.each)):'');
  }
- return '<div class="duelBar '+cls+'"><span>⚔ '+fmt(Math.round(power))+'</span><i><u style="width:'+(part*100).toFixed(1)+'%"></u>'+(d?'<em></em>':'')+'</i><span>🛡 '+(d==null?tr('Неизвестно'):fmt(d))+'</span></div><b class="'+cls+'">'+word+'</b><small>'+load+'</small>';
+ return '<div class="duelBar '+cls+'"><span>⚔ '+fmt(Math.round(power))+'</span><i><u style="width:'+(part*100).toFixed(1)+'%"></u>'+(d?'<em></em>':'')+'</i><span>🛡 '+(d==null?tr('Неизвестно'):fmt(d))+'</span></div><b class="'+cls+'">'+word+'</b>'+lootBar(s,p,army,power,{fmt});
 }
 // ---------- Радар: каждый поход своей полоской ----------
 export function tripCard(s,m,kit){

@@ -886,6 +886,15 @@ body:has(#ops nav.expanded) #ctrl{pointer-events:none}
 #ops .duelBar u{display:block;height:100%;background:linear-gradient(#ff9a78,#c4391d);transition:width .18s}
 #ops .duelBar.win u{background:linear-gradient(#a5f08c,#3f9a35)}
 #ops .duelBar.unknown u{background:#58707c}
+#ops .lootBar{margin-top:7px;padding-top:6px;border-top:1px solid #ffffff1f}
+#ops .lootBar span{display:block;font-size:13px;line-height:17px;color:#dfe7ea}
+#ops .lootBar span b{display:inline;font-size:16px;color:#ffd98a}
+#ops .lootBar i{display:block;height:12px;margin:4px 0 3px;border-radius:6px;background:#060b0d;overflow:hidden;box-shadow:inset 0 0 0 1px #56666d}
+#ops .lootBar u{display:block;height:100%;background:linear-gradient(#ffe08a,#c98a1c)}
+#ops .lootBar small{display:block;color:#b9c7cd;font-size:12px;line-height:15px}
+#ops .lootBar.none small{color:#ffe0a3}
+#ops .lootBar.spent u{background:linear-gradient(#ff9a78,#c4391d)}
+#ops .lootBar.spent small{color:#ffb27a}
 #ops .duelBar em{position:absolute;left:80%;top:0;bottom:0;width:2px;background:#ffe08a}
 #ops #forecast>b{display:block;margin:5px 0 1px;font-size:14.5px}
 #ops #forecast>b.win{color:#8df28a}

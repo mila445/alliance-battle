@@ -148,9 +148,15 @@ console.log('OK: panels for normal and showcase bases');
 { // Груз на карточках: числа со скриншота игрока — 50 стрелков, наука +5%, второй ярус.
  const state=migrate(null,Date.now(),false);settle(state,state.t);state.tech={'troops:cargo:0':5};const s=view(state),kit={fmt:n=>String(Math.floor(n)),tr:x=>x},u=id=>s.roster.find(x=>x.id===id),at=(type,tier)=>({type,tier,left:300000});
  assert.match(chips(u('rifle'),s,kit,50,at('energy',2)),/<b>7560<\/b><small>151 за 1/);assert.match(chips(u('rifle'),s,kit,50,at('food',1)),/<b>14175<\/b><small>283 за 1/);assert.match(chips(u('rifle'),s,kit,50,at('steel',2)),/<b>945<\/b><small>18 за 1/);assert.match(chips(u('rifle'),s,kit,50),/<b>945<\/b>/);
- assert.match(chips(u('mortar'),s,kit,5,at('food',1)),/Добычу не возит/);assert.doesNotMatch(chips(u('rifle'),s,kit,5,at('tokens',1)),/cargo/);
+ assert.match(chips(u('mortar'),s,kit,5,at('food',1)),/Добычу не возит/);assert.match(chips(u('rifle'),s,kit,5,at('tokens',1)),/cargo/);
  for(const x of s.roster){const t=carryNote(x,s,kit);assert.equal(!!t,!x.scout);if(!x.scout)assert.equal(/не возит/.test(t),!x.stats[2])}
  assert.match(carryNote(u('rifle'),s,kit),/283[\s\S]*151[\s\S]*151[\s\S]*>18</);
- const p={...at('tokens',1),left:100};s.estimate.today=40;assert.match(verdictLine(s,p,{rifle:1},kit),/40 \S+ 100/);
+ const p={...at('tokens',1),left:100};s.estimate.today=40;assert.match(verdictLine(s,p,{rifle:1},kit),/<b>40<\/b> \S+ 100/);
+ // Шкала добычи: растёт с отрядом, при выбранном лимите жетонов говорит об этом, а не «0 из 150».
+ const food={...at('food',1),left:9000},w=(army,q=food)=>+/class="lootBar[\s\S]*?width:([\d.]+)%/.exec(verdictLine(s,q,army,kit))[1];
+ assert.equal(w({}),0);assert(w({10460:0,rifle:10})>0&&w({rifle:20})>w({rifle:10}));assert.equal(w({10460:4}),100);
+ const base={id:'b',name:'b'};s.army={rifle:10,10460:2};assert(w({10460:1},base)>w({rifle:10},base));assert.equal(w({rifle:10,10460:2},base),100);
+ s.estimate.today=0;s.estimate.day=300;const spent=verdictLine(s,p,{rifle:1},kit);assert.match(spent,/spent/);assert.doesNotMatch(spent,/<b>0<\/b>/);
+ assert.equal(u('10460').stats[2],800);
  console.log('OK: cargo on cards matches the site');
 }

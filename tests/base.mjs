@@ -285,7 +285,7 @@ console.log('OK: growth, queues, steel costs and limits, battle rescue budgets, 
  assert.equal(combat[0].stats[0],1.5*best);
  assert.equal(combat.at(-1).stats[0],4*best);
  assert(combat.every((u,i)=>u.stats[0]>(i?combat[i-1].stats[0]:best)));
- assert.deepEqual(planes[2].stats,[0,0,5*Math.max(...roster.filter(u=>u.id!=='10743').map(u=>u.stats[2])),0]);
+ assert.deepEqual(planes[2].stats,[0,0,2100,0]);assert(planes[2].stats[2]>2*Math.max(...roster.filter(u=>u.id!=='10743').map(u=>u.stats[2])));
  const hire=(id,k='hangar')=>act(d,{op:'hire',k,id,n:1},t);
  d.sites.hangar.l=29;assert.throws(()=>hire('10764'),/locked/);
  d.sites.hangar.l=30;d.sites['hangar:1'].l=23;

@@ -20,9 +20,9 @@ export function carryNote(u,s,{fmt,tr}){
  return '<div class="carry"><p>'+statIcon('cargo')+tr('Сколько увезёт один с точки')+'</p><div>'+haul.map((k,i)=>cell(tr('Ярус')+' '+(i+1),each*k)).join('')+cell(tr('Сталь')+' / '+tr('налёт'),each)+'</div></div>';
 }
 // n — сколько бойцов: крупно сумма за всех, мелко за одного. Без n — значения одного бойца с прибавкой исследований.
-// site — точка, на которую идут: тогда груз сразу с учётом ходок, а кто не возит — с нулём.
+// site — точка, на которую идут: тогда груз сразу с учётом ходок. Жетоны места не занимают, но обычный груз видно и там: ноль и пустота пугали игроков.
 export function chips(u,s,{fmt,tr},n=0,site=null){
- const [atk,base,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],cargo=base*(site?trips(s,site):1),load=site&&trips(s,site)&&!u.scout&&!u.med?0:null,plus=s.percent?.[u.kind]||[0,0,0];
+ const [atk,base,def]=s.estimate?.units?.[u.id]||[u.stats[0],u.stats[2],u.stats[1]],cargo=base*(site&&trips(s,site)||1),load=!u.scout&&!u.med?0:null,plus=s.percent?.[u.kind]||[0,0,0];
  if(n>1){
   const all=(k,v,title)=>v?chip(k,fmt(Math.round(v*n)),title,fmt(v)+' '+tr('за 1')):'';
   return '<div class="stats total">'+all('attack',atk,tr('Атака'))+all('armor',def,tr('Защита'))+(cargo?chip('cargo',fmt(down(cargo*n)),tr('Груз'),fmt(down(cargo))+' '+tr('за 1')):load===0?chip('cargo','0',tr('Добычу не возит')):'')+(u.stats[3]?chip('march','+'+fmt(u.stats[3]),tr('Скорость марша')):'')+all('scout',u.scout,tr('Разведка'))+all('heal',u.med?u.healing:0,tr('Лечение'))+'</div>';
