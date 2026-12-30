@@ -175,6 +175,13 @@ export function autoPlace(k){
  if(!cell){tip.textContent=tr('Нет свободного места');return false}
  setPending(k,...cell);return true;
 }
+// Куда встанет здание, если нажать точку (x,z): ближайшее место, где эта клетка окажется под ним.
+function spot(k,x,z){
+ const w=size(k);if(w===1){const c=v=>Math.floor(v)+.5;return free(k,c(x),c(z))?[c(x),c(z)]:null}
+ const near=v=>[Math.floor(v),Math.floor(v)+1],at=[];
+ for(const a of near(x))for(const b of near(z))if(free(k,a,b))at.push([a,b]);
+ return at.sort((p,q)=>Math.hypot(p[0]-x,p[1]-z)-Math.hypot(q[0]-x,q[1]-z))[0]||null;
+}
 // Здание того же размера в этой клетке: сервер поменяет их местами.
 function swapWith(k,x,z){
  return state.sites[k]&&Object.values(state.sites).find(b=>b.k!==k&&b.x===x&&b.z===z&&size(b.k)===size(k));
@@ -187,11 +194,12 @@ export function place(k,on=false){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
  const brush=canvas.getContext('2d');brush.fillStyle='#fff';brush.globalAlpha=.53;brush.fillRect(0,0,64,64);brush.globalAlpha=1;brush.strokeStyle='#fff';brush.lineWidth=3;brush.strokeRect(0,0,64,64);
  const tile=new THREE.CanvasTexture(canvas);
- grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:tile,transparent:true,opacity:.50,depthWrite:false}),(2*r-w+1)**2);
+ grid=new THREE.InstancedMesh(new THREE.PlaneGeometry(4.78,4.78).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:tile,transparent:true,opacity:.50,depthWrite:false}),(2*r)**2);
  let i=0;const mine=state.sites[k];
- for(let x=-r+w/2;x<=r-w/2;x++)for(let z=-r+w/2;z<=r-w/2;z++){
+ // Сетка всегда по одной клетке. Для штаба 2×2 клетка зелёная, если он может встать, накрыв её.
+ for(let x=-r+.5;x<r;x++)for(let z=-r+.5;z<r;z++){
   grid.setMatrixAt(i,new THREE.Matrix4().makeTranslation(5*x,.32,5*z));
-  grid.setColorAt(i++,new THREE.Color(mine&&mine.x===x&&mine.z===z?0x4fc3ff:free(k,x,z)?0x8affb7:!on&&swapWith(k,x,z)?0xffd35c:on&&Object.values(state.sites).some(b=>Math.max(Math.abs(b.x-x),Math.abs(b.z-z))<(w+size(b.k))/2)?0xf2efe6:0xff6655));
+  grid.setColorAt(i++,new THREE.Color(mine&&Math.max(Math.abs(mine.x-x),Math.abs(mine.z-z))<w/2?0x4fc3ff:spot(k,x,z)?0x8affb7:!on&&swapWith(k,x,z)?0xffd35c:on&&Object.values(state.sites).some(b=>Math.max(Math.abs(b.x-x),Math.abs(b.z-z))<size(b.k)/2+.01)?0xf2efe6:w>1&&free('?',x,z)?0x8d9aa8:0xff6655));
  }
  if(mine)point(mine);
  scene.add(grid);tip.textContent=tr(on?'Двигайте дальше или выберите другое здание':state.sites[k]?'Зелёная — поставить, жёлтая — поменять местами':'Нажмите на зелёную клетку');
@@ -207,8 +215,8 @@ function edit(p){
  if(!chosen){
   if(b)place(b.key);return;
  }
- const k=chosen,w=size(k),snap=v=>Math.round(v/5-w/2)+w/2,x=snap(p.x),z=snap(p.z);
- if(!free(k,x,z)&&!swapWith(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
+ const k=chosen,to=spot(k,p.x/5,p.z/5),snap=v=>Math.floor(v/5)+.5,[x,z]=to||[snap(p.x),snap(p.z)];
+ if(!to&&!swapWith(k,x,z)){tip.textContent=tr('Занято или за границей базы');return}
  if(!state.sites[k]){setPending(k,x,z);return}
  shift({op:'move',k,x,z,r:state.sites[k].r||0});
 }

@@ -132,6 +132,7 @@ assert.equal(deliveryMode(null,[{transferSize:120000,requestStart:1,responseEnd:
  assert.equal(CONFIG.SHOWCASE,true);
  const base=fresh(true);base.demo=false;base.sites.hq.l=30;
  const sites=Object.values(base.sites);
+ assert.deepEqual(CONFIG.blocked,[]);
  assert.equal(100-CONFIG.blocked.length-sites.flatMap(p=>cells(p)).length>=6,true);
  for(const [b,n] of Object.entries({voenkomat:4,factory:3,hangar:3})){
   assert.equal(sites.filter(p=>p.k.split(':')[0]===b).length,n);

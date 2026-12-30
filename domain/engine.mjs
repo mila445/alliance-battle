@@ -185,7 +185,8 @@ export const CONFIG={
  tech:{labs:[5,15,25],row:3,tiers:3,levels:10,bonus:.01,price:90,seconds:45,
   // Что от чего зависит по смыслу: достаточно 3 уровней предыдущего пункта.
   parents:{economy:{storage:'food',tanks:'fuel',construction:'energy'},troops:{armor:'damage',speed:'damage',cargo:'march',beds:'armor'},vehicles:{armor:'damage',speed:'damage',cargo:'march'},air:{cargo:'damage',speed:'damage'}}},protected:.1,
- blocked:['-5,-5','1,-5','4,-4','-5,3','3,4','4,4'],
+ // Закрытых клеток нет: раньше здесь стояли помехи, их давно убрали, а клетки оставались красными без причины.
+ blocked:[],
  // Ежедневный вход: дни 1–5 — часы добычи игрока, день 6 — сталь, день 7 — отряд и жетоны.
  dailyGifts:{hours:[2,2.5,3,3.5,4],share:.3,min:200,steel:[100,20],early:{'build:3600':2,'any:300':2},squadHours:6,tokens:20},
  // За все три задания дня. Щиты и ускорители из прежнего календаря живут здесь.
