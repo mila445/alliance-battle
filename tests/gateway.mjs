@@ -15,7 +15,7 @@ const objects=new Map();
 const env={PLAYER:{idFromName:x=>x,get(id){
  if(!objects.has(id)){
   const db=new Map(),sqlite=new DatabaseSync(':memory:');
-  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},getAlarm(){return this.due??null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),transactionSync:fn=>fn(),
+  const storage={setAlarm(t){this.due=t},deleteAlarm(){this.due=null},getAlarm(){return this.due??null},deleteAll(){db.clear()},get:k=>structuredClone(db.get(k)),put:(k,v)=>db.set(k,structuredClone(v)),delete:k=>db.delete(k),transactionSync:fn=>fn(),
    sql:{exec(q,...args){if(q.startsWith("CREATE")){sqlite.exec(q);return}const rows=sqlite.prepare(q).all(...args);return {toArray:()=>rows}}}};
   objects.set(id,new Player({storage,waitUntil:p=>{p?.catch?.(()=>{})},blockConcurrencyWhile:f=>f()},env));
  }
@@ -488,6 +488,7 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   const me={id:9,type:'private'},shots=()=>sent.filter(([m])=>m==='sendPhoto'),tap=(id,from=9)=>hook({update_id:id,callback_query:{id:'l'+id,from:{id:from},data:'limit',message:{message_id:4000,chat:{...me,id:from},photo:[{file_id:'post'}]}}}),spin=async()=>{for(let i=0;i<4;i++){now=db.due;await hub.alarm()}};
   await invoke('registry:base2','world',{op:'lang',account:'tg:700',set:'en'});let n=shots().length;
   S.stage='test';await hook({update_id:910,message:{from:{id:9},chat:me,text:'/limit'}});assert.equal(shots().length,n,'продажа закрыта — поста нет');
+  S.until=now+90*86400000; // часы теста уходят вперёд дальше настоящего конца продажи
   S.stage='sale';await hook({update_id:911,message:{from:{id:700},chat:{id:700,type:'private'},text:'/limit'}});assert.equal(shots().length,n,'чужому не отвечаем');
   await hook({update_id:912,message:{from:{id:9},chat:me,text:'/limit'}});assert.equal(shots().length,n+3);assert(shots().slice(n).every(([,x])=>x.chat_id===9&&x.caption.length<1024));
   n+=3;await spin();assert.equal(shots().length,n,'до кнопки никому');await tap(913,700);await spin();assert.equal(shots().length,n,'кнопка только владельцу');
@@ -513,6 +514,24 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
   db.due=null;now=start+60000;await hub.alarm();assert.equal(count(),n+2);assert(db.due==null||db.due>now);
   await w({op:'gate',act:'on',chat:-42,lang:'ru',name:'kun'});assert(!(await w({op:'gate',act:'start',chat:-42,account:'tg:888'})).pass);
   assert((await w({op:'gate',act:'look',chat:-42,account:'tg:888'})).on);await w({op:'gate',act:'off',chat:-42});}
+ { // Перенос базы на новый аккаунт: по старому нику, только владельцем, с подтверждением; вход, жетоны и оплата уходят на новый.
+  const play=(n,op='state',v={})=>invoke('tg:'+n,'base',{id:'tg:'+n,body:{op,map:true,...v},tgName:n===801?'OldNick':'NewNick'}),say=(who,text)=>hook({message:{chat:{id:who,type:'private'},from:{id:who},text}});
+  const old=(await play(801)).state;now+=2000;const fresh=(await play(802)).state;now+=2000;
+  const from=objects.get('tg:801').ctx.storage,rec=from.get('base2');rec.tokens=777;rec.might=5000;rec.receipts.paid={key:'k',amount:50,t:now,stars:50};from.put('base2',rec);
+  const text=()=>sent.filter(x=>x[0]==='sendMessage').at(-1)[1];
+  await say(801,'/move OldNick | NewNick');assert.equal(from.get('base2').tokens,777);assert(!sent.some(x=>x[1].text?.includes('Перенести базу')));
+  await say(9,'/move OldNick | OldNick');assert(text().text.includes('нельзя'));
+  await say(9,'/move oldn | @newnick');const ask=text();assert(ask.text.includes('Перенести базу?'),ask.text);assert(from.get('base2'));
+  const press=async()=>{await hook({callback_query:{id:'1',from:{id:9},message:{chat:{id:9,type:'private'},message_id:5,text:ask.text},data:ask.reply_markup.inline_keyboard[0][0].callback_data}})};
+  await press();assert(sent.some(x=>x[0]==='sendMessage'&&x[1].chat_id===802&&x[1].text.includes('перенесена')));assert(text().text.startsWith('Готово'),text().text);
+  now+=2000;const got=(await play(802)).state;assert.equal(got.pid,old.pid);assert.equal(got.tokens,777);
+  const to=objects.get('tg:802').ctx.storage;assert.equal(to.get('base2').recipient,'802');assert.equal(from.get('base2'),undefined);assert.equal(from.get('ledger').receipts.paid.stars,50);
+  const door=objects.get('region:base2').ctx.storage.sql.exec('SELECT door FROM doors WHERE pid=?',old.pid).toArray()[0].door;assert.equal(door,'tg:802');
+  const users=db.sql.exec("SELECT pid,account FROM users WHERE account IN ('tg:801','tg:802')").toArray();assert.deepEqual(users.map(u=>[u.pid,u.account]),[[old.pid,'tg:802']]);
+  now+=2000;const again=(await play(801)).state;assert.notEqual(again.pid,old.pid);assert.equal(again.tokens,0);
+  await press();now+=2000;assert.equal((await play(802)).state.tokens,777);assert.notEqual((await play(801)).state.pid,old.pid);
+  await invoke('tg:801','erase',{id:'tg:801'});await invoke('tg:802','erase',{id:'tg:802'});sent.length=0;
+ }
  globalThis.fetch=real;console.log('OK: hourly chat gifts on the real worker, news sent once');
 }
 

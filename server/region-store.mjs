@@ -50,6 +50,7 @@ export function regional(storage,d,t){
    sql.exec("UPDATE bases SET info=json_set(coalesce(info,'{}'),'$.graceUntil',?,'$.dryUntil',?) WHERE id=?",d.until,d.dry||0,pid);
    return {ok:true};
   }
+  if(d.op==='rekey'){sql.exec('INSERT OR REPLACE INTO doors VALUES(?,?)',d.pid,d.door);return {ok:true}}
   if(d.op==='door'){
    const base=first('SELECT id,x,y,name,shield,might,json_extract(info,\'$.graceUntil\') AS graceUntil,json_extract(info,\'$.flagPhoto\') AS photo FROM bases WHERE id=?',d.target);
    return {door:first('SELECT door FROM doors WHERE pid=?',d.target)?.door||null,base:base||null};

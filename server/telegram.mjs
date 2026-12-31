@@ -98,9 +98,10 @@ const hints={
  gift:'/gift ник что сколько подпись — подарок игроку\nПример: /gift Вася жетоны 50\nС подписью: /gift Вася стрелки 30 Извини за неудобства\nПодпись можно и с новой строки. Её игрок увидит в игре и в личке от бота. Без подписи подарок придёт молча.\n\nЧто можно выдать:\n• жетоны, сталь, еда, топливо, энергия, прокруты\n• бойцы: стрелки, щитовики, медики, пулемётчики, снайперы, миномётчики, спецназ\n• техника по имени: Т-32, БП-4, Стриж, Д-2\n• ускорение на час: any:3600, щит на час: shield:3600',
  ban:'/ban ник — закрыть вход в игру\nПример: /ban Вася',
  unban:'/unban ник — вернуть вход\nПример: /unban Вася',
+ move:'/move старый | новый — перенести базу на новый аккаунт Telegram\nПример: /move @staryi | @novyi\nНовый аккаунт сначала один раз открывает игру.',
  rename:'/rename ник | новый ник — сменить имя игроку\nПример: /rename Вася | Василий',
  renameclan:'/renameclan название | новое — сменить имя альянсу\nПример: /renameclan Волки | Степные волки'};
-const helpText='Команды владельца.\nВместо ника подойдут @ник, номер Telegram или кусочек имени.\n\n👤 ИГРОКИ\n\n'+hints.player+'\n\n'+hints.troops+'\n\n/gift ник что сколько подпись — подарок игроку\nПример: /gift Вася жетоны 50 Извини за неудобства\nЧто можно выдать: нажми /gift\n\n'+hints.ban+'\n\n'+hints.unban+'\n\n'+hints.rename+'\n\n'+hints.renameclan+'\n\n📢 ВСЕМ СРАЗУ\n\n/news текст — рассылка всем игрокам. С картинкой: прикрепи её и впиши команду в подпись\nПример: /news Сегодня вышло обновление\n\n/winter — включить или выключить зиму для всех\n\n/wheel — рулетка: включить, выключить, итоги\n\n📊 ОСТАЛЬНОЕ\n\n/stats — сколько игроков, покупок, групп\n\n/refund номер чек — вернуть звёзды. Готовая команда приходит с каждой покупкой, просто скопируй\n\n/bugs — выбрать группу, куда падают баги\n\n/gate — пишется в группе: писать там смогут только игроки. Выключить: /gateoff';
+const helpText='Команды владельца.\nВместо ника подойдут @ник, номер Telegram или кусочек имени.\n\n👤 ИГРОКИ\n\n'+hints.player+'\n\n'+hints.move+'\n\n'+hints.troops+'\n\n/gift ник что сколько подпись — подарок игроку\nПример: /gift Вася жетоны 50 Извини за неудобства\nЧто можно выдать: нажми /gift\n\n'+hints.ban+'\n\n'+hints.unban+'\n\n'+hints.rename+'\n\n'+hints.renameclan+'\n\n📢 ВСЕМ СРАЗУ\n\n/news текст — рассылка всем игрокам. С картинкой: прикрепи её и впиши команду в подпись\nПример: /news Сегодня вышло обновление\n\n/winter — включить или выключить зиму для всех\n\n/wheel — рулетка: включить, выключить, итоги\n\n📊 ОСТАЛЬНОЕ\n\n/stats — сколько игроков, покупок, групп\n\n/refund номер чек — вернуть звёзды. Готовая команда приходит с каждой покупкой, просто скопируй\n\n/bugs — выбрать группу, куда падают баги\n\n/gate — пишется в группе: писать там смогут только игроки. Выключить: /gateoff';
 // Что выдать: по-русски, как владелец говорит, или ключом игры.
 const plain=t=>t.toLowerCase().replace(/ё/g,'е').replace(/[«»"\s-]/g,'');
 const spoken=[['tokens',/^жетон(ы|ов|а)?$/],['steel',/^стал[ьи]$/],['food',/^ед[аыу]$/],['fuel',/^топлив[оа]$/],['energy',/^энерги[яию]$/],['spin',/^(прокрут(ы|ов|а|ки|ок)?|spins)$/],
@@ -124,12 +125,48 @@ export function giftParts(rest){
 }
 const thingName=(g)=>g.unit?unitName(g.key):({tokens:'жетоны',steel:'сталь',food:'еда',fuel:'топливо',energy:'энергия',spin:'прокруты'})[g.key]||g.key;
 const giftNote={ru:'🎁 Подарок от командования',uk:'🎁 Подарунок від командування',en:'🎁 A gift from command'};
+// Перенос базы. Каждый шаг повторяем при сбое связи: сервер помнит, что уже сделано.
+async function transfer(from,to,call,world){
+ const step=async f=>{for(let i=0;;i++)try{const r=await f();if(r?.ok||i>2)return r;throw Error(r?.error||'again')}catch(e){if(i>2)return {error:e.message};await new Promise(r=>setTimeout(r,400*(i+1)))}};
+ const old=await step(()=>call(from,'release',{to}));if(!old?.ok)return false;
+ if(!(await step(()=>call(to,'adopt',{id:to,state:old.state})))?.ok)return false;
+ return !!(await step(()=>world({op:'transfer',from,to,pid:old.state.pid})))?.ok;
+}
+async function move(env,rest,send,call,world,confirmed){
+ const [a,b]=rest.split('|').map(x=>x.trim());
+ if(!a||!b)return send(hints.move);
+ const tg=x=>/^tg:\d{1,16}$/.test(x),boss='tg:'+env.ADMIN_TELEGRAM_ID;
+ if(confirmed&&tg(a)&&tg(b)){
+  if(!await transfer(a,b,call,world))return send('Перенос не закончен: не ответил сервер. База цела. Нажми ещё раз.','/move '+a+' | '+b);
+  const l=(await world({op:'lang',account:b})).lang||'ru';
+  const told=await telegram(env,'sendMessage',{chat_id:Number(b.slice(3)),text:({ru:'✅ Твоя база перенесена на этот аккаунт. Закрой игру и открой заново.',uk:'✅ Твою базу перенесено на цей акаунт. Закрий гру й відкрий знову.',en:'✅ Your base is now on this account. Close the game and open it again.'})[l]}).then(()=>true,()=>false);
+  return send('Готово: база теперь на новом аккаунте.'+(told?' Игроку написал.':' Игроку написать не смог, скажи ему сам: пусть закроет игру и откроет заново.'));
+ }
+ const seek=async who=>{
+  const list=(await world({op:'admin',act:'search',name:who.slice(0,64)})).list||[];
+  return list.length===1?(await world({op:'admin',act:'find',name:list[0].account})):{list};
+ };
+ const from=await seek(a),to=await seek(b),many=(x,label)=>label+': похожих несколько. Повтори команду с номером вместо ника:\n\n'+x.list.map(u=>u.name+' · БМ '+u.might+' · '+u.account.slice(3)).join('\n');
+ if(from.list?.length)return send(many(from,'Старый аккаунт'));
+ if(!from.user)return send('Старого игрока не нашёл. Попробуй ник, который был в игре, или кусочек ника.');
+ if(to.list?.length)return send(many(to,'Новый аккаунт'));
+ const fresh=to.user?.account||(/^\d{5,16}$/.test(b)?'tg:'+b:null);
+ if(!fresh)return send('Новый аккаунт не нашёл. Пусть игрок откроет игру с нового аккаунта, и повтори команду.');
+ const old=from.user;
+ if(!tg(old.account)||!tg(fresh)||[old.account,fresh].includes(boss)||old.account===fresh)return send('Так перенести нельзя: нужны два разных аккаунта игроков, не твой.');
+ if(to.user&&to.user.might>old.might)return send('Стоп: на новом аккаунте база сильнее (БМ '+to.user.might+') старой (БМ '+old.might+'). Похоже, аккаунты перепутаны местами: сначала старый, потом новый.');
+ const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
+ return send('Перенести базу?\n\nСтарый: '+old.name+' · БМ '+old.might+'\nномер '+old.account.slice(3)+', последний вход '+day(old.at)+(from.banned?'\n⚠️ заблокирован, блокировка перейдёт вместе с базой':'')+
+  '\n\nНовый: '+(to.user?to.user.name+' · БМ '+to.user.might+'\n':'ещё не играл\n')+'номер '+fresh.slice(3)+(to.user?'\n⚠️ база на новом аккаунте удалится, на её место встанет старая':'')+
+  '\n\nПереедет всё: здания, войска, жетоны, VIP, альянс, друзья. Убедись, что это правда тот же человек.','/move '+old.account+' | '+fresh);
+}
 // Команды владельца. Выдача, бан и переименование сначала показывают, что будет сделано, и ждут кнопку.
 async function command(env,text,send,call,world,confirmed,once,shown=''){
  const [,cmd,rest='']=/^\/(\w+)\s*([\s\S]*)$/.exec(text)||[];
  const day=t=>t?new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}):'—';
  if(cmd==='admin')return send(helpText);
 
+ if(cmd==='move')return move(env,rest,send,call,world,confirmed);
  if(!['player','troops','gift','ban','unban','rename','renameclan'].includes(cmd))return false;
  if(cmd==='renameclan'){
   const [from,to]=rest.split('|').map(x=>x.trim());

@@ -143,6 +143,9 @@ export class Player extends Legacy {
       });
     }
     if(path==='/erase'){const {id}=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.erase(id))}
+    // Перенос базы на новый аккаунт Telegram (/move владельца). Оба шага можно повторить: второй раз ничего не задвоится.
+    if(path==='/release'){const {to}=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.release(to))}
+    if(path==='/adopt'){const data=await req.json();return this.ctx.blockConcurrencyWhile(()=>this.adopt(data))}
     if(path==='/publish'){
       const news=await req.json(),store=this.ctx.storage;
       registry(store,{op:'recipients',cursor:''},Date.now());
@@ -385,6 +388,30 @@ export class Player extends Legacy {
       await db.put('ledger',{receipts,doubled:!!(s.doubled||old?.doubled),until});await db.setAlarm(until);
     }
     return reply({ok:true,erased:true});
+  }
+  async release(to){
+    const db=this.ctx.storage;let s=await db.get(slot);const gone=await db.get('movedTo');
+    // Повтор после сбоя: отдаём ту же базу, даже если со старого аккаунта уже успели зайти и завели новую.
+    if(gone?.to===to&&s?.pid!==gone.state.pid)return reply({ok:true,state:gone.state});
+    if(!s)return fail('unavailable');
+    if(s.pendingWorld)s=(await resolvePending(this.env,db,s)).committed;
+    if(!s.pid)return fail('unavailable');
+    const old=await db.get('ledger'),receipts={...old?.receipts,...s.receipts};
+    // Копия остаётся здесь: если что-то пойдёт не так, базу есть откуда вернуть. Чеки нужны для возврата звёзд старому аккаунту.
+    await db.put('movedTo',{to,at:Date.now(),state:s});
+    if(Object.keys(receipts).length)await db.put('ledger',{receipts,doubled:!!(s.doubled||old?.doubled),until:Math.max(...Object.values(receipts).map(r=>r.t))+3*365*86400000});
+    await db.delete(slot);await db.deleteAlarm();
+    return reply({ok:true,state:s});
+  }
+  async adopt({id,state}){
+    const db=this.ctx.storage,mine=await db.get(slot),now=Date.now();
+    if(mine?.pid!==state.pid){
+      if(mine){const r=await this.erase(id);if(!r.ok)return r}
+      const s={...state,recipient:id.slice(3),mapAt:0,listAt:0,mapKey:null};
+      await db.put(slot,s);await this.schedule(s,view(s),now);
+    }
+    await regionCall(this.env,{op:'rekey',pid:state.pid,door:id});
+    return reply({ok:true});
   }
   async fetchAid(s,m,door){
     if(!door)return null;

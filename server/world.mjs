@@ -61,6 +61,16 @@ export function registry(storage,d,t){
   }
   return {chat:group()};
  }
+ // Перенос на новый аккаунт: база, друзья, альянс и статуи привязаны к pid и не меняются, меняется только вход.
+ if(d.op==='transfer')return storage.transactionSync(()=>{
+  const now=first('SELECT pid FROM users WHERE account=?',d.to);
+  if(now&&now.pid!==d.pid)sql.exec('DELETE FROM users WHERE account=?',d.to);
+  sql.exec('UPDATE users SET account=? WHERE pid=?',d.to,d.pid);
+  for(const table of ['subscribers','langs','boxers','bans','owed','invites'])sql.exec('UPDATE OR IGNORE '+table+' SET account=? WHERE account=?',d.to,d.from);
+  for(const table of ['subscribers','langs','boxers','bans','gatewait'])sql.exec('DELETE FROM '+table+' WHERE account=?',d.from);
+  boards.delete(storage);
+  return {ok:first('SELECT account FROM users WHERE pid=?',d.pid)?.account===d.to};
+ });
  if(d.op==='banned')return {banned:S.banned(d.id)};
  if(d.op==='mates'){
   if(!d.clan)return {list:[]};
