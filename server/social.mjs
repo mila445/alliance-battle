@@ -104,7 +104,7 @@ export function social(sql,t){
  // Игрок удалил аккаунт: стираем всё, что о нём знает общий реестр. Блокировка остаётся.
  function erase({pid,id}){
   const clan=clanOf(pid);if(clan)drop(pid,clan);
-  run('DELETE FROM chat WHERE pid=?',pid);run('DELETE FROM friends WHERE a=? OR b=?',pid,pid);
+  run('DELETE FROM tutor WHERE pid=?',pid);run('DELETE FROM chat WHERE pid=?',pid);run('DELETE FROM friends WHERE a=? OR b=?',pid,pid);
   for(const table of ['faces','visits','leavers','users'])run('DELETE FROM '+table+' WHERE pid=?',pid);
   run('DELETE FROM users WHERE account=?',id);run('DELETE FROM subscribers WHERE account=?',id);
   return {ok:true};

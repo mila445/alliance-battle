@@ -5,7 +5,8 @@ import {invites} from './invites.mjs';
 const day=86400000,hour=3600000;
 // Игра сверяется с реестром раз в пять минут, поэтому «сейчас в игре» — кто был на связи за последние шесть.
 const ONLINE=6*60000;
-export const statsSchema=`CREATE TABLE IF NOT EXISTS levels(pid TEXT,l INTEGER,at INTEGER,PRIMARY KEY(pid,l));
+export const statsSchema=`CREATE TABLE IF NOT EXISTS tutor(pid TEXT PRIMARY KEY,step INTEGER,skip INTEGER);
+ CREATE TABLE IF NOT EXISTS levels(pid TEXT,l INTEGER,at INTEGER,PRIMARY KEY(pid,l));
  CREATE TABLE IF NOT EXISTS sales(charge TEXT PRIMARY KEY,account TEXT,stars INTEGER,amount INTEGER,at INTEGER,refunded INTEGER);
  CREATE TABLE IF NOT EXISTS rooms(chat TEXT PRIMARY KEY,title TEXT,name TEXT,at INTEGER);
  `;
@@ -17,7 +18,7 @@ function online(storage,t){
  return m.size;
 }
 // Отметка при обычной сверке: онлайн, рекорд дня и время, за которое игрок дошёл до уровня штаба.
-export function track(storage,rows,exec,{pid,hq,id},t){
+export function track(storage,rows,exec,{pid,hq,id,tut,skip},t){
  // Гости из браузера без Telegram — это проверки, в статистику не идут.
  if(!id?.startsWith('tg:'))return;
  if(!seen.has(storage))seen.set(storage,new Map());
@@ -25,6 +26,14 @@ export function track(storage,rows,exec,{pid,hq,id},t){
  const n=online(storage,t),today=kyiv(t),old=JSON.parse(rows("SELECT value FROM settings WHERE key='peak'")[0]?.value||'{}');
  // Растущий онлайн не должен писать в базу на каждого вошедшего.
  if(old.day!==today||n>old.n&&(n<20||n>=old.n*1.05))exec("INSERT OR REPLACE INTO settings VALUES('peak',?)",JSON.stringify({day:today,n,ever:Math.max(n,old.ever||0)}));
+ if(Number.isInteger(tut)){
+  const old=rows('SELECT step,skip FROM tutor WHERE pid=?',pid)[0];
+  if(!old||tut>old.step||skip&&!old.skip){
+   exec('INSERT OR REPLACE INTO tutor VALUES(?,?,?)',pid,Math.max(tut,old?.step||0),skip||old?.skip?1:0);
+   // С этого дня считаем: кто пришёл раньше, в «где уходят» не попадает.
+   exec("INSERT OR IGNORE INTO settings VALUES('tutorFrom',?)",String(t));
+  }
+ }
  if(!Number.isInteger(hq))return;
  const top=rows('SELECT max(l) AS l FROM levels WHERE pid=?',pid)[0].l;
  // Первый увиденный уровень — точка отсчёта без времени: когда его взяли, неизвестно.
@@ -57,6 +66,11 @@ export function stats(storage,rows,exec,d,t){
    packs:rows('SELECT stars,count(*) AS n FROM sales WHERE refunded IS NULL GROUP BY stars ORDER BY n DESC,stars DESC LIMIT 7'),
    last:rows('SELECT s.stars,s.at,s.refunded,u.name FROM sales s LEFT JOIN users u ON u.account=s.account ORDER BY s.at DESC LIMIT 5')};
  }
+ if(d.act==='tutor'){
+  const from=Number(rows("SELECT value FROM settings WHERE key='tutorFrom'")[0]?.value)||t;
+  const list=rows('SELECT u.step,u.skip,v.at>? AS now FROM tutor u JOIN visits v ON v.pid=u.pid WHERE v.first>=? AND u.pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\')',t-day,from);
+  return {from,total:list.length,skipped:list.filter(x=>x.skip).length,recent:list.filter(x=>x.now&&x.step<6).length,steps:[0,1,2,3,4,5,6].map(s=>list.filter(x=>x.step===s).length)};
+ }
  if(d.act==='growth')return {
   now:rows('SELECT l,count(*) AS n FROM (SELECT max(l) AS l FROM levels WHERE pid IN (SELECT pid FROM users WHERE account LIKE \'tg:%\') GROUP BY pid) GROUP BY l ORDER BY l'),
   // Время считаем только там, где видели и старт игрока, и сам переход.
@@ -74,9 +88,11 @@ export function stats(storage,rows,exec,d,t){
 const num=x=>Math.round(x).toLocaleString('ru-RU'),part=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 export const span=ms=>ms<hour?Math.max(1,Math.round(ms/60000))+' мин':ms<2*day?(ms/hour).toFixed(1).replace('.',',').replace(',0','')+' ч':(ms/day).toFixed(1).replace('.',',').replace(',0','')+' дн';
 const clock=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы'],['wheel','🎡 Рулетка'],['winter','❄️ Зима']];
+const tabs=[['players','👥 Игроки'],['sales','⭐ Покупки'],['growth','📈 Прокачка'],['rooms','💬 Группы'],['wheel','🎡 Рулетка'],['winter','❄️ Зима'],['tutor','🎓 Обучение']];
 const heroNames={cmdtank:'Танк «Цербер»',cmdghost:'«Фурия»',cmdnuke:'Бомбардировщик «Армагеддон»',cmdstealth:'Разведчик «Тень»'};
+const stages=['Зашли и ничего не построили','Начали строить насос, награду не взяли','Взяли награду за насос, дальше бойцы','Наняли бойцов, дальше штаб 2','Подняли штаб, дальше кухня','Улучшили кухню, дальше склад','Прошли всё обучение'];
 const text={
+ tutor:r=>'🎓 Где уходят в обучении\n\nСчитаю новых игроков с '+clock(r.from)+': '+num(r.total)+(r.total?'\n\nДокуда дошли:\n'+stages.map((name,i)=>name+' — '+r.steps[i]+' ('+part(r.steps[i],r.total)+')').join('\n')+'\n\nВыключили подсказки: '+num(r.skipped)+'\nЗаходили за сутки и ещё проходят: '+num(r.recent):'\n\nПока никто новый не зашёл.'),
  winter:r=>'❄️ Зима\n\n'+(r.snow?'🟢 Включена для всех игроков':'🔴 Для игроков выключена')+'\n\nЛёд, снег, сугробы, ели и снеговики на базе и на общей карте, снегопад, снег на рамках. Меняется только вид, на бои и ресурсы зима не влияет.\n\nТы видишь зиму в игре всегда. Остальные увидят перемену, когда зайдут в игру заново.',
  wheel:r=>'🎡 Рулетка\n\n'+(r.on?'🟢 Включена':'🔴 Выключена, игроки её не видят')+(r.on&&r.since?' с '+clock(r.since):'')+'\nПродажа прокрутов: '+(r.sale?'🟢 включена: '+Object.entries(C.wheel.packs).map(([n,p])=>n+' за '+p).join(', ')+' жетонов':'🔴 выключена, только бесплатные на 7-й день входа')+
   '\n🍀 Час удачи: '+(r.lucky>Date.now()?'🟢 идёт до '+clock(r.lucky)+', ночной спецназ '+C.wheel.lucky.chance+'% для всех':'выключен')+

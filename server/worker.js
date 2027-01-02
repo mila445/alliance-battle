@@ -118,6 +118,12 @@ function journal(s,was,body,now){
  if(!d.length||['state','window'].includes(body.op))return;
  s.purse=[...(s.purse||[]).slice(-59),{t:now,op:body.op,id:String(body.id??body.k??'').slice(0,24)||undefined,n:Number.isFinite(+body.n)&&body.n!=null?+body.n:undefined,d:Object.fromEntries(d),left:s.tokens}];
 }
+// Докуда дошёл в обучении: 0 ничего, 1 строит второй насос, дальше по числу забранных наград.
+function tutorStage(s){
+  const steps=['pump2','rifles','hq','kitchen','warehouse'],done=steps.findIndex(k=>!s.claims?.[k]),n=done<0?steps.length:done;
+  if(n)return n+1;
+  return Object.keys(s.sites).filter(k=>k.startsWith('pump')&&s.sites[k].l).length>1||s.jobs.some(j=>j.op==='build'&&j.k.startsWith('pump'))?1:0;
+}
 export class Player extends Legacy {
   hits=[];
   async fetch(req){
@@ -727,10 +733,12 @@ export class Player extends Legacy {
     if(op!=='state'||!saved||body.arrival||heard!==(s.siteAck||0)||now-(saved.lastSeen||0)>600000||essence(saved)!==essence(s))await db.put(slot,compact(s));
     const builds=s.jobs.filter(j=>j.op==='build').map(({uid,k,end})=>({uid,k:veil(k),end}));
     // No callback to another player while the registry holds a transaction.
-    const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid)]);
+    // Шаг обучения для статистики владельца. Сменился — сверяемся с реестром сразу, а не через пять минут.
+    const tut=tutorStage(s),skip=!!s.coach?.skip;
+    const listKey=JSON.stringify([state.name,s.clan?.id,s.notify,flagPhoto,builds.map(j=>j.uid),tut,skip]);
     const wantList=['rank','alliances','create','join','squad','friend'].includes(op)&&!['say','chat'].includes(body.act)||op==='state'&&(body.arrival||body.wheel)||s.banned||!s.listAt||now-s.listAt>C.sync.list||s.listAt>now||s.listKey!==listKey||!s.social;
     if(!wantList)Object.assign(state,s.social);
-    const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto};
+    const data={op:'sync',list:op==='squad'||op==='friend'?'alliances':op,id,pid:s.pid,name:state.name,might:state.might,hq:s.sites.hq?.l,clan:s.clan?.id,builds,chat,meta,notify:s.notify,photo:flagPhoto,tut,skip};
     if(wantList)try{
       const all=await world(this.env,data),{top,chats,rank,members,alliances,gone,banned,invited,guest,...kept}=all;
       // Ключ чужого хранилища клиенту не отдаём.

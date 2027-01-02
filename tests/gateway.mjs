@@ -467,6 +467,14 @@ console.log('OK: quiet base, 10 minutes ·',JSON.stringify(calls));
  const hook=body=>worker.fetch(new Request('https://game/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':'local'},body:JSON.stringify(body)}),bot);
  const invoke=async(id,path,value)=>(await env.PLAYER.get(id).fetch('https://internal/'+path,{method:'POST',body:JSON.stringify(value)})).json();
  const chat={id:-1001,type:'supergroup'},db=hub.ctx.storage;
+ { // Статистика обучения: новый игрок виден на шаге, где остановился.
+  const ask=()=>invoke('registry:base2','world',{op:'stats',act:'tutor'});now+=1000;await invoke('tg:949','base',{id:'tg:949',body:{op:'state',map:true},tgName:'Older'});now+=1000;const was=await ask();
+  await invoke('tg:950','base',{id:'tg:950',body:{op:'state',map:true},tgName:'Newbie'});
+  const r=await ask();assert.equal(r.total,was.total+1);assert.equal(r.steps[0],was.steps[0]+1);
+  const {panel}=await import('../server/stats.mjs');
+  const p=await panel(bot,data=>invoke('registry:base2','world',data),'tutor');assert(p.text.includes('ничего не построили — '+r.steps[0]),p.text);
+  await invoke('tg:950','erase',{id:'tg:950'});assert.equal((await ask()).total,was.total);sent.length=0;
+ }
  await invoke('registry:base2','world',{op:'sync',id:'tg:700',pid:'p700',name:'Seven',might:1,builds:[],notify:true});
  objects.get('g:'+a)&&env.PLAYER.get('tg:700');objects.get('tg:700').ctx.storage.put('base2',objects.get('g:'+a).ctx.storage.get('base2'));
  await hook({message:{message_id:1,from:{id:9,language_code:'ru'},chat,text:'/gifts'}});assert.equal(db.due,Date.now()+5000);
